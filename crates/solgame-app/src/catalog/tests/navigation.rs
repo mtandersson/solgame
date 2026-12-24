@@ -228,3 +228,39 @@ fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         Some((0, baker))
     );
 }
+
+#[test]
+fn a_partly_hidden_row_can_be_clicked_without_moving() {
+    let mut catalog = Catalog::new(SpecGame::all()[0]);
+    catalog.resize(Frame::new(vec2(1600., 1040.)));
+    let layout = catalog.layout;
+    let gallery = layout.control(GALLERY);
+    let next = layout.capacity();
+    let tile = layout.row(next);
+    assert!(tile.y < gallery.bottom() && tile.bottom() > gallery.bottom());
+
+    let inside = vec2(tile.center().x, gallery.bottom() - 5.);
+    let below = vec2(tile.center().x, gallery.bottom() + 5.);
+    assert_eq!(catalog.row_under_pointer(inside), Some((next, next)));
+    assert_eq!(catalog.row_under_pointer(below), None);
+
+    catalog.highlight(next);
+    assert_eq!(catalog.first_visible, 0);
+    assert!(catalog.scroll(inside, -1.));
+    assert_eq!((catalog.first_visible, catalog.selected), (1, next));
+    assert!(catalog.scroll(inside, 1.));
+    assert_eq!((catalog.first_visible, catalog.selected), (0, next));
+    catalog.select(next);
+    assert!(catalog.first_visible > 0);
+}
+
+#[test]
+fn the_cut_off_part_of_a_row_stays_inside_the_panel() {
+    for width in [640., 1000., 1280., 1600., 2400.] {
+        for height in (360..1400).step_by(10) {
+            let layout = Frame::new(vec2(width, height as f32)).layout;
+            let panel_bottom = if layout.compact { 680. } else { 637. } + layout.extra.y / 2.;
+            assert!(layout.row(layout.tiles() - 1).bottom() < panel_bottom);
+        }
+    }
+}

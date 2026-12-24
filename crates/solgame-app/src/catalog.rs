@@ -317,15 +317,19 @@ impl Catalog {
         self.select(selected);
     }
 
+    /// The games on screen, also those in a row that is partly cut off.
     fn visible(&self) -> impl Iterator<Item = (usize, &usize)> {
         self.matches
             .iter()
             .skip(self.first_visible)
-            .take(self.layout.capacity())
+            .take(self.layout.tiles())
             .enumerate()
     }
 
     fn row_under_pointer(&self, mouse: Vec2) -> Option<(usize, usize)> {
+        if !self.layout.control(GALLERY).contains(mouse) {
+            return None;
+        }
         self.visible().find_map(|(visible, &index)| {
             self.layout
                 .row(visible)
@@ -373,17 +377,21 @@ impl Catalog {
         } else {
             self.first_visible.saturating_sub(1)
         };
-        let selected = selected.clamp(
-            self.first_visible,
-            self.first_visible + self.layout.capacity() - 1,
-        );
-        self.select(self.matches[selected]);
+        let end = (self.first_visible + self.layout.tiles()).min(self.matches.len());
+        let selected = selected.clamp(self.first_visible, end - 1);
+        self.highlight(self.matches[selected]);
         true
     }
 
     fn select(&mut self, index: usize) {
-        self.selected = index;
+        self.highlight(index);
         self.follow_selection();
+    }
+
+    /// Select a game without scrolling, so that a clicked tile stays under the
+    /// pointer for a double-click even when it is partly cut off.
+    fn highlight(&mut self, index: usize) {
+        self.selected = index;
         self.armed = false;
         self.surprise = None;
     }
@@ -514,7 +522,8 @@ impl Catalog {
             .iter()
             .position(|&i| i == self.selected)
             .unwrap_or_default()
-            .saturating_sub(self.first_visible);
+            .saturating_sub(self.first_visible)
+            .min(self.layout.capacity() - 1);
         self.first_visible = if next {
             (self.first_visible + self.layout.capacity())
                 .min(self.matches.len().saturating_sub(self.layout.capacity()))
@@ -824,7 +833,7 @@ impl Catalog {
             }
             if let Some((_, index)) = self.row_under_pointer(mouse) {
                 self.focus = Focus::Gallery;
-                self.select(index);
+                self.highlight(index);
                 // A second click on the same tile runs Start once, like Enter.
                 let now = get_time();
                 if is_double_click(self.last_tile.take(), index, now) {

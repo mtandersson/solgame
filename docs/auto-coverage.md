@@ -71,12 +71,13 @@ fails when Auto leaves the first or second card of a home lying, except here:
 
 | Games | Why |
 | --- | --- |
-| Black Hole, Robert, All in a Row | The only home goes up and down, so each card is a choice. |
+| Black Hole, Robert, Wasatch, All in a Row, Flake, Sticko | The only home goes up and down, so each card is a choice. |
+| All in a Row II | You choose when a row is complete. |
 | Ace of Hearts | The four Twos compete for the only home. |
-| Measure, Circle Nine, Napoleon’s Tomb | Cards of one rank compete for the only home, or for the one in the middle. |
+| Measure, Circle Nine, Dolphin, Four Leaf Clovers, Napoleon’s Tomb | Cards of one rank compete for the only home, or for the one in the middle. |
 | Dimensions | A card fits several homes. |
 | Vague, Anno Domini | You choose the card that starts a suit, or which suit starts where. |
-| Binary Star, Eliminator, Ants | The homes go up and down, so each card is a choice. |
+| Binary Star, Eliminator, Ants, Striptease, Uintah, Bobby | The homes go up and down, so each card is a choice. |
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
 | Castle’s End, Chessboard, Lasker, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman | You choose the rank the homes start at. |
 | Carousel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste holds one to three cards, since the column would get fewer than four. |

@@ -92,7 +92,9 @@ impl RuleGame {
         self.role(from)
             .zip(self.role(to))
             .and_then(|(from, to)| self.rule_for(from, to))
-            .is_some_and(|rule| rule.max_run == MaxRun::WholePile)
+            .is_some_and(|rule| {
+                matches!(rule.max_run, MaxRun::WholePile | MaxRun::WholeRunOfSeveral)
+            })
     }
 
     /// Whether `card` alone would fit if nothing lay on it.
@@ -112,7 +114,12 @@ impl RuleGame {
             return false;
         }
         self.rule_for(from_role, to_role)
-            .filter(|rule| rule.max_run != MaxRun::WholeRun || index == 0)
+            .filter(|rule| match rule.max_run {
+                MaxRun::WholeRun => index == 0,
+                // Nothing lies on such a run: it goes now, or it is too short.
+                MaxRun::WholeRunOfSeveral => false,
+                _ => true,
+            })
             .is_some_and(|rule| self.check_landing(from, card, 1, to, rule).is_ok())
     }
 }
@@ -215,6 +222,35 @@ mod tests {
             }
         }
         assert!(covered > 0);
+    }
+
+    #[test]
+    fn a_row_is_shown_by_its_top_card_once_it_is_long_enough() {
+        let (mut lone, mut whole) = (0, 0);
+        for seed in 0..10 {
+            let entry = registry::lookup_str("all-in-a-row-ii").unwrap();
+            let mut game = entry.start(seed).unwrap();
+            let home = game.spec().first_of(ZoneRole::Foundation).unwrap();
+            let row = game.spec().first_of(ZoneRole::Reserve).unwrap();
+            for _ in 0..40 {
+                let len = game.zone(row).len();
+                let expected = (len > 1).then(|| Fit {
+                    zone: row,
+                    index: len - 1,
+                    now: true,
+                });
+                assert_eq!(game.fitting(home), Vec::from_iter(expected));
+                if !game.zone(home).is_empty() {
+                    lone += usize::from(len == 1);
+                    whole += usize::from(len > 1);
+                }
+                let Some(&action) = game.legal_actions().last() else {
+                    break;
+                };
+                game.apply(action).unwrap();
+            }
+        }
+        assert!(lone > 0 && whole > 0, "{lone} {whole}");
     }
 
     #[test]

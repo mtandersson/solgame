@@ -971,6 +971,17 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::foundation_routes::napoleons_tomb::DEFINITION,
     crate::games::foundation_routes::dimensions::DEFINITION,
     crate::games::foundation_routes::anno_domini::DEFINITION,
+    crate::games::golf::striptease::DEFINITION,
+    crate::games::golf::dolphin::DEFINITION,
+    crate::games::golf::flake::DEFINITION,
+    crate::games::golf::four_leaf_clovers::DEFINITION,
+    crate::games::golf::wasatch::DEFINITION,
+    crate::games::golf::uintah::DEFINITION,
+    crate::games::golf::bobby::DEFINITION,
+    crate::games::golf::ricochet::DEFINITION,
+    crate::games::golf::elevator::DEFINITION,
+    crate::games::golf::all_in_a_row_ii::DEFINITION,
+    crate::games::golf::sticko::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2021,6 +2032,17 @@ mod tests {
             crate::games::foundation_routes::napoleons_tomb::napoleons_tomb(),
             crate::games::foundation_routes::dimensions::dimensions(),
             crate::games::foundation_routes::anno_domini::anno_domini(),
+            crate::games::golf::striptease::striptease(),
+            crate::games::golf::dolphin::dolphin(),
+            crate::games::golf::flake::flake(),
+            crate::games::golf::four_leaf_clovers::four_leaf_clovers(),
+            crate::games::golf::wasatch::wasatch(),
+            crate::games::golf::uintah::uintah(),
+            crate::games::golf::bobby::bobby(),
+            crate::games::golf::ricochet::ricochet(),
+            crate::games::golf::elevator::elevator(),
+            crate::games::golf::all_in_a_row_ii::all_in_a_row_ii(),
+            crate::games::golf::sticko::sticko(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

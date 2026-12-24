@@ -609,7 +609,7 @@ impl History {
     }
 
     pub fn is_warned(&self, id: AttemptId) -> bool {
-        self.warned_dir().join(id.key()).exists()
+        fs::exists(self.warned_dir().join(id.key())).unwrap_or(false)
     }
 
     fn warned_dir(&self) -> PathBuf {

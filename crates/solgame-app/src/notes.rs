@@ -39,16 +39,21 @@ fn path(key: &str, scope: Scope, seed: u64) -> Option<PathBuf> {
 /// (Golf was "golf") still shows the note written there until it is saved anew.
 fn load_for(key: &str, scope: Scope, seed: u64) -> String {
     let own = path(key, scope, seed);
-    let found = own.as_ref().is_some_and(|p| p.exists());
+    let found = is_saved(&own);
     if !found {
         for alias in earlier_keys(key) {
             let old = path(alias, scope, seed);
-            if old.as_ref().is_some_and(|p| p.exists()) {
+            if is_saved(&old) {
                 return load(&old);
             }
         }
     }
     load(&own)
+}
+
+fn is_saved(path: &Option<PathBuf>) -> bool {
+    path.as_ref()
+        .is_some_and(|path| solgame_app::files::exists(path).unwrap_or(false))
 }
 
 fn load(path: &Option<PathBuf>) -> String {
@@ -246,7 +251,7 @@ impl Notes {
             } else if INSERT.contains(mouse) {
                 self.insert_stamp();
             } else if DELETE.contains(mouse) {
-                self.dirty |= !self.text.is_empty() || self.path().is_some_and(|p| p.exists());
+                self.dirty |= !self.text.is_empty() || is_saved(&self.path());
                 self.text.clear();
                 self.save();
             } else if DONE.contains(mouse) {

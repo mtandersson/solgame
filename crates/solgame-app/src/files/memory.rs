@@ -117,6 +117,12 @@ pub fn symlink_metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
     }
 }
 
+pub fn exists(path: impl AsRef<Path>) -> io::Result<bool> {
+    let path = path.as_ref();
+    let tree = tree();
+    Ok(tree.contains_key(path) || is_dir(&tree, path))
+}
+
 #[derive(Debug)]
 pub struct File {
     path: PathBuf,
@@ -461,6 +467,8 @@ mod tests {
         assert!(symlink_metadata(dir).unwrap().is_dir());
         let win = symlink_metadata(dir.join("win")).unwrap();
         assert!(win.is_file() && win.modified().is_ok());
+        assert!(exists(dir).unwrap() && exists(dir.join("win")).unwrap());
+        assert!(!exists(dir.join("loss")).unwrap());
         assert_eq!(kind(create_dir(dir)), ErrorKind::AlreadyExists);
         assert_eq!(
             kind(create_dir_all(dir.join("win/z"))),

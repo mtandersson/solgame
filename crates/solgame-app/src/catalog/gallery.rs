@@ -88,6 +88,18 @@ impl PickerLayout {
         columns * rows.clamp(1, SpecGame::all().len().div_ceil(columns))
     }
 
+    /// Tiles to draw: the full rows, and the next one when enough of it fits
+    /// to show that there is more below.
+    pub(super) fn tiles(self) -> usize {
+        const WORTH_SHOWING: f32 = 30.;
+        let next_row = self.row(self.capacity());
+        if self.control(GALLERY).bottom() - next_row.y >= WORTH_SHOWING {
+            self.capacity() + self.columns()
+        } else {
+            self.capacity()
+        }
+    }
+
     fn row_pitch(self) -> f32 {
         if self.compact {
             100.
@@ -656,6 +668,22 @@ impl Catalog {
     }
 }
 
+/// Hides the part of the last row that reaches below the gallery.
+/// Whatever stands under the gallery is drawn after this.
+fn cut_last_row(l: PickerLayout) {
+    let gallery = l.control(GALLERY);
+    let bottom = l.row(l.tiles() - 1).bottom();
+    if bottom > gallery.bottom() {
+        draw_rectangle(
+            gallery.x,
+            gallery.bottom(),
+            gallery.w,
+            bottom - gallery.bottom(),
+            rgb(palette().surface),
+        );
+    }
+}
+
 fn compact_draw(c: &Catalog, notice: Option<&str>) {
     let l = c.layout;
     let top = l.upper_left();
@@ -724,6 +752,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
             palette().muted,
         );
     }
+    cut_last_row(l);
     if c.matches.is_empty() {
         draw_empty(c);
     }
@@ -913,6 +942,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
             words("★", r.right() - 19., r.y + 20., 15., rgb(palette().accent));
         }
     }
+    cut_last_row(l);
     if c.matches.is_empty() {
         draw_empty(c);
     }

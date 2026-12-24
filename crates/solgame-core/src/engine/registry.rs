@@ -838,6 +838,10 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::streets_and_alleys::castles_end::DEFINITION,
     crate::games::forty_thieves::napoleons_quadrilateral::DEFINITION,
     crate::games::forty_thieves::dieppe::DEFINITION,
+    crate::games::removal::apophis::DEFINITION,
+    crate::games::removal::anubis::DEFINITION,
+    crate::games::canfield::demons_and_thieves::DEFINITION,
+    crate::games::foundation_routes::carousel::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1757,6 +1761,10 @@ mod tests {
             crate::games::streets_and_alleys::castles_end::castles_end(),
             crate::games::forty_thieves::napoleons_quadrilateral::napoleons_quadrilateral(),
             crate::games::forty_thieves::dieppe::dieppe(),
+            crate::games::removal::apophis::apophis(),
+            crate::games::removal::anubis::anubis(),
+            crate::games::canfield::demons_and_thieves::demons_and_thieves(),
+            crate::games::foundation_routes::carousel::carousel(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

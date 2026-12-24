@@ -15,6 +15,7 @@ pub fn incompatibility() -> Arc<GameSpec> {
         rows: Some(DealRowRule {
             width: DealRowWidth::OccupiedOnly,
             per_pile: 1,
+            redeals: 0,
             ..ROWS
         }),
         ..Table::spider(2, vec![(5, 1); 10])

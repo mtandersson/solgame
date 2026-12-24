@@ -128,6 +128,7 @@ pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameS
                 require_no_empty: fill_gaps_first,
                 width: DealRowWidth::AllowFinalPartial,
                 per_pile: 1,
+                redeals: 0,
             });
         }
     }
@@ -381,6 +382,7 @@ pub(super) fn packed_stock_rows(
         require_no_empty: false,
         width: DealRowWidth::Full,
         per_pile: 1,
+        redeals: 0,
     });
     spec.flip_exposed = true;
     spec.zones.retain(|zone| zone.role != ZoneRole::Waste);

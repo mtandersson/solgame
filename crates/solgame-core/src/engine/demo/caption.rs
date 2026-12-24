@@ -45,13 +45,16 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
                 _ => "Turn a card from the stock.".into(),
             }
         }
+        Action::DealRow if game.turns_wastes_next() => {
+            "The stock is empty, so the wastes are turned over to be used again.".into()
+        }
         Action::DealRow => {
             let to = spec.deal_row.map(|row| row.to);
             format!(
                 "Deal new cards from the stock to {}.",
                 match to {
                     Some(ZoneRole::Tableau) => "the columns",
-                    Some(ZoneRole::Waste) => "the waste",
+                    Some(ZoneRole::Waste) => "the wastes",
                     Some(ZoneRole::Reserve) => "the reserve",
                     _ => "the table",
                 }

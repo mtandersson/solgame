@@ -65,6 +65,7 @@ pub fn interregnum() -> Arc<GameSpec> {
         require_no_empty: false,
         width: DealRowWidth::Full,
         per_pile: 1,
+        redeals: 0,
     });
     let wrap = link(RankStep::AscendingWrap, SuitRule::Any);
     spec.rules = [ZoneRole::Tableau, ZoneRole::Reserve]

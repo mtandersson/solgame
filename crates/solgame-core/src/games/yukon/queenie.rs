@@ -31,6 +31,7 @@ pub fn queenie() -> Arc<GameSpec> {
         require_no_empty: false,
         width: DealRowWidth::AllowFinalPartial,
         per_pile: 1,
+        redeals: 0,
     });
     checked(spec)
 }

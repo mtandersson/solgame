@@ -41,6 +41,7 @@ pub fn auld_lang_syne() -> Arc<GameSpec> {
         require_no_empty: false,
         width: DealRowWidth::Full,
         per_pile: 1,
+        redeals: 0,
     });
     checked(spec)
 }

@@ -137,7 +137,43 @@ impl RuleGame {
         }
     }
 
-    pub(super) fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
+    /// Whether the next stock row is instead a turn of the wastes: the stock is
+    /// empty and a redeal is left.
+    pub fn turns_wastes_next(&self) -> bool {
+        let empty = |role| {
+            let zones = self.spec.zones_of(role);
+            zones.into_iter().all(|zone| self.zone(zone).is_empty())
+        };
+        self.spec
+            .deal_row
+            .is_some_and(|row| self.state.redeals_used < row.redeals)
+            && empty(ZoneRole::Stock)
+            && !empty(ZoneRole::Waste)
+    }
+
+    pub(super) fn check_deal_row(&self) -> Result<(), IllegalMove> {
+        if self.turns_wastes_next() {
+            return Ok(());
+        }
+        self.deal_row_plan().map(|_| ())
+    }
+
+    /// Turn every waste over and put them on each other, the first one on top.
+    fn turn_wastes(&mut self, events: &mut Events) {
+        let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
+        for waste in self.spec.zones_of(ZoneRole::Waste).into_iter().rev() {
+            let cards = std::mem::take(&mut self.state.zones[waste.index()]);
+            let turned = cards.into_iter().rev();
+            self.state.zones[stock.index()].extend(turned.map(|card| CardState {
+                face_up: false,
+                ..card
+            }));
+        }
+        self.state.redeals_used += 1;
+        events.push(Event::StockRecycled);
+    }
+
+    fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
         let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
         let stock = self
             .spec
@@ -184,6 +220,9 @@ impl RuleGame {
     }
 
     pub(super) fn apply_checked_deal_row(&mut self, events: &mut Events) {
+        if self.turns_wastes_next() {
+            return self.turn_wastes(events);
+        }
         let (stock, targets) = self.deal_row_plan().expect("checked");
         for to in targets {
             let mut c = self.state.zones[stock.index()].pop().expect("checked");

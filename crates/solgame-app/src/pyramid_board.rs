@@ -90,42 +90,57 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     let card = (area.w / across)
         .min(area.h / down / ASPECT)
         .min((LARGEST * growth).min(LARGEST_ON_TALL_TABLES));
-    let size = (card, card * ASPECT);
-    let left = area.x + (area.w - across * card) / 2.;
-    let corner = if tip_first(spec) {
-        area.y
-    } else {
-        area.bottom() - size.1
+    let with_cards_of = |card: f32| -> Vec<Rect> {
+        let size = (card, card * ASPECT);
+        let left = area.x + (area.w - across * card) / 2.;
+        let corner = if tip_first(spec) {
+            area.y
+        } else {
+            area.bottom() - size.1
+        };
+        // The corners of the table, or without a stock those of the pyramids.
+        let edge = match spec.first_of(ZoneRole::Stock) {
+            Some(_) => area.right(),
+            None => area.right() - (left - area.x),
+        };
+        let mut beside = area.x;
+        // Opposite the stock: the removed cards, or the waste that the pyramid feeds.
+        let opposite = spec
+            .first_of(ZoneRole::Discard)
+            .or_else(|| spec.first_of(ZoneRole::Waste));
+        spec.zones
+            .iter()
+            .enumerate()
+            .map(|(i, zone)| {
+                let (x, y) = match zone.role {
+                    ZoneRole::Pyramid => {
+                        let (column, row) = place(ZoneId(i as u16));
+                        (left + column * PITCH * card, area.y + row * 0.5 * size.1)
+                    }
+                    _ if opposite == Some(ZoneId(i as u16)) => (edge - card, corner),
+                    _ => {
+                        let x = beside;
+                        beside += card * 1.1;
+                        (x, corner)
+                    }
+                };
+                Rect::new(x, y, size.0, size.1)
+            })
+            .collect()
     };
-    // The corners of the table, or without a stock those of the pyramids.
-    let edge = match spec.first_of(ZoneRole::Stock) {
-        Some(_) => area.right(),
-        None => area.right() - (left - area.x),
-    };
-    let mut beside = area.x;
-    // Opposite the stock: the removed cards, or the waste that the pyramid feeds.
-    let opposite = spec
-        .first_of(ZoneRole::Discard)
-        .or_else(|| spec.first_of(ZoneRole::Waste));
-    spec.zones
-        .iter()
-        .enumerate()
-        .map(|(i, zone)| {
-            let (x, y) = match zone.role {
-                ZoneRole::Pyramid => {
-                    let (column, row) = place(ZoneId(i as u16));
-                    (left + column * PITCH * card, area.y + row * 0.5 * size.1)
-                }
-                _ if opposite == Some(ZoneId(i as u16)) => (edge - card, corner),
-                _ => {
-                    let x = beside;
-                    beside += card * 1.1;
-                    (x, corner)
-                }
-            };
-            Rect::new(x, y, size.0, size.1)
+    // Piles beside the tip must not reach into the pyramid.
+    std::iter::successors(Some(card), |card| Some(card * 0.97))
+        .map(with_cards_of)
+        .find(|slots| {
+            !spec.zones.iter().zip(slots).any(|(pile, slot)| {
+                pile.role != ZoneRole::Pyramid
+                    && cells.iter().any(|cell| {
+                        let shared = slot.intersect(slots[cell.index()]);
+                        shared.is_some_and(|part| part.w > 0.1 && part.h > 0.1)
+                    })
+            })
         })
-        .collect()
+        .expect("small enough cards fit")
 }
 
 /// Slot and draw order of every zone, for the games this geometry fits: a
@@ -137,6 +152,7 @@ pub fn layout(spec: &GameSpec) -> Option<(Vec<Rect>, Vec<ZoneId>)> {
         || cells.len() != solgame_core::pyramid::CELLS
         || !tip_first(spec)
         || spec.first_of(ZoneRole::Tableau).is_some()
+        || spec.zones_of(ZoneRole::Waste).len() > 1
     {
         return None;
     }

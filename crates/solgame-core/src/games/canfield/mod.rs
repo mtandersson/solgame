@@ -8,6 +8,7 @@ pub(crate) mod chameleon;
 pub(crate) mod classic;
 pub(crate) mod countess;
 pub(crate) mod coyote;
+pub(crate) mod demons_and_thieves;
 pub(crate) mod double_canfield;
 pub(crate) mod double_minerva;
 pub(crate) mod kansas;

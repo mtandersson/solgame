@@ -1294,6 +1294,7 @@ impl GenericTable {
             Action::Draw
         };
         let action = self.stock_action().unwrap_or(fallback);
+        let turned = self.game.turns_wastes_next();
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(action) {
@@ -1305,6 +1306,7 @@ impl GenericTable {
             }
             self.settle_focus();
             match action {
+                Action::DealRow if turned => "The wastes are the stock again.",
                 Action::DealRow => "Stock row dealt.",
                 Action::Fill => "Grid filled.",
                 Action::Redeal if self.game.spec().turns_down() => {

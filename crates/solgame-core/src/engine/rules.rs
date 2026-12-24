@@ -204,7 +204,9 @@ impl RuleGame {
                         | MaxRun::UnlimitedWithEmptyBuffers
                         | MaxRun::FreeCells => true,
                     };
-                    size_ok && (rule.max_run == MaxRun::WholePile || self.is_run(run, rule.run))
+                    size_ok
+                        && (rule.max_run == MaxRun::WholePile
+                            || self.is_run(run, self.run_link(from, rule)))
                 })
     }
 
@@ -593,7 +595,8 @@ impl RuleGame {
             return Err(IllegalMove::RunTooLong);
         }
         let whole = rule.max_run == MaxRun::WholePile;
-        if !whole && !self.is_run(run, rule.run) {
+        let link = self.run_link(from, rule);
+        if !whole && !self.is_run(run, link) {
             return Err(IllegalMove::BrokenRun);
         }
         // A whole pile is matched by the card on top of it, not the one underneath.
@@ -607,11 +610,18 @@ impl RuleGame {
         if base.is_joker() && count > 1 && !self.zone(to).is_empty() {
             let onto = self.spec.zones[to.index()].onto_override;
             let onto = onto.unwrap_or(rule.onto);
-            if !jokers::lands(self.zone(to), run, onto, rule.run) {
+            if !jokers::lands(self.zone(to), run, onto, link) {
                 return Err(IllegalMove::DoesNotFit);
             }
         }
         Ok(())
+    }
+
+    /// What may lie on each other in cards that leave `from` together.
+    fn run_link(&self, from: ZoneId, rule: &MoveRule) -> Link {
+        self.spec.zones[from.index()]
+            .run_override
+            .unwrap_or(rule.run)
     }
 
     /// Whether each of these cards may lie on the one before it.
@@ -1067,7 +1077,7 @@ impl RuleGame {
         if self.spec.has_manual_fill() && self.compaction_plan().is_ok() {
             out.push(Action::Fill);
         }
-        if self.deal_row_plan().is_ok() {
+        if self.check_deal_row().is_ok() {
             out.push(Action::DealRow);
         }
         let n = self.spec.zones.len() as u16;
@@ -1283,7 +1293,7 @@ impl Game for RuleGame {
             Action::Redeal => self.check_redeal(),
             Action::Fill if self.spec.has_manual_fill() => self.compaction_plan().map(|_| ()),
             Action::Fill => Err(IllegalMove::NoRule),
-            Action::DealRow => self.deal_row_plan().map(|_| ()),
+            Action::DealRow => self.check_deal_row(),
             Action::Move { from, count, to } => self.check_move(from, count, to),
             Action::ExtractBuried { from, index, to } => self.check_extract_buried(from, index, to),
             Action::CompoundMove { from, count, to } => {

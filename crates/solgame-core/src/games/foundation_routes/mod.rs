@@ -11,6 +11,7 @@ pub(crate) mod boulevard;
 pub(crate) mod box_kite;
 pub(crate) mod calculation;
 pub(crate) mod captive_queens;
+pub(crate) mod carousel;
 pub(crate) mod clover_leaf;
 pub(crate) mod contradance;
 pub(crate) mod deuces_and_queens;

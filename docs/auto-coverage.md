@@ -49,7 +49,9 @@ long before the finish. `assist::safe_foundation_action` reads the rules:
 
 Kings in Pyramid and other cards that are only ever removed alone also leave
 at once (`assist::safe_single_removal`). In Neighbour they
-stay, because the cards close up after them and other cards then touch.
+stay, because the cards close up after them and other cards then touch. In Apophis
+and Anubis a King on a waste stays while the wastes can be turned over, because it
+decides which waste the later cards come to.
 
 A deal in which only Auto has moved cards does not count as started, so
 leaving it is not recorded as abandoned. The move can turn up the card below,
@@ -71,6 +73,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Binary Star, Eliminator, Ants | The homes go up and down, so each card is a choice. |
 | Calculation, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
 | Castle’s End, Chessboard, Lasker, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman | You choose the rank the homes start at. |
+| Carousel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste holds one to three cards, since the column would get fewer than four. |
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |

@@ -101,6 +101,7 @@ pub(super) fn build(
         stock: None,
         deal_row: Some(DealRowRule {
             per_pile: 1,
+            redeals: 0,
             to: ZoneRole::Tableau,
             require_no_empty: true,
             width: if small {

@@ -16,6 +16,7 @@ pub fn fair_maids() -> Arc<GameSpec> {
         rows: Some(DealRowRule {
             width: DealRowWidth::OccupiedOnly,
             per_pile: 1,
+            redeals: 0,
             ..ROWS
         }),
         ..Table::spider(1, vec![(4, 1); 7])

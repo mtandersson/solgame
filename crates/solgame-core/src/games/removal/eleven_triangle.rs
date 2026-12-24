@@ -18,7 +18,10 @@ pub fn eleven_triangle() -> Arc<GameSpec> {
             sum: 11,
             from: Rank::Jack,
         },
-        Supply::Wastes(2),
+        Supply::Wastes {
+            count: 2,
+            redeals: 0,
+        },
         |zones| add_triangle(zones, 7),
     ))
 }

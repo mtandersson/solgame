@@ -142,7 +142,7 @@ fn is_beyond(game: &RuleGame) -> bool {
             .any(|rule| rule.max_run == MaxRun::WholePile)
         || matches!(
             spec.win,
-            WinRule::OnePile(_)
+            WinRule::PilesLeft { .. }
                 | WinRule::SuitedGapRows { .. }
                 | WinRule::AllFaceUp
                 | WinRule::FoursInColumns
@@ -569,6 +569,7 @@ impl<'a> Reach<'a> {
         };
         let alone = match rule.single {
             SingleRemoval::Never => false,
+            SingleRemoval::Enclosed => true,
             SingleRemoval::Rank(rank) => card.rank == rank,
             SingleRemoval::Dominated { ace_high } => {
                 let suit = card.suit as usize * 13;
@@ -583,7 +584,7 @@ impl<'a> Reach<'a> {
             }
         };
         alone
-            || matches!(rule.matching, PairMatch::Group(_))
+            || matches!(rule.matching, PairMatch::Group(_) | PairMatch::Stretch(_))
             || self
                 .tables
                 .pair

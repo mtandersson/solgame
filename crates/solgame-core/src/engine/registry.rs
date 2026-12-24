@@ -26,6 +26,8 @@ pub enum Family {
     Klondike,
     /// Rows of cards count as hands of poker or cribbage.
     Hands,
+    /// All cards lie in one row that closes up.
+    Row,
     /// Find pairs among hidden cards.
     Memory,
     /// Remove cards of equal rank.
@@ -1020,6 +1022,13 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::hands::cribbage_square::DEFINITION,
     crate::games::hands::cribbage_shuffle::DEFINITION,
     crate::games::hands::cribbage_patience::DEFINITION,
+    crate::games::row::push_pin::DEFINITION,
+    crate::games::row::royal_marriage::DEFINITION,
+    crate::games::row::decade::DEFINITION,
+    crate::games::row::seven_up::DEFINITION,
+    crate::games::row::bayan::DEFINITION,
+    crate::games::row::twenty_three_skidoo::DEFINITION,
+    crate::games::row::accordions_revenge::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2116,6 +2125,13 @@ mod tests {
             crate::games::hands::cribbage_square::cribbage_square(),
             crate::games::hands::cribbage_shuffle::cribbage_shuffle(),
             crate::games::hands::cribbage_patience::cribbage_patience(),
+            crate::games::row::push_pin::push_pin(),
+            crate::games::row::royal_marriage::royal_marriage(),
+            crate::games::row::decade::decade(),
+            crate::games::row::seven_up::seven_up(),
+            crate::games::row::bayan::bayan(),
+            crate::games::row::twenty_three_skidoo::twenty_three_skidoo(),
+            crate::games::row::accordions_revenge::accordions_revenge(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

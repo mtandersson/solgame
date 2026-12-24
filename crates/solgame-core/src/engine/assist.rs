@@ -1056,11 +1056,16 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
 /// Whether a spec uses stockless, leftward whole-pile merges to win.
 /// This is a rule-shape check, not a statement that a given board is solvable.
 pub fn supports_pile_merge_finish(spec: &GameSpec) -> bool {
-    spec.win == WinRule::OnePile(ZoneRole::Tableau)
-        && spec
-            .zones
-            .iter()
-            .all(|zone| matches!(zone.role, ZoneRole::Tableau | ZoneRole::Stock))
+    matches!(
+        spec.win,
+        WinRule::PilesLeft {
+            role: ZoneRole::Tableau,
+            ..
+        }
+    ) && spec
+        .zones
+        .iter()
+        .all(|zone| matches!(zone.role, ZoneRole::Tableau | ZoneRole::Stock))
         && spec
             .reach
             .as_ref()

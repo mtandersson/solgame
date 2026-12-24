@@ -83,7 +83,7 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
         let mut x = f32::from(column) * GAP;
         if zone.role != ZoneRole::Tableau {
             x += aside;
-        } else if row == last {
+        } else if row == last && spec.compaction.is_none() {
             x += (columns - in_last) * GAP / 2.;
         }
         let y = f32::from(row) * GAP;

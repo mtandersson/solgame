@@ -388,6 +388,11 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
                 zones[id.index()].push(state);
             }
+            DealStep::CardToDeckEnd { card, first } => {
+                let state = extract_opening_card(spec, &mut deck, *card, false)?;
+                let at = if *first { deck.len() } else { 0 };
+                deck.insert(at, state);
+            }
             DealStep::FirstOfEachSuit { role } => {
                 for (id, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
                     let index = deck

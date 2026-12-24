@@ -39,7 +39,10 @@ pub fn accordion() -> Arc<GameSpec> {
             role: ZoneRole::Tableau,
             offsets: vec![1, 3],
         }),
-        win: WinRule::OnePile(ZoneRole::Tableau),
+        win: WinRule::PilesLeft {
+            role: ZoneRole::Tableau,
+            count: 1,
+        },
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()
@@ -53,7 +56,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             board: BoardProfile::Grid(Grid::PackedRows),
             ..DesktopProfile::DEFAULT
         },
-        family: Family::Other,
+        family: Family::Row,
         rules: RuleText {
             summary: "Fold a row of 52 cards into a single pile by matching rank or suit.",
             layout: "All 52 cards lie face up in a row, one per pile. There is no stock.",

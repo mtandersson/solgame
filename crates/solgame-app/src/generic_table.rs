@@ -492,19 +492,40 @@ impl GenericTable {
     }
 
     fn activate_pair(&mut self, spot: Spot) {
+        if self.role(spot.zone) == ZoneRole::Discard {
+            let alone = self.selected.map(|picked| Action::Remove(picked.zone));
+            if alone.is_some_and(|action| self.apply(action)) {
+                self.selected = None;
+                self.message = "Single card removed.";
+            }
+            return;
+        }
         if !self.pair_card(spot) {
             return;
         }
         self.stop_finish();
         self.focus = spot;
-        if self.apply(Action::Remove(spot.zone)) {
+        let first = self.selected;
+        if first.is_some_and(|first| self.play_pair(first, spot)) {
+            return;
+        }
+        // A card that can leave alone or with others waits for a second press.
+        let choice = first.is_none_or(|first| !Self::same_pile(first, spot))
+            && self.game.can_apply(Action::Remove(spot.zone))
+            && self.game.legal_actions().iter().any(
+                |action| matches!(*action, Action::Pair(a, b) if a == spot.zone || b == spot.zone),
+            );
+        if choice {
+            self.selected = Some(spot);
+            self.message = "Press it again to take it alone, or choose the other card.";
+        } else if self.apply(Action::Remove(spot.zone)) {
             self.selected = None;
             self.refocus(spot);
             self.message = "Single card removed.";
-        } else if let Some(first) = self.selected {
+        } else if let Some(first) = first {
             if Self::same_pile(first, spot) {
                 self.cancel();
-            } else if !self.play_pair(first, spot) {
+            } else {
                 crate::feedback::rejected();
                 self.message = "Those cards do not make a pair. Choose another card or press Esc.";
             }
@@ -645,11 +666,16 @@ impl GenericTable {
         if self.role(spot.zone) == ZoneRole::Stock {
             return false;
         }
+        let alone = self.uses_pair_gestures()
+            && (self.game.can_apply(Action::Remove(spot.zone))
+                || self.role(spot.zone) == ZoneRole::Discard);
+        if alone {
+            return false;
+        }
         if let Some(selected) = self.selected {
             return self.buried_draw_index(selected).is_none();
         }
         self.lift(spot).is_some()
-            && !(self.uses_pair_gestures() && self.game.can_apply(Action::Remove(spot.zone)))
     }
 
     /// Probe the same source and destination as activate, without committing
@@ -657,6 +683,10 @@ impl GenericTable {
     pub fn only_target(&self) -> Option<Spot> {
         let picked = self.selected?;
         let from = picked.zone;
+        // The card can also leave alone, so the player has to choose.
+        if self.uses_pair_gestures() && self.game.can_apply(Action::Remove(from)) {
+            return None;
+        }
         let mut targets = (0..self.piles.len()).map(|i| self.at(i)).filter(|&target| {
             let to = target.zone;
             if from == to {

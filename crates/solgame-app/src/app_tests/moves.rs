@@ -926,3 +926,54 @@ fn two_presses_swap_two_cards_of_a_square() {
     assert_eq!((card(&table, zones[20]), card(&table, zones[2])), before);
     assert_eq!(table.game.move_count(), 1);
 }
+
+#[test]
+fn a_card_that_can_leave_in_two_ways_asks_for_a_second_press() {
+    let press = |table: &mut GenericTable, zone| {
+        table.activate(solgame_app::generic_table::Spot { zone, index: 0 });
+    };
+    let mut tried = 0;
+    for seed in 1..40 {
+        let mut table = GenericTable::new("push-pin", seed).unwrap();
+        let actions = table.game.legal_actions();
+        let pair = actions.iter().find_map(|action| match *action {
+            EngineAction::Pair(a, b) if actions.contains(&EngineAction::Remove(a)) => Some((a, b)),
+            _ => None,
+        });
+        let Some((a, b)) = pair else { continue };
+        tried += 1;
+        press(&mut table, a);
+        assert_eq!(table.game.move_count(), 0);
+        press(&mut table, a);
+        assert_eq!(cards_in(&table, ZoneRole::Discard), 1);
+        table.undo();
+        press(&mut table, a);
+        press(&mut table, b);
+        assert_eq!(cards_in(&table, ZoneRole::Discard), 2);
+        table.undo();
+        // The same holds where cards are only dragged, or move with one click.
+        for input in [InputStyle::Drag, Appearance::default().input] {
+            let look = Appearance {
+                input,
+                single: true,
+                ..Appearance::default()
+            };
+            let board = GenericBoard::new(&table.game, generic_layout(&table));
+            let point = board.slot(a).unwrap().center();
+            let mut clicks = table_input::Clicks::default();
+            for (at, removed) in [(0., 0), (2., 1)] {
+                clicks.update(at, point, true, false);
+                let spot = generic_hit(&table, point).unwrap();
+                shared_click(&mut table, spot, point, &mut clicks, look);
+                assert_eq!(cards_in(&table, ZoneRole::Discard), removed);
+            }
+            table.undo();
+        }
+    }
+    assert!(tried > 0);
+}
+
+fn cards_in(table: &GenericTable, role: ZoneRole) -> usize {
+    let zone = table.game.spec().first_of(role).unwrap();
+    table.game.zone(zone).len()
+}

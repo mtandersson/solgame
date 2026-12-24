@@ -471,7 +471,7 @@ impl App {
         let game = &self.table.game;
         let time = self.table.progress().elapsed_ms / 1000;
         let state = format!(
-            "  Deal {}   Moves {}   {}:{:02}   {}Auto {}",
+            "  Deal {}   Moves {}   {}:{:02}   {}{}Auto {}",
             game.seed(),
             game.move_count(),
             time / 60,
@@ -481,6 +481,10 @@ impl App {
                 0 => String::new(),
                 home => format!("Home {home}   "),
             },
+            game.last_card().map_or_else(String::new, |card| format!(
+                "Last {}   ",
+                board::card_label(card)
+            )),
             if self.table.autoplay_enabled() {
                 "on"
             } else {

@@ -101,7 +101,10 @@ pub(crate) fn hint_rects(
         EngineAction::Remove(z) | EngineAction::TurnLastReserve(z) | EngineAction::TurnUp(z) => {
             top(z).into_iter().collect()
         }
-        EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
+        EngineAction::Pair(..) => {
+            let zones = game.removed_by(hint);
+            zones.into_iter().filter_map(top).collect()
+        }
         EngineAction::RemoveGroup(group) => group
             .as_slice()
             .iter()

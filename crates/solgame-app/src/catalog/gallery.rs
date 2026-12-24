@@ -222,6 +222,7 @@ pub(crate) const fn family_name(f: Family) -> &'static str {
         Family::FreeCell => "FreeCell",
         Family::Golf => "Golf",
         Family::Klondike => "Klondike",
+        Family::Row => "Accordion",
         Family::Hands => "Poker & cribbage",
         Family::Memory => "Memory",
         Family::Pairs => "Pairs",

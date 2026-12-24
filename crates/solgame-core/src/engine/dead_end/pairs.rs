@@ -29,9 +29,13 @@ impl Pairs {
                 .refill
                 .is_none_or(|rule| rule.from == ZoneRole::Stock && rule.fallback.is_none());
         let rule = spec.pair.as_ref().filter(|_| only_pairs)?;
-        if matches!(rule.matching, PairMatch::Never | PairMatch::Group(_))
-            || matches!(rule.single, SingleRemoval::Dominated { .. })
-        {
+        if matches!(
+            rule.matching,
+            PairMatch::Never | PairMatch::Group(_) | PairMatch::Stretch(_)
+        ) || matches!(
+            rule.single,
+            SingleRemoval::Dominated { .. } | SingleRemoval::Enclosed
+        ) {
             return None;
         }
         let free = Reach::of(game, seen, tables, None)?;

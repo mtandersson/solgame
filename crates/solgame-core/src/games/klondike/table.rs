@@ -4,18 +4,13 @@
 use std::sync::Arc;
 
 use super::builders::allow_takeback;
-pub(in crate::games) use super::builders::validated;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
-pub(in crate::games) const ALTERNATING: Link = Link {
-    rank: RankStep::Descending,
-    colour: ColourRule::Alternating,
-    suit: SuitRule::Any,
-};
+pub(in crate::games) const ALTERNATING: Link = Link::DOWN_ALTERNATING;
 pub(in crate::games) const SAME_COLOUR: Link = Link {
     colour: ColourRule::Same,
     ..ALTERNATING
@@ -95,7 +90,7 @@ impl Table {
             Feed::Wastes(count) => count,
         };
         if !matches!(self.feed, Feed::Nothing) {
-            zones.push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+            zones.push(ZoneSpec::stock((0, 0)));
         }
         zones.extend((0..wastes).map(|i| {
             let (name, layout) = if wastes == 1 {
@@ -125,14 +120,7 @@ impl Table {
                 home
             }
         }));
-        zones.extend((0..self.columns).map(|i| {
-            ZoneSpec::new(
-                format!("tableau{}", i + 1),
-                Tableau,
-                Layout::FanDown,
-                (i, 1),
-            )
-        }));
+        zones.extend(ZoneSpec::columns(self.columns));
 
         let (reserves, per_pile) = match self.feed {
             Feed::Reserves { count, cards } => (count, cards),
@@ -194,10 +182,7 @@ impl Table {
             });
         }
         if !matches!(self.feed, Feed::Nothing) {
-            deal.push(DealStep::Rest {
-                role: Stock,
-                face_up: false,
-            });
+            deal.push(DealStep::REST);
         }
         let row = |to| DealRowRule {
             to,
@@ -207,12 +192,7 @@ impl Table {
             redeals: 0,
         };
         let mut spec = GameSpec {
-            id: GameId::new(identity.key),
-            title: identity.title.into(),
-            rules_revision: 1,
-            shuffle_revision: 1,
             decks: self.decks,
-            run_suits: None,
             zones,
             deal,
             rules,
@@ -226,25 +206,14 @@ impl Table {
                 Feed::Reserves { .. } => Some(row(Reserve)),
                 _ => None,
             },
-            collect: None,
-            pair: None,
-            compaction: None,
             refill: self.refill.then_some(RefillRule {
                 count: 1,
                 from: Waste,
                 to: Tableau,
                 fallback: Some(Stock),
             }),
-            reach: None,
-            clock: None,
-            gather: None,
-            rotations: None,
-            jokers: 0,
-            left_out: Vec::new(),
-            raise_buried: false,
-            home_order: None,
             flip_exposed: true,
-            win: WinRule::AllCardsIn(Foundation),
+            ..GameSpec::named(identity)
         };
         if self.takeback {
             allow_takeback(&mut spec);
@@ -253,7 +222,7 @@ impl Table {
     }
 
     pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        validated(self.spec(identity))
+        self.spec(identity).finish()
     }
 }
 
@@ -309,7 +278,7 @@ pub(in crate::games) fn waste_fills_gaps(mut spec: GameSpec) -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::Any;
         }
     }
-    validated(spec)
+    spec.finish()
 }
 
 /// `count` cells of this size beside the columns. A card in one may go wherever

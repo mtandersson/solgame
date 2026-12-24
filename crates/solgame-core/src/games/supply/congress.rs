@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{builds, checked, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -65,7 +65,7 @@ pub fn congress() -> Arc<GameSpec> {
         to: Tableau,
         fallback: Some(Stock),
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, congress, CatalogDetails {

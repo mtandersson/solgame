@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, open_castle, with_suited_homes};
+use super::builders::{open_castle, with_suited_homes};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -25,7 +25,7 @@ pub fn castles_in_spain() -> Arc<GameSpec> {
     };
     spec.rules[0].onto.colour = ColourRule::Alternating;
     spec.flip_exposed = true;
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, castles_in_spain, CatalogDetails {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{add_pyramid, finish, pairing, Supply};
+use super::builders::{add_pyramid, pairing, Supply};
 use crate::engine::registry::{
     Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
     Difficulty, Family, FocusPolicy, Grid, Navigation, RuleText,
@@ -34,7 +34,7 @@ pub fn pyramid_dozen() -> Arc<GameSpec> {
     if let Some(pair) = &mut spec.pair {
         pair.from.push(Tableau);
     }
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pyramid_dozen, CatalogDetails {

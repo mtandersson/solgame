@@ -39,14 +39,9 @@ pub(super) fn home(n: usize, base: Rank, onto: Link, capacity: u8, grid: (u8, u8
 
 pub(super) fn stock_game(identity: BuiltinIdentity, decks: u8, redeals: u8) -> GameSpec {
     GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
         decks,
-        run_suits: None,
         zones: vec![
-            ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+            ZoneSpec::stock((0, 0)),
             ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
         ],
         deal: Vec::new(),
@@ -55,27 +50,8 @@ pub(super) fn stock_game(identity: BuiltinIdentity, decks: u8, redeals: u8) -> G
             draw: 1,
             redeals: Redeals::Limited(redeals),
         }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     }
-}
-
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("valid foundation game");
-    Arc::new(spec)
 }
 
 pub(super) fn arithmetic(identity: BuiltinIdentity, betsy: bool) -> Arc<GameSpec> {
@@ -152,15 +128,12 @@ pub(super) fn arithmetic(identity: BuiltinIdentity, betsy: bool) -> Arc<GameSpec
             role: ZoneRole::Waste,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ]);
     spec.rules.push(one(
         ZoneRole::Waste,
         ZoneRole::Foundation,
         link(RankStep::Never, SuitRule::Any),
     ));
-    finish(spec)
+    spec.finish()
 }

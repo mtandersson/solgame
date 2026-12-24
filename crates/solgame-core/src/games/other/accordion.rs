@@ -8,8 +8,8 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Reach, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Reach,
+    SuitRule, WinRule, ZoneRole, ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("accordion", "Accordion", None);
@@ -32,12 +32,6 @@ pub fn accordion() -> Arc<GameSpec> {
         suit: SuitRule::Any,
     };
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![DealStep::OneEach {
             role: ZoneRole::Tableau,
@@ -51,28 +45,14 @@ pub fn accordion() -> Arc<GameSpec> {
             onto: matches,
             empty: EmptyAccepts::None,
         }],
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        flip_exposed: false,
-        compaction: None,
-        refill: None,
         reach: Some(Reach {
             role: ZoneRole::Tableau,
             offsets: vec![1, 3],
         }),
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         win: WinRule::OnePile(ZoneRole::Tableau),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

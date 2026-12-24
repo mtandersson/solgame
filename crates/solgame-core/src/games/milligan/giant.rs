@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, ZoneRole};
-use crate::games::klondike::table::{validated, Table};
+use crate::games::klondike::table::Table;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("giant", "Giant", None);
 
@@ -24,7 +24,7 @@ pub fn giant() -> Arc<GameSpec> {
             home.blocked_by = vec![stock];
         }
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, giant, CatalogDetails {

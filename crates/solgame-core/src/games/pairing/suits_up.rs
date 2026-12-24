@@ -4,7 +4,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{GameId, GameSpec, PairMatch, SingleRemoval};
+use crate::engine::{GameSpec, PairMatch, SingleRemoval};
 use crate::games::removal::aces_up::aces_up;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("suits-up", "Suits Up", None);
@@ -12,8 +12,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("suits-up", "Suits Up", N
 pub fn suits_up() -> Arc<GameSpec> {
     let mut game = aces_up();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.rules.clear();
     let pair = spec.pair.as_mut().expect("Aces Up removes cards");
     pair.matching = PairMatch::SameSuit;

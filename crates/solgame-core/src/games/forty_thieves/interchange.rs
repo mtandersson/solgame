@@ -5,22 +5,14 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("interchange", "Interchange", None);
 pub const INTERCHANGE: &str = IDENTITY.key;
 
 pub fn interchange() -> Arc<GameSpec> {
-    interchange_family(
-        IDENTITY,
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        EmptyAccepts::Rank(Rank::King),
-    )
+    interchange_family(IDENTITY, Link::DOWN_IN_SUIT, EmptyAccepts::Rank(Rank::King))
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, interchange, CatalogDetails {

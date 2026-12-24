@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, with_decks};
+use super::builders::with_decks;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -42,7 +42,7 @@ pub fn demons_and_thieves() -> Arc<GameSpec> {
         redeals: Redeals::Limited(2),
     });
     spec.refill = None;
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, demons_and_thieves, CatalogDetails {

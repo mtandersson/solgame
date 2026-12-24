@@ -7,7 +7,7 @@ use crate::engine::registry::{
 use crate::engine::{
     DealStep, EmptyAccepts, GameSpec, Layout, MaxRun, MoveRule, Redeals, ZoneRole, ZoneSpec,
 };
-use crate::games::klondike::table::{equal, validated, Feed, Table};
+use crate::games::klondike::table::{equal, Feed, Table};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mamy-susan", "Mamy Susan", None);
 
@@ -48,7 +48,7 @@ pub fn mamy_susan() -> Arc<GameSpec> {
         })
         .collect();
     spec.rules.extend(exits);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mamy_susan, CatalogDetails {

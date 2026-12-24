@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::table::{finish, Table, Target};
+use super::table::{Table, Target};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -37,7 +37,7 @@ pub fn binary_star() -> Arc<GameSpec> {
             start(Rank::King, Suit::Hearts),
         ],
     );
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, binary_star, CatalogDetails {

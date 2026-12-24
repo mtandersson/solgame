@@ -1,25 +1,23 @@
 use std::sync::Arc;
 
 use super::batsford::batsford;
-use super::builders::validated;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{GameId, GameSpec, Redeals, StockPolicy};
+use crate::engine::{GameSpec, Redeals, StockPolicy};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("batsford-again", "Batsford Again", None);
 pub const BATSFORD_AGAIN: &str = IDENTITY.key;
 
 pub fn batsford_again() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(batsford());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.stock = Some(StockPolicy {
         draw: 1,
         redeals: Redeals::Limited(1),
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, batsford_again, CatalogDetails {

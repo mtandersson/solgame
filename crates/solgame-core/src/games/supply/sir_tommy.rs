@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    RefillRule, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, RefillRule,
+    ZoneRole, ZoneSpec,
 };
 use crate::Rank;
 
@@ -34,18 +34,9 @@ pub fn sir_tommy() -> Arc<GameSpec> {
         .capacity(13)
     }));
     zones.push(ZoneSpec::new("feed", ZoneRole::Reserve, Layout::Pile, (0, 0)).capacity(1));
-    zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    zones.push(ZoneSpec::stock((0, 0)));
 
-    let unrestricted = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let unrestricted = Link::ANY;
     let mut rules = vec![MoveRule {
         from: ZoneRole::Reserve,
         to: ZoneRole::Tableau,
@@ -66,48 +57,24 @@ pub fn sir_tommy() -> Arc<GameSpec> {
         empty: EmptyAccepts::Rank(Rank::Ace),
     }));
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Reserve,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules,
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
         refill: Some(RefillRule {
             count: 1,
             from: ZoneRole::Stock,
             to: ZoneRole::Reserve,
             fallback: None,
         }),
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Sir Tommy rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sir_tommy, CatalogDetails {

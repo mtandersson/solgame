@@ -1,14 +1,11 @@
 use std::sync::Arc;
 
-use super::cell_builders::finish;
 use super::table::{columns_then_cells, Table, SAME_SUIT};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{
-    GameSpec, GatherOrder, GatherRule, Layout, Link, RankStep, ZoneRole, ZoneSpec,
-};
+use crate::engine::{GameSpec, GatherOrder, GatherRule, Link, RankStep, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("seven-by-seven", "Seven by Seven", None);
 
@@ -26,12 +23,7 @@ pub fn seven_by_seven() -> Arc<GameSpec> {
     spec.rules
         .retain(|rule| (rule.from, rule.to) != (ZoneRole::Cell, ZoneRole::Cell));
     // Always empty: it only holds the redeals.
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (8, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((8, 0)));
     spec.gather = Some(GatherRule {
         redeals: 2,
         heights: vec![7; 7],
@@ -42,7 +34,7 @@ pub fn seven_by_seven() -> Arc<GameSpec> {
         hidden: false,
         first: None,
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seven_by_seven, CatalogDetails {

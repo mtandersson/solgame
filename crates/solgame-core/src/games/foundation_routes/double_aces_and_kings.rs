@@ -7,7 +7,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, Layout, RankStep, SuitRule, ZoneRole, ZoneSpec};
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity =
@@ -50,12 +50,9 @@ pub fn double_aces_and_kings() -> Arc<GameSpec> {
             role: Tableau,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_aces_and_kings, CatalogDetails {

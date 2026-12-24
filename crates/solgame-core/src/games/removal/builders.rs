@@ -1,11 +1,9 @@
 //! Pyramids of overlapping cards, and the pairing games played on them.
 
-use std::sync::Arc;
-
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::{
-    DealRowRule, DealRowWidth, DealStep, GameId, GameSpec, Layout, PairMatch, PairReach, PairRule,
-    Redeals, SingleRemoval, StockPolicy, WinRule, ZoneId, ZoneRole, ZoneSpec,
+    DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, Redeals,
+    SingleRemoval, StockPolicy, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
 
@@ -98,7 +96,7 @@ pub(super) fn pairing(
     let open = matches!(supply, Supply::Waste { open: true, .. });
     let mut zones = Vec::new();
     if wastes > 0 {
-        zones.push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+        zones.push(ZoneSpec::stock((0, 0)));
     }
     zones.extend((0..wastes).map(|i| {
         let name = match wastes {
@@ -125,12 +123,7 @@ pub(super) fn pairing(
         from.push(Stock);
     }
     GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
         decks,
-        run_suits: None,
         zones,
         deal,
         rules: vec![],
@@ -148,7 +141,6 @@ pub(super) fn pairing(
             }),
             _ => None,
         },
-        collect: None,
         pair: Some(PairRule {
             matching,
             reach: PairReach::Any,
@@ -160,22 +152,7 @@ pub(super) fn pairing(
             from,
             to: Discard,
         }),
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::AllCardsIn(Discard),
+        ..GameSpec::named(identity)
     }
-}
-
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in pairing rules are valid");
-    Arc::new(spec)
 }

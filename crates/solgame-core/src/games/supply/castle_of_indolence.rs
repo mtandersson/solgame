@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{builds, checked, game, homes, piles, ANY};
+use super::builders::{builds, game, homes, piles, ANY};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -51,7 +51,7 @@ pub fn castle_of_indolence() -> Arc<GameSpec> {
         },
         EmptyAccepts::Rank(Rank::Ace),
     ));
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, castle_of_indolence, CatalogDetails {

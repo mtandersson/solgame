@@ -1,6 +1,6 @@
 use std::{num::NonZeroU8, sync::Arc};
 
-use super::cell_builders::{cell, common, finish, routes, ANY};
+use super::cell_builders::{cell, common, routes, ANY};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -24,7 +24,7 @@ pub fn footling() -> Arc<GameSpec> {
         face_up: true,
     }];
     spec.rules = routes(EmptyAccepts::Any, false, ANY, EmptyAccepts::Rank(Rank::Ace));
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, footling, CatalogDetails {

@@ -6,11 +6,10 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, RankStep, RefillRule,
-    Rotation, SuitRule, Turned, ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, RefillRule, Rotation,
+    SuitRule, Turned, ZoneRole, ZoneSpec,
 };
 use crate::games::freecell::table::Table;
-use crate::games::large::finish;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rainbow-fan", "Rainbow Fan", None);
 
@@ -23,10 +22,7 @@ pub fn rainbow_fan() -> Arc<GameSpec> {
                 count: 3,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         build: Link {
             rank: RankStep::Adjacent,
@@ -47,8 +43,7 @@ pub fn rainbow_fan() -> Arc<GameSpec> {
     for (home, zone) in (2..).zip(homes) {
         zone.grid = (home, 0);
     }
-    spec.zones
-        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.refill = Some(RefillRule {
         count: 3,
         from: Stock,
@@ -59,7 +54,7 @@ pub fn rainbow_fan() -> Arc<GameSpec> {
         times: 3,
         moves: Turned::TopToBottom,
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rainbow_fan, CatalogDetails {

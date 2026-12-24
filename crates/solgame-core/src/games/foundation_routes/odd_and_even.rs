@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, home, link, one, stock_game};
+use super::builders::{home, link, one, stock_game};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -44,10 +44,7 @@ pub fn odd_and_even() -> Arc<GameSpec> {
             role: ZoneRole::Reserve,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     spec.rules.extend([
         one(
@@ -72,7 +69,7 @@ pub fn odd_and_even() -> Arc<GameSpec> {
         to: ZoneRole::Reserve,
         fallback: Some(ZoneRole::Stock),
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, odd_and_even, CatalogDetails {

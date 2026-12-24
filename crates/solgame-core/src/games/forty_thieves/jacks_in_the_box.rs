@@ -5,9 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, MaxRun, Redeals};
-use crate::games::klondike::table::{
-    equal, homes_first, validated, with_cells, Feed, Table, SAME_SUIT,
-};
+use crate::games::klondike::table::{equal, homes_first, with_cells, Feed, Table, SAME_SUIT};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity =
@@ -32,7 +30,7 @@ pub fn jacks_in_the_box() -> Arc<GameSpec> {
     };
     let mut spec = table.spec(IDENTITY);
     with_cells(&mut spec, 4, 1);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, jacks_in_the_box, CatalogDetails {

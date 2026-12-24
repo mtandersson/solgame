@@ -5,24 +5,15 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    DealStep, GameId, GameSpec, Layout, PairMatch, PairReach, PairRule, SingleRemoval, WinRule,
-    ZoneRole, ZoneSpec,
+    DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, SingleRemoval, WinRule, ZoneRole,
+    ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("nestor", "Nestor", None);
 pub const NESTOR: &str = IDENTITY.key;
 
 pub fn nestor() -> Arc<GameSpec> {
-    let mut zones = (0..8)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut zones = ZoneSpec::columns(8).collect::<Vec<_>>();
     zones.extend((0..4).map(|i| {
         ZoneSpec::new(
             format!("reserve{}", i + 1),
@@ -39,12 +30,6 @@ pub fn nestor() -> Arc<GameSpec> {
         (0, 0),
     ));
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::RankDistinctEightBySix {
@@ -56,9 +41,6 @@ pub fn nestor() -> Arc<GameSpec> {
             },
         ],
         rules: vec![],
-        stock: None,
-        deal_row: None,
-        collect: None,
         pair: Some(PairRule {
             matching: PairMatch::EqualRank,
             reach: PairReach::Any,
@@ -66,21 +48,10 @@ pub fn nestor() -> Arc<GameSpec> {
             from: vec![ZoneRole::Tableau, ZoneRole::Reserve],
             to: ZoneRole::Discard,
         }),
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Nestor rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nestor, CatalogDetails {

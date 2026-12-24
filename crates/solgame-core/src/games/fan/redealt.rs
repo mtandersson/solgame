@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
-use crate::games::klondike::table::{homes_first, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{homes_first, Feed, Table, SAME_SUIT};
 use crate::Rank;
 
-use ZoneRole::{Stock, Tableau};
+use ZoneRole::Tableau;
 
 pub(super) struct Redealt {
     pub(super) decks: u8,
@@ -64,12 +64,12 @@ impl Redealt {
             }
         }
         // Without a deal from the stock its place holds the redeal button.
-        let stock = ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0));
+        let stock = ZoneSpec::stock((0, 0));
         spec.zones.push(stock);
         spec
     }
 
     pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        validated(self.spec(identity))
+        self.spec(identity).finish()
     }
 }

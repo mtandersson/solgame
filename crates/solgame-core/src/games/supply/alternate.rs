@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, ANY};
+use super::builders::ANY;
 use super::waste_heaps::heaps;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -42,7 +42,7 @@ pub fn alternate() -> Arc<GameSpec> {
             face_up: true,
         }),
     );
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alternate, CatalogDetails {

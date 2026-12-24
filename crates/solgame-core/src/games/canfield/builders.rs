@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, RefillRule, StockPolicy, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
+    Redeals, RefillRule, StockPolicy, SuitRule, ZoneRole, ZoneSpec,
 };
 use crate::games::klondike::table::{Feed, Table, ANY_SUIT};
-use crate::games::large::{enlarge, REST};
+use crate::games::large::enlarge;
 use crate::{Rank, Suit};
 
 #[derive(Clone, Copy)]
@@ -34,7 +34,7 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
         HomeOpening::Dealt(rank) => Some(rank),
     };
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
         ZoneSpec::new("reserve", ZoneRole::Reserve, Layout::Pile, (0, 1)),
     ];
@@ -60,11 +60,7 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
             (index + 1, 1),
         ));
     }
-    let any = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let any = Link::ANY;
     let build_down = profile.tableau;
     let build_up = Link {
         rank: if start == Some(Rank::Ace) {
@@ -127,44 +123,23 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
             role: ZoneRole::Tableau,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ]);
     let spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal,
         rules,
         stock: Some(profile.stock),
-        deal_row: None,
-        collect: None,
-        pair: None,
         flip_exposed: true,
-        compaction: None,
         refill: Some(RefillRule {
             count: 1,
             from: ZoneRole::Reserve,
             to: ZoneRole::Tableau,
             fallback: None,
         }),
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     };
-    finish(spec)
+    spec.finish()
 }
 
 /// Canfield columns that build regardless of suit.
@@ -201,7 +176,7 @@ pub(super) fn with_decks(
             role: ZoneRole::Tableau,
             face_up: true,
         },
-        REST,
+        DealStep::REST,
     ];
     spec
 }
@@ -271,10 +246,5 @@ pub(super) fn athena_with_reserve(
         })
         .collect();
     spec.rules.extend(from_waste);
-    finish(spec)
-}
-
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in Canfield game is valid");
-    Arc::new(spec)
+    spec.finish()
 }

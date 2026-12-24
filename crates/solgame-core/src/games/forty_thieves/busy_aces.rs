@@ -5,23 +5,13 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("busy-aces", "Busy Aces", None);
 pub const BUSY_ACES: &str = IDENTITY.key;
 
 pub fn busy_aces() -> Arc<GameSpec> {
-    classic_stock_game(
-        IDENTITY,
-        (12, 1),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        MaxRun::One,
-        false,
-    )
+    classic_stock_game(IDENTITY, (12, 1), Link::DOWN_IN_SUIT, MaxRun::One, false)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish_variant, variant};
+use super::builders::variant;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -18,7 +18,7 @@ pub fn will_o_the_wisp() -> Arc<GameSpec> {
         heights: vec![3; 7],
         face_up_tail: 1,
     };
-    finish_variant(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, will_o_the_wisp, CatalogDetails {

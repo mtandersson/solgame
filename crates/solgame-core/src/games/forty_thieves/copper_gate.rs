@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("copper-gate", "Copper Gate", None);
@@ -17,11 +17,7 @@ pub fn copper_gate() -> Arc<GameSpec> {
         IDENTITY.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
+            build: Link::DOWN_ALTERNATING,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [4; 10],

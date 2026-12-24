@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{builds, checked, suited, ANY};
+use super::builders::{builds, suited, ANY};
 use super::waste_heaps::{both_ways, heaps};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -41,7 +41,7 @@ pub fn colorado() -> Arc<GameSpec> {
         to: Tableau,
         fallback: Some(Stock),
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, colorado, CatalogDetails {

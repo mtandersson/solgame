@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::*;
-use crate::games::klondike::table::{equal, validated, Feed, Table, ANY_SUIT};
+use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("assembly", "Assembly", None);
 
@@ -28,7 +28,7 @@ pub fn assembly() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     any_suit_homes(&mut spec);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, assembly, CatalogDetails {

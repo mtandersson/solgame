@@ -7,7 +7,6 @@ use crate::engine::registry::{
 use crate::engine::{
     DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, RankStep, ZoneRole, ZoneSpec,
 };
-use crate::games::freecell::cell_builders::finish;
 use crate::games::freecell::table::{Table, SAME_SUIT};
 use crate::Rank;
 
@@ -54,7 +53,7 @@ pub fn bisley() -> Arc<GameSpec> {
             ..SAME_SUIT
         })
     }));
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bisley, CatalogDetails {

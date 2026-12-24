@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{GameId, GameSpec, PairMatch};
+use crate::engine::{GameSpec, PairMatch};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tens-out", "Tens Out", None);
@@ -13,8 +13,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tens-out", "Tens Out", N
 pub fn tens_out() -> Arc<GameSpec> {
     let mut game = fourteen_out();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.pair.as_mut().expect("pairs of fourteen").matching = PairMatch::SumOrHighPair {
         sum: 10,
         from: Rank::Ten,

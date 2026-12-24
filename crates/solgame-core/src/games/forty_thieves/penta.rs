@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, RankStep, Redeals, ZoneRole};
-use crate::games::klondike::table::{equal, validated, Feed, Table, ANY_SUIT};
+use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("penta", "Penta", None);
@@ -50,7 +50,7 @@ pub fn penta() -> Arc<GameSpec> {
             }
         }
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, penta, CatalogDetails {

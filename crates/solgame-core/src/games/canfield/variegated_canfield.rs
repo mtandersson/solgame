@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, with_decks};
+use super::builders::with_decks;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -31,7 +31,7 @@ pub fn variegated_canfield() -> Arc<GameSpec> {
         draw: 3,
         redeals: Redeals::Limited(2),
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

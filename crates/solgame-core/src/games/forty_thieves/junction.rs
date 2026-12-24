@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, Redeals, ZoneRole};
-use crate::games::klondike::table::{short_deck, validated, Feed, Table};
+use crate::games::klondike::table::{short_deck, Feed, Table};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("junction", "Junction", None);
 
@@ -28,7 +28,7 @@ pub fn junction() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     short_deck(&mut spec);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, junction, CatalogDetails {

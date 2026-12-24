@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use super::builders::validated;
 use super::table::{Feed, Table, SAME_COLOUR, SAME_SUIT};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -37,7 +36,7 @@ pub fn agnes_sorel() -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::InitialFoundationBase;
         }
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, agnes_sorel, CatalogDetails {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, with_decks};
+use super::builders::with_decks;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -22,7 +22,7 @@ pub fn american_toad() -> Arc<GameSpec> {
         draw: 1,
         redeals: Redeals::Limited(1),
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

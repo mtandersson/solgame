@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, RankStep, ZoneRole};
-use crate::games::klondike::table::{equal, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
 use crate::Rank;
 
 const UP: Link = Link {
@@ -34,7 +34,7 @@ pub fn the_spark() -> Arc<GameSpec> {
     if let Some(row) = &mut spec.deal_row {
         row.per_pile = 3;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, the_spark, CatalogDetails {

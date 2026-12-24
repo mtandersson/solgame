@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 
-use ZoneRole::{Foundation, Stock, Tableau, Waste};
+use ZoneRole::{Foundation, Tableau, Waste};
 
 pub(super) enum Target {
     /// One pile that also takes the cards of the stock, one at a time.
@@ -29,7 +29,7 @@ pub(super) struct Table {
 
 impl Table {
     pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        finish(self.spec(identity))
+        self.spec(identity).finish()
     }
 
     pub(super) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
@@ -41,7 +41,7 @@ impl Table {
         let stock = !matches!(self.target, Target::Piles(_));
         let mut zones = Vec::new();
         if stock {
-            zones.push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+            zones.push(ZoneSpec::stock((0, 0)));
         }
         zones.extend((0..homes).map(|i| {
             let name = match homes {
@@ -75,23 +75,11 @@ impl Table {
                 role,
                 face_up: true,
             });
-            deal.push(DealStep::Rest {
-                role: Stock,
-                face_up: false,
-            });
+            deal.push(DealStep::REST);
         }
-        let any = Link {
-            rank: RankStep::Any,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        };
+        let any = Link::ANY;
         GameSpec {
-            id: GameId::new(identity.key),
-            title: identity.title.into(),
-            rules_revision: 1,
-            shuffle_revision: 1,
             decks: self.decks,
-            run_suits: None,
             zones,
             deal,
             rules: vec![MoveRule {
@@ -124,29 +112,12 @@ impl Table {
                 per_pile: 1,
                 redeals: 0,
             }),
-            collect: None,
-            pair: None,
-            compaction: None,
-            refill: None,
-            reach: None,
-            clock: None,
-            gather: None,
-            rotations: None,
-            jokers: 0,
-            left_out: Vec::new(),
-            raise_buried: false,
-            home_order: None,
-            flip_exposed: false,
             win: if role == Waste {
                 WinRule::ZonesEmpty(Tableau)
             } else {
                 WinRule::AllCardsIn(Foundation)
             },
+            ..GameSpec::named(identity)
         }
     }
-}
-
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in Golf rules are valid");
-    Arc::new(spec)
 }

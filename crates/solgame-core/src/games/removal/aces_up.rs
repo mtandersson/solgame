@@ -5,9 +5,9 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    ColourRule, DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link,
-    MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankStep, SingleRemoval, SuitRule, WinRule,
-    ZoneRole, ZoneSpec,
+    ColourRule, DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun,
+    MoveRule, PairMatch, PairReach, PairRule, RankStep, SingleRemoval, SuitRule, WinRule, ZoneRole,
+    ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("aces-up", "Aces Up", None);
@@ -15,44 +15,24 @@ pub const ACES_UP: &str = IDENTITY.key;
 
 pub fn aces_up() -> Arc<GameSpec> {
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("discard", ZoneRole::Discard, Layout::Pile, (1, 0)),
     ];
-    zones.extend((0..4).map(|column| {
-        ZoneSpec::new(
-            format!("tableau{}", column + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (column, 1),
-        )
-    }));
+    zones.extend(ZoneSpec::columns(4));
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Tableau,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![MoveRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Tableau,
             max_run: MaxRun::One,
-            run: Link {
-                rank: RankStep::Any,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            run: Link::ANY,
             onto: Link {
                 rank: RankStep::Never,
                 colour: ColourRule::Any,
@@ -60,7 +40,6 @@ pub fn aces_up() -> Arc<GameSpec> {
             },
             empty: EmptyAccepts::Any,
         }],
-        stock: None,
         deal_row: Some(DealRowRule {
             to: ZoneRole::Tableau,
             require_no_empty: false,
@@ -68,7 +47,6 @@ pub fn aces_up() -> Arc<GameSpec> {
             per_pile: 1,
             redeals: 0,
         }),
-        collect: None,
         pair: Some(PairRule {
             matching: PairMatch::Never,
             reach: PairReach::Any,
@@ -76,24 +54,13 @@ pub fn aces_up() -> Arc<GameSpec> {
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::CountIn {
             role: ZoneRole::Discard,
             count: 48,
         },
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Aces Up rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aces_up, CatalogDetails {

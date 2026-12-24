@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    CollectRule, ColourRule, DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameId, GameSpec,
-    Layout, Link, MaxRun, MoveRule, RankStep, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    CollectRule, DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun,
+    MoveRule, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
 
@@ -14,12 +14,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("scorpion", "Scorpion", N
 pub const SCORPION: &str = IDENTITY.key;
 
 pub fn scorpion() -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    )];
+    let mut zones = vec![ZoneSpec::stock((0, 0))];
     zones.extend((0..4).map(|pile| {
         ZoneSpec::new(
             format!("completed{}", pile + 1),
@@ -29,26 +24,9 @@ pub fn scorpion() -> Arc<GameSpec> {
         )
         .capacity(13)
     }));
-    zones.extend((0..7).map(|column| {
-        ZoneSpec::new(
-            format!("tableau{}", column + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (column, 1),
-        )
-    }));
-    let suited_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    zones.extend(ZoneSpec::columns(7));
+    let suited_down = Link::DOWN_IN_SUIT;
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::Heights {
@@ -61,24 +39,16 @@ pub fn scorpion() -> Arc<GameSpec> {
                 heights: vec![4, 4, 4, 4, 7, 7, 7],
                 face_up_tail: 7,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![MoveRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Tableau,
             max_run: MaxRun::Unlimited,
-            run: Link {
-                rank: RankStep::Any,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            run: Link::ANY,
             onto: suited_down,
             empty: EmptyAccepts::Rank(Rank::King),
         }],
-        stock: None,
         deal_row: Some(DealRowRule {
             to: ZoneRole::Tableau,
             require_no_empty: false,
@@ -92,22 +62,10 @@ pub fn scorpion() -> Arc<GameSpec> {
             len: 13,
             link: suited_down,
         }),
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         flip_exposed: true,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Scorpion rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scorpion, CatalogDetails {

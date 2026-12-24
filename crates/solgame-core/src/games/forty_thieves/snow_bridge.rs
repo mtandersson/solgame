@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("snow-bridge", "Snow Bridge", None);
 pub const SNOW_BRIDGE: &str = IDENTITY.key;
@@ -16,11 +16,7 @@ pub fn snow_bridge() -> Arc<GameSpec> {
         IDENTITY.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
+            build: Link::DOWN_ALTERNATING,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::None,
             heights: [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],

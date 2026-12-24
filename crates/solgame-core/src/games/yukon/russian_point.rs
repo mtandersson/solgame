@@ -1,30 +1,22 @@
 use std::sync::Arc;
 
-use super::builders::{checked, opening, renamed};
+use super::builders::{opening, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, ZoneRole, ZoneSpec};
+use crate::engine::{DealRowRule, DealRowWidth, DealStep, GameSpec, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("russian-point", "Russian Point", None);
 pub const RUSSIAN_POINT: &str = IDENTITY.key;
 
 pub fn russian_point() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::russian(), IDENTITY);
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.deal = vec![
         opening([(1, 1), (3, 1), (5, 1), (7, 1), (5, 1), (3, 1), (1, 1)]),
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     spec.deal_row = Some(DealRowRule {
         to: ZoneRole::Tableau,
@@ -33,7 +25,7 @@ pub fn russian_point() -> Arc<GameSpec> {
         per_pile: 1,
         redeals: 0,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, russian_point, CatalogDetails {

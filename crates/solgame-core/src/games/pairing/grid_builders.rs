@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::{
-    DealStep, GameId, GameSpec, GroupRule, Layout, PairMatch, PairReach, PairRule, RefillRule,
+    DealStep, GameSpec, GroupRule, Layout, PairMatch, PairReach, PairRule, RefillRule,
     SingleRemoval, WinRule, ZoneRole, ZoneSpec,
 };
 
@@ -29,7 +29,7 @@ pub(super) fn group_grid(
         to: ZoneRole::Tableau,
         fallback: None,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(super) fn grid(
@@ -54,12 +54,7 @@ pub(super) fn grid(
             ZoneSpec::new(format!("grid{}", i + 1), ZoneRole::Tableau, layout, grid).capacity(1)
         })
         .collect::<Vec<_>>();
-    zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    zones.push(ZoneSpec::stock((0, 0)));
     zones.push(ZoneSpec::new(
         "discard",
         ZoneRole::Discard,
@@ -67,27 +62,15 @@ pub(super) fn grid(
         (0, 1),
     ));
     GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Tableau,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![],
-        stock: None,
-        deal_row: None,
-        collect: None,
         pair: Some(PairRule {
             matching,
             reach,
@@ -95,23 +78,7 @@ pub(super) fn grid(
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
+        ..GameSpec::named(identity)
     }
-}
-
-pub(super) fn checked(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate()
-        .expect("valid automatic-supply pairing game");
-    Arc::new(spec)
 }

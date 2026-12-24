@@ -5,9 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{
-    ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
-};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spring-well", "Spring Well", None);
 pub const SPRING_WELL: &str = IDENTITY.key;
@@ -17,11 +15,7 @@ pub fn spring_well() -> Arc<GameSpec> {
         ZoneRole::Waste,
         IDENTITY,
         TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
+            build: Link::DOWN_ALTERNATING,
             cells: 2,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,

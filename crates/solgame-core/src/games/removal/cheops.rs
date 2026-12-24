@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{add_pyramid, finish, pairing, Supply};
+use super::builders::{add_pyramid, pairing, Supply};
 use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
@@ -10,7 +10,7 @@ use crate::engine::{GameSpec, PairMatch, Redeals};
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cheops", "Cheops", None);
 
 pub fn cheops() -> Arc<GameSpec> {
-    finish(pairing(
+    pairing(
         IDENTITY,
         1,
         PairMatch::Near,
@@ -20,7 +20,8 @@ pub fn cheops() -> Arc<GameSpec> {
             open: true,
         },
         add_pyramid,
-    ))
+    )
+    .finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

@@ -5,15 +5,14 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameId, GameSpec, ZoneRole};
+use crate::engine::{DealStep, GameSpec, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lucky-fan", "Lucky Fan", None);
 
 pub fn lucky_fan() -> Arc<GameSpec> {
     let mut game = free_fan();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.deal = vec![DealStep::Heights {
         role: ZoneRole::Tableau,
         heights: [vec![3; 16], vec![2; 2]].concat(),

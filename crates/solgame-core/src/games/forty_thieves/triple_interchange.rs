@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, Redeals, StockPolicy, ZoneRole};
-use crate::games::large::{empty_columns_take, enlarge, finish, REST};
+use crate::games::large::{empty_columns_take, enlarge};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("triple-interchange", "Triple Interchange", None);
@@ -18,14 +18,14 @@ pub fn triple_interchange() -> Arc<GameSpec> {
             role: ZoneRole::Tableau,
             face_up: row % 2 == 0,
         })
-        .chain([REST])
+        .chain([DealStep::REST])
         .collect();
     spec.stock = Some(StockPolicy {
         draw: 1,
         redeals: Redeals::Unlimited,
     });
     empty_columns_take(&mut spec, EmptyAccepts::Any);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_interchange, CatalogDetails {

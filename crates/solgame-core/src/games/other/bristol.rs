@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    ColourRule, DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link,
-    MaxRun, MoveRule, RankStep, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule,
+    RankStep, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
 
@@ -14,12 +14,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bristol", "Bristol", Non
 pub const BRISTOL: &str = IDENTITY.key;
 
 pub fn bristol() -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    )];
+    let mut zones = vec![ZoneSpec::stock((0, 0))];
     zones.extend((0..3).map(|i| {
         ZoneSpec::new(
             format!("waste{}", i + 1),
@@ -37,19 +32,8 @@ pub fn bristol() -> Arc<GameSpec> {
         )
         .capacity(13)
     }));
-    zones.extend((0..8).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (i, 1),
-        )
-    }));
-    let any = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    zones.extend(ZoneSpec::columns(8));
+    let any = Link::ANY;
     let rules = [ZoneRole::Tableau, ZoneRole::Waste]
         .into_iter()
         .flat_map(|from| {
@@ -80,12 +64,6 @@ pub fn bristol() -> Arc<GameSpec> {
         })
         .collect();
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::Heights {
@@ -97,13 +75,9 @@ pub fn bristol() -> Arc<GameSpec> {
                 role: ZoneRole::Tableau,
                 rank: Rank::King,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules,
-        stock: None,
         deal_row: Some(DealRowRule {
             to: ZoneRole::Waste,
             require_no_empty: false,
@@ -111,23 +85,9 @@ pub fn bristol() -> Arc<GameSpec> {
             per_pile: 1,
             redeals: 0,
         }),
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Bristol rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bristol, CatalogDetails {

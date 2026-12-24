@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Link, RankStep, Redeals, ZoneRole};
-use crate::games::klondike::table::{equal, homes_first, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{equal, homes_first, Feed, Table, SAME_SUIT};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eights-down", "Eights Down", None);
@@ -38,7 +38,7 @@ pub fn eights_down() -> Arc<GameSpec> {
     {
         rule.onto.rank = RankStep::DescendingWrap;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eights_down, CatalogDetails {

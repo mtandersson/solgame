@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, link, one, stock_game};
+use super::builders::{link, one, stock_game};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -55,10 +55,7 @@ pub fn interregnum() -> Arc<GameSpec> {
             role: ZoneRole::Reserve,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     spec.deal_row = Some(DealRowRule {
         to: ZoneRole::Tableau,
@@ -72,7 +69,7 @@ pub fn interregnum() -> Arc<GameSpec> {
         .into_iter()
         .map(|from| one(from, ZoneRole::Foundation, wrap))
         .collect();
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, interregnum, CatalogDetails {

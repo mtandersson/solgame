@@ -6,7 +6,7 @@ use crate::engine::registry::{
 };
 use crate::engine::{DealStep, GameSpec, ZoneRole};
 use crate::games::klondike::russian::russian;
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-russian", "Triple Russian", None);
 
@@ -18,7 +18,7 @@ pub fn triple_russian() -> Arc<GameSpec> {
         role: ZoneRole::Tableau,
         columns: (0..13).map(|hidden| (hidden + 6, 6)).collect(),
     }];
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_russian, CatalogDetails {

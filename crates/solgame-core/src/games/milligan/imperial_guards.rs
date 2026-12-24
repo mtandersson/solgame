@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec};
-use crate::games::klondike::table::{validated, Table};
+use crate::games::klondike::table::Table;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("imperial-guards", "Imperial Guards", None);
 
@@ -17,7 +17,7 @@ pub fn imperial_guards() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     add_pocket(&mut spec);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, imperial_guards, CatalogDetails {

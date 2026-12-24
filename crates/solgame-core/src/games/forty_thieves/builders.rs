@@ -20,11 +20,7 @@ pub(super) fn alternating_ten_columns(
         identity.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
+            build: Link::DOWN_ALTERNATING,
             runs,
             empty: EmptyAccepts::Any,
             heights: [height; 10],
@@ -132,13 +128,12 @@ pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameS
             });
         }
     }
-    spec.validate().expect("valid ten-column rules");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(super) fn base(id: &str, title: &str) -> GameSpec {
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
     ];
     for index in 0..8 {
@@ -206,10 +201,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
                 heights: vec![4; 10],
                 face_up_tail: 4,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules,
         stock: Some(StockPolicy {
@@ -246,14 +238,7 @@ pub(crate) fn classic_stock_game(
 ) -> Arc<GameSpec> {
     let mut spec = base(identity.key, identity.title);
     spec.zones.retain(|zone| zone.role != ZoneRole::Tableau);
-    spec.zones.extend((0..columns).map(|index| {
-        ZoneSpec::new(
-            format!("tableau{}", index + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (index, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::columns(columns));
     spec.deal[0] = DealStep::Heights {
         role: ZoneRole::Tableau,
         heights: vec![height; usize::from(columns)],
@@ -291,8 +276,7 @@ pub(crate) fn classic_stock_game(
             redeals: Redeals::Limited(1),
         });
     }
-    spec.validate().expect("valid classic two-deck stock game");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(super) fn interchange_family(
@@ -300,7 +284,7 @@ pub(super) fn interchange_family(
     link: Link,
     empty: EmptyAccepts,
 ) -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
+    use ZoneRole::Tableau;
     let mut spec = base(identity.key, identity.title);
     spec.zones.retain(|z| z.role != Tableau || z.grid.0 < 7);
     spec.deal = (0..7)
@@ -308,10 +292,7 @@ pub(super) fn interchange_family(
             role: Tableau,
             face_up: row % 2 == 0,
         })
-        .chain([DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        }])
+        .chain([DealStep::REST])
         .collect();
     spec.flip_exposed = true;
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
@@ -322,9 +303,7 @@ pub(super) fn interchange_family(
             rule.max_run = MaxRun::Unlimited;
         }
     }
-    spec.validate()
-        .expect("built-in alternating-facing profile is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(super) fn open_stock_runs(
@@ -364,17 +343,9 @@ pub(super) fn packed_stock_rows(
     open: u8,
     cell: bool,
 ) -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Stock, Tableau};
-    let descending = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Alternating,
-        suit: SuitRule::Any,
-    };
-    let ascending = Link {
-        rank: RankStep::Ascending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    use ZoneRole::{Cell, Foundation, Tableau};
+    let descending = Link::DOWN_ALTERNATING;
+    let ascending = Link::UP_IN_SUIT;
     let mut game = classic_stock_game(identity, (8, height), descending, MaxRun::Unlimited, false);
     let spec = Arc::make_mut(&mut game);
     spec.stock = None;
@@ -402,10 +373,7 @@ pub(super) fn packed_stock_rows(
             heights: vec![height; 8],
             face_up_tail: open,
         },
-        DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     let single = |from, to, onto, empty| MoveRule {
         from,
@@ -425,11 +393,7 @@ pub(super) fn packed_stock_rows(
         ),
     ]);
     if cell {
-        let any = Link {
-            rank: RankStep::Any,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        };
+        let any = Link::ANY;
         spec.zones
             .push(ZoneSpec::new("cell", Cell, Layout::Pile, (1, 0)).capacity(1));
         spec.rules.extend([

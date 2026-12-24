@@ -6,7 +6,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameId, GameSpec, ZoneRole};
+use crate::engine::{DealStep, GameSpec, ZoneRole};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity =
@@ -15,8 +15,7 @@ const IDENTITY: BuiltinIdentity =
 pub fn acey_and_kingsley() -> Arc<GameSpec> {
     let mut game = aces_and_kings();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     let mut ranks = vec![Rank::Ace; 4];
     ranks.extend([Rank::King; 4]);
     spec.deal.insert(

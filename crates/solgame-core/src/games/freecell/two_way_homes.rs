@@ -1,13 +1,11 @@
 //! Two-deck cell games with a stock, where half of the homes build down.
 
-use std::sync::Arc;
-
 use super::table::{Table, SAME_SUIT};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
 
-use ZoneRole::{Cell, Foundation, Stock, Tableau};
+use ZoneRole::{Cell, Foundation, Tableau};
 
 /// Eight cells with one card each and open columns of four. The stock deals four
 /// cards at a time to every column.
@@ -34,8 +32,7 @@ pub(super) fn with_stock(table: Table, identity: BuiltinIdentity, cells: DealSte
             home.onto_override = Some(SAME_SUIT);
         }
     }
-    spec.zones
-        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.deal = vec![
         cells,
         DealStep::BatchEach {
@@ -43,10 +40,7 @@ pub(super) fn with_stock(table: Table, identity: BuiltinIdentity, cells: DealSte
             count: 4,
             face_up: true,
         },
-        DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     spec.deal_row = Some(DealRowRule {
         to: Tableau,
@@ -69,8 +63,4 @@ pub(super) fn with_stock(table: Table, identity: BuiltinIdentity, cells: DealSte
         ..home
     });
     spec
-}
-
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    super::cell_builders::finish(spec)
 }

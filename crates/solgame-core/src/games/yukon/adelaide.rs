@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, renamed};
+use super::builders::renamed;
 use super::outback::outback;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -16,7 +16,7 @@ pub fn adelaide() -> Arc<GameSpec> {
         draw: 1,
         redeals: Redeals::Limited(1),
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

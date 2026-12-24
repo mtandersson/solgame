@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, GatherOrder, GatherRule, MaxRun, ZoneRole};
-use crate::games::klondike::table::{equal, validated};
+use crate::games::klondike::table::equal;
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity =
@@ -33,7 +33,7 @@ pub fn perseverance_by_rows() -> Arc<GameSpec> {
         hidden: false,
         first: Some(Rank::King),
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, perseverance_by_rows, CatalogDetails {

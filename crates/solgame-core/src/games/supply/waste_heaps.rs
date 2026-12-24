@@ -1,7 +1,7 @@
 //! Sir Tommy and its relatives: every card of the stock goes home or on a heap of
 //! the player's choice, and leaves the heap only for a foundation.
 
-use super::builders::{builds, checked, game, homes, piles, stock_rest, supply, ANY};
+use super::builders::{builds, game, homes, piles, stock_rest, supply, ANY};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
@@ -58,7 +58,7 @@ pub(super) fn with_reserve(mut spec: GameSpec, opening: Vec<DealStep>) -> std::s
         EmptyAccepts::Rank(Rank::Ace),
     ));
     spec.deal.splice(0..0, opening);
-    checked(spec)
+    spec.finish()
 }
 
 /// Four foundations up from the Ace and four down from the King, in suit.

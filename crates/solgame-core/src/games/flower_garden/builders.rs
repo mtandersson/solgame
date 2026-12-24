@@ -37,11 +37,7 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
         .capacity(1)
     }));
 
-    let link = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let link = Link::ANY;
     let rules = [ZoneRole::Tableau, ZoneRole::Reserve]
         .into_iter()
         .flat_map(|from| {
@@ -88,12 +84,6 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
         })
         .collect();
     let spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::Heights {
@@ -107,24 +97,7 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
             },
         ],
         rules,
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     };
-    spec.validate()
-        .expect("built-in garden game rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }

@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Redeals};
-use crate::games::klondike::table::{validated, Feed, Table};
+use crate::games::klondike::table::{Feed, Table};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gilbert", "Gilbert", None);
@@ -25,7 +25,7 @@ pub fn gilbert() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     replace_homes(&mut spec, up_and_down().map(Kind::empty));
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gilbert, CatalogDetails {

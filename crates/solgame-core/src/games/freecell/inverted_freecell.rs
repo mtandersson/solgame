@@ -13,9 +13,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn inverted_freecell() -> Arc<GameSpec> {
     let spec = inverted(freecell(), IDENTITY);
-    spec.validate()
-        .expect("built-in Inverted FreeCell rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, inverted_freecell, CatalogDetails {

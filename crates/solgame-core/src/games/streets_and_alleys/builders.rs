@@ -37,27 +37,13 @@ pub(super) fn with_suited_homes(spec: Arc<GameSpec>) -> GameSpec {
     spec
 }
 
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
-}
-
 pub(super) fn open_castle(
     identity: BuiltinIdentity,
     heights: &[u8],
     rank: RankStep,
     suit: SuitRule,
 ) -> Arc<GameSpec> {
-    let mut zones = (0..heights.len() as u8)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut zones = ZoneSpec::columns(heights.len() as u8).collect::<Vec<_>>();
     zones.extend((0..4).map(|pile| {
         ZoneSpec::new(
             format!("foundation{}", pile + 1),
@@ -67,18 +53,8 @@ pub(super) fn open_castle(
         )
     }));
 
-    let run = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let run = Link::ANY;
     let spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![DealStep::Heights {
             role: ZoneRole::Tableau,
@@ -111,23 +87,7 @@ pub(super) fn open_castle(
                 empty: EmptyAccepts::Rank(Rank::Ace),
             },
         ],
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }

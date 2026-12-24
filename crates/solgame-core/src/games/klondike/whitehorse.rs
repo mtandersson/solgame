@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use super::builders::validated;
 use super::table::{Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -34,7 +33,7 @@ pub fn whitehorse() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         fallback: Some(ZoneRole::Stock),
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

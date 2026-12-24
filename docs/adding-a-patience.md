@@ -15,9 +15,15 @@ stable ID in the sorted [link table](../crates/solgame-app/src/wikipedia.rs).
    unique across engine IDs, favorite keys, history keys and historical aliases.
    Write the ID and title once, in the file's `BuiltinIdentity`, and use that
    everywhere else. The registry refuses a factory that disagrees with it.
-2. In the factory, reuse an existing spec and change the new copy with
-   `Arc::make_mut`. Set the new ID and title, choose the rule parameters and
-   preserve the original game. Keep released rule and shuffle revisions stable.
+2. In the factory, reuse an existing spec: take a copy with
+   `Arc::unwrap_or_clone`, call `spec.rename(IDENTITY)`, change what differs and
+   end with `spec.finish()`, which checks it. For a table of its own, write
+   `GameSpec { zones, deal, rules, ..GameSpec::named(IDENTITY) }` and name only
+   the fields that differ from one deck, no stock and all cards on the
+   foundations. `ZoneSpec::columns(7)`, `ZoneSpec::stock((0, 0))`,
+   `DealStep::REST` and `Link::DOWN_ALTERNATING`, `DOWN_IN_SUIT`, `UP_IN_SUIT`
+   and `ANY` cover the common parts. Keep released rule and shuffle revisions
+   stable.
 3. Supply the catalog name, family, rules, difficulty, tags, navigation and
    scoring. Choose `DesktopProfile::DEFAULT` for standard ten-column boards,
    or reuse a compatible profile. For example, `Strip::SevenWaste` gives

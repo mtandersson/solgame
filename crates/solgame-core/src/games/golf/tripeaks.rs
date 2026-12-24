@@ -10,7 +10,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
     Redeals, StockPolicy, SuitRule, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 
@@ -19,7 +19,7 @@ pub const TRIPEAKS_NON_WRAPPING: &str = IDENTITY.key;
 
 pub fn tripeaks() -> Arc<GameSpec> {
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (2, 0)),
     ];
     // Rows 1..=4 hold 3, 6, 9 and 10 cards. Columns are in half-card units.
@@ -74,21 +74,11 @@ pub fn tripeaks() -> Arc<GameSpec> {
         from,
         to: ZoneRole::Waste,
         max_run: MaxRun::One,
-        run: Link {
-            rank: RankStep::Any,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
+        run: Link::ANY,
         onto: adjacent,
         empty: EmptyAccepts::None,
     };
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
@@ -103,34 +93,18 @@ pub fn tripeaks() -> Arc<GameSpec> {
                 role: ZoneRole::Waste,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![to_waste(ZoneRole::Tableau), to_waste(ZoneRole::Pyramid)],
         stock: Some(StockPolicy {
             draw: 1,
             redeals: Redeals::Limited(0),
         }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         flip_exposed: true,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tripeaks, CatalogDetails {

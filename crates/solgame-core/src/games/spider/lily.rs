@@ -6,14 +6,13 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameId, GameSpec};
+use crate::engine::GameSpec;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lily", "Lily", None);
 
 pub fn lily() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(trillium());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     for rule in &mut spec.rules {
         rule.empty = KINGS_ONLY;
     }

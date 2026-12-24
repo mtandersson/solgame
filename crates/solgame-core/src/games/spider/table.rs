@@ -10,11 +10,7 @@ use crate::{Rank, Suit};
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
 /// Any open card moves, with everything on top of it.
-pub(in crate::games) const LOOSE: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
+pub(in crate::games) const LOOSE: Link = Link::ANY;
 pub(in crate::games) const ANY_SUIT: Link = Link {
     rank: RankStep::Descending,
     ..LOOSE
@@ -107,7 +103,7 @@ impl Table {
     }
 
     pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        checked(self.spec(identity))
+        self.spec(identity).finish()
     }
 
     /// The unvalidated spec, for games with one more rule of their own.
@@ -142,14 +138,7 @@ impl Table {
                 Finish::Singles => home.fixed_suit(suit),
             }
         }));
-        zones.extend((0..self.columns.len()).map(|i| {
-            ZoneSpec::new(
-                format!("tableau{}", i + 1),
-                Tableau,
-                Layout::FanDown,
-                (i as u8, 1),
-            )
-        }));
+        zones.extend(ZoneSpec::columns(self.columns.len() as u8));
 
         let mut deal = vec![DealStep::OpenTails {
             role: Tableau,
@@ -165,10 +154,7 @@ impl Table {
                 }),
         );
         if stock {
-            deal.push(DealStep::Rest {
-                role: Stock,
-                face_up: false,
-            });
+            deal.push(DealStep::REST);
         }
 
         let to_column = |from, max_run| MoveRule {
@@ -229,10 +215,6 @@ impl Table {
             }
         };
         GameSpec {
-            id: GameId::new(identity.key),
-            title: identity.title.into(),
-            rules_revision: 1,
-            shuffle_revision: 1,
             decks: self.decks,
             run_suits: self.run_suits,
             zones,
@@ -244,29 +226,14 @@ impl Table {
             }),
             deal_row: self.rows,
             collect,
-            pair: None,
             flip_exposed: true,
-            compaction: None,
-            refill: None,
-            reach: None,
-            clock: None,
-            gather: None,
-            rotations: None,
-            jokers: 0,
-            left_out: Vec::new(),
-            raise_buried: false,
-            home_order: None,
             win: match self.finish {
                 Finish::Columns(link) => WinRule::SortedColumns(link),
                 _ => WinRule::AllCardsIn(Foundation),
             },
+            ..GameSpec::named(identity)
         }
     }
-}
-
-pub(in crate::games) fn checked(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in Spider relative is valid");
-    Arc::new(spec)
 }
 
 /// Deal the columns row by row instead: a hidden row, an open one, and so on.
@@ -279,5 +246,5 @@ pub(in crate::games) fn hidden_then_open(mut spec: GameSpec) -> Arc<GameSpec> {
         face_up: row % 2 == 1,
     });
     spec.deal.splice(0..0, rows);
-    checked(spec)
+    spec.finish()
 }

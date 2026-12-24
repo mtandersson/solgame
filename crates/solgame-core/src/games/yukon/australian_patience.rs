@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, StockPolicy, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Redeals,
+    StockPolicy, SuitRule, ZoneRole, ZoneSpec,
 };
 use crate::{Rank, Suit};
 
@@ -15,22 +15,8 @@ const IDENTITY: BuiltinIdentity =
 pub const AUSTRALIAN_PATIENCE: &str = IDENTITY.key;
 
 pub fn australian_patience() -> Arc<GameSpec> {
-    let mut zones = (0..7)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
-    zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    let mut zones = ZoneSpec::columns(7).collect::<Vec<_>>();
+    zones.push(ZoneSpec::stock((0, 0)));
     zones.push(ZoneSpec::new(
         "waste",
         ZoneRole::Waste,
@@ -48,11 +34,7 @@ pub fn australian_patience() -> Arc<GameSpec> {
         .capacity(13)
     }));
 
-    let arbitrary_packet = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let arbitrary_packet = Link::ANY;
     let build_down = Link {
         rank: RankStep::Descending,
         suit: SuitRule::Same,
@@ -89,12 +71,6 @@ pub fn australian_patience() -> Arc<GameSpec> {
     })
     .collect();
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::Heights {
@@ -102,34 +78,16 @@ pub fn australian_patience() -> Arc<GameSpec> {
                 heights: vec![4; 7],
                 face_up_tail: 4,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules,
         stock: Some(StockPolicy {
             draw: 1,
             redeals: Redeals::Limited(0),
         }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, australian_patience, CatalogDetails {

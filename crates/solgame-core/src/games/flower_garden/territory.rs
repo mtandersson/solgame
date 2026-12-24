@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
-use crate::games::klondike::table::{open_staircase, validated, Feed, Table};
+use crate::games::klondike::table::{open_staircase, Feed, Table};
 
 pub(super) fn territory(identity: BuiltinIdentity, columns: u8) -> Arc<GameSpec> {
     let flowers = 52 - columns * (columns + 1) / 2;
@@ -29,5 +29,5 @@ pub(super) fn territory(identity: BuiltinIdentity, columns: u8) -> Arc<GameSpec>
             zone.capacity = Some(1);
         }
     }
-    validated(spec)
+    spec.finish()
 }

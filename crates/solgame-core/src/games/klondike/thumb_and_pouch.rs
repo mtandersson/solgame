@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{single_pass, tableau_rules, validated};
+use super::builders::{single_pass, tableau_rules};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -18,7 +18,7 @@ pub fn thumb_and_pouch() -> Arc<GameSpec> {
         rule.onto = rule.run;
         rule.empty = EmptyAccepts::Any;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, thumb_and_pouch, CatalogDetails {

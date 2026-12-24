@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, Redeals, StockPolicy, SuitRule};
+use crate::engine::{GameSpec, Link, MaxRun, Redeals, StockPolicy};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("acme", "Acme", None);
@@ -17,11 +17,7 @@ pub fn acme() -> Arc<GameSpec> {
         Profile {
             columns: 4,
             reserve: 13,
-            tableau: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            tableau: Link::DOWN_IN_SUIT,
             run: MaxRun::One,
             homes: HomeOpening::Dealt(Rank::Ace),
             stock: StockPolicy {

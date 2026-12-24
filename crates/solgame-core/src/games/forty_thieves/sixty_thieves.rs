@@ -5,15 +5,15 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::GameSpec;
-use crate::games::large::{columns, enlarge, finish, REST};
+use crate::engine::{DealStep, GameSpec};
+use crate::games::large::{columns, enlarge};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sixty-thieves", "Sixty Thieves", None);
 
 pub fn sixty_thieves() -> Arc<GameSpec> {
     let mut spec = enlarge(forty_thieves(), IDENTITY, 3, 12);
-    spec.deal = vec![columns(vec![5; 12], 5), REST];
-    finish(spec)
+    spec.deal = vec![columns(vec![5; 12], 5), DealStep::REST];
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sixty_thieves, CatalogDetails {

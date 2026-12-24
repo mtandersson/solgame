@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use super::fourteen_out::fourteen_out;
 use crate::engine::registry::BuiltinIdentity;
-use crate::engine::{GameId, GameSpec, Layout, ZoneRole, ZoneSpec};
-use crate::games::large::{columns, finish};
+use crate::engine::{GameSpec, Layout, ZoneRole, ZoneSpec};
+use crate::games::large::columns;
 
 /// Open piles of these heights, `across` in each row.
 pub(super) fn open_fourteens(
@@ -15,8 +15,7 @@ pub(super) fn open_fourteens(
     across: u8,
 ) -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(fourteen_out());
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec.decks = decks;
     spec.zones.retain(|zone| zone.role != ZoneRole::Tableau);
     spec.zones.extend((0..heights.len() as u8).map(|i| {
@@ -29,5 +28,5 @@ pub(super) fn open_fourteens(
     }));
     let tallest = heights.iter().copied().max().unwrap_or(0);
     spec.deal = vec![columns(heights, tallest)];
-    finish(spec)
+    spec.finish()
 }

@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    CompactionRule, CompactionTrigger, DealStep, GameId, GameSpec, Layout, PairMatch, PairReach,
-    PairRule, SingleRemoval, WinRule, ZoneRole, ZoneSpec,
+    CompactionRule, CompactionTrigger, DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule,
+    SingleRemoval, WinRule, ZoneRole, ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("monte-carlo", "Monte Carlo", None);
@@ -24,12 +24,7 @@ pub fn monte_carlo() -> Arc<GameSpec> {
             .capacity(1)
         })
         .collect::<Vec<_>>();
-    zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    zones.push(ZoneSpec::stock((0, 0)));
     zones.push(ZoneSpec::new(
         "discard",
         ZoneRole::Discard,
@@ -37,27 +32,15 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         (0, 1),
     ));
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Tableau,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![],
-        stock: None,
-        deal_row: None,
-        collect: None,
         pair: Some(PairRule {
             matching: PairMatch::EqualRank,
             reach: PairReach::Neighbors { diagonal: true },
@@ -69,21 +52,10 @@ pub fn monte_carlo() -> Arc<GameSpec> {
             to: ZoneRole::Tableau,
             trigger: CompactionTrigger::ManualFill,
         }),
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate()
-        .expect("built-in Monte Carlo rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, monte_carlo, CatalogDetails {

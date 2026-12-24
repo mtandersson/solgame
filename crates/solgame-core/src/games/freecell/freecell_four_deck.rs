@@ -7,7 +7,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, ZoneRole};
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("freecell-four-deck", "FreeCell Four Deck", None);
@@ -16,7 +16,7 @@ pub fn freecell_four_deck() -> Arc<GameSpec> {
     let mut spec = enlarge(double_freecell_traditional(), IDENTITY, 4, 14);
     spec.zones.retain(|zone| zone.role != ZoneRole::Cell);
     spec.zones.extend((0..14).map(|i| cell(i, false)));
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, freecell_four_deck, CatalogDetails {

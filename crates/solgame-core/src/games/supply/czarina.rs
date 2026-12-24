@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameId, GameSpec, RefillRule, ZoneRole};
+use crate::engine::{DealStep, GameSpec, RefillRule, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("czarina", "Czarina", None);
 
@@ -13,8 +13,7 @@ pub fn czarina() -> Arc<GameSpec> {
     use ZoneRole::{Stock, Tableau, Waste};
     let mut game = four_seasons();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.deal
         .retain(|step| !matches!(step, DealStep::OneEach { role: Waste, .. }));
     spec.refill = Some(RefillRule {

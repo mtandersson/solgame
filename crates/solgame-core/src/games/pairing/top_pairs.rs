@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::nestor::nestor;
 use crate::engine::registry::BuiltinIdentity;
-use crate::engine::{DealStep, GameId, GameSpec, Layout, RefillRule, ZoneRole, ZoneSpec};
+use crate::engine::{DealStep, GameSpec, Layout, RefillRule, ZoneRole, ZoneSpec};
 
 #[derive(Clone, Copy)]
 pub(super) enum Supply {
@@ -21,8 +21,7 @@ pub(super) fn top_pairs(
 ) -> Arc<GameSpec> {
     use ZoneRole::{Discard, Reserve, Stock, Tableau};
     let mut spec = Arc::unwrap_or_clone(nestor());
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec.zones = heights
         .iter()
         .enumerate()
@@ -61,10 +60,7 @@ pub(super) fn top_pairs(
             // source card. No StockPolicy means it cannot be drawn by hand.
             spec.zones
                 .push(ZoneSpec::new("hidden-supply", Stock, Layout::Pile, (0, 0)));
-            spec.deal.push(DealStep::Rest {
-                role: Stock,
-                face_up: false,
-            });
+            spec.deal.push(DealStep::REST);
             spec.refill = Some(RefillRule {
                 count: 1,
                 from: Stock,
@@ -81,6 +77,5 @@ pub(super) fn top_pairs(
         Layout::Pile,
         (discard_column, 0),
     ));
-    spec.validate().expect("built-in top-pair profile is valid");
-    Arc::new(spec)
+    spec.finish()
 }

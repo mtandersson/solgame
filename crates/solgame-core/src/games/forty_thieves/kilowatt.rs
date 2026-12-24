@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, MaxRun};
-use crate::games::klondike::table::{equal, homes_first, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{equal, homes_first, Feed, Table, SAME_SUIT};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("kilowatt", "Kilowatt", None);
@@ -24,7 +24,7 @@ pub fn kilowatt() -> Arc<GameSpec> {
     if let Some(row) = &mut spec.deal_row {
         row.per_pile = 3;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kilowatt, CatalogDetails {

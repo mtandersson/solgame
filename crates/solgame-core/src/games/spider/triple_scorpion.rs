@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, ZoneRole};
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-scorpion", "Triple Scorpion", None);
 
@@ -18,7 +18,7 @@ pub fn triple_scorpion() -> Arc<GameSpec> {
         role: ZoneRole::Tableau,
         columns: [vec![(12, 7); 6], vec![(12, 12); 7]].concat(),
     }];
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_scorpion, CatalogDetails {

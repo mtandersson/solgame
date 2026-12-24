@@ -8,7 +8,7 @@ use crate::engine::registry::{
     Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
     Difficulty, Family, Grid, Navigation, RuleText,
 };
-use crate::engine::{ClockRule, DealStep, GameId, GameSpec, Layout, WinRule, ZoneRole, ZoneSpec};
+use crate::engine::{ClockRule, DealStep, GameSpec, Layout, WinRule, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("clock", "Clock", None);
 pub const CLOCK: &str = IDENTITY.key;
@@ -32,12 +32,6 @@ pub fn clock() -> Arc<GameSpec> {
         })
         .collect();
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![DealStep::BatchEach {
             role: ZoneRole::Tableau,
@@ -45,27 +39,13 @@ pub fn clock() -> Arc<GameSpec> {
             face_up: false,
         }],
         rules: Vec::new(),
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        flip_exposed: false,
-        compaction: None,
-        refill: None,
-        reach: None,
         clock: Some(ClockRule {
             role: ZoneRole::Tableau,
         }),
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         win: WinRule::AllFaceUp,
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, clock, CatalogDetails {

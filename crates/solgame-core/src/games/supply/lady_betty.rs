@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, suited};
+use super::builders::suited;
 use super::waste_heaps::heaps;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -11,7 +11,7 @@ use crate::engine::{GameSpec, RankStep};
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lady-betty", "Lady Betty", None);
 
 pub fn lady_betty() -> Arc<GameSpec> {
-    checked(heaps(IDENTITY, 1, 6, suited(RankStep::Ascending)))
+    heaps(IDENTITY, 1, 6, suited(RankStep::Ascending)).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lady_betty, CatalogDetails {

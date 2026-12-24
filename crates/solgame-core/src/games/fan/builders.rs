@@ -96,11 +96,7 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
             zone.fixed_suit(suit)
         }
     }));
-    let link = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let link = Link::ANY;
     let (home_link, home_open) = match profile.homes {
         FanHomes::Suited => (
             Link {
@@ -194,42 +190,19 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
         });
     }
     let spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal,
         rules,
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     };
-    spec.validate().expect("built-in fan game rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(super) fn playable_fan(identity: BuiltinIdentity, cells: bool) -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau};
     let mut game = fan();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     let route = spec
         .rules
         .iter_mut()

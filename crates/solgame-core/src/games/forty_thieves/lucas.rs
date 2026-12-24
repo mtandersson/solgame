@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lucas", "Lucas", None);
 pub const LUCAS: &str = IDENTITY.key;
@@ -14,11 +14,7 @@ pub fn lucas() -> Arc<GameSpec> {
     classic_stock_game(
         IDENTITY,
         (13, 3),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
+        Link::DOWN_IN_SUIT,
         MaxRun::Unlimited,
         true,
     )

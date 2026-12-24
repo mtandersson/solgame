@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{builds, checked, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -43,7 +43,7 @@ pub fn royal_east() -> Arc<GameSpec> {
         suited(RankStep::AscendingWrap),
         EmptyAccepts::SharedFoundationBase,
     ));
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_east, CatalogDetails {

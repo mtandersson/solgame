@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, home, link, one, stock_game};
+use super::builders::{home, link, one, stock_game};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -57,10 +57,7 @@ pub fn aces_and_kings() -> Arc<GameSpec> {
             role: ZoneRole::Waste,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     for from in [
         ZoneRole::Waste,
@@ -87,7 +84,7 @@ pub fn aces_and_kings() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         fallback: None,
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aces_and_kings, CatalogDetails {

@@ -6,11 +6,7 @@ use crate::engine::klondike::EASTHAVEN_ROW_WIDTH;
 use crate::engine::*;
 use crate::{KlondikeLayout, Rank, Suit};
 
-pub(crate) const ANY_COLOUR_SUIT: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
+pub(crate) const ANY_COLOUR_SUIT: Link = Link::ANY;
 
 pub(crate) fn build(
     id: GameId,
@@ -21,12 +17,7 @@ pub(crate) fn build(
 ) -> Arc<GameSpec> {
     let mut zones = Vec::new();
     if layout.has_stock() {
-        zones.push(ZoneSpec::new(
-            "stock",
-            ZoneRole::Stock,
-            Layout::Pile,
-            (0, 0),
-        ));
+        zones.push(ZoneSpec::stock((0, 0)));
     }
     if layout.has_waste() {
         zones.push(ZoneSpec::new(
@@ -55,11 +46,7 @@ pub(crate) fn build(
             (i, 1),
         ));
     }
-    let build_up = Link {
-        rank: RankStep::Ascending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let build_up = Link::UP_IN_SUIT;
     let to_tableau = |from| MoveRule {
         from,
         to: ZoneRole::Tableau,
@@ -104,10 +91,7 @@ pub(crate) fn build(
                     }
                 }
             }),
-            layout.has_stock().then_some(DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            }),
+            layout.has_stock().then_some(DealStep::REST),
         ]
         .into_iter()
         .flatten()
@@ -145,8 +129,7 @@ pub(crate) fn build(
         home_order: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) fn single_pass(id: &str, title: &str) -> GameSpec {
@@ -176,7 +159,7 @@ pub(super) fn short_columns(id: &str, title: &str, columns: usize, recycles: u8)
     for rule in tableau_rules(&mut spec) {
         rule.empty = EmptyAccepts::Any;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) fn tableau_rules(spec: &mut GameSpec) -> impl Iterator<Item = &mut MoveRule> {
@@ -206,9 +189,4 @@ pub(super) fn keep_six_columns(spec: &mut GameSpec) {
         .pop()
         .expect("classic layout has seven tableau zones");
     debug_assert_eq!(removed.role, ZoneRole::Tableau);
-}
-
-pub(crate) fn validated(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
 }

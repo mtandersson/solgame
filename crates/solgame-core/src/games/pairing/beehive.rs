@@ -9,7 +9,7 @@ use crate::engine::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("beehive", "Beehive", None);
 
 pub fn beehive() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
+    use ZoneRole::{Foundation, Reserve, Tableau, Waste};
     let equal = Link {
         rank: RankStep::Equal,
         colour: ColourRule::Any,
@@ -24,7 +24,7 @@ pub fn beehive() -> Arc<GameSpec> {
         empty: EmptyAccepts::Any,
     };
     let mut zones = vec![
-        ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", Waste, Layout::FanRight, (1, 0)),
         ZoneSpec::new("reserve", Reserve, Layout::FanDown, (0, 1)),
     ];
@@ -46,12 +46,6 @@ pub fn beehive() -> Arc<GameSpec> {
         )
     }));
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::Heights {
@@ -63,10 +57,7 @@ pub fn beehive() -> Arc<GameSpec> {
                 role: Tableau,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![
             to_columns(Tableau, MaxRun::Unlimited),
@@ -77,29 +68,16 @@ pub fn beehive() -> Arc<GameSpec> {
             draw: 3,
             redeals: Redeals::Unlimited,
         }),
-        deal_row: None,
         collect: Some(CollectRule {
             from: Tableau,
             to: Foundation,
             len: 4,
             link: equal,
         }),
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         flip_exposed: true,
-        win: WinRule::AllCardsIn(Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Beehive rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beehive, CatalogDetails {

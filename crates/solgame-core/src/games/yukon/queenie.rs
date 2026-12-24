@@ -1,30 +1,22 @@
 use std::sync::Arc;
 
-use super::builders::{checked, opening, renamed};
+use super::builders::{opening, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, ZoneRole, ZoneSpec};
+use crate::engine::{DealRowRule, DealRowWidth, DealStep, GameSpec, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("queenie", "Queenie", None);
 pub const QUEENIE: &str = IDENTITY.key;
 
 pub fn queenie() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), IDENTITY);
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.deal = vec![
         opening([(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7)]),
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     spec.deal_row = Some(DealRowRule {
         to: ZoneRole::Tableau,
@@ -33,7 +25,7 @@ pub fn queenie() -> Arc<GameSpec> {
         per_pile: 1,
         redeals: 0,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, queenie, CatalogDetails {

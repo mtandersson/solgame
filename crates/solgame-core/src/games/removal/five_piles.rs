@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    DealRowRule, DealRowWidth, DealStep, GameId, GameSpec, Layout, PairMatch, PairReach, PairRule,
+    DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule,
     SingleRemoval, WinRule, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
@@ -15,39 +15,22 @@ pub const FIVE_PILES: &str = IDENTITY.key;
 
 pub fn five_piles() -> Arc<GameSpec> {
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("discard", ZoneRole::Discard, Layout::Pile, (1, 0)),
         ZoneSpec::new("grace1", ZoneRole::Reserve, Layout::Pile, (3, 0)).capacity(1),
         ZoneSpec::new("grace2", ZoneRole::Reserve, Layout::Pile, (4, 0)).capacity(1),
     ];
-    zones.extend((0..5).map(|column| {
-        ZoneSpec::new(
-            format!("tableau{}", column + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (column, 1),
-        )
-    }));
+    zones.extend(ZoneSpec::columns(5));
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Tableau,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![],
-        stock: None,
         deal_row: Some(DealRowRule {
             per_pile: 1,
             redeals: 0,
@@ -57,7 +40,6 @@ pub fn five_piles() -> Arc<GameSpec> {
                 to: ZoneRole::Reserve,
             },
         }),
-        collect: None,
         pair: Some(PairRule {
             matching: PairMatch::Sum(13),
             reach: PairReach::Any,
@@ -65,22 +47,10 @@ pub fn five_piles() -> Arc<GameSpec> {
             from: vec![ZoneRole::Tableau, ZoneRole::Reserve],
             to: ZoneRole::Discard,
         }),
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate()
-        .expect("built-in Five Piles rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, five_piles, CatalogDetails {

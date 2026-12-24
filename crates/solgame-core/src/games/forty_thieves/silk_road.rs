@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("silk-road", "Silk Road", None);
 pub const SILK_ROAD: &str = IDENTITY.key;
@@ -16,11 +16,7 @@ pub fn silk_road() -> Arc<GameSpec> {
         IDENTITY.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::DOWN_IN_SUIT,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,
             heights: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],

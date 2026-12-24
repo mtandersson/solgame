@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, Layout, ZoneRole};
-use crate::games::spider::table::{checked, Table, ROWS};
+use crate::games::spider::table::{Table, ROWS};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("short-tail", "Short Tail", None);
 
@@ -40,7 +40,7 @@ pub fn short_tail() -> Arc<GameSpec> {
         count: 2,
         face_up: true,
     };
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, short_tail, CatalogDetails {

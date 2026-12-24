@@ -1,25 +1,24 @@
 use std::sync::Arc;
 
-use super::builders::{finish, open_reserves};
+use super::builders::open_reserves;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameId, GameSpec, Redeals, StockPolicy};
+use crate::engine::{GameSpec, Redeals, StockPolicy};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("countess", "Countess", None);
 
 pub fn countess() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(canfield());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.stock = Some(StockPolicy {
         draw: 3,
         redeals: Redeals::OneFewerEachPass,
     });
     open_reserves(&mut spec, 4, 3);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

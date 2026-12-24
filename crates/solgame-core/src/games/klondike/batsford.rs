@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    ColourRule, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Redeals,
+    ColourRule, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Redeals,
     StockPolicy, SuitRule, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
@@ -16,8 +16,7 @@ pub const BATSFORD: &str = IDENTITY.key;
 
 pub fn batsford() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(double_klondike());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.stock = Some(StockPolicy {
         draw: 1,
         redeals: Redeals::Limited(0),
@@ -60,8 +59,7 @@ pub fn batsford() -> Arc<GameSpec> {
         })
         .collect();
     spec.rules.extend(exits);
-    spec.validate().expect("built-in Batsford rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, batsford, CatalogDetails {

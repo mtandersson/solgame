@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, suited_castle};
+use super::builders::suited_castle;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -12,7 +12,7 @@ const IDENTITY: BuiltinIdentity =
 pub const BELEAGUERED_CASTLE: &str = IDENTITY.key;
 
 pub fn beleaguered_castle() -> Arc<GameSpec> {
-    finish(suited_castle(IDENTITY))
+    suited_castle(IDENTITY).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beleaguered_castle, CatalogDetails {

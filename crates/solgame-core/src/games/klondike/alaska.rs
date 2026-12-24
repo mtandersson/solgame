@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{GameId, GameSpec, RankStep, ZoneRole};
+use crate::engine::{GameSpec, RankStep, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alaska", "Alaska", None);
 pub const ALASKA: &str = IDENTITY.key;
@@ -13,16 +13,14 @@ pub const ALASKA: &str = IDENTITY.key;
 /// Alaska uses the Yukon opening with bidirectional same-suit building.
 pub fn alaska() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(russian());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
     for rule in &mut spec.rules {
         if rule.to == ZoneRole::Tableau {
             rule.onto.rank = RankStep::Adjacent;
         }
     }
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alaska, CatalogDetails {

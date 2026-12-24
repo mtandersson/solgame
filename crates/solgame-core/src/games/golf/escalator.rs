@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::table::{finish, Table, Target};
+use super::table::{Table, Target};
 use crate::engine::registry::{
     Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
     Difficulty, Family, Grid, Navigation, RuleText,
@@ -29,7 +29,7 @@ pub fn escalator() -> Arc<GameSpec> {
         rule.from = Pyramid;
     }
     spec.win = WinRule::ZonesEmpty(Pyramid);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, escalator, CatalogDetails {

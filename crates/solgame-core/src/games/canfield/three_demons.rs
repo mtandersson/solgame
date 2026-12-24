@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, with_decks};
+use super::builders::with_decks;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -14,7 +14,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("three-demons", "Three De
 pub fn three_demons() -> Arc<GameSpec> {
     let mut spec = with_decks(canfield(), IDENTITY, 3, 9, 48);
     empty_columns_take(&mut spec, EmptyAccepts::BelowFoundationBase);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_demons, CatalogDetails {

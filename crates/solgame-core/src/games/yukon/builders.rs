@@ -7,14 +7,10 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Suit;
 
-pub(super) const ANY: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
+pub(super) const ANY: Link = Link::ANY;
 
 pub(super) fn row_stock_yukon(identity: BuiltinIdentity, columns: u8, open: bool) -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
+    use ZoneRole::Tableau;
     let mut spec = wide_yukon(identity);
     spec.zones
         .retain(|zone| zone.role != Tableau || zone.grid.0 < columns);
@@ -23,8 +19,7 @@ pub(super) fn row_stock_yukon(identity: BuiltinIdentity, columns: u8, open: bool
             zone.grid.0 += 1;
         }
     }
-    spec.zones
-        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.deal = vec![
         // Lay the triangular undercards first, then expose one full finishing row.
         DealStep::Heights {
@@ -36,10 +31,7 @@ pub(super) fn row_stock_yukon(identity: BuiltinIdentity, columns: u8, open: bool
             role: Tableau,
             face_up: true,
         },
-        DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     spec.deal_row = Some(DealRowRule {
         to: Tableau,
@@ -52,7 +44,7 @@ pub(super) fn row_stock_yukon(identity: BuiltinIdentity, columns: u8, open: bool
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
         rule.empty = EmptyAccepts::Any;
     }
-    checked(spec)
+    spec.finish()
 }
 
 pub(super) fn opening<const N: usize>(columns: [(u8, u8); N]) -> DealStep {
@@ -64,31 +56,16 @@ pub(super) fn opening<const N: usize>(columns: [(u8, u8); N]) -> DealStep {
 
 pub(super) fn renamed(source: Arc<GameSpec>, identity: BuiltinIdentity) -> GameSpec {
     let mut spec = Arc::unwrap_or_clone(source);
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     // These recipes take cards home permanently; the older variants keep their own rules.
     spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
     spec
 }
 
-pub(super) fn checked(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in Yukon rules are valid");
-    Arc::new(spec)
-}
-
 pub(super) fn wide_yukon(identity: BuiltinIdentity) -> GameSpec {
     let mut spec = renamed(klondike::yukon(), identity);
     spec.decks = 2;
-    spec.zones = (0..10)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect();
+    spec.zones = ZoneSpec::columns(10).collect();
     spec.zones.extend((0..8).map(|home| {
         ZoneSpec::new(
             format!("foundation{}", home + 1),

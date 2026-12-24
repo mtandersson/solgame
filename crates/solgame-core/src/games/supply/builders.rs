@@ -1,25 +1,14 @@
 //! Shared supply, refill and stock recipes.
 
-use std::sync::Arc;
-
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
-pub(super) const ANY: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
+pub(super) const ANY: Link = Link::ANY;
 
 pub(super) fn game(identity: BuiltinIdentity, decks: u8) -> GameSpec {
     GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
         decks,
-        run_suits: None,
         zones: Vec::new(),
         deal: Vec::new(),
         rules: Vec::new(),
@@ -27,28 +16,8 @@ pub(super) fn game(identity: BuiltinIdentity, decks: u8) -> GameSpec {
             draw: 1,
             redeals: Redeals::Limited(0),
         }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     }
-}
-
-pub(super) fn checked(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate()
-        .expect("built-in supply game rules are valid");
-    Arc::new(spec)
 }
 
 pub(super) fn supply(stock: (u8, u8), waste: (u8, u8)) -> Vec<ZoneSpec> {
@@ -148,10 +117,7 @@ pub(super) const fn aces_home(fixed: bool) -> DealStep {
 }
 
 pub(super) const fn stock_rest() -> DealStep {
-    DealStep::Rest {
-        role: ZoneRole::Stock,
-        face_up: false,
-    }
+    DealStep::REST
 }
 
 /// Foundations that take any suit: four Aces for each deck.

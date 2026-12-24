@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, StockPolicy, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
+    Redeals, StockPolicy, SuitRule, ZoneRole, ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("robert", "Robert", None);
@@ -19,14 +19,8 @@ pub fn robert() -> Arc<GameSpec> {
         suit: SuitRule::Any,
     };
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones: vec![
-            ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+            ZoneSpec::stock((0, 0)),
             ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
             ZoneSpec::new("target", ZoneRole::Foundation, Layout::Pile, (2, 0)),
         ],
@@ -35,10 +29,7 @@ pub fn robert() -> Arc<GameSpec> {
                 role: ZoneRole::Foundation,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![MoveRule {
             from: ZoneRole::Waste,
@@ -52,24 +43,9 @@ pub fn robert() -> Arc<GameSpec> {
             draw: 1,
             redeals: Redeals::Limited(2),
         }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in Robert rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, robert, CatalogDetails {

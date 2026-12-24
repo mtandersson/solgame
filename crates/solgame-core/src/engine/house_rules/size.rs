@@ -181,7 +181,9 @@ fn takes_cells(spec: &GameSpec) -> bool {
     // More rows of piles than this would leave no room for the columns.
     spec.first_of(Reserve).is_none()
         && spec.zones_of(Waste).len() <= 1
-        && cells().all(|zone| zone.fixed_suit.is_none() && zone.capacity == Some(1))
+        && cells().all(|zone| {
+            zone.fixed_suit.is_none() && zone.empty_override.is_none() && zone.capacity == Some(1)
+        })
         && spec
             .rules
             .iter()

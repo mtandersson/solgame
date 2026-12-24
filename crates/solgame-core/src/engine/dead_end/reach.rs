@@ -466,6 +466,7 @@ impl<'a> Reach<'a> {
         let suit = zone.fixed_suit.is_none_or(|suit| suit == card.suit);
         suit && match accepts {
             EmptyAccepts::Rank(rank) | EmptyAccepts::RankInNewColour(rank) => card.rank == rank,
+            EmptyAccepts::Card(first) => card == first,
             EmptyAccepts::EitherRank(rank, other) => card.rank == rank || card.rank == other,
             EmptyAccepts::InitialFoundationBase => {
                 self.game.initial_foundation_base() == Some(card.rank)

@@ -201,6 +201,7 @@ impl RuleGame {
                         }
                         MaxRun::OneToEmpty => true,
                         MaxRun::WholePile | MaxRun::WholeRun => count == pile.len(),
+                        MaxRun::OneOrWholeRun => count == 1 || count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
                         | MaxRun::UnlimitedWithEmptyBuffers
@@ -592,7 +593,10 @@ impl RuleGame {
             MaxRun::WholePile | MaxRun::WholeRun if count != pile.len() => {
                 return Err(IllegalMove::CountOutOfRange)
             }
-            MaxRun::WholePile | MaxRun::WholeRun => usize::MAX,
+            MaxRun::OneOrWholeRun if count > 1 && count != pile.len() => {
+                return Err(IllegalMove::CountOutOfRange)
+            }
+            MaxRun::WholePile | MaxRun::WholeRun | MaxRun::OneOrWholeRun => usize::MAX,
         };
         if count > cap {
             return Err(IllegalMove::RunTooLong);
@@ -712,6 +716,10 @@ impl RuleGame {
             } else {
                 match home.empty_override.unwrap_or(rule.empty) {
                     EmptyAccepts::Rank(rank) => Some(only(rank)),
+                    EmptyAccepts::Card(card) => Some(Vacancy {
+                        suit: Some(card.suit),
+                        ..only(card.rank)
+                    }),
                     EmptyAccepts::EitherRank(rank, other) => Some(Vacancy {
                         or: Some(other),
                         ..only(rank)
@@ -838,6 +846,7 @@ impl RuleGame {
                 EmptyAccepts::Rank(r) => {
                     base.rank == r || (base.is_joker() && dest_spec.role == ZoneRole::Tableau)
                 }
+                EmptyAccepts::Card(card) => base == card,
                 EmptyAccepts::EitherRank(r, other) => base.rank == r || base.rank == other,
                 EmptyAccepts::FoundationBase => {
                     self.foundation_base().is_some_and(|r| base.rank == r)

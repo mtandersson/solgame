@@ -227,6 +227,11 @@ pub enum RankStep {
     /// One rank down in the same suit, or the same rank in any suit. Cards move
     /// together only if they are all linked in the same one of these ways.
     SuitedOrEqual,
+    /// The ranks are equal, or the placed card is one rank below.
+    EqualOrDescending,
+    /// Down in one suit and round from Ace to King, by one rank in clubs, two in
+    /// spades, three in hearts and four in diamonds.
+    DescendingBySuit,
     Any,
     /// Nothing fits on an occupied pile, independently of its empty-slot rule.
     Never,
@@ -243,6 +248,8 @@ pub enum ColourRule {
 pub enum SuitRule {
     Same,
     Different,
+    /// The next suit in the circle hearts, clubs, diamonds, spades.
+    Next,
     Any,
 }
 
@@ -279,6 +286,16 @@ impl Link {
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::SuitedOrEqual => u == l || (u + 1 == l && upper.suit == lower.suit),
+            RankStep::EqualOrDescending => u == l || u + 1 == l,
+            RankStep::DescendingBySuit => {
+                let step = match lower.suit {
+                    Suit::Clubs => 1,
+                    Suit::Spades => 2,
+                    Suit::Hearts => 3,
+                    Suit::Diamonds => 4,
+                };
+                upper.suit == lower.suit && (u + step + 13 - l).is_multiple_of(13)
+            }
             RankStep::Any => true,
             RankStep::Never => false,
         };
@@ -290,6 +307,15 @@ impl Link {
         let suit_ok = match self.suit {
             SuitRule::Same => upper.suit == lower.suit,
             SuitRule::Different => upper.suit != lower.suit,
+            SuitRule::Next => {
+                let next = match lower.suit {
+                    Suit::Hearts => Suit::Clubs,
+                    Suit::Clubs => Suit::Diamonds,
+                    Suit::Diamonds => Suit::Spades,
+                    Suit::Spades => Suit::Hearts,
+                };
+                upper.suit == next
+            }
             SuitRule::Any => true,
         };
         rank_ok && colour_ok && suit_ok
@@ -307,6 +333,8 @@ impl Link {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyAccepts {
     Rank(Rank),
+    /// Exactly this card.
+    Card(Card),
     /// One of two ranks.
     EitherRank(Rank, Rank),
     /// The rank of the bottom card of the first foundation (Canfield's base card).
@@ -364,6 +392,8 @@ pub enum MaxRun {
     WholePile,
     /// All cards of the pile at once, as one run matched by its first card.
     WholeRun,
+    /// The last card alone, or as `WholeRun`.
+    OneOrWholeRun,
 }
 
 /// Moves from any zone of role `from` to any zone of role `to`.
@@ -524,6 +554,8 @@ pub enum DealRowWidth {
     AllowFinalPartial,
     /// Deal to occupied target zones, or only the first target if all are empty.
     OccupiedOnly,
+    /// Deal one card, always to the first target zone.
+    FirstOnly,
     /// Deal to every target zone except those that end in an open run down from a
     /// King, each card linked like this to the one below.
     SkipKingRuns(Link),
@@ -720,10 +752,19 @@ pub struct GatherRule {
     pub shuffled: bool,
     /// Gather the stock too, so that a redeal need not wait until it is empty.
     pub with_stock: bool,
-    /// Only the last card of each column is dealt face up.
-    pub hidden: bool,
+    pub faces: GatherFaces,
     /// Cards of this rank go to the bottom of the column they were dealt to.
     pub first: Option<Rank>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GatherFaces {
+    Open,
+    /// Only the last card of each column is dealt face up.
+    LastOpen,
+    /// Each column first gets this many of its cards face down, row by row, and
+    /// then the others face up. A column that runs short turns up its last card.
+    Under(Vec<u8>),
 }
 
 /// How often the player may turn all columns, and which way.
@@ -1246,6 +1287,7 @@ impl GameSpec {
                     && matches!(
                         row.width,
                         DealRowWidth::OccupiedOnly
+                            | DealRowWidth::FirstOnly
                             | DealRowWidth::SkipKingRuns(_)
                             | DealRowWidth::DivertFinalPartial { .. }
                     ))
@@ -1375,6 +1417,9 @@ impl GameSpec {
         if let Some(gather) = &self.gather {
             if gather.redeals == 0
                 || gather.heights.len() != self.zones_of(ZoneRole::Tableau).len()
+                || matches!(&gather.faces, GatherFaces::Under(hidden)
+                    if hidden.len() != gather.heights.len()
+                        || hidden.iter().zip(&gather.heights).any(|(under, all)| under > all))
                 || (gather.cells && self.first_of(ZoneRole::Cell).is_none())
                 || self.zones_of(ZoneRole::Stock).len() != 1
                 || self.stock.is_some()

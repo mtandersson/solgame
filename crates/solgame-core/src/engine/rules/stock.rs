@@ -203,6 +203,9 @@ impl RuleGame {
                 targets.extend(first);
             }
         }
+        if rule.width == DealRowWidth::FirstOnly {
+            targets.truncate(1);
+        }
         if let DealRowWidth::SkipKingRuns(link) = rule.width {
             targets.retain(|&zone| !self.ends_in_king_run(zone, link));
         }

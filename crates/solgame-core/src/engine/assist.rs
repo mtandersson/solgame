@@ -367,6 +367,9 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
     // The size of the steps of a home that can ever take the card.
     let size = |home: ZoneId| -> Option<Option<u8>> {
         let zone = &spec.zones[home.index()];
+        if zone.fixed_suit.is_some_and(|suit| suit != card.suit) {
+            return None;
+        }
         if zone.rank_groups.is_some() {
             return Some(Some(1));
         }
@@ -463,6 +466,7 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
             DealRowWidth::OccupiedOnly => row.to == role,
             DealRowWidth::DivertFinalPartial { to } => to == role,
             DealRowWidth::Full
+            | DealRowWidth::FirstOnly
             | DealRowWidth::AllowFinalPartial
             | DealRowWidth::SkipKingRuns(_) => false,
         };

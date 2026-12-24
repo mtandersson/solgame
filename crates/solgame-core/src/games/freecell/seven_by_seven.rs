@@ -25,7 +25,7 @@ pub fn seven_by_seven() -> Arc<GameSpec> {
         cells: true,
         shuffled: false,
         with_stock: false,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: None,
     });
     spec.finish()

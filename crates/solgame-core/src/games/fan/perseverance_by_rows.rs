@@ -23,7 +23,7 @@ pub fn perseverance_by_rows() -> Arc<GameSpec> {
         cells: false,
         shuffled: false,
         with_stock: false,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: Some(Rank::King),
     });
     spec.finish()

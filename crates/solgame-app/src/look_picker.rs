@@ -397,7 +397,7 @@ impl LookPicker {
             &label,
             left + room / 2.,
             r.center().y + 6.,
-            crate::art::fitted(&label, 18., room),
+            crate::art::nearly_fitted(&label, 18., room),
             rgb(match (selected, empty) {
                 (true, _) => 0xFFFFFF,
                 (_, true) => palette().muted,

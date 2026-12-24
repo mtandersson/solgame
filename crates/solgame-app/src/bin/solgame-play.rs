@@ -1,10 +1,5 @@
-//! Terminal client for native controllers; no display needed.
-#[path = "solgame-play/forty_thieves.rs"]
-mod forty_thieves;
-#[path = "solgame-play/freecell.rs"]
-mod freecell;
-#[path = "solgame-play/golf.rs"]
-mod golf;
+//! Terminal client; no display needed. Klondike has commands of its own, and
+//! `--game-id` plays any registered game by numbered moves.
 #[path = "solgame-play/registry.rs"]
 mod registry;
 use solgame_app::session::{
@@ -218,37 +213,18 @@ fn run(mut session: Session, input: impl BufRead, mut out: impl Write) -> io::Re
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut seed = 5;
-    enum Game {
-        Klondike,
-        FreeCell,
-        FortyThieves,
-        Golf,
-        Registry(String),
-    }
-    let mut game = Game::Klondike;
+    let mut id = None;
     let mut draw = None;
     let mut list_games = false;
-    let mut selected_game = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--list-games" => list_games = true,
-            "--game-id" if !selected_game => {
-                selected_game = true;
-                game = Game::Registry(
+            "--game-id" if id.is_none() => {
+                id = Some(
                     args.next()
                         .filter(|id| !id.starts_with('-'))
                         .ok_or_else(usage)?,
                 );
-            }
-            "--game" if !selected_game => {
-                selected_game = true;
-                game = match args.next().as_deref() {
-                    Some("freecell") => Game::FreeCell,
-                    Some("klondike") => Game::Klondike,
-                    Some("forty-thieves") => Game::FortyThieves,
-                    Some("golf") => Game::Golf,
-                    _ => return Err(usage()),
-                }
             }
             "--seed" => {
                 seed = args
@@ -264,48 +240,34 @@ fn main() -> io::Result<()> {
                 });
             }
             "--help" => {
-                println!(
-                    "{}\n{HELP}\n{}\n{}\n{}\n{}",
-                    usage(),
-                    freecell::HELP,
-                    forty_thieves::HELP,
-                    golf::HELP,
-                    registry::HELP
-                );
+                println!("{}\n{HELP}\n{}", usage(), registry::HELP);
                 return Ok(());
             }
             _ => return Err(usage()),
         }
     }
     if list_games {
-        if selected_game || draw.is_some() {
+        if id.is_some() || draw.is_some() {
             return Err(usage());
         }
         return registry::list(io::stdout().lock());
     }
-    match game {
-        Game::Klondike => run(
+    match id {
+        None => run(
             Session::new(seed, draw.unwrap_or(DrawProfile::One)),
             io::stdin().lock(),
             io::stdout().lock(),
         ),
-        Game::FreeCell if draw.is_none() => {
-            freecell::run(seed, io::stdin().lock(), io::stdout().lock())
-        }
-        Game::FortyThieves if draw.is_none() => {
-            forty_thieves::run(seed, io::stdin().lock(), io::stdout().lock())
-        }
-        Game::Golf if draw.is_none() => golf::run(seed, io::stdin().lock(), io::stdout().lock()),
-        Game::Registry(id) if draw.is_none() => {
+        Some(id) if draw.is_none() => {
             registry::run(&id, seed, io::stdin().lock(), io::stdout().lock())
         }
-        _ => Err(usage()),
+        Some(_) => Err(usage()),
     }
 }
 
 fn usage() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "usage: solgame-play [--game klondike|freecell|forty-thieves|golf] [--seed N] [--draw 1|3]\n       solgame-play --list-games\n       solgame-play --game-id ID [--seed N]",
+        "usage: solgame-play [--seed N] [--draw 1|3]\n       solgame-play --list-games\n       solgame-play --game-id ID [--seed N]",
     )
 }

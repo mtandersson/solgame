@@ -176,7 +176,7 @@ fn with_input(id: &str, seed: u64, options: &str, play: impl FnOnce(&Window, &mu
 #[test]
 #[ignore = "requires Xvfb and xdotool"]
 fn freecell() {
-    // First three moves of fixtures/freecell-5.replay, using three gestures.
+    // First three moves of the core's fixtures/freecell-seed-5.moves, using three gestures.
     run("freecell", 5, |w, g| {
         let columns = g.spec().zones_of(ZoneRole::Tableau);
         let from = columns[3];

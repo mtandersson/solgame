@@ -122,11 +122,9 @@ fn bakers_changes_destination_and_sequence_but_preserves_seed_layout_capacity_an
     assert_eq!(game, initial);
 }
 
-#[test]
-fn a_pinned_bakers_seed_wins_and_rewinds() {
-    let mut game = RuleGame::new(bakers(), 4).unwrap();
+fn wins_and_rewinds(mut game: RuleGame, moves: &str) {
     let start = game.clone();
-    for step in include_str!("fixtures/bakers-seed-4.moves").split_whitespace() {
+    for step in moves.split_whitespace() {
         let mut parts = step.split(':');
         let from = numbered(&game, parts.next().unwrap());
         let to = numbered(&game, parts.next().unwrap());
@@ -137,6 +135,22 @@ fn a_pinned_bakers_seed_wins_and_rewinds() {
     assert_eq!(cards_home(&game), 52);
     while game.undo() {}
     assert_eq!(game, start);
+}
+
+#[test]
+fn a_pinned_freecell_seed_wins_and_rewinds() {
+    wins_and_rewinds(
+        RuleGame::new(freecell(), 5).unwrap(),
+        include_str!("fixtures/freecell-seed-5.moves"),
+    );
+}
+
+#[test]
+fn a_pinned_bakers_seed_wins_and_rewinds() {
+    wins_and_rewinds(
+        RuleGame::new(bakers(), 4).unwrap(),
+        include_str!("fixtures/bakers-seed-4.moves"),
+    );
 }
 
 #[test]

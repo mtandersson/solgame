@@ -256,6 +256,9 @@ fn building(link: Link) -> Option<String> {
             });
         }
         RankStep::Equal => return Some("with cards of the same rank".into()),
+        RankStep::SuitedOrEqual => {
+            return Some("down in one suit or with cards of the same rank".into())
+        }
         RankStep::SameRankOrSuit | RankStep::Any | RankStep::Never => return None,
     };
     let cards = match (link.colour, link.suit) {

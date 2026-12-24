@@ -981,15 +981,15 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     };
     let sorted = matches!(spec.win, WinRule::SortedColumns(_));
     let joined = |state: &RuleGame| -> usize {
-        // A finished column stands on its King, so putting one there counts too.
-        let kings = tableau
+        // A finished column stands on the first card of its run, so putting one there counts too.
+        let starts = tableau
             .iter()
             .filter(|&&zone| {
                 sorted
                     && state
                         .zone(zone)
                         .first()
-                        .is_some_and(|state| state.card.rank == Rank::King)
+                        .is_some_and(|state| state.card.rank == link.first_of_run())
             })
             .count();
         let within: usize = tableau
@@ -997,7 +997,7 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
             .flat_map(|&zone| state.zone(zone).windows(2))
             .filter(|pair| link.holds(pair[1].card, pair[0].card))
             .count();
-        within + kings + done(state) * usize::from(len - 1)
+        within + starts + done(state) * usize::from(len - 1)
     };
 
     let mut sim = game.clone();

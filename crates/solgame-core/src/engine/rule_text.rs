@@ -10,7 +10,7 @@ use super::{
     CollectRule, ColourRule, CompactionTrigger, DealRowRule, DealRowWidth, EmptyAccepts, GameSpec,
     GroupRule, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance,
     RankStep, Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, Turned,
-    WinRule, ZoneId, ZoneRole,
+    WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Rank, Suit};
 
@@ -154,11 +154,16 @@ fn objective(spec: &GameSpec) -> Option<String> {
             (RankStep::Descending, ColourRule::Alternating, SuitRule::Any) => {
                 "in alternating colours"
             }
+            (RankStep::Ascending, ColourRule::Any, SuitRule::Same) => "in one suit",
             _ => return None,
+        };
+        let way = match link.rank {
+            RankStep::Ascending => "Ace up to King",
+            _ => "King down to Ace",
         };
         let columns = number(cards(spec)? / 13);
         return Some(format!(
-            "Sort the cards into {columns} columns, each from King down to Ace {run}."
+            "Sort the cards into {columns} columns, each from {way} {run}."
         ));
     }
     if let Some(order) = spec.home_order {
@@ -1049,6 +1054,14 @@ fn building(onto: Link, one_suit: bool) -> Option<String> {
     if (onto.rank, onto.colour, onto.suit) == (RankStep::Equal, ColourRule::Any, SuitRule::Any) {
         return Some("Build columns with cards of the same rank.".into());
     }
+    if (onto.rank, onto.colour, onto.suit)
+        == (RankStep::SuitedOrEqual, ColourRule::Any, SuitRule::Any)
+    {
+        return Some(
+            "Build columns down in the same suit, or with cards of the same rank in any suit."
+                .into(),
+        );
+    }
     let (direction, round) = match onto.rank {
         RankStep::Descending => ("down", ""),
         RankStep::DescendingShort => ("down", " An Ace goes on a Seven."),
@@ -1117,7 +1130,16 @@ fn runs(rule: &MoveRule) -> Option<String> {
         MaxRun::Unlimited if rule.run == rule.onto && rule.run.rank == RankStep::Equal => {
             "Cards of the same rank move together, all of them or only some.".into()
         }
-        _ if ordered.is_empty() || rule.run.rank == RankStep::Equal => return None,
+        MaxRun::Unlimited if rule.run == rule.onto && rule.run.rank == RankStep::SuitedOrEqual => {
+            "Several cards move together if they all go down in one suit or are all of the same \
+             rank. A mix of the two does not move."
+                .into()
+        }
+        _ if ordered.is_empty()
+            || matches!(rule.run.rank, RankStep::Equal | RankStep::SuitedOrEqual) =>
+        {
+            return None
+        }
         MaxRun::Unlimited if rule.run == rule.onto => {
             "An ordered run moves as one, whole or only the end of it.".into()
         }
@@ -1189,6 +1211,14 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
                     String::new()
                 };
                 format!("only {rank}{run} can fill an empty column.")
+            }
+            EmptyAccepts::RankFirst(rank) if several => {
+                let one = with_article(rank);
+                format!(
+                    "only {one}, or a run headed by {one}, can fill an empty column. Once every {} \
+                     is at the bottom of a column, any card or run can.",
+                    name(rank)
+                )
             }
             EmptyAccepts::EitherRank(rank, other) if !several => format!(
                 "only {} or {} can fill an empty column.",
@@ -1384,6 +1414,13 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
             });
             continue;
         }
+        if first.capacity.is_none() {
+            lines.push(match role {
+                Reserve => built_reserves(spec, &into)?,
+                _ => run_cell(spec, &zones, &into)?,
+            });
+            continue;
+        }
         lines.push(match (role, first.capacity?, into[0].empty) {
             (Cell, 1, EmptyAccepts::Any) if zones.len() == 1 && !suited => {
                 format!("The cell holds any one card from {from}, {until}.")
@@ -1425,6 +1462,62 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
         });
     }
     Some(lines)
+}
+
+/// Several reserves that are built on in the same way as the columns.
+fn built_reserves(spec: &GameSpec, into: &[&MoveRule]) -> Option<String> {
+    let rule = |from, to| {
+        spec.rules
+            .iter()
+            .find(|rule| (rule.from, rule.to) == (from, to))
+    };
+    let (columns, out) = (rule(Tableau, Tableau)?, rule(Reserve, Tableau)?);
+    let (back, across) = (rule(Tableau, Reserve)?, rule(Reserve, Reserve)?);
+    let known = into.len() == 2
+        && (columns.onto.rank, columns.onto.colour, columns.onto.suit)
+            == (RankStep::Descending, ColourRule::Any, SuitRule::Same)
+        && [out, back, across].iter().all(|rule| {
+            (rule.run, rule.onto, rule.empty) == (columns.run, columns.onto, EmptyAccepts::Any)
+        })
+        && back.max_run == MaxRun::OneToEmpty;
+    let leaving = match (out.max_run, across.max_run) {
+        _ if !known => return None,
+        (MaxRun::One, MaxRun::One) => {
+            "Only the top card leaves a reserve, but a run from a column can go onto a card there."
+        }
+        (MaxRun::Unlimited, MaxRun::OneToEmpty) => {
+            "Runs move from and to the reserves as between columns."
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "Build the reserves down in the same suit too, with cards from a column or another \
+         reserve. {leaving} An empty reserve takes any card, but only one at a time."
+    ))
+}
+
+/// A cell that holds one card or one run while it lasts.
+fn run_cell(spec: &GameSpec, zones: &[&ZoneSpec], into: &[&MoveRule]) -> Option<String> {
+    let rule = |from| {
+        spec.rules
+            .iter()
+            .find(|rule| (rule.from, rule.to) == (from, Tableau))
+    };
+    let &[into] = into else {
+        return None;
+    };
+    let (columns, back) = (rule(Tableau)?, rule(Cell)?);
+    let known = zones.len() == 1
+        && into.from == Tableau
+        && (into.onto.rank, into.empty) == (RankStep::Never, EmptyAccepts::Any)
+        && [into, columns, back]
+            .iter()
+            .all(|rule| (rule.max_run, rule.run) == (MaxRun::Unlimited, columns.onto));
+    known.then(|| {
+        "The cell holds one card or one ordered run from a column. The run can leave whole, or \
+         only the end of it. Nothing more goes there until the cell is empty."
+            .into()
+    })
 }
 
 /// The one place for cards that opens when the stock has run out.

@@ -224,6 +224,9 @@ pub enum RankStep {
     Equal,
     /// The ranks are equal, or the suits are (Accordion's match).
     SameRankOrSuit,
+    /// One rank down in the same suit, or the same rank in any suit. Cards move
+    /// together only if they are all linked in the same one of these ways.
+    SuitedOrEqual,
     Any,
     /// Nothing fits on an occupied pile, independently of its empty-slot rule.
     Never,
@@ -275,6 +278,7 @@ impl Link {
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
+            RankStep::SuitedOrEqual => u == l || (u + 1 == l && upper.suit == lower.suit),
             RankStep::Any => true,
             RankStep::Never => false,
         };
@@ -289,6 +293,14 @@ impl Link {
             SuitRule::Any => true,
         };
         rank_ok && colour_ok && suit_ok
+    }
+
+    /// The rank at the bottom of a whole suit in this order.
+    pub fn first_of_run(self) -> Rank {
+        match self.rank {
+            RankStep::Ascending => Rank::Ace,
+            _ => Rank::King,
+        }
     }
 }
 
@@ -308,6 +320,9 @@ pub enum EmptyAccepts {
     BelowFoundationBase,
     /// This rank, in a colour that no other pile of the same role starts with.
     RankInNewColour(Rank),
+    /// This rank, until every card of it is at the bottom of a pile of the same
+    /// role. From then on any card.
+    RankFirst(Rank),
     Any,
     None,
 }
@@ -760,8 +775,8 @@ pub enum WinRule {
     AllFaceUp,
     /// Exactly one zone of this role holds cards (all of them).
     OnePile(ZoneRole),
-    /// Every tableau zone is empty or holds one run from King down to Ace, linked
-    /// like this, and nothing lies anywhere else.
+    /// Every tableau zone is empty or holds one run of thirteen, from King down to
+    /// Ace or for an ascending link from Ace up to King, linked like this, and nothing lies anywhere else.
     SortedColumns(Link),
     /// Four 13-slot rows each hold a suited Two through King and a final gap.
     SuitedGapRows { redeals: u8 },

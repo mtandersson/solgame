@@ -7,7 +7,7 @@ use crate::engine::registry::{
 use crate::engine::{EmptyAccepts, GameSpec, MaxRun, Redeals};
 use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT};
 
-const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("napoleons-exile", "Napoleon's Exile", None);
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("napoleons-exile", "Napoleon’s Exile", None);
 
 pub fn napoleons_exile() -> Arc<GameSpec> {
     Table {

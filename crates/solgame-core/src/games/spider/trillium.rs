@@ -1,16 +1,16 @@
 use std::sync::Arc;
 
-use super::table::{Finish, Table, ALTERNATING, ROWS};
+use super::table::{hidden_then_open, Finish, Table, ALTERNATING, ROWS};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameSpec, ZoneRole};
+use crate::engine::GameSpec;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trillium", "Trillium", None);
 
 pub fn trillium() -> Arc<GameSpec> {
-    let mut spec = Arc::unwrap_or_clone(
+    hidden_then_open(
         Table {
             onto: ALTERNATING,
             run: ALTERNATING,
@@ -18,17 +18,8 @@ pub fn trillium() -> Arc<GameSpec> {
             rows: Some(ROWS),
             ..Table::spider(2, vec![(4, 1); 13])
         }
-        .build(IDENTITY),
-    );
-    let rest = spec.deal.pop().expect("stock");
-    spec.deal = [false, true, false, true]
-        .map(|face_up| DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up,
-        })
-        .into();
-    spec.deal.push(rest);
-    Arc::new(spec)
+        .spec(IDENTITY),
+    )
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trillium, CatalogDetails {

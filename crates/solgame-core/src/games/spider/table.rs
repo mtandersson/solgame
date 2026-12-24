@@ -7,7 +7,7 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
-use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau};
+use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
 /// Any open card moves, with everything on top of it.
 pub(in crate::games) const LOOSE: Link = Link {
@@ -54,6 +54,8 @@ pub(in crate::games) struct Table {
     pub(in crate::games) finish: Finish,
     /// How the stock deals its rows, if the columns leave a stock.
     pub(in crate::games) rows: Option<DealRowRule>,
+    /// The stock turns one card at a time onto a waste instead, in a single pass.
+    pub(in crate::games) waste: bool,
     pub(in crate::games) cells: u8,
     /// Single open cards beside the columns. They leave but never return.
     pub(in crate::games) reserves: u8,
@@ -80,6 +82,7 @@ impl Table {
             empty: EmptyAccepts::Any,
             finish: Finish::Runs(SAME_SUIT),
             rows: None,
+            waste: false,
             cells: 0,
             reserves: 0,
         }
@@ -123,8 +126,12 @@ impl Table {
             top += 1;
             zone
         };
-        if self.rows.is_some() {
+        let stock = self.rows.is_some() || self.waste;
+        if stock {
             zones.push(pile("stock", 0, Stock));
+        }
+        if self.waste {
+            zones.push(pile("waste", 0, Waste));
         }
         zones.extend((0..self.cells).map(|i| pile("cell", i.into(), Cell).capacity(1)));
         zones.extend((0..self.reserves).map(|i| pile("reserve", i.into(), Reserve).capacity(1)));
@@ -157,7 +164,7 @@ impl Table {
                     face_up: true,
                 }),
         );
-        if self.rows.is_some() {
+        if stock {
             deal.push(DealStep::Rest {
                 role: Stock,
                 face_up: false,
@@ -191,6 +198,9 @@ impl Table {
         }
         if self.reserves > 0 {
             sources.push(Reserve);
+        }
+        if self.waste {
+            sources.push(Waste);
         }
         rules.extend(
             sources[1..]
@@ -228,7 +238,10 @@ impl Table {
             zones,
             deal,
             rules,
-            stock: None,
+            stock: self.waste.then_some(StockPolicy {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            }),
             deal_row: self.rows,
             collect,
             pair: None,
@@ -254,4 +267,17 @@ impl Table {
 pub(in crate::games) fn checked(spec: GameSpec) -> Arc<GameSpec> {
     spec.validate().expect("built-in Spider relative is valid");
     Arc::new(spec)
+}
+
+/// Deal the columns row by row instead: a hidden row, an open one, and so on.
+pub(in crate::games) fn hidden_then_open(mut spec: GameSpec) -> Arc<GameSpec> {
+    let DealStep::OpenTails { columns, .. } = spec.deal.remove(0) else {
+        unreachable!("the recipe deals its columns first");
+    };
+    let rows = (0..columns[0].0).map(|row| DealStep::OneEach {
+        role: Tableau,
+        face_up: row % 2 == 1,
+    });
+    spec.deal.splice(0..0, rows);
+    checked(spec)
 }

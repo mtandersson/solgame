@@ -493,6 +493,9 @@ pub enum DealRowWidth {
     AllowFinalPartial,
     /// Deal to occupied target zones, or only the first target if all are empty.
     OccupiedOnly,
+    /// Deal to every target zone except those that end in an open run down from a
+    /// King, each card linked like this to the one below.
+    SkipKingRuns(Link),
     /// Send a final short row to distinct empty zones instead of the usual piles.
     DivertFinalPartial {
         to: ZoneRole,
@@ -1159,7 +1162,9 @@ impl GameSpec {
                 || (row.per_pile > 1
                     && matches!(
                         row.width,
-                        DealRowWidth::OccupiedOnly | DealRowWidth::DivertFinalPartial { .. }
+                        DealRowWidth::OccupiedOnly
+                            | DealRowWidth::SkipKingRuns(_)
+                            | DealRowWidth::DivertFinalPartial { .. }
                     ))
             {
                 return err("a deal-row rule needs a positive count, and one card per pile for a special row");

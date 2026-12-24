@@ -10,6 +10,7 @@ pub(crate) mod forty_thieves;
 pub(crate) mod foundation_routes;
 pub(crate) mod freecell;
 pub(crate) mod golf;
+pub(crate) mod hands;
 pub(crate) mod inverted;
 pub(crate) mod jokers;
 pub(crate) mod klondike;

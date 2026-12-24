@@ -182,6 +182,10 @@ fn registry_hints_stock_undo_and_shared_saves_round_trip() {
         for action in actions {
             let mut expected = initial.clone();
             expected.apply(action).unwrap();
+            // One swap can win Cribbage Shuffle, and a won game is not saved.
+            if expected.is_won() {
+                continue;
+            }
             if SpecGame::from_id(id).is_some() {
                 let mut table = GenericTable::new(id, 5).unwrap();
                 if matches!(

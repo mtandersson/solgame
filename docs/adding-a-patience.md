@@ -80,6 +80,13 @@ aside at any time and is not needed for the win.
 and no hints, and nothing on screen may tell the player what a hidden card is:
 ask `GameSpec::is_memory` before you add something that reads the table.
 
+## Games of poker and cribbage hands
+
+`GameSpec::hands` makes rows of cards earn points, and `WinRule::HandPoints` says how
+many points win. The builders in `games/hands` cover squares that the player fills,
+squares whose cards change places, and cribbage in rounds. The points are counted in
+`engine/hands.rs`, and `RuleGame::hands` tells the app what each row and column is worth.
+
 ## The player's own rules
 
 `solgame_core::engine::house_rules` changes a few settings of a built-in game:

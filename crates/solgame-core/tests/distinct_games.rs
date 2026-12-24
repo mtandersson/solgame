@@ -49,7 +49,7 @@ fn fingerprint(entry: &registry::Entry) -> String {
         spec.pair,
         spec.refill,
         spec.compaction,
-        (&spec.gather, spec.rotations, spec.jokers),
+        (&spec.gather, spec.rotations, spec.jokers, spec.hands),
         (spec.allows_buried_draw(), spec.raise_buried),
     )
 }

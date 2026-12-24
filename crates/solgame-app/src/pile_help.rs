@@ -194,6 +194,19 @@ fn freecell(role: ZoneRole, count: usize) -> Option<Guidance> {
     })
 }
 
+/// Games in which rows of cards count as hands.
+fn hands(role: ZoneRole, count: usize) -> Option<Guidance> {
+    let (name, units, rule) = match role {
+        ZoneRole::Stock => ("Stock", "remaining", "Cards are dealt from here."),
+        ZoneRole::Waste => ("Open card", "cards", "The next card, or the starter."),
+        ZoneRole::Tableau => ("Hand", "cards", "This place holds one card."),
+        ZoneRole::Cell => ("Crib", "cards", "Two of your cards go here."),
+        ZoneRole::Discard => ("Discard", "cards", "Earlier rounds rest here."),
+        _ => return None,
+    };
+    Some(Guidance::new(name, count, units, rule))
+}
+
 /// What every spec-driven patience can honestly say about a pile: its role,
 /// how many cards it holds and what that role is for, from the spec alone.
 fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
@@ -215,6 +228,9 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     .contains(&id)
     {
         return klondike(game, spec.role, zone);
+    }
+    if game.spec().hands.is_some() {
+        return hands(spec.role, count);
     }
     // Only what holds for every patience: no build rule, redeal or pass count.
     let (name, units, count, mut rule) = match spec.role {

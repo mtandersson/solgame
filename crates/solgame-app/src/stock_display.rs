@@ -126,6 +126,7 @@ pub enum StockAmount {
     Draws(usize),
     DrawsThisPass(usize),
     Rows(usize),
+    Rounds(usize),
     Redeals(usize),
     Turns(usize),
     Recycles(usize),
@@ -138,6 +139,7 @@ impl StockAmount {
             | Self::Draws(n)
             | Self::DrawsThisPass(n)
             | Self::Rows(n)
+            | Self::Rounds(n)
             | Self::Redeals(n)
             | Self::Turns(n)
             | Self::Recycles(n) => n,
@@ -151,6 +153,7 @@ impl StockAmount {
             Self::Draws(_) => ("draw", " left"),
             Self::DrawsThisPass(_) => ("draw", " this pass"),
             Self::Rows(_) => ("row", " left"),
+            Self::Rounds(_) => ("round", " left"),
             Self::Redeals(_) => ("redeal", " left"),
             Self::Turns(_) => ("turn", " left"),
             Self::Recycles(_) => ("recycle", " left"),
@@ -166,6 +169,12 @@ impl StockAmounts {
         let Some(stock) = spec.first_of(ZoneRole::Stock) else {
             return Self::default();
         };
+        if spec.hands.is_some() {
+            return Self {
+                current: game.rounds_left().map(StockAmount::Rounds),
+                recycles: None,
+            };
+        }
         let cards = game.zone(stock).len();
         let used = game.redeals_used();
         // While there are rows to deal, they come before a redeal.

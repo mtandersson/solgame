@@ -28,6 +28,7 @@ pub mod fourteen_out;
 pub mod freecell;
 pub mod gaps;
 pub mod golf;
+pub mod hands;
 pub mod house_rules;
 pub mod klondike;
 pub mod links;
@@ -54,5 +55,5 @@ pub mod trusty_twelve;
 pub mod yukon;
 
 pub use model::*;
-pub use rules::{Fit, RuleGame};
+pub use rules::{Fit, Hand, RuleGame};
 pub use spec::*;

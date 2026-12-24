@@ -7,6 +7,7 @@ mod group_matching;
 
 use std::fmt;
 
+use super::hands::HandPoints;
 use crate::{Card, Rank, Suit};
 
 /// Stable string identity of a game, e.g. `klondike-draw3`. Never an enum discriminant.
@@ -880,8 +881,25 @@ pub enum WinRule {
     SortedColumns(Link),
     /// Every tableau zone is empty or holds the four cards of one rank.
     FoursInColumns,
+    /// Every hand has its cards and they earn this many points together.
+    HandPoints(u16),
     /// Four 13-slot rows each hold a suited Two through King and a final gap.
     SuitedGapRows { redeals: u8 },
+}
+
+/// The tableau is a square of cards that earn points as hands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandRule {
+    pub points: HandPoints,
+    /// Cards in each row.
+    pub size: u8,
+    /// The columns of the square count as well as its rows.
+    pub columns: bool,
+    /// Two cards of the square may change places.
+    pub swaps: bool,
+    /// Instead of a square, so many rounds of cribbage: the player gives two of six
+    /// cards to the crib in the cells, and then both the hand and the crib count.
+    pub rounds: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -931,6 +949,8 @@ pub struct GameSpec {
     /// The game starts with a card from a pile of this role to a foundation. Nothing
     /// else may be done before.
     pub opens_from: Option<ZoneRole>,
+    /// Rows of cards that earn points as hands.
+    pub hands: Option<HandRule>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -994,6 +1014,7 @@ impl GameSpec {
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
+            hands: None,
             flip_exposed: false,
             win: WinRule::AllCardsIn(ZoneRole::Foundation),
         }

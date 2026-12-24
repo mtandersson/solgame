@@ -177,6 +177,9 @@ fn a_card_called_stuck_never_leaves_its_pile() {
             .collect()
     };
     let stuck = in_every_game(|entry| {
+        if !is_judged(entry.spec()) {
+            return 0;
+        }
         let tables = reach::Tables::new(entry.spec());
         let (boards, _) = line(entry, 5);
         let mut found = 0;

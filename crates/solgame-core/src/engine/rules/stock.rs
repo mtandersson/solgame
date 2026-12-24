@@ -156,6 +156,9 @@ impl RuleGame {
     }
 
     pub(super) fn check_deal_row(&self) -> Result<(), IllegalMove> {
+        if self.rounds_left().is_some() {
+            return self.check_round();
+        }
         if self.turns_wastes_next() {
             return Ok(());
         }
@@ -241,6 +244,9 @@ impl RuleGame {
     }
 
     pub(super) fn apply_checked_deal_row(&mut self, events: &mut Events) {
+        if self.rounds_left().is_some() {
+            return self.deal_round(events);
+        }
         if self.turns_wastes_next() {
             return self.turn_wastes(events);
         }

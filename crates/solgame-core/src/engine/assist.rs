@@ -1244,6 +1244,9 @@ pub fn forced_reveal_action(game: &RuleGame) -> Option<ForcedReveal> {
 /// changes the position.
 pub fn hints(game: &RuleGame) -> Vec<Action> {
     let spec = game.spec();
+    if spec.hands.is_some() {
+        return game.hand_hints();
+    }
     let role = |z: ZoneId| spec.zones[z.index()].role;
     let mut scored: Vec<(u8, Action)> = Vec::new();
     for action in game.legal_actions() {

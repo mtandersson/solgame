@@ -893,3 +893,36 @@ fn rejected_click_after_tab_is_announced_even_on_the_same_pile() {
         assert!(!table.take_command());
     }
 }
+
+#[test]
+fn a_press_on_an_empty_place_puts_the_next_card_there() {
+    let mut table = GenericTable::new("poker-squares", 3).unwrap();
+    let zones = table.game.spec().zones_of(ZoneRole::Tableau);
+    let waste = table.game.spec().first_of(ZoneRole::Waste).unwrap();
+    for zone in [zones[12], zones[3]] {
+        let card = table.game.zone(waste)[0].card;
+        table.activate(solgame_app::generic_table::Spot { zone, index: 0 });
+        assert_eq!(table.game.zone(zone)[0].card, card);
+        assert_eq!(table.game.zone(waste).len(), 1);
+    }
+    // A card that has its place stays there.
+    let taken = table.game.zone(zones[12])[0].card;
+    for zone in [zones[12], zones[0]] {
+        table.activate(solgame_app::generic_table::Spot { zone, index: 0 });
+    }
+    assert_eq!(table.game.zone(zones[12])[0].card, taken);
+    assert_eq!(table.game.move_count(), 3);
+}
+
+#[test]
+fn two_presses_swap_two_cards_of_a_square() {
+    let mut table = GenericTable::new("poker-shuffle", 3).unwrap();
+    let zones = table.game.spec().zones_of(ZoneRole::Tableau);
+    let card = |table: &GenericTable, zone| table.game.zone(zone)[0].card;
+    let before = (card(&table, zones[2]), card(&table, zones[20]));
+    for zone in [zones[2], zones[20]] {
+        table.activate(solgame_app::generic_table::Spot { zone, index: 0 });
+    }
+    assert_eq!((card(&table, zones[20]), card(&table, zones[2])), before);
+    assert_eq!(table.game.move_count(), 1);
+}

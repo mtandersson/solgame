@@ -68,10 +68,12 @@ pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
         }
     };
     match z.role {
-        // In a grid of 52 cards the place has to be easy to find again.
-        ZoneRole::Tableau if spec.is_memory() => {
+        // In a grid of cards the place has to be easy to find again.
+        ZoneRole::Tableau if spec.is_memory() || spec.hands.is_some_and(|h| h.rounds.is_none()) => {
             format!("row {}, card {}", z.grid.1 + 1, z.grid.0 + 1)
         }
+        ZoneRole::Tableau if spec.hands.is_some() => format!("hand card {ordinal}"),
+        ZoneRole::Cell if spec.hands.is_some() => format!("crib card {ordinal}"),
         ZoneRole::Tableau => format!("column {ordinal}"),
         ZoneRole::Foundation => z.fixed_suit.map_or_else(
             || numbered("foundation"),

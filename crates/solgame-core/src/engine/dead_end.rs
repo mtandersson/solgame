@@ -213,7 +213,7 @@ fn turn_out(
 /// Whether the rules let the player see where the next cards come from. In a memory
 /// game nothing may be said about closed cards, and Clock plays itself.
 fn is_judged(spec: &GameSpec) -> bool {
-    !spec.is_memory() && spec.clock.is_none()
+    !spec.is_memory() && spec.clock.is_none() && spec.hands.is_none()
 }
 
 /// Whether a shuffle can still change everything.

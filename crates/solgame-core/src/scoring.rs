@@ -169,6 +169,8 @@ pub enum Natural {
     Pyramid,
     /// Five points per card found, less one for each turn without a pair.
     Memory,
+    /// The points of the hands on the table.
+    Hands,
     /// Every other game: five points per card brought home, see
     /// [`RuleGame::cards_home`].
     Home,
@@ -181,6 +183,7 @@ impl Natural {
             GOLF_NON_WRAPPING => Self::Golf,
             PYRAMID => Self::Pyramid,
             _ if spec.is_memory() => Self::Memory,
+            _ if spec.hands.is_some() => Self::Hands,
             _ => Self::Home,
         }
     }
@@ -193,7 +196,10 @@ impl Natural {
     /// Whether an unfinished deal's score says how well it went. In Spider the
     /// starting points would make barely touched deals look good.
     pub const fn ranks_unfinished(self) -> bool {
-        matches!(self, Self::Golf | Self::Pyramid | Self::Home | Self::Memory)
+        matches!(
+            self,
+            Self::Golf | Self::Pyramid | Self::Home | Self::Memory | Self::Hands
+        )
     }
 
     /// Whether a recorded score is possible at all in a game with `decks` decks.
@@ -202,6 +208,7 @@ impl Natural {
             Self::Spider => points <= 1300,
             Self::Golf => 0 <= points && points <= 35,
             Self::Pyramid => 0 <= points && points <= 140 && points % 5 == 0,
+            Self::Hands => 0 <= points && points <= 1000,
             Self::Memory => 0 <= points && points <= 260 * decks as i64,
             Self::Home => 0 <= points && points <= 260 * decks as i64 && points % 5 == 0,
         }
@@ -225,6 +232,7 @@ impl Natural {
             Self::Memory => {
                 "Each card you find earns 5 points, and each turn of two cards without a pair costs 1."
             }
+            Self::Hands => "The score is what the hands are worth together.",
             Self::Home => match spec.win {
                 WinRule::AllCardsIn(ZoneRole::Foundation)
                 | WinRule::CountIn {
@@ -242,6 +250,7 @@ impl Natural {
                 WinRule::SortedColumns(_) => "Each finished column of thirteen cards earns 65 points.",
                 WinRule::FoursInColumns => "Each finished pile of four cards earns 20 points.",
                 WinRule::OnePile(_) => "Each pile moved onto another earns 5 points.",
+                WinRule::HandPoints(_) => "The score is what the hands are worth together.",
                 WinRule::SuitedGapRows { .. } => {
                     "Each card in its right place, in suit from the 2 at the left of a row, earns 5 points."
                 }
@@ -277,6 +286,7 @@ impl Natural {
                 let turns = game.move_count() as i64 / 2;
                 (5 * found - (turns - found / 2)).max(0)
             }
+            Self::Hands => game.hand_points().into(),
             Self::Home => 5 * game.cards_home() as i64,
         }
     }

@@ -226,6 +226,9 @@ fn position(game: &RuleGame) -> u64 {
 /// go home early.
 fn value(game: &RuleGame) -> i32 {
     let spec = game.spec();
+    if spec.hands.is_some() {
+        return 4 * game.hand_points() as i32;
+    }
     let built = spec
         .rules
         .iter()

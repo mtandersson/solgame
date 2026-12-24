@@ -1350,12 +1350,13 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
                 "Each of the {} cells holds any one card from {from}, {until}.",
                 number(zones.len())
             ),
-            (Reserve, most, EmptyAccepts::Any)
+            (Cell | Reserve, most, EmptyAccepts::Any)
                 if zones.len() == 1 && into.iter().all(|rule| rule.onto.rank == RankStep::Any) =>
             {
                 format!(
-                    "The reserve holds up to {} cards, placed one at a time from {from}. Only the \
-                     last one in can be played.",
+                    "The {} holds up to {} cards, placed one at a time from {from}. Only the last \
+                     one in can be played.",
+                    if role == Cell { "cell" } else { "reserve" },
                     number(most.into())
                 )
             }
@@ -1644,10 +1645,25 @@ fn several_each(spec: &GameSpec, row: DealRowRule) -> Option<String> {
     let what = match row.to {
         Tableau => "column",
         Reserve => "reserve",
+        Waste if spec.pair.is_none() => "waste",
         _ => return None,
     };
-    if spec.gather.is_some() || row.require_no_empty || !cards.is_multiple_of(deal) {
+    let short = !cards.is_multiple_of(deal);
+    if spec.gather.is_some() || row.require_no_empty || (short && row.to != Waste) {
         return None;
+    }
+    if row.to == Waste {
+        let last = if short {
+            " The last deal is a short one."
+        } else {
+            ""
+        };
+        return Some(format!(
+            "Deal {} open cards at a time onto each of the {} wastes. Only their top cards can be \
+             played.{last} There is no redeal.",
+            number(each),
+            number(spec.zones_of(Waste).len())
+        ));
     }
     let lasts = match cards / deal {
         1 => "once".to_owned(),

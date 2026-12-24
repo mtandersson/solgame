@@ -203,32 +203,36 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
                         _ => None,
                     })
                     .sum();
+                let drawn =
+                    role(from) == Some(ZoneRole::Stock) && role(to) == Some(ZoneRole::Waste);
+                if drawn && later > 0 {
+                    continue; // Only the card that ends on top is worth a word.
+                }
                 let cards = game.zone(to);
                 let moved = cards
                     .len()
                     .checked_sub(usize::from(count) + later)
                     .and_then(|i| cards.get(i))
                     .filter(|c| c.face_up);
-                let text =
-                    if role(from) == Some(ZoneRole::Stock) && role(to) == Some(ZoneRole::Waste) {
-                        match cards.last().filter(|c| c.face_up) {
-                            Some(c) => format!("Drew {}", card_name(c.card)),
-                            None => "Drew a card".into(),
+                let text = if drawn {
+                    match cards.last().filter(|c| c.face_up) {
+                        Some(c) => format!("Drew {}", card_name(c.card)),
+                        None => "Drew a card".into(),
+                    }
+                } else if count == 1 {
+                    match moved {
+                        Some(c) => {
+                            format!("Moved {} to {}", card_name(c.card), zone_phrase(game, to))
                         }
-                    } else if count == 1 {
-                        match moved {
-                            Some(c) => {
-                                format!("Moved {} to {}", card_name(c.card), zone_phrase(game, to))
-                            }
-                            None => format!("Moved a card to {}", zone_phrase(game, to)),
-                        }
-                    } else {
-                        format!(
-                            "Moved {} to {}",
-                            plural(usize::from(count), "card", "cards"),
-                            zone_phrase(game, to)
-                        )
-                    };
+                        None => format!("Moved a card to {}", zone_phrase(game, to)),
+                    }
+                } else {
+                    format!(
+                        "Moved {} to {}",
+                        plural(usize::from(count), "card", "cards"),
+                        zone_phrase(game, to)
+                    )
+                };
                 parts.push(text);
             }
             Event::CardFlipped {
@@ -554,6 +558,19 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_deal_to_two_wastes_names_the_card_on_top_of_each() {
+        use solgame_core::engine::registry;
+        let mut game = registry::lookup_str("the-spark").unwrap().start(1).unwrap();
+        let events = game.apply(Action::DealRow).unwrap();
+        let wastes = game.spec().zones_of(ZoneRole::Waste);
+        let tops = [0, 1].map(|i| card_name(game.zone(wastes[i]).last().unwrap().card));
+        assert_eq!(
+            move_phrase(&game, &events).unwrap(),
+            format!("Drew {}. Drew {}", tops[0], tops[1])
+        );
     }
 
     #[test]

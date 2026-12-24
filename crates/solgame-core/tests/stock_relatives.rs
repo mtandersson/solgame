@@ -16,6 +16,9 @@ enum Build {
     AnySuit,
     /// One rank higher in the same suit.
     UpInSuit,
+    /// One rank higher or lower.
+    EitherWayInSuit,
+    EitherWayAlternating,
 }
 
 impl Build {
@@ -30,11 +33,12 @@ impl Build {
         } else {
             (u, l)
         };
-        (u + 1 == l || wraps && u == 13 && l == 1)
+        let either = matches!(self, Self::EitherWayInSuit | Self::EitherWayAlternating);
+        (u + 1 == l || either && u == l + 1 || wraps && u == 13 && l == 1)
             && match self {
-                Self::Alternating => !red,
+                Self::Alternating | Self::EitherWayAlternating => !red,
                 Self::Colour => red,
-                Self::Suit | Self::UpInSuit => suit,
+                Self::Suit | Self::UpInSuit | Self::EitherWayInSuit => suit,
                 Self::OtherSuit => !suit,
                 Self::AnySuit => true,
             }
@@ -59,6 +63,8 @@ enum Stock {
     Rows(usize, usize),
     /// Cards that each of three wastes ends up with.
     ThreeWastes([usize; 3]),
+    /// Three cards to each of two wastes, this many times.
+    TwoWastes(usize),
 }
 
 struct Case {
@@ -480,6 +486,140 @@ fn cases() -> Vec<Case> {
         ),
         case("corona", vec![(3, 3); 12], Suit, Single, true, once),
         case("quadrangle", vec![(3, 3); 12], Suit, Single, true, once),
+        // Added in #1017.
+        case(
+            "big-courtyard",
+            vec![(1, 1); 12],
+            Suit,
+            Run(Suit),
+            true,
+            once,
+        ),
+        case(
+            "big-streets",
+            vec![(4, 4); 12],
+            Alternating,
+            Single,
+            true,
+            once,
+        ),
+        case("delivery", vec![(3, 3); 12], Suit, Single, true, once),
+        case("express", vec![(3, 3); 14], Suit, Single, true, once),
+        case(
+            "foothold",
+            vec![(5, 5); 8],
+            EitherWayAlternating,
+            Single,
+            true,
+            once,
+        ),
+        case(
+            "kilowatt",
+            vec![(1, 1); 12],
+            Suit,
+            Single,
+            true,
+            TwoWastes(14),
+        ),
+        case(
+            "the-spark",
+            vec![(1, 1); 12],
+            UpInSuit,
+            Single,
+            true,
+            TwoWastes(16),
+        ),
+        case("mumbai", vec![(3, 2); 13], OtherSuit, Single, true, once),
+        case(
+            "napoleons-exile",
+            vec![(4, 4); 10],
+            AnySuit,
+            Single,
+            true,
+            once,
+        ),
+        case(
+            "number-twelve",
+            vec![(4, 2); 12],
+            Alternating,
+            alternating,
+            true,
+            once,
+        ),
+        case(
+            "octagon",
+            vec![(5, 5); 4],
+            Suit,
+            Single,
+            true,
+            Waste(1, Limited(3)),
+        ),
+        case("pluto", vec![(1, 1); 12], Suit, Single, true, once),
+        case(
+            "triple-line",
+            vec![(3, 3); 12],
+            Alternating,
+            alternating,
+            true,
+            Waste(1, Limited(1)),
+        ),
+        case(
+            "triple-rail",
+            vec![(1, 1); 9],
+            AnySuit,
+            Run(AnySuit),
+            true,
+            once,
+        ),
+        case(
+            "twin-queens",
+            vec![(1, 1); 8],
+            Suit,
+            Single,
+            true,
+            Waste(1, Limited(1)),
+        ),
+        case(
+            "wheatsheaf",
+            vec![(1, 1); 8],
+            EitherWayInSuit,
+            Single,
+            true,
+            once,
+        ),
+        case(
+            "rueil",
+            vec![(5, 5); 12],
+            Suit,
+            Run(Suit),
+            true,
+            Waste(1, Limited(1)),
+        ),
+        case(
+            "crossroads",
+            vec![(7, 1); 7],
+            Alternating,
+            Single,
+            true,
+            once,
+        ),
+        case("soother", vec![(5, 5); 9], AnySuit, Single, false, once),
+        case(
+            "cornelius",
+            vec![(4, 4); 10],
+            Suit,
+            Loose,
+            false,
+            Waste(1, Limited(1)),
+        ),
+        case(
+            "qc",
+            vec![(4, 4); 6],
+            Suit,
+            Single,
+            true,
+            Waste(1, Limited(1)),
+        ),
     ]
 }
 
@@ -507,7 +647,7 @@ fn openings_match_the_written_rules() {
             for (i, card) in cards.iter().enumerate() {
                 let up = match case.id {
                     // Hidden and open cards take turns.
-                    "athena" | "unlimited" | "single-interchange" | "cleopatra" => {
+                    "athena" | "unlimited" | "single-interchange" | "cleopatra" | "crossroads" => {
                         (height - i) % 2 == 1
                     }
                     _ => i + open >= height,
@@ -526,7 +666,7 @@ fn openings_match_the_written_rules() {
             "agnes-sorel" | "quadrangle" => 1,
             "fortunes-favor" | "preference" => 4,
             "san-juan-hill" | "red-and-black" | "fours-up" | "threes-company" | "eights-down"
-            | "parliament" => 8,
+            | "parliament" | "kilowatt" | "octagon" => 8,
             _ => 0,
         };
         assert_eq!(homes.iter().sum::<usize>(), dealt_home, "{}", case.id);
@@ -535,7 +675,8 @@ fn openings_match_the_written_rules() {
             _ => 0,
         };
         assert_eq!(cards_in(&game, ZoneRole::Reserve), reserve, "{}", case.id);
-        let table = reserve + case.columns.iter().map(|c| c.0).sum::<usize>();
+        let cells = cards_in(&game, ZoneRole::Cell);
+        let table = cells + reserve + case.columns.iter().map(|c| c.0).sum::<usize>();
         assert_eq!(
             cards_in(&game, ZoneRole::Stock),
             52 * decks - table - dealt_home,
@@ -671,6 +812,22 @@ fn stocks_deal_and_recycle_as_written() {
                         assert!(game.zone(waste).last().unwrap().face_up);
                     }
                 }
+                assert!(!game.can_apply(Action::DealRow));
+            }
+            Stock::TwoWastes(deals) => {
+                let wastes = zones(&game, ZoneRole::Waste);
+                assert_eq!(wastes.len(), 2);
+                for deal in 1..=deals {
+                    game.apply(Action::DealRow).unwrap();
+                    let left = stock.saturating_sub(6 * deal);
+                    assert_eq!(cards_in(&game, ZoneRole::Stock), left, "{}", case.id);
+                    let piles = wastes.iter().map(|&waste| game.zone(waste).len());
+                    assert_eq!(piles.sum::<usize>(), stock - left, "{}", case.id);
+                    if left > 0 {
+                        assert!(wastes.iter().all(|&w| game.zone(w).len() == 3 * deal));
+                    }
+                }
+                assert_eq!(cards_in(&game, ZoneRole::Stock), 0, "{}", case.id);
                 assert!(!game.can_apply(Action::DealRow));
             }
             Stock::Waste(draw, redeals) => {
@@ -1059,6 +1216,11 @@ fn self_filling_columns_stay_occupied_until_the_supply_runs_out() {
         "courtyard",
         "corona",
         "quadrangle",
+        "big-courtyard",
+        "triple-line",
+        "twin-queens",
+        "wheatsheaf",
+        "qc",
     ] {
         let mut gaps = 0;
         for seed in 0..12 {
@@ -1083,8 +1245,95 @@ fn self_filling_columns_stay_occupied_until_the_supply_runs_out() {
         }
         // The easy ones must also reach the stage where columns can stay empty.
         assert!(
-            gaps > 0 || matches!(id, "courtyard" | "corona" | "quadrangle"),
+            gaps > 0 || !matches!(id, "fortunes-favor" | "preference"),
             "{id}"
         );
+    }
+}
+
+/// Turn cards and send home whatever fits, and return the foundations.
+fn homes_after_play(id: &str, seed: u64) -> Vec<Vec<Card>> {
+    let mut game = start(id, seed);
+    let homes = zones(&game, ZoneRole::Foundation);
+    for _ in 0..600 {
+        let home = game
+            .legal_actions()
+            .into_iter()
+            .find(|a| matches!(a, Action::Move { to, .. } if homes.contains(to)));
+        let supply = [Action::DealRow, Action::Draw];
+        let next = home.or(supply.into_iter().find(|&action| game.can_apply(action)));
+        let Some(action) = next else { break };
+        game.apply(action).unwrap();
+    }
+    let cards = |&home: &ZoneId| game.zone(home).iter().map(|c| c.card).collect();
+    homes.iter().map(cards).collect()
+}
+
+#[test]
+fn homes_of_the_second_round_start_and_step_as_written() {
+    // First rank, step, and how many homes go the other way from King down.
+    for (id, first, up, down_homes) in [
+        ("kilowatt", 13, true, 0),
+        ("the-spark", 13, false, 0),
+        ("pluto", 2, true, 0),
+        ("twin-queens", 13, true, 0),
+        ("wheatsheaf", 1, true, 4),
+        ("octagon", 1, true, 0),
+    ] {
+        let mut longest = [0; 2];
+        for seed in 0..20 {
+            let homes = homes_after_play(id, seed);
+            for (i, pile) in homes.iter().enumerate() {
+                let turned = i >= homes.len() - down_homes;
+                let (first, up) = if turned { (13, false) } else { (first, up) };
+                for (step, card) in pile.iter().enumerate() {
+                    let rank = if up {
+                        (first - 1 + step) % 13 + 1
+                    } else {
+                        first - step
+                    };
+                    assert_eq!(usize::from(card.rank.value()), rank, "{id}");
+                    assert_eq!(card.suit, pile[0].suit, "{id}");
+                }
+                let longest = &mut longest[usize::from(turned)];
+                *longest = pile.len().max(*longest);
+            }
+        }
+        assert!(longest[0] > 1, "{id}");
+        assert_eq!(longest[1] > 1, down_homes > 0, "{id}");
+    }
+}
+
+#[test]
+fn squadron_cells_start_full_and_soothers_cell_holds_eight() {
+    let game = start("squadron", 1);
+    let cells = zones(&game, ZoneRole::Cell);
+    assert_eq!(cells.len(), 3);
+    assert!(cells.iter().all(|&cell| game.zone(cell).len() == 1));
+    let into_cell = |a: &Action| matches!(a, Action::Move { to, .. } if cells.contains(to));
+    assert!(!game.legal_actions().iter().any(into_cell));
+
+    let mut game = start("soother", 1);
+    let cell = zones(&game, ZoneRole::Cell)[0];
+    let waste = zones(&game, ZoneRole::Waste)[0];
+    let park = Action::Move {
+        from: waste,
+        to: cell,
+        count: 1,
+    };
+    let mut parked = Vec::new();
+    for _ in 0..8 {
+        game.apply(Action::Draw).unwrap();
+        parked.push(game.zone(waste).last().unwrap().card);
+        game.apply(park).unwrap();
+    }
+    game.apply(Action::Draw).unwrap();
+    assert!(!game.can_apply(park), "the cell holds eight cards");
+    let held: Vec<_> = game.zone(cell).iter().map(|c| c.card).collect();
+    assert_eq!(held, parked);
+    for action in game.legal_actions() {
+        if let Action::Move { from, count, .. } = action {
+            assert!(from != cell || count == 1, "only the top card leaves");
+        }
     }
 }

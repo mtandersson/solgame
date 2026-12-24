@@ -37,4 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating facing", "no redeal"],
     navigation: Navigation::Piles,
-});
+})
+.also_called(&["Alternation"]);

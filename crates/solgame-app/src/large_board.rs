@@ -6,7 +6,7 @@
 
 use crate::board::{BoardLayout, MAX_PITCH, NARROW_CARD};
 use macroquad::prelude::Rect;
-use solgame_core::engine::{GameSpec, Layout, ZoneId, ZoneRole};
+use solgame_core::engine::{GameSpec, Layout, ZoneId, ZoneRole, ZoneSpec};
 
 /// The first row of piles, below the toolbar.
 pub const TOP: f32 = 84.;
@@ -107,6 +107,11 @@ fn place_supply(
     }
 }
 
+/// Whether this cell needs the height of a column.
+fn stands_beside(zone: &ZoneSpec) -> bool {
+    zone.role == ZoneRole::Cell && (zone.opens_after.is_some() || zone.layout == Layout::FanDown)
+}
+
 /// More single reserve cards than this stand in two rows.
 const BOUQUET_ROW: usize = 8;
 
@@ -123,7 +128,7 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let cells: Vec<_> = spec
         .zones_of(ZoneRole::Cell)
         .into_iter()
-        .filter(|cell| spec.zones[cell.index()].opens_after.is_none())
+        .filter(|cell| !stands_beside(&spec.zones[cell.index()]))
         .collect();
     let supply = zones(&|role, layout| {
         matches!(role, ZoneRole::Stock | ZoneRole::Waste)
@@ -135,9 +140,10 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             && spec.zones[i].capacity == Some(1)
             && spec.zones_of(ZoneRole::Reserve).len() > BOUQUET_ROW
     });
-    // Open reserves stand to the left of the columns they feed, and so does a pocket.
+    // Open reserves stand to the left of the columns they feed, and so do a pocket
+    // and a cell that shows a pile of cards.
     let mut reserves = zones(&|role, layout| role == ZoneRole::Reserve && layout != Layout::Pile);
-    reserves.extend((0..spec.zones.len()).filter(|&i| spec.zones[i].opens_after.is_some()));
+    reserves.extend((0..spec.zones.len()).filter(|&i| stands_beside(&spec.zones[i])));
     let removed = spec.zones_of(ZoneRole::Discard);
     let mut rows: Vec<Vec<usize>> = Vec::new();
     for zone in spec.zones_of(ZoneRole::Tableau) {

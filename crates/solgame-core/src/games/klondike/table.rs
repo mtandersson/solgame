@@ -204,6 +204,7 @@ impl Table {
             require_no_empty: false,
             width: DealRowWidth::AllowFinalPartial,
             per_pile,
+            redeals: 0,
         };
         let mut spec = GameSpec {
             id: GameId::new(identity.key),

@@ -299,8 +299,11 @@ fn in_order(game: &RuleGame) -> usize {
     let Some(link) = link else { return 0 };
     let piles = spec.zones_of(tableau).into_iter();
     piles
-        .flat_map(|zone| game.zone(zone).windows(2))
-        .filter(|pair| pair[0].face_up && link.holds(pair[1].card, pair[0].card))
+        .flat_map(|zone| {
+            let link = spec.zones[zone.index()].run_override.unwrap_or(link);
+            game.zone(zone).windows(2).map(move |pair| (link, pair))
+        })
+        .filter(|(link, pair)| pair[0].face_up && link.holds(pair[1].card, pair[0].card))
         .count()
 }
 

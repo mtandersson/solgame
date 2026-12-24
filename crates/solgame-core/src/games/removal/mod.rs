@@ -1,6 +1,8 @@
 //! Patiences that clear exposed cards from a pyramid or columns.
 
 pub(crate) mod aces_up;
+pub(crate) mod anubis;
+pub(crate) mod apophis;
 pub(in crate::games) mod builders;
 pub(crate) mod cheops;
 pub(crate) mod dark_pyramid;

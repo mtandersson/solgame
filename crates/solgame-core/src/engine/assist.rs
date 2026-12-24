@@ -421,6 +421,21 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
     game.zone(from).len() == 1 && (refills || steers_row)
 }
 
+/// Whether taking the last card of `from` would bring in fewer cards than an empty
+/// column can get, because the waste holds too few. Waiting gives the player more.
+fn refills_short(game: &RuleGame, from: ZoneId) -> bool {
+    let spec = game.spec();
+    let left = |zone| game.zone(zone).len();
+    spec.refill.is_some_and(|refill| {
+        refill.from == ZoneRole::Waste
+            && refill.to == spec.zones[from.index()].role
+            && left(from) == 1
+            && spec
+                .first_of(refill.from)
+                .is_some_and(|waste| (1..usize::from(refill.count)).contains(&left(waste)))
+    })
+}
+
 /// Whether a gap must be filled before the stock can deal its next row. Any
 /// loose card may be the one the player wants to put there.
 fn gap_wants_a_card(game: &RuleGame) -> bool {
@@ -497,6 +512,9 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
                 game.can_apply(action).then_some((action, to))
             });
             let first = plays.next()?;
+            if refills_short(game, from) {
+                return None;
+            }
             if let Some((action, _)) = std::iter::once(first)
                 .chain(plays)
                 .find(|&(_, to)| starts_a_home(game, card, to))
@@ -515,7 +533,8 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
 /// Remove a card that is only ever removed alone, such as a King in Pyramid.
 ///
 /// Where the cards close up afterwards, as in Neighbour, taking it changes which
-/// cards touch, so the player chooses when.
+/// cards touch, so the player chooses when. On one of several wastes that can still
+/// be turned over, it decides which waste every later card comes to.
 pub fn safe_single_removal(game: &RuleGame) -> Option<Action> {
     if game.spec().compaction.is_some() {
         return None;
@@ -539,8 +558,13 @@ pub fn safe_single_removal(game: &RuleGame) -> Option<Action> {
     if game.is_won() || !alone {
         return None;
     }
+    let deals_again = game
+        .spec()
+        .deal_row
+        .is_some_and(|row| game.redeals_used() < row.redeals);
     pair.from
         .iter()
+        .filter(|&&role| !(role == ZoneRole::Waste && deals_again))
         .flat_map(|&role| game.spec().zones_of(role))
         .map(Action::Remove)
         .find(|&action| game.can_apply(action))

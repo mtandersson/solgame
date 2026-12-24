@@ -122,6 +122,7 @@ impl Table {
                 require_no_empty: false,
                 width: DealRowWidth::AllowFinalPartial,
                 per_pile: 1,
+                redeals: 0,
             }),
             collect: None,
             pair: None,

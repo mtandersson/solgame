@@ -87,6 +87,8 @@ pub struct ZoneSpec {
     pub empty_override: Option<EmptyAccepts>,
     /// A target-specific link for an occupied pile.
     pub onto_override: Option<Link>,
+    /// Which cards of this pile move together, in place of the rule for its role.
+    pub run_override: Option<Link>,
     /// A foundation takes this many copies of each rank, starting at Ace.
     pub rank_groups: Option<std::num::NonZeroU8>,
     pub foundation_indicator: Option<FoundationIndicator>,
@@ -110,6 +112,7 @@ impl ZoneSpec {
             fixed_suit: None,
             empty_override: None,
             onto_override: None,
+            run_override: None,
             rank_groups: None,
             foundation_indicator: None,
             manual_last_reveal: false,
@@ -517,6 +520,8 @@ pub struct DealRowRule {
     pub width: DealRowWidth,
     /// How many cards each zone gets before the next one's turn.
     pub per_pile: u8,
+    /// How often the wastes can be turned over into a new stock.
+    pub redeals: u8,
 }
 
 /// Move a finished run (`len` cards, each `link`-ed on the one below, all face up)
@@ -1133,6 +1138,9 @@ impl GameSpec {
                     ))
             {
                 return err("a deal-row rule needs a positive count, and one card per pile for a special row");
+            }
+            if row.redeals > 0 && row.to != ZoneRole::Waste {
+                return err("only wastes can be turned over into a new stock");
             }
             if self.first_of(ZoneRole::Stock).is_none() {
                 return err("a deal-row rule needs a stock zone");

@@ -41,6 +41,17 @@ fn captions_name_the_rule_that_a_move_uses() {
     assert!(heard("Turn a card from the stock."));
 }
 
+#[test]
+fn captions_tell_a_new_row_from_wastes_that_are_turned_over() {
+    let mut game = registry::lookup_str("apophis").unwrap().start(1).unwrap();
+    let dealt = "Deal new cards from the stock to the wastes.";
+    for _ in 0..8 {
+        assert_eq!(caption(&game, Action::DealRow), dealt);
+        game.apply(Action::DealRow).unwrap();
+    }
+    assert!(caption(&game, Action::DealRow).contains("wastes are turned over"));
+}
+
 /// Foundations that go down from the King want the high cards free, not the low.
 #[test]
 fn the_demo_can_win_a_game_turned_around() {

@@ -50,6 +50,7 @@ pub fn five_piles() -> Arc<GameSpec> {
         stock: None,
         deal_row: Some(DealRowRule {
             per_pile: 1,
+            redeals: 0,
             to: ZoneRole::Tableau,
             require_no_empty: false,
             width: DealRowWidth::DivertFinalPartial {

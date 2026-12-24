@@ -1218,10 +1218,21 @@ fn refilled_singly(spec: &GameSpec, refill: RefillRule, then: Option<&str>) -> O
 /// Columns that take several cards at once from the stock; `then` is the rule
 /// for empty columns once it has run out.
 fn refilled(refill: RefillRule, then: Option<&str>) -> Option<String> {
-    if (refill.from, refill.to, refill.fallback) != (Stock, Tableau, None) || refill.count < 2 {
+    if refill.to != Tableau || refill.count < 2 {
         return None;
     }
     let count = number(refill.count.into());
+    if (refill.from, refill.fallback) == (Waste, Some(Stock)) {
+        let then = then.unwrap_or("empty columns stay empty.");
+        return Some(format!(
+            "An empty column gets the top {count} cards of the waste at once, or as many as there \
+             are. If the waste is empty, it gets the next {count} of the stock. When both are \
+             empty, {then}"
+        ));
+    }
+    if (refill.from, refill.fallback) != (Stock, None) {
+        return None;
+    }
     let then = match then {
         Some(rule) => format!(" When the stock is empty, {rule}"),
         None => " When the stock is empty, empty columns stay empty.".to_owned(),
@@ -1604,7 +1615,21 @@ fn stock(spec: &GameSpec) -> Option<String> {
     if rest > 0 {
         let _ = write!(text, " and a last one of {}", number(rest));
     }
-    text.push_str(", and no redeal.");
+    match row.redeals {
+        0 => text.push_str(", and no redeal."),
+        times => {
+            let times = match times {
+                1 => "once".to_owned(),
+                2 => "twice".to_owned(),
+                times => format!("{} times", number(times.into())),
+            };
+            let _ = write!(
+                text,
+                " the first time through. When the stock is empty, the wastes can be turned over \
+                 {times}: the first one is dealt again first."
+            );
+        }
+    }
     if rows == 1 {
         text = text.replace(" There are one", " There is one");
     }

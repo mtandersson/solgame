@@ -14,7 +14,10 @@ pub fn triangle() -> Arc<GameSpec> {
         IDENTITY,
         1,
         PairMatch::Sum(13),
-        Supply::Wastes(2),
+        Supply::Wastes {
+            count: 2,
+            redeals: 0,
+        },
         |zones| add_triangle(zones, 7),
     ))
 }

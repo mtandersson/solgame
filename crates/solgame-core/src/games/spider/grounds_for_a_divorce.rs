@@ -33,6 +33,7 @@ pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
         require_no_empty: false,
         width: DealRowWidth::OccupiedOnly,
         per_pile: 1,
+        redeals: 0,
     });
     finish_variant(spec)
 }

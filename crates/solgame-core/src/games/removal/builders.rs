@@ -77,8 +77,8 @@ pub(super) enum Supply {
         redeals: Redeals,
         open: bool,
     },
-    /// One card to each of this many wastes, once through.
-    Wastes(u8),
+    /// One card to each of `count` wastes at a time.
+    Wastes { count: u8, redeals: u8 },
 }
 
 /// Remove matching cards from what `add` builds until none are left.
@@ -93,7 +93,7 @@ pub(super) fn pairing(
     let wastes = match supply {
         Supply::Nothing => 0,
         Supply::Waste { .. } => 1,
-        Supply::Wastes(count) => count,
+        Supply::Wastes { count, .. } => count,
     };
     let open = matches!(supply, Supply::Waste { open: true, .. });
     let mut zones = Vec::new();
@@ -138,12 +138,16 @@ pub(super) fn pairing(
             Supply::Waste { draw, redeals, .. } => Some(StockPolicy { draw, redeals }),
             _ => None,
         },
-        deal_row: matches!(supply, Supply::Wastes(_)).then_some(DealRowRule {
-            to: Waste,
-            require_no_empty: false,
-            width: DealRowWidth::AllowFinalPartial,
-            per_pile: 1,
-        }),
+        deal_row: match supply {
+            Supply::Wastes { redeals, .. } => Some(DealRowRule {
+                to: Waste,
+                require_no_empty: false,
+                width: DealRowWidth::AllowFinalPartial,
+                per_pile: 1,
+                redeals,
+            }),
+            _ => None,
+        },
         collect: None,
         pair: Some(PairRule {
             matching,

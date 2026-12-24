@@ -97,6 +97,7 @@ pub(super) fn table(
             require_no_empty: false,
             width: DealRowWidth::AllowFinalPartial,
             per_pile: 1,
+            redeals: 0,
         });
     }
     replace_homes(&mut spec, kinds);

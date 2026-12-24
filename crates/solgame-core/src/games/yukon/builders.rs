@@ -46,6 +46,7 @@ pub(super) fn row_stock_yukon(identity: BuiltinIdentity, columns: u8, open: bool
         require_no_empty: false,
         width: DealRowWidth::AllowFinalPartial,
         per_pile: 1,
+        redeals: 0,
     });
     spec.flip_exposed = true;
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {

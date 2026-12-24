@@ -53,6 +53,7 @@ pub(super) fn with_stock(table: Table, identity: BuiltinIdentity, cells: DealSte
         require_no_empty: false,
         width: DealRowWidth::AllowFinalPartial,
         per_pile: 4,
+        redeals: 0,
     });
     // Where two homes of a suit meet, cards pass from one to the other.
     let home = *spec

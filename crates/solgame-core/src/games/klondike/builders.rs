@@ -128,6 +128,7 @@ pub(crate) fn build(
             require_no_empty: false,
             width: EASTHAVEN_ROW_WIDTH,
             per_pile: 1,
+            redeals: 0,
         }),
         collect: None,
         pair: None,

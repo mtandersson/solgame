@@ -65,6 +65,7 @@ pub(in crate::games) const ROWS: DealRowRule = DealRowRule {
     require_no_empty: false,
     width: DealRowWidth::AllowFinalPartial,
     per_pile: 1,
+    redeals: 0,
 };
 
 impl Table {

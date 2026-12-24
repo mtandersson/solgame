@@ -85,8 +85,14 @@ impl StockDisplay {
                 Self::Waiting("No fill")
             });
         }
-        if spec.deal_row.is_some() {
-            return Some(Self::Exhausted("No deals"));
+        if let Some(row) = spec.deal_row {
+            return Some(if game.turns_wastes_next() {
+                Self::Ready("Recycle")
+            } else if game.redeals_used() < row.redeals {
+                Self::Waiting("Empty")
+            } else {
+                Self::Exhausted("No deals")
+            });
         }
         if spec.stock.is_some() {
             return Some(match game.check(Action::Draw) {
@@ -199,7 +205,8 @@ impl StockAmounts {
             };
             return Self {
                 current: Some(StockAmount::Rows(cards / width + usize::from(extra))),
-                recycles: None,
+                recycles: (row.redeals > 0)
+                    .then(|| StockAmount::Recycles(usize::from(row.redeals.saturating_sub(used)))),
             };
         }
         if spec.has_manual_fill() {
@@ -479,5 +486,31 @@ mod tests {
             StockDisplay::for_game(&game),
             Some(StockDisplay::Exhausted("No deals"))
         );
+    }
+
+    #[test]
+    fn several_wastes_offer_a_recycle_while_one_is_left() {
+        let mut game = started("apophis");
+        for left in [2, 1, 0] {
+            assert_eq!(
+                StockAmounts::for_game(&game),
+                StockAmounts {
+                    current: Some(StockAmount::Rows(8)),
+                    recycles: Some(StockAmount::Recycles(left)),
+                }
+            );
+            for _ in 0..8 {
+                assert_eq!(StockDisplay::for_game(&game), Some(StockDisplay::Cards));
+                game.apply(Action::DealRow).unwrap();
+            }
+            let expected = match left {
+                0 => StockDisplay::Exhausted("No deals"),
+                _ => StockDisplay::Ready("Recycle"),
+            };
+            assert_eq!(StockDisplay::for_game(&game), Some(expected));
+            if left > 0 {
+                game.apply(Action::DealRow).unwrap();
+            }
+        }
     }
 }

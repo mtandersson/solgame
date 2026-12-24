@@ -1,4 +1,4 @@
-//! Openings and rules of the games of #879, whose foundations build in several
+//! Openings and rules of the games of #879 and the plain ones of #1011, whose foundations build in several
 //! ways, checked against rules written out here rather than against the specs.
 use solgame_core::engine::{
     demo::caption, registry, save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
@@ -14,6 +14,7 @@ const TWICE: &[Suit] = &[
 ];
 const UP: &str = "A23456789TJQK";
 const DOWN: &str = "KQJT98765432A";
+const FOUR_TIMES_UP: &str = "A23456789TJQKA23456789TJQKA23456789TJQKA23456789TJQK";
 const ODD: &str = "A3579JK";
 const EVEN: &str = "2468TQ";
 const ODD_FIRST: &str = "A3579JK2468TQ";
@@ -32,6 +33,8 @@ fn rank(card: Card) -> i8 {
 const NEAR: Fits = |a, b| (rank(a) - rank(b)).abs() == 1 && a.suit == b.suit;
 const NEAR_ROUND: Fits = |a, b| matches!((rank(a) - rank(b)).abs(), 1 | 12);
 
+const ALTERNATING: Fits = |a, b| rank(a) + 1 == rank(b) && a.suit.is_red() != b.suit.is_red();
+
 #[derive(Clone, Copy, PartialEq)]
 enum Gaps {
     Any,
@@ -47,6 +50,8 @@ struct Case {
     /// first card is dealt there.
     homes: &'static [(&'static str, &'static [Suit], bool)],
     any_suit: bool,
+    /// Whether the foundations alternate in colour, whatever the suits.
+    alternating: bool,
     columns: Vec<usize>,
     reserves: &'static [usize],
     /// Face-up cards at the end of each reserve and column.
@@ -65,6 +70,8 @@ struct Case {
     refill: &'static [ZoneRole],
     /// Whether foundation cards may leave again.
     leaves: bool,
+    /// How often the columns can be gathered and dealt again.
+    gathers: usize,
 }
 
 fn case(
@@ -77,6 +84,7 @@ fn case(
         id,
         homes,
         any_suit: false,
+        alternating: false,
         columns,
         reserves: &[],
         open: (0, 1),
@@ -90,6 +98,7 @@ fn case(
         gaps: Gaps::Never,
         refill: &[],
         leaves: false,
+        gathers: 0,
     }
 }
 
@@ -325,7 +334,147 @@ fn cases() -> Vec<Case> {
                 24,
             )
         },
+        Case {
+            any_suit: true,
+            leaves: true,
+            refill: &[Waste, Stock],
+            ..singles(
+                "windmill",
+                &[(FOUR_TIMES_UP, &[Clubs], true), (DOWN, ALL, false)],
+                8,
+                95,
+                0,
+            )
+        },
+        fed(
+            "patriarchs",
+            &[(UP, ALL, true), (DOWN, ALL, true)],
+            9,
+            87,
+            1,
+            &[],
+            0,
+        ),
+        fed(
+            "picture-patience",
+            &[(UP, ALL, false), (DOWN, ALL, false)],
+            9,
+            95,
+            0,
+            &[],
+            0,
+        ),
+        fed("khedive", &[(UP, TWICE, false)], 25, 79, 0, &[], 0),
+        Case {
+            gaps: Gaps::Any,
+            ..case(
+                "desert-island",
+                &[("A23456789T", TWICE, true)],
+                vec![1; 24],
+                72,
+            )
+        },
+        Case {
+            leaves: true,
+            gathers: 2,
+            ..case(
+                "toni",
+                &[(UP, ALL, true), (DOWN, ALL, true)],
+                vec![1; 12],
+                84,
+            )
+        },
+        Case {
+            gathers: 1,
+            ..case(
+                "two-rings",
+                &[("789TJQK", TWICE, true), ("65432A", TWICE, true)],
+                vec![1; 8],
+                80,
+            )
+        },
+        singles(
+            "idle-aces",
+            &[
+                (DOWN, ALL, true),
+                ("23456789TJQK", ALL, true),
+                ("A", ALL, false),
+            ],
+            0,
+            96,
+            2,
+        ),
+        singles(
+            "boudoir",
+            &[
+                ("Q", ALL, true),
+                ("J", ALL, false),
+                (UP, ALL, false),
+                ("T98765432AK", ALL, false),
+            ],
+            0,
+            100,
+            2,
+        ),
+        Case {
+            any_suit: true,
+            columns: vec![0; 2],
+            from_waste: ANYTHING,
+            most: usize::MAX,
+            gaps: Gaps::FromWaste,
+            ..singles("s-patience", each_rank_first(), 0, 91, 0)
+        },
+        Case {
+            any_suit: true,
+            ..fed(
+                "kingdom",
+                &[
+                    (UP, &[Clubs], true),
+                    (
+                        UP,
+                        &[Clubs, Clubs, Clubs, Clubs, Clubs, Clubs, Clubs],
+                        false,
+                    ),
+                ],
+                8,
+                95,
+                0,
+                &[],
+                0,
+            )
+        },
+        Case {
+            any_suit: true,
+            alternating: true,
+            waste: Some((1, None)),
+            from_waste: ALTERNATING,
+            between: ALTERNATING,
+            reserves: &[10; 4],
+            open: (10, 0),
+            gaps: Gaps::Only("K"),
+            ..case("royal-aids", &[(UP, TWICE, true)], vec![0; 2], 56)
+        },
+        Case {
+            refill: &[Stock],
+            ..singles(
+                "thirty-two-cards",
+                &[(UP, ALL, false), (DOWN, ALL, false)],
+                32,
+                72,
+                0,
+            )
+        },
     ]
+}
+
+/// Thirteen foundations of eight cards, starting with one rank each.
+fn each_rank_first() -> &'static [(&'static str, &'static [Suit], bool)] {
+    let homes = (0..13).map(|first| {
+        let ranks: String = UP.chars().cycle().skip(first).take(8).collect();
+        let suits: &'static [Suit] = &[Clubs];
+        (&*ranks.leak(), suits, true)
+    });
+    homes.collect::<Vec<_>>().leak()
 }
 
 fn letter(rank: Rank) -> char {
@@ -374,6 +523,9 @@ fn legal(game: &RuleGame, case: &Case, from: ZoneId, to: ZoneId, count: usize) -
             count == 1
                 && ranks.chars().nth(target.len()) == Some(letter(card.rank))
                 && (case.any_suit || suit == card.suit)
+                && target.last().is_none_or(|top| {
+                    !case.alternating || top.card.suit.is_red() != card.suit.is_red()
+                })
         }
         Tableau => {
             let within = role(from) == Tableau;
@@ -515,7 +667,17 @@ fn the_next_games_follow_the_written_rules() {
 
 #[test]
 fn the_last_games_follow_the_written_rules() {
-    follow_the_written_rules(cases().into_iter().skip(14));
+    follow_the_written_rules(cases().into_iter().skip(14).take(6));
+}
+
+#[test]
+fn single_cards_that_only_go_home_follow_the_written_rules() {
+    follow_the_written_rules(cases().into_iter().skip(20).take(7));
+}
+
+#[test]
+fn the_rest_follow_the_written_rules() {
+    follow_the_written_rules(cases().into_iter().skip(27));
 }
 
 /// Turning the stock over, dealing rows and dealing the fans again.
@@ -552,6 +714,24 @@ fn stocks_work_as_written() {
                 }
                 assert!(!game.can_apply(Action::DealRow), "{id}");
             }
+        }
+        for _ in 0..case.gathers {
+            let from_the_left: Vec<_> = game
+                .spec()
+                .zones_of(Tableau)
+                .into_iter()
+                .flat_map(|zone| game.zone(zone))
+                .map(|state| state.card)
+                .collect();
+            game.apply(Action::Redeal).unwrap();
+            assert_eq!(sizes(&game, Tableau), case.columns, "{id}");
+            for (at, zone) in game.spec().zones_of(Tableau).into_iter().enumerate() {
+                assert_eq!(game.zone(zone)[0].card, from_the_left[at], "{id}");
+            }
+            while game.can_apply(Action::DealRow) {
+                game.apply(Action::DealRow).unwrap();
+            }
+            assert_eq!(held(&game, Stock), 0, "{id}");
         }
         assert_eq!(game.can_apply(Action::Redeal), id == "alternative", "{id}");
     }

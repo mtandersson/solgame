@@ -5,7 +5,7 @@ use crate::{
     appearance::Appearance,
     appearance_panel as panel,
     art::{
-        card_back_themed, centered, face_themed, frame, pip, plate, rank_label, rgb, strong,
+        card_back_themed, centered, face_themed, frame, index, pip, plate, rank_label, rgb,
         suit_ink, words, FaceTheme,
     },
     palette::{self, palette, Palette},
@@ -277,7 +277,7 @@ impl Scene {
             let ink = suit_ink(suit, FaceTheme::Traditional, four);
             plate(r, 4., rgb(0x8c8c8c));
             plate(Rect::new(r.x + 1., r.y + 1., r.w - 2., r.h - 2.), 3., WHITE);
-            strong(rank_label(1), r.x + 5., r.y + 19., 18., ink);
+            index(rank_label(1), r.x + 5., r.y + 19., 18., ink);
             pip(suit, r.center().x, r.center().y + 8., 14., ink);
         }
     }

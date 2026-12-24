@@ -4,6 +4,8 @@ use solgame_core::{Card, Suit};
 
 mod backs;
 mod illustrated;
+#[cfg(target_os = "linux")]
+mod letters;
 mod patterns;
 
 pub fn rgb(n: u32) -> Color {
@@ -97,10 +99,25 @@ fn before_text(text: &str, size: f32, bold: bool) {
 
 /// Text width in logical units, using the same face as `words`.
 pub fn text_width(text: &str, size: f32) -> f32 {
+    #[cfg(target_os = "linux")]
+    if let Some(width) = letters::width(text, size, false) {
+        return width;
+    }
     width(text, size, false)
 }
 
-pub fn text_width_bold(text: &str, size: f32) -> f32 {
+/// How far from the start of a text the caret after its last character stands:
+/// to the right of it, or to the left where the text runs from right to left.
+pub fn text_end(text: &str, size: f32) -> f32 {
+    #[cfg(target_os = "linux")]
+    if let Some(end) = letters::end(text, size) {
+        return end;
+    }
+    text_width(text, size)
+}
+
+/// The width of a card index.
+pub fn index_width(text: &str, size: f32) -> f32 {
     width(text, size, true)
 }
 
@@ -122,30 +139,51 @@ pub fn nearly_fitted(text: &str, size: f32, max: f32) -> f32 {
     (size * max / text_width(text, size).max(1.)).min(size)
 }
 
+/// Where the longest start of the text that `fits` ends, tried in few steps
+/// since measuring takes time.
+pub fn longest(text: &str, fits: impl Fn(&str) -> bool) -> usize {
+    let mut ends: Vec<_> = text.char_indices().map(|(at, _)| at).skip(1).collect();
+    ends.push(text.len());
+    let count = ends.partition_point(|&end| fits(&text[..end]));
+    count.checked_sub(1).map_or(0, |last| ends[last])
+}
+
 /// The text, cut with an ellipsis where it would be wider than `max`.
 pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
     if text_width(text, size) <= max {
         return text.into();
     }
-    let end = text
-        .char_indices()
-        .map(|(i, _)| i)
-        .take_while(|&i| text_width(&text[..i], size) + text_width("…", size) <= max)
-        .last()
-        .unwrap_or(0);
+    let room = max - text_width("…", size);
+    let end = longest(text, |start| text_width(start, size) <= room);
     format!("{}…", &text[..end]).into()
 }
 
 /// Draw regular text; `y` is the baseline.
 pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    before_text(text, size, false);
-    with_font(false, |font| draw_face(text, x, y, size, color, font));
+    #[cfg(target_os = "linux")]
+    if letters::draw(text, vec2(x, y), size, color, false) {
+        return;
+    }
+    bundled(text, x, y, size, color, false);
 }
 
-/// Draw bold text for card indices, headings and buttons.
+/// Draw bold text for headings and buttons.
 pub fn strong(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    before_text(text, size, true);
-    with_font(true, |font| draw_face(text, x, y, size, color, font));
+    #[cfg(target_os = "linux")]
+    if letters::draw(text, vec2(x, y), size, color, true) {
+        return;
+    }
+    bundled(text, x, y, size, color, true);
+}
+
+/// Draw a card index. Cards look the same on every system.
+pub fn index(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    bundled(text, x, y, size, color, true);
+}
+
+fn bundled(text: &str, x: f32, y: f32, size: f32, color: Color, bold: bool) {
+    before_text(text, size, bold);
+    with_font(bold, |font| draw_face(text, x, y, size, color, font));
 }
 
 fn draw_face(text: &str, x: f32, y: f32, size: f32, color: Color, font: Option<&Font>) {
@@ -766,14 +804,14 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     // A Ten is too wide for the narrowest cards at full size.
     let room = r.w - 9.;
     let radius = if card.is_joker() { 0. } else { radius };
-    let wanted = text_width_bold(label, font) + 2. * radius + 3.;
+    let wanted = index_width(label, font) + 2. * radius + 3.;
     let shrink = (room / wanted).min(1.);
     let (font, radius) = ((font * shrink).floor().max(1.), radius * shrink);
-    strong(label, x, r.y + baseline, font, ink);
+    index(label, x, r.y + baseline, font, ink);
     if card.is_joker() {
         return;
     }
-    let width = text_width_bold(label, font);
+    let width = index_width(label, font);
     pip(
         card.suit,
         x + width + radius + 3.,
@@ -934,7 +972,7 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     } else {
         10.
     } * u;
-    let mut width = text_width_bold(label, size);
+    let mut width = index_width(label, size);
     let mut size = size;
     let most = (room - 2.) * u;
     if tight && width > most {
@@ -944,7 +982,7 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let rank_y = r.y + (if large { 5. + 19. } else { 5. + 15. }) * v;
     let suit_y = r.y + (if large { 5. + 19. + 9. } else { 5. + 15. + 8. }) * v;
     let pip_s = (if large { 5.2 } else { 4.4 }) * u;
-    strong(label, r.x + col - width / 2., rank_y, size, ink);
+    index(label, r.x + col - width / 2., rank_y, size, ink);
     pip(c.suit, r.x + col, suit_y, pip_s, ink);
     strong_upside_down(
         label,
@@ -1008,7 +1046,7 @@ fn joker(r: Rect, card: Card, theme: FaceTheme) {
     let ink = face_ink(card.suit, theme);
     let size = 17. * u;
     let (left, base) = (r.x + 6. * u, r.y + 19. * v);
-    strong(JOKER, left, base, size, ink);
+    index(JOKER, left, base, size, ink);
     strong_upside_down(
         JOKER,
         r.right() - 6. * u,
@@ -1022,8 +1060,8 @@ fn joker(r: Rect, card: Card, theme: FaceTheme) {
 /// The dimmed picture of a joker on an empty pile, in one ink.
 pub(crate) fn joker_mark(slot: Rect, ink: Color) {
     let size = 17. * slot.w / 96.;
-    let x = slot.center().x - text_width_bold(JOKER, size) / 2.;
-    strong(JOKER, x, slot.y + slot.h * 0.86, size, ink);
+    let x = slot.center().x - index_width(JOKER, size) / 2.;
+    index(JOKER, x, slot.y + slot.h * 0.86, size, ink);
     jester_cap(slot.center(), 27. * slot.w / 96., ink, ink);
 }
 
@@ -1329,4 +1367,13 @@ fn text_shrinks_only_as_much_as_it_must() {
     assert_eq!(fitted_to(200., 16., 100.), 8.);
     assert_eq!(fitted_to(150., 16., 100.), 10.);
     assert_eq!(fitted_to(150., 16., -5.), 1.);
+}
+
+#[test]
+fn the_longest_start_that_fits_ends_between_letters() {
+    let letters = |most: usize| move |start: &str| start.chars().count() <= most;
+    assert_eq!(longest("åäö", letters(2)), 4);
+    assert_eq!(longest("åäö", letters(9)), 6);
+    assert_eq!(longest("åäö", letters(0)), 0);
+    assert_eq!(longest("", letters(1)), 0);
 }

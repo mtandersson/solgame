@@ -30,7 +30,10 @@ nix develop --no-write-lock-file -c cargo run --locked -p solgame-app
 ```
 
 The flake supplies Cargo, rustc, rustfmt, Clippy, pkg-config, and Linux
-X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. This is a development
+X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. On Linux, Pango and Cairo
+draw the text, with the font of the system. They have to be installed: most
+desktops have them, and a build outside the shell needs their development files
+(`libpango1.0-dev` on Debian and Ubuntu). This is a development
 shell, not a system-wide Rust installation. Playing still requires a graphical
 Linux desktop and working graphics drivers; the rules tests need no display.
 

@@ -522,7 +522,7 @@ mod tests {
             std::env::temp_dir().join(format!("solgame-daily-{}-{nonce}", std::process::id()));
         let path = dir.join("daily.conf");
         let result = (|| {
-            assert_eq!(read(&path)?, vec![]);
+            assert!(read(&path)?.is_empty());
             record(&path, 20_000)?;
             record(&path, 19_000)?;
             record(&path, 20_000)?;

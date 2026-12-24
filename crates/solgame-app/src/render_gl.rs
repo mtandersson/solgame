@@ -38,3 +38,41 @@ pub(super) fn enable_mipmaps(texture: &Texture2D) {
         miniquad::MipmapFilterMode::Linear,
     );
 }
+
+/// How the current camera shows the table or a dialog in the window.
+#[cfg(target_os = "linux")]
+pub(super) struct View {
+    /// Pixels on the screen for each unit.
+    pub scale: f32,
+    projection: Mat4,
+    screen: Vec2,
+}
+
+/// `None` when nothing can be seen.
+#[cfg(target_os = "linux")]
+#[expect(unsafe_code)]
+pub(super) fn view() -> Option<View> {
+    // SAFETY: the temporary only reads the matrix, on the render thread, and is
+    // gone at the end of the statement.
+    let projection = unsafe { get_internal_gl() }.quad_gl.get_projection_matrix();
+    let screen = vec2(screen_width(), screen_height()) * miniquad::window::dpi_scale();
+    let scale = projection.x_axis.x * screen.x / 2.;
+    (scale > 0.).then_some(View {
+        scale,
+        projection,
+        screen,
+    })
+}
+
+#[cfg(target_os = "linux")]
+impl View {
+    /// The point closest to `point` that is a whole pixel on the screen.
+    pub fn on_a_pixel(&self, point: Vec2) -> Vec2 {
+        let half = self.screen / 2.;
+        let shown = self.projection.project_point3(point.extend(0.)).truncate() * half;
+        // Pixels are counted from a corner, not from the middle.
+        let whole = (shown + half).round() - half;
+        let back = self.projection.inverse();
+        back.project_point3((whole / half).extend(0.)).truncate()
+    }
+}

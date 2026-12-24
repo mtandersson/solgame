@@ -7,7 +7,7 @@
 use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
-    art::{plate, rgb, words},
+    art::{longest, plate, rgb, words},
     daily, dialog_style,
     palette::palette,
 };
@@ -321,7 +321,7 @@ impl Notes {
         } else if ((get_time() * 2.) as u64).is_multiple_of(2) {
             // A caret after the last character.
             let last = lines.last().map_or("", String::as_str);
-            let x = TEXT.x + 10. + crate::art::text_width(last, SIZE) + 1.;
+            let x = TEXT.x + 10. + crate::art::text_end(last, SIZE) + 1.;
             let y = TEXT.y + 22. + (lines.len() - 1 - first) as f32 * LINE;
             draw_line(x, y - 14., x, y + 3., 2., rgb(p.ink));
         }
@@ -356,17 +356,17 @@ impl Notes {
 
 /// Greedy line wrap by characters; a newline always starts a new line.
 fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for c in text.chars() {
-        if c == '\n' {
-            lines.push(String::new());
-            continue;
-        }
-        let line = lines.last_mut().expect("lines starts non-empty");
-        line.push(c);
-        if measure(line) > width && line.chars().count() > 1 {
-            let spill = line.pop().expect("just pushed");
-            lines.push(spill.to_string());
+    let mut lines = Vec::new();
+    for mut rest in text.split('\n') {
+        loop {
+            // A line has at least one character, however narrow it is.
+            let first = rest.chars().next().map_or(0, char::len_utf8);
+            let end = longest(rest, |start| measure(start) <= width).max(first);
+            lines.push(rest[..end].to_owned());
+            rest = &rest[end..];
+            if rest.is_empty() {
+                break;
+            }
         }
     }
     lines

@@ -3,7 +3,7 @@ use super::Variant;
 use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
-    art::{plate, rgb, strong, text_width, words},
+    art::{plate, rgb, strong, text_end, text_width, words},
     dialog_style,
     palette::palette,
     viewport::ModalFrame,
@@ -585,7 +585,7 @@ impl Editor {
                 }
                 words(shown, r.x + 10., baseline, 17., colour);
                 if index == self.focus {
-                    let x = r.x + 12. + text_width(shown, 17.);
+                    let x = r.x + 12. + text_end(shown, 17.);
                     draw_line(x, r.y + 8., x, r.bottom() - 8., 1.5, ink);
                 }
             } else {

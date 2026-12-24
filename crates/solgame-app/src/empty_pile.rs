@@ -3,7 +3,7 @@
 //! One muted ink on the sunken slot, with no card face, shadow or suit colours,
 //! so it cannot be mistaken for a card in play.
 use crate::{
-    art::{pip, rank_label, strong, text_width_bold},
+    art::{index, index_width, pip, rank_label},
     view_options,
 };
 use macroquad::prelude::{Color, Rect, WHITE};
@@ -29,13 +29,13 @@ pub fn draw(slot: Rect, vacancy: Vacancy) {
     if let Some(rank) = vacancy.rank {
         let mut label = rank_label(rank.value()).to_owned();
         let size = 20. * u;
-        let mut x = slot.x + 13. * u - text_width_bold(&label, size) / 2.;
+        let mut x = slot.x + 13. * u - index_width(&label, size) / 2.;
         if let Some(other) = vacancy.or {
             // The first of the two stays where a single one would be.
             label = format!("{label}/{}", rank_label(other.value()));
             x = x.max(slot.x + 6. * u);
         }
-        strong(&label, x, slot.y + 22. * v, size, ink);
+        index(&label, x, slot.y + 22. * v, size, ink);
     }
     match vacancy.suit {
         Some(suit) => {

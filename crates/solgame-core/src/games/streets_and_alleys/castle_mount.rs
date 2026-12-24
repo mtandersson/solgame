@@ -16,7 +16,7 @@ pub fn castle_mount() -> Arc<GameSpec> {
     start_with_aces(&mut spec);
     for rule in &mut spec.rules {
         if rule.to == ZoneRole::Tableau {
-            rule.max_run = MaxRun::Unlimited;
+            rule.max_run = MaxRun::UnlimitedWithEmptyBuffers;
             rule.run = Link {
                 rank: RankStep::Descending,
                 colour: ColourRule::Any,

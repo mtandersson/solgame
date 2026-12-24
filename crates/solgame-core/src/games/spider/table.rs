@@ -179,7 +179,10 @@ impl Table {
             onto,
             empty,
         };
-        let mut rules = vec![to_column(Tableau, MaxRun::Unlimited)];
+        let mut rules = vec![to_column(
+            Tableau,
+            crate::games::runs(self.run, self.onto, self.empty),
+        )];
         let mut sources = vec![Tableau];
         if self.cells > 0 {
             sources.push(Cell);

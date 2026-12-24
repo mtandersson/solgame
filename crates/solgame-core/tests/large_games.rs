@@ -133,9 +133,11 @@ fn rules_that_differ_from_the_smaller_games() {
     for id in ["triple-easthaven", "triple-interchange", "castle-mount"] {
         assert_eq!(columns(&start(id, 1)).empty, EmptyAccepts::Any, "{id}");
     }
-    for id in ["marie-rose", "malmaison", "castle-mount"] {
+    for id in ["marie-rose", "malmaison"] {
         assert_eq!(columns(&start(id, 1)).max_run, MaxRun::Unlimited, "{id}");
     }
+    let mount = columns(&start("castle-mount", 1)).max_run;
+    assert_eq!(mount, MaxRun::UnlimitedWithEmptyBuffers);
     for id in ["sixty-thieves", "eighty-thieves", "double-limited"] {
         let rule = columns(&start(id, 1));
         assert_eq!(rule.max_run, MaxRun::OneWithEmptyBuffers, "{id}");

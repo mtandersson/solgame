@@ -148,8 +148,12 @@ impl Table {
         }));
 
         let mut rules = Vec::new();
+        let between = match self.max_run {
+            MaxRun::Unlimited => crate::games::runs(self.run, self.onto, self.empty),
+            other => other,
+        };
         let sources = [
-            (Tableau, self.max_run),
+            (Tableau, between),
             (Waste, MaxRun::One),
             (Reserve, MaxRun::One),
         ];

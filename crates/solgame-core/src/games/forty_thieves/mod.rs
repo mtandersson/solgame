@@ -43,6 +43,7 @@ pub(crate) mod evening_star;
 pub(crate) mod express;
 pub(crate) mod famous_fifty;
 pub(crate) mod floradora;
+pub(crate) mod following;
 pub(crate) mod foothold;
 pub(crate) mod fortunes_favor;
 pub(crate) mod forty_and_eight;

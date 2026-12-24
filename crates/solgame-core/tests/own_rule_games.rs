@@ -5,7 +5,7 @@ use solgame_core::engine::{
     assist::proven_finish, registry, save::SaveGame, Action, CardState, Game as _, IllegalMove,
     RuleGame, WinRule, ZoneId, ZoneRole,
 };
-use solgame_core::{Card, Rank};
+use solgame_core::{Card, Rank, Suit};
 use std::hash::{Hash, Hasher};
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
@@ -44,6 +44,8 @@ enum Carries {
     /// Anything that lies on an open card.
     Loose,
     Single,
+    /// The last card, or the whole column.
+    SingleOrAll,
     /// As many as the empty cells and columns could take one at a time.
     ByCells,
 }
@@ -61,7 +63,127 @@ fn after(rank: Rank) -> u8 {
     rank.value() % 13 + 1
 }
 
-const WRITTEN: [Written; 14] = [
+/// One rank down in the other colour.
+fn down_by_colour(upper: Card, lower: Card) -> bool {
+    red_on_black(upper, lower) && upper.rank.value() + 1 == lower.rank.value()
+}
+
+/// How far a suit of Abacus goes from card to card.
+fn abacus_step(card: Card) -> u8 {
+    match card.suit {
+        Suit::Clubs => 1,
+        Suit::Spades => 2,
+        Suit::Hearts => 3,
+        Suit::Diamonds => 4,
+    }
+}
+
+/// Whether `card` comes right after `before` in its suit's order in Abacus.
+fn next_in_abacus(card: Card, before: Card) -> bool {
+    card.suit == before.suit
+        && (before.rank.value() + abacus_step(card) - 1) % 13 + 1 == card.rank.value()
+}
+
+/// Whether the suits follow each other as hearts, clubs, diamonds, spades, hearts.
+fn follows(card: Card, before: Card) -> bool {
+    use Suit::{Clubs, Diamonds, Hearts, Spades};
+    [
+        (Hearts, Clubs),
+        (Clubs, Diamonds),
+        (Diamonds, Spades),
+        (Spades, Hearts),
+    ]
+    .contains(&(before.suit, card.suit))
+}
+
+const EQUAL_OR_LOWER: Written = Written {
+    id: "dumfries",
+    carries: Carries::SingleOrAll,
+    builds: |upper, lower| {
+        red_on_black(upper, lower)
+            && (upper.rank == lower.rank || upper.rank.value() + 1 == lower.rank.value())
+    },
+    starts_column: |_, _| true,
+    home: up_in_suit,
+};
+
+const WRITTEN: [Written; 26] = [
+    EQUAL_OR_LOWER,
+    Written {
+        id: "galloway",
+        ..EQUAL_OR_LOWER
+    },
+    Written {
+        id: "robin",
+        ..EQUAL_OR_LOWER
+    },
+    Written {
+        id: "yukonic-plague",
+        carries: Carries::Loose,
+        builds: down_by_colour,
+        starts_column: |card, _| card.rank == Rank::King,
+        home: up_in_suit,
+    },
+    Written {
+        id: "tvetes-grandfather",
+        carries: Carries::Loose,
+        builds: |upper, lower| up_in_suit(lower, upper),
+        starts_column: |card, _| card.rank == Rank::King,
+        home: up_in_suit,
+    },
+    Written {
+        id: "abacus",
+        carries: Carries::Loose,
+        builds: |upper, lower| next_in_abacus(lower, upper),
+        starts_column: |_, _| true,
+        home: next_in_abacus,
+    },
+    Written {
+        id: "ace-of-hearts",
+        carries: Carries::Loose,
+        builds: |upper, lower| up_in_suit(lower, upper),
+        starts_column: |card, _| card.rank == Rank::King,
+        home: |upper, lower| after(lower.rank) == upper.rank.value(),
+    },
+    Written {
+        id: "cascade",
+        carries: Carries::Single,
+        builds: down_by_colour,
+        starts_column: |_, _| true,
+        home: |upper, lower| down_by_colour(lower, upper),
+    },
+    Written {
+        id: "six-by-six",
+        carries: Carries::Suited,
+        builds: |upper, lower| upper.rank.value() + 1 == lower.rank.value(),
+        starts_column: |_, _| true,
+        home: up_in_suit,
+    },
+    Written {
+        id: "following",
+        carries: Carries::Run,
+        builds: |upper, lower| {
+            follows(upper, lower) && upper.rank.value() + 1 == lower.rank.value()
+        },
+        starts_column: |_, _| true,
+        home: |upper, lower| follows(upper, lower) && upper.rank.value() == lower.rank.value() + 1,
+    },
+    Written {
+        id: "doorway",
+        carries: Carries::Single,
+        builds: |upper, lower| upper.rank.value() + 1 == lower.rank.value(),
+        starts_column: |_, _| true,
+        home: up_in_suit,
+    },
+    Written {
+        id: "nine-across",
+        carries: Carries::Run,
+        builds: |upper, lower| {
+            red_on_black(upper, lower) && after(upper.rank) == lower.rank.value()
+        },
+        starts_column: |card, base| after(card.rank) == base.value(),
+        home: |upper, lower| upper.suit == lower.suit && after(lower.rank) == upper.rank.value(),
+    },
     Written {
         id: "agnes-bernauer",
         carries: Carries::Run,
@@ -187,14 +309,15 @@ const WRITTEN: [Written; 14] = [
     },
 ];
 
-fn first_rank(game: &RuleGame) -> Rank {
+/// `None` while the player has not chosen it yet.
+fn first_rank(game: &RuleGame) -> Option<Rank> {
     match game.spec().id.as_str() {
-        "agnes-bernauer" => {
+        "agnes-bernauer" | "nine-across" => {
             let homes = piles(game, Foundation);
-            homes.iter().find_map(|h| h.first()).unwrap().card.rank
+            homes.iter().find_map(|h| h.first()).map(|c| c.card.rank)
         }
-        "swiss" => Rank::Two,
-        _ => Rank::Ace,
+        "swiss" => Some(Rank::Two),
+        _ => Some(Rank::Ace),
     }
 }
 
@@ -239,13 +362,18 @@ fn compare(game: &RuleGame, written: &Written) {
                 Carries::Suited => linked(&|a, b| a.suit == b.suit && (written.builds)(a, b)),
                 Carries::Loose => true,
                 Carries::Single => count == 1,
+                Carries::SingleOrAll => {
+                    count == 1 || (count == source.len() && linked(&written.builds))
+                }
             };
             let movable = together && run.iter().all(|card| card.face_up);
             let lead = run[0].card;
             for (to, destination) in spec.zones.iter().enumerate() {
                 let target = game.zone(ZoneId(to as u16));
                 let fits = match (role, destination.role) {
-                    (Tableau | Waste | Reserve | Cell, Tableau) => {
+                    (Tableau | Waste | Reserve | Cell | Foundation, Tableau)
+                        if role != Foundation || written.id == "nine-across" =>
+                    {
                         let room = match written.carries {
                             _ if role != Tableau => 1,
                             Carries::ByCells => (empty(Cell, to) + 1) << empty(Tableau, to),
@@ -255,20 +383,31 @@ fn compare(game: &RuleGame, written: &Written) {
                         // it does wherever nothing can be built.
                         count <= room
                             && target.last().map_or_else(
-                                || (written.starts_column)(lead, base),
+                                || base.is_some_and(|base| (written.starts_column)(lead, base)),
                                 |top| (written.builds)(lead, top.card),
                             )
                     }
+                    // The two doors take one rank each.
+                    (Tableau | Waste, Cell) if written.id == "doorway" => {
+                        let door = spec.zones_of(Cell)[0].index() == to;
+                        let rank = if door { Rank::King } else { Rank::Queen };
+                        count == 1 && target.is_empty() && lead.rank == rank
+                    }
                     (Tableau, Cell) => count == 1 && target.is_empty(),
+                    (Waste, Cell) => count == 1 && target.is_empty() && written.id == "cascade",
                     (from, Foundation) if from != Stock && (from != Foundation || two_way) => {
                         let place = homes.iter().position(|home| home.index() == to).unwrap();
                         let down = two_way && place >= 4;
-                        let start = if down { Rank::King } else { base };
+                        let start = if down { Some(Rank::King) } else { base };
+                        let one_home = written.id == "ace-of-hearts";
                         count == 1
                             && destination.fixed_suit.is_none_or(|s| s == lead.suit)
-                            && target.len() < 13
+                            && target.len() < if one_home { 52 } else { 13 }
                             && match target.last() {
-                                None => lead.rank == start,
+                                None if one_home => {
+                                    lead.rank == Rank::Ace && lead.suit == Suit::Hearts
+                                }
+                                None => start.is_none_or(|start| lead.rank == start),
                                 Some(top) if down => (written.home)(top.card, lead),
                                 Some(top) => (written.home)(lead, top.card),
                             }
@@ -315,6 +454,147 @@ fn openings_match_the_written_rules() {
         let open: Vec<_> = column.iter().map(|card| card.face_up).collect();
         assert_eq!(open, [false, true, false, true]);
     }
+}
+
+/// Cards and open cards of every column, and the cards of the stock.
+#[test]
+fn yukon_and_klondike_relatives_open_as_written() {
+    let stairs = |n: usize, open: fn(usize) -> usize| -> Vec<_> {
+        (1..=n).map(|height| (height, open(height))).collect()
+    };
+    let hill = [(1, 1), (7, 5), (9, 5), (11, 5), (10, 5), (8, 5), (6, 5)];
+    let plague = [(1, 1), (4, 2), (5, 3), (6, 4), (7, 5), (8, 6), (8, 6)];
+    for (id, columns, stock) in [
+        ("yukonic-plague", plague.to_vec(), 0),
+        ("tvetes-grandfather", hill.to_vec(), 0),
+        ("abacus", stairs(7, |height| height), 20),
+        ("ace-of-hearts", stairs(7, |height| height), 24),
+        ("cascade", vec![(5, 5); 7], 17),
+        ("six-by-six", vec![(6, 6); 6], 16),
+        ("following", vec![(1, 1); 6], 46),
+        ("doorway", vec![(1, 1); 5], 47),
+        ("nine-across", stairs(9, |_| 1), 7),
+        ("dumfries", vec![(1, 1); 8], 43),
+        ("galloway", vec![(1, 1); 7], 44),
+        ("robin", vec![(1, 1); 12], 39),
+    ] {
+        let game = start(id, 4);
+        let dealt = piles(&game, Tableau);
+        assert_eq!(dealt.len(), columns.len(), "{id}");
+        for (column, (height, open)) in dealt.iter().zip(columns) {
+            let faces: Vec<_> = column.iter().map(|card| card.face_up).collect();
+            let expected: Vec<_> = (0..height).map(|i| i + open >= height).collect();
+            assert_eq!(faces, expected, "{id}");
+        }
+        assert_eq!(heights(&game, Stock).iter().sum::<usize>(), stock, "{id}");
+        let one_home = id == "ace-of-hearts";
+        let homes = if one_home { 1 } else { 4 };
+        let started = usize::from(id == "abacus");
+        assert_eq!(heights(&game, Foundation), vec![started; homes], "{id}");
+        let waste = matches!(id, "dumfries" | "galloway" | "robin");
+        let on_waste: usize = heights(&game, Waste).iter().sum();
+        assert_eq!(on_waste, usize::from(waste), "{id}");
+    }
+    assert_eq!(heights(&start("yukonic-plague", 4), Reserve), [13]);
+}
+
+#[test]
+fn abacus_starts_each_suit_on_the_rank_of_its_step() {
+    let first: Vec<_> = piles(&start("abacus", 6), Foundation)
+        .concat()
+        .iter()
+        .map(|state| (state.card.rank.value(), abacus_step(state.card)))
+        .collect();
+    assert_eq!(first, [(1, 1), (2, 2), (3, 3), (4, 4)]);
+}
+
+#[test]
+fn six_by_six_deals_onto_the_first_column_even_when_it_is_empty() {
+    let written = WRITTEN.iter().find(|written| written.id == "six-by-six");
+    let mut game = wins("six-by-six", 38, written.unwrap().builds, 6).unwrap();
+    let (mut empty, mut rows) = (0, 0);
+    // Look at every position of a won game, from the end.
+    while game.undo() {
+        let mut expected = faces(&piles(&game, Tableau));
+        let next = piles(&game, Stock).concat().last().map(|state| state.card);
+        assert_eq!(game.can_apply(Action::DealRow), next.is_some());
+        let Some(next) = next else { continue };
+        empty += usize::from(expected[0].is_empty());
+        rows += 1;
+        let mut dealt = game.clone();
+        dealt.apply(Action::DealRow).unwrap();
+        expected[0].push(next);
+        assert_eq!(faces(&piles(&dealt, Tableau)), expected);
+    }
+    assert!(empty > 0 && rows > 0, "{empty} of {rows}");
+}
+
+#[test]
+fn the_next_card_turns_up_as_soon_as_the_waste_is_played() {
+    let mut turned = 0;
+    for seed in 0..10 {
+        let mut game = start("dumfries", seed);
+        while let Some(action) = game.legal_actions().into_iter().find(
+            |action| matches!(action, Action::Move { from, .. } if *from == game.spec().zones_of(Waste)[0]),
+        ) {
+            let next = piles(&game, Stock).concat().last().map(|state| state.card);
+            game.apply(action).unwrap();
+            let waste = piles(&game, Waste).concat();
+            assert_eq!(waste.last().map(|state| state.card), next);
+            assert!(waste.iter().all(|state| state.face_up));
+            turned += 1;
+        }
+        assert!(!game.can_apply(Action::Draw) && !game.can_apply(Action::DealRow));
+    }
+    assert!(turned > 10, "{turned}");
+}
+
+/// First the hidden cards row by row, then the open ones, while there are any.
+#[test]
+fn tvetes_grandfather_is_dealt_again_like_the_first_time() {
+    let hidden = [0, 2, 4, 6, 5, 3, 1];
+    let open = [1, 5, 5, 5, 5, 5, 5];
+    let mut short = 0;
+    for seed in 0..40 {
+        let mut game = start("tvetes-grandfather", seed);
+        for redeal in 1..=2 {
+            for turn in 0..60_usize {
+                let actions = game.legal_actions();
+                let homes = game.spec().zones_of(Foundation);
+                let home = actions
+                    .iter()
+                    .find(|a| matches!(a, Action::Move { to, .. } if homes.contains(to)));
+                let action = *home.unwrap_or(&actions[(turn * 5) % actions.len()]);
+                if action != Action::Redeal {
+                    game.apply(action).unwrap();
+                }
+            }
+            let mut left: usize = heights(&game, Tableau).iter().sum();
+            game.apply(Action::Redeal).unwrap();
+            let mut expected = [(0, 0); 7];
+            for (shape, face_up) in [(hidden, false), (open, true)] {
+                for row in 0..6 {
+                    for (column, &most) in expected.iter_mut().zip(&shape) {
+                        if row < most && left > 0 {
+                            left -= 1;
+                            column.0 += 1;
+                            column.1 += usize::from(face_up);
+                        }
+                    }
+                }
+            }
+            for (column, (height, open)) in piles(&game, Tableau).iter().zip(expected) {
+                // The last card of a column is always open.
+                let open = open.max(height.min(1));
+                let faces: Vec<_> = column.iter().map(|card| card.face_up).collect();
+                let written: Vec<_> = (0..height).map(|i| i + open >= height).collect();
+                assert_eq!(faces, written, "deal {seed}, redeal {redeal}");
+            }
+            short += usize::from(expected != [1, 5, 5, 5, 5, 5, 5].map(|n| (n, n)));
+        }
+        assert_eq!(game.check(Action::Redeal), Err(IllegalMove::NoRedeals));
+    }
+    assert!(short > 10, "{short}");
 }
 
 #[test]
@@ -662,6 +942,16 @@ fn every_game_can_be_won() {
         ("simon-says", 2, 20),
         ("yukon-kings", 1, 3),
         ("chelicera", 3, 3),
+        ("yukonic-plague", 0, 3),
+        ("tvetes-grandfather", 17, 3),
+        ("abacus", 1, 3),
+        ("ace-of-hearts", 6, 3),
+        ("cascade", 7, 3),
+        ("six-by-six", 2, 10),
+        ("following", 1, 3),
+        ("doorway", 2, 3),
+        ("nine-across", 34, 3),
+        ("galloway", 2, 100),
     ] {
         let written = WRITTEN.iter().find(|written| written.id == id).unwrap();
         // Any card may be built on in Simon Says, but only suits in order finish it.
@@ -669,6 +959,8 @@ fn every_game_can_be_won() {
             "simon-says" => |upper: Card, lower: Card| {
                 upper.suit == lower.suit && upper.rank.value() + 1 == lower.rank.value()
             },
+            // An equal card is only a stopgap.
+            "galloway" => down_by_colour,
             _ => written.builds,
         };
         let mut won = wins(id, seed, builds, width).unwrap_or_else(|| panic!("{id}"));

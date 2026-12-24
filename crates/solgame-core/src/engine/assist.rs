@@ -396,7 +396,13 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
     let copies = spec.zones[to.index()]
         .rank_groups
         .map_or(1, |copies| usize::from(copies.get()));
+    // With only one home, cards of the same rank compete for the next place.
+    let shared_home = copies == 1
+        && spec.zones_of(ZoneRole::Foundation).len() == 1
+        && spec.zones[to.index()].fixed_suit.is_none()
+        && !game.zone(to).is_empty();
     one_way
+        && !shared_home
         && start_of(game, to).is_some()
         && game.zone(to).len() < 2 * copies
         && !holds_later_card(game, card, to)

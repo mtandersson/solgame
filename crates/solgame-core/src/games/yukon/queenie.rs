@@ -1,4 +1,4 @@
-use super::builders::{opening, renamed};
+use super::builders::{deal_rows, renamed};
 use crate::engine::klondike;
 use crate::games::prelude::*;
 
@@ -7,18 +7,7 @@ pub const QUEENIE: &str = IDENTITY.key;
 
 pub fn queenie() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), IDENTITY);
-    spec.zones.push(ZoneSpec::stock((0, 0)));
-    spec.deal = vec![
-        opening([(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7)]),
-        DealStep::REST,
-    ];
-    spec.deal_row = Some(DealRowRule {
-        to: ZoneRole::Tableau,
-        require_no_empty: false,
-        width: DealRowWidth::AllowFinalPartial,
-        per_pile: 1,
-        redeals: 0,
-    });
+    deal_rows(&mut spec, DealStep::OpenStaircase(ZoneRole::Tableau));
     spec.finish()
 }
 

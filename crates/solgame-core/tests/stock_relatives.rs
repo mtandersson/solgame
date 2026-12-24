@@ -1,5 +1,5 @@
 //! Openings, building rules and stocks of the Klondike relatives added in #868
-//! and the Forty Thieves and Busy Aces relatives added in #871 and #872,
+//! and #1001 and the Forty Thieves and Busy Aces relatives added in #871 and #872,
 //! checked against rules written out here rather than against the specs.
 use solgame_core::engine::{
     registry, save::SaveGame, Action, CardState, Event, Game as _, Redeals, RuleGame, ZoneId,
@@ -223,6 +223,46 @@ fn cases() -> Vec<Case> {
             alternating,
             false,
             Waste(1, Limited(1)),
+        ),
+        case(
+            "tasmanian-patience",
+            vec![(4, 4); 7],
+            Suit,
+            Loose,
+            false,
+            Waste(3, Unlimited),
+        ),
+        case(
+            "small-triangle",
+            stairs(7),
+            Alternating,
+            alternating,
+            false,
+            Rows(3, 3),
+        ),
+        case(
+            "westhaven",
+            vec![(3, 1); 10],
+            Alternating,
+            alternating,
+            true,
+            Rows(2, 2),
+        ),
+        case(
+            "thirty-six",
+            vec![(6, 6); 6],
+            AnySuit,
+            Run(AnySuit),
+            true,
+            once,
+        ),
+        case(
+            "legion",
+            [1, 3, 5, 7, 7, 5, 3, 1].map(|n| (n, 1)).into(),
+            Alternating,
+            alternating,
+            false,
+            once,
         ),
         case("lanes", vec![(3, 3); 6], Alternating, Single, true, once),
         case(
@@ -647,9 +687,8 @@ fn openings_match_the_written_rules() {
             for (i, card) in cards.iter().enumerate() {
                 let up = match case.id {
                     // Hidden and open cards take turns.
-                    "athena" | "unlimited" | "single-interchange" | "cleopatra" | "crossroads" => {
-                        (height - i) % 2 == 1
-                    }
+                    "athena" | "unlimited" | "legion" | "single-interchange" | "cleopatra"
+                    | "crossroads" => (height - i) % 2 == 1,
                     _ => i + open >= height,
                 };
                 assert_eq!(card.face_up, up, "{}: card {i} of {height}", case.id);

@@ -1,5 +1,5 @@
 //! Openings, building rules, stock rows and finished runs of the Spider,
-//! Scorpion and Yukon relatives added in #870, #1000 and #1020, checked against rules written
+//! Scorpion and Yukon relatives added in #870, #1000, #1001 and #1020, checked against rules written
 //! out here rather than against the specs.
 use solgame_core::engine::{
     registry, save::SaveGame, Action, CardState, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
@@ -11,22 +11,25 @@ enum Build {
     AnySuit,
     Suit,
     Alternating,
+    /// The same, up or down.
+    UpOrDown,
     /// Any suit, and a King goes on an Ace.
     Round,
     /// The same in one suit.
     SuitRound,
 }
-use Build::{Alternating, AnySuit, Round, Suit as InSuit, SuitRound};
+use Build::{Alternating, AnySuit, Round, Suit as InSuit, SuitRound, UpOrDown};
 
 impl Build {
     fn fits(self, card: Card, on: Card) -> bool {
         let corner = matches!(self, Self::Round | Self::SuitRound)
             && (card.rank, on.rank) == (Rank::King, Rank::Ace);
-        (corner || card.rank.value() + 1 == on.rank.value())
+        let up = self == Self::UpOrDown && card.rank.value() == on.rank.value() + 1;
+        (corner || up || card.rank.value() + 1 == on.rank.value())
             && match self {
                 Self::AnySuit | Self::Round => true,
                 Self::Suit | Self::SuitRound => card.suit == on.suit,
-                Self::Alternating => card.suit.is_red() != on.suit.is_red(),
+                Self::Alternating | Self::UpOrDown => card.suit.is_red() != on.suit.is_red(),
             }
     }
 }
@@ -226,6 +229,41 @@ fn cases() -> Vec<Case> {
         russian("yukon-one-suit", &yukon, Rows::None),
         russian("outback", &[(8, (7, 7))], Rows::Waste(0)),
         russian("adelaide", &[(8, (7, 7))], Rows::Waste(1)),
+        russian("rushdike", &steps(1..=7, Some(1)), Rows::All),
+        Case {
+            kings_only: false,
+            ..russian(
+                "queensland",
+                &[
+                    (1, (5, 5)),
+                    (1, (6, 5)),
+                    (1, (7, 5)),
+                    (1, (7, 4)),
+                    (1, (8, 4)),
+                    (1, (9, 4)),
+                    (1, (10, 4)),
+                ],
+                Rows::None,
+            )
+        },
+        russian("geoffrey", &[(4, (7, 7)), (4, (6, 2))], Rows::None),
+        Case {
+            onto: UpOrDown,
+            ..russian("roslin", &yukon, Rows::None)
+        },
+        Case {
+            cells: (4, 4),
+            ..russian(
+                "panopticon",
+                &[5, 4, 3, 2, 2, 3, 4, 5].map(|open| (1, (6, open))),
+                Rows::None,
+            )
+        },
+        Case {
+            kings_only: false,
+            ..russian("raw-prawn", &[(7, (4, 4))], Rows::Waste(0))
+        },
+        russian("canberra", &[(7, (4, 4))], Rows::Waste(1)),
         spider("spider-four-deck", &[(13, (6, 1))], Rows::WhenFull),
         spider("spider-3x3", &[(13, (5, 1))], Rows::WhenFull),
         round(spider(

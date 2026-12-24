@@ -5,6 +5,7 @@ use std::sync::Arc;
 use crate::engine::klondike;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
+use crate::games::spider::table::ROWS;
 use crate::Suit;
 
 pub(super) const ANY: Link = Link::ANY;
@@ -51,6 +52,21 @@ pub(super) fn opening<const N: usize>(columns: [(u8, u8); N]) -> DealStep {
     DealStep::OpenTails {
         role: ZoneRole::Tableau,
         columns: columns.into(),
+    }
+}
+
+/// Seven columns dealt this way, and a stock that deals a row at a time.
+pub(super) fn deal_rows(spec: &mut GameSpec, opening: DealStep) {
+    spec.zones.push(ZoneSpec::stock((0, 0)));
+    spec.deal = vec![opening, DealStep::REST];
+    spec.deal_row = Some(ROWS);
+}
+
+pub(super) fn fill_gaps_with_any(spec: &mut GameSpec) {
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Tableau {
+            rule.empty = EmptyAccepts::Any;
+        }
     }
 }
 

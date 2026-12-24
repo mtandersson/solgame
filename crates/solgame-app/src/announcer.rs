@@ -140,7 +140,7 @@ pub fn focus_phrase(game: &RuleGame, zone: ZoneId, index: usize, selected: bool)
                 format!("{place}, {}", plural(cards.len(), "card", "cards"))
             }
         }
-        (_, None) => match game.vacancy(zone).and_then(vacancy_phrase) {
+        (_, None) => match game.awaited(zone).and_then(vacancy_phrase) {
             Some(takes) if cards.is_empty() => format!("{place}, empty, takes {takes}"),
             _ => format!("{place}, empty"),
         },

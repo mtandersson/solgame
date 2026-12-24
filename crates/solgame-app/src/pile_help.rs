@@ -330,10 +330,14 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
         ),
     };
     // Say "covered" only while a covering pile still has cards.
-    if game.is_covered(zone) {
+    if game.is_covered(zone) && !(spec.role == ZoneRole::Cell && count == 0) {
         let cover = spec.blocked_by[0].index();
         rule = if spec.role == ZoneRole::Foundation {
             "Cards can go back when the stock has run out."
+        } else if spec.freed_by_any && spec.blocked_by.len() > 1 {
+            "Locked until one of the side piles is empty."
+        } else if spec.role == ZoneRole::Cell {
+            "Locked until its side pile is empty."
         } else if game.spec().zones[cover].role == ZoneRole::Cell {
             "Locked while the cell above it holds a card."
         } else {
@@ -390,6 +394,7 @@ fn klondike(game: &RuleGame, role: ZoneRole, zone: ZoneId) -> Option<Guidance> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use solgame_core::engine::{Action, Game as _};
 
     #[test]
     fn keyboard_focus_provides_context_until_pointer_moves() {
@@ -440,6 +445,27 @@ mod tests {
             }
             assert!(generic(&game, ZoneId(u16::MAX)).is_none());
             assert_eq!(game, before);
+        }
+    }
+
+    #[test]
+    fn a_locked_cell_says_what_it_waits_for() {
+        for (id, words) in [
+            ("napoleon", "its side pile"),
+            ("master", "one of the side piles"),
+        ] {
+            let mut game = solgame_core::engine::registry::lookup_str(id)
+                .unwrap()
+                .start(3)
+                .unwrap();
+            for cell in game.spec().zones_of(ZoneRole::Cell) {
+                let from = game.spec().zones_of(ZoneRole::Tableau)[0];
+                let help = |game: &RuleGame| generic(game, cell).unwrap().line();
+                assert!(!help(&game).contains("Locked"));
+                let (count, to) = (1, cell);
+                game.apply(Action::Move { from, count, to }).unwrap();
+                assert!(help(&game).contains(words), "{}", help(&game));
+            }
         }
     }
 

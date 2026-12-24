@@ -115,6 +115,14 @@ fn a_grid_with_gaps_is_not_lost_from_the_start() {
     }
 }
 
+/// Taking red cards from one side to an empty column on the other is progress.
+#[test]
+fn columns_on_two_sides_are_not_alike() {
+    let game = registry::lookup_str("fire-and-ice").unwrap();
+    let alike = Table::new(game.spec()).alike;
+    assert!(alike.len() == 10 && alike.iter().all(|group| group.len() == 1));
+}
+
 /// The warning must not give away where the hidden cards are.
 #[test]
 fn hidden_cards_never_change_the_verdict() {

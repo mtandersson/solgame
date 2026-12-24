@@ -1,5 +1,6 @@
-//! Grandfather's Clock: twelve foundations round a clock face, and the columns
-//! to its right.
+//! Foundations round a clock face, with the columns to its right (Grandfather's
+//! Clock) or the stock and waste to its left (Dial). A thirteenth foundation stands
+//! in the middle.
 
 use crate::large_board::{Piles, Row, ASPECT, MAX_CARD_WIDTH};
 use macroquad::prelude::Rect;
@@ -8,6 +9,8 @@ use std::f32::consts::TAU;
 
 /// Share of the table's width that the clock takes.
 const FACE: f32 = 0.46;
+/// And in a game without columns.
+const FACE_ALONE: f32 = 0.6;
 /// Widest card for the height of the clock: the four on each side must not touch.
 const CARD_OF_HEIGHT: f32 = 0.145;
 
@@ -17,16 +20,21 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
         floors: vec![area.bottom(); spec.zones.len()],
     };
     let columns = spec.zones_of(ZoneRole::Tableau);
-    let face = Rect::new(area.x, area.y, area.w * FACE, area.h);
+    let share = if columns.is_empty() { FACE_ALONE } else { FACE };
+    let face = Rect::new(area.x, area.y, area.w * share, area.h);
     let beside = Rect::new(face.right(), area.y, area.w - face.w, area.h);
     let widest = (area.h * CARD_OF_HEIGHT)
-        .min(face.w * 0.17)
+        .min(face.w * if columns.is_empty() { 0.145 } else { 0.17 })
         .min(MAX_CARD_WIDTH);
-    let row = Row::fit(beside, columns.len() as f32, widest);
-    for (i, zone) in columns.into_iter().enumerate() {
-        piles.slots[zone.index()] = row.at(i as f32, area.y);
+    let mut w = widest;
+    if !columns.is_empty() {
+        let row = Row::fit(beside, columns.len() as f32, widest);
+        for (i, zone) in columns.into_iter().enumerate() {
+            piles.slots[zone.index()] = row.at(i as f32, area.y);
+        }
+        w = row.card;
     }
-    let (w, h) = (row.card, row.card * ASPECT);
+    let h = w * ASPECT;
     let margin = 16.;
     let (across, down) = (
         (face.w - w) / 2. - margin,
@@ -34,6 +42,11 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     );
     let center = face.center();
     for (i, zone) in spec.zones_of(ZoneRole::Foundation).into_iter().enumerate() {
+        if i == 12 {
+            let y = face.y + margin / 2. + down;
+            piles.slots[zone.index()] = Rect::new(center.x - w / 2., y, w, h);
+            continue;
+        }
         // The first foundation stands at one o'clock.
         let angle = (i + 1) as f32 / 12. * TAU;
         piles.slots[zone.index()] = Rect::new(
@@ -42,6 +55,15 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             w,
             h,
         );
+    }
+    let supply = [ZoneRole::Stock, ZoneRole::Waste];
+    for (i, zone) in supply
+        .iter()
+        .flat_map(|&role| spec.zones_of(role))
+        .enumerate()
+    {
+        let x = face.x - 2. * w;
+        piles.slots[zone.index()] = Rect::new(x, area.y + margin / 2. + i as f32 * h * 1.2, w, h);
     }
     // The clock's sides are rounder than its half of the table.
     if let Some(all) = piles.slots.iter().copied().reduce(|a, b| a.combine_with(b)) {
@@ -60,9 +82,10 @@ mod tests {
 
     #[test]
     fn no_pile_touches_another_at_any_window_shape() {
-        let entry = registry::lookup_str("grandfathers-clock").unwrap();
-        let spec = entry.spec();
-        for (w, h) in [(1000., 547.), (1700., 547.), (1000., 1100.), (1300., 600.)] {
+        let games = ["grandfathers-clock", "dial"];
+        let shapes = [(1000., 547.), (1700., 547.), (1000., 1100.), (1300., 600.)];
+        for (id, (w, h)) in games.iter().flat_map(|&id| shapes.map(|shape| (id, shape))) {
+            let spec = registry::lookup_str(id).unwrap().spec();
             let area = Rect::new((1000. - w) / 2., 84., w, h);
             let slots = arrange(spec, area).slots;
             for (i, a) in slots.iter().enumerate() {

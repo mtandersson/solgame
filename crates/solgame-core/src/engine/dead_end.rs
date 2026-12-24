@@ -17,7 +17,7 @@ mod tests;
 use std::collections::HashSet;
 
 use super::rules::Seen;
-use super::{Action, EmptyAccepts, Game as _, GameSpec, PairReach, RuleGame, ZoneRole};
+use super::{Action, EmptyAccepts, Game as _, GameSpec, PairReach, RuleGame, WinRule, ZoneRole};
 
 /// Positions looked at before the search gives up.
 const MOST_POSITIONS: usize = 15_000;
@@ -238,6 +238,7 @@ impl Table {
             || spec.rotations.is_some()
             || spec.has_manual_redeal()
             || spec.gap_grid().is_some()
+            || matches!(spec.win, WinRule::ColoursApart(_))
             || spec.reach.is_some()
             || spec.clock.is_some()
             || spec.compaction.is_some()

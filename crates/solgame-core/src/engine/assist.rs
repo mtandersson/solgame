@@ -621,9 +621,15 @@ fn follows_set_order(game: &RuleGame, to: ZoneId) -> bool {
             let homes = game.spec().zones_of(ZoneRole::Foundation);
             next > 0 || homes.iter().filter(|&&h| game.zone(h).is_empty()).count() == 1
         }
-        Some(HomeOrder::AllAlike) => {
+        Some(HomeOrder::AllAlike | HomeOrder::SuitsAlike) => {
             let homes = game.spec().zones_of(ZoneRole::Foundation);
             homes.iter().any(|&home| game.zone(home).len() > next)
+        }
+        // Only its two neighbours in suit could lie on the card in a column. One is
+        // home already, and the other can follow at once.
+        Some(HomeOrder::OneWay) => {
+            let homes = game.spec().zones_of(ZoneRole::Foundation);
+            homes.iter().any(|&home| game.zone(home).len() > 1)
         }
         None => false,
     }

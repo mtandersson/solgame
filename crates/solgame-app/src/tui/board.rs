@@ -485,7 +485,7 @@ pub(super) fn card_label(card: Card) -> String {
 
 /// The card that an empty pile waits for.
 fn empty_label(game: &RuleGame, zone: ZoneId) -> String {
-    let Some(vacancy) = game.vacancy(zone) else {
+    let Some(vacancy) = game.awaited(zone) else {
         return String::new();
     };
     let rank = vacancy.rank.map_or("", |rank| rank_label(rank.value()));

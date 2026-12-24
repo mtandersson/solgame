@@ -206,6 +206,10 @@ fn homes_in_step(spec: &GameSpec, order: HomeOrder) -> Option<String> {
             "All four get their ranks in the same order, which you choose: the foundation with \
              the most cards sets it for the others."
         }
+        (HomeOrder::OneWay, true) if homes.iter().all(|&home| game.zone(home).len() == 1) => {
+            "They start with the cards dealt there and all go the same way, up or down. The first \
+             card you add decides which. Ace and King are neighbours."
+        }
         _ => return None,
     };
     Some(format!("Build four foundations, one for each suit. {rest}"))
@@ -749,6 +753,9 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
             if round { "" } else { "not " }
         ),
         PairMatch::SameSuit => format!("Remove {two} of the same suit, whatever the ranks."),
+        PairMatch::CourtInSuit => {
+            format!("Send {two} of one suit home together: a King and a Queen, or a Jack and an Ace.")
+        }
         PairMatch::SameSuitNonAce => {
             format!("Remove {two} of the same suit. Aces are never removed.")
         }

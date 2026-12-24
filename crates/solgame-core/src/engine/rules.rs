@@ -24,8 +24,8 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 use super::spec::SuitRule;
 use super::spec::{
     ClockRule, CollectRule, CompactionOrder, DealId, EmptyAccepts, GameSpec, GapFit, HomeOrder,
-    Link, MaxRun, MoveRule, PairMatch, RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId,
-    ZoneRole,
+    Link, MaxRun, MoveRule, PairMatch, PairRule, RankStep, Redeals, SpecError, Vacancy, WinRule,
+    ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -213,7 +213,12 @@ impl RuleGame {
     /// Whether a zone that covers this one still holds cards.
     pub fn is_covered(&self, zone: ZoneId) -> bool {
         let covers = &self.spec.zones[zone.index()].blocked_by;
-        covers.iter().any(|&cover| !self.zone(cover).is_empty())
+        let holds = |cover: &ZoneId| !self.zone(*cover).is_empty();
+        if self.spec.zones[zone.index()].freed_by_any {
+            covers.iter().all(holds)
+        } else {
+            covers.iter().any(holds)
+        }
     }
 
     /// Whether the whole pile `from` is all that lies on `to`, and may go down there.
@@ -838,7 +843,7 @@ impl RuleGame {
                 None
             }
             Some(HomeOrder::AllAlike) => self.shared_foundation_base(),
-            None => None,
+            Some(HomeOrder::OneWay | HomeOrder::SuitsAlike) | None => None,
         };
         let any = Vacancy {
             rank: settled,
@@ -901,6 +906,24 @@ impl RuleGame {
         found
     }
 
+    /// As [`Self::vacancy`], and also what a pair would bring to an empty foundation:
+    /// a King with his Queen, or a Jack with everything below him.
+    pub fn awaited(&self, zone: ZoneId) -> Option<Vacancy> {
+        let home = self.spec.zones.get(zone.index())?;
+        let pair = self.spec.pair.as_ref();
+        if pair.is_some_and(|rule| rule.matching == PairMatch::CourtInSuit && rule.to == home.role)
+        {
+            let royal = home.capacity == Some(2);
+            return Some(Vacancy {
+                rank: Some(if royal { Rank::King } else { Rank::Jack }),
+                or: None,
+                suit: home.fixed_suit,
+                not: &[],
+            });
+        }
+        self.vacancy(zone)
+    }
+
     /// The rank the first card sent home set for every foundation.
     fn shared_foundation_base(&self) -> Option<Rank> {
         self.spec
@@ -950,7 +973,40 @@ impl RuleGame {
                     .filter_map(|&home| self.zone(home).get(next))
                     .all(|other| other.card.rank == card.rank)
             }
+            HomeOrder::OneWay => {
+                let goes_up = |low: Card, high: Card| {
+                    low.rank.value() % Rank::ALL.len() as u8 + 1 == high.rank.value()
+                };
+                let Some(top) = self.zone(to).last() else {
+                    return true;
+                };
+                homes
+                    .iter()
+                    .find_map(|&home| self.zone(home).get(..2))
+                    .is_none_or(|two| goes_up(two[0].card, two[1].card) == goes_up(top.card, card))
+            }
+            HomeOrder::SuitsAlike => {
+                let next = self.zone(to).len();
+                let mut mates = homes.iter().filter_map(|&home| self.zone(home).get(next));
+                mates.all(|other| other.card.suit == card.suit)
+            }
         }
+    }
+
+    /// Where these cards go when they are removed.
+    fn home_of_removed(&self, rule: &PairRule, zones: &[ZoneId]) -> ZoneId {
+        let first = self.spec.first_of(rule.to).expect("validated");
+        if rule.matching != PairMatch::CourtInSuit {
+            return first;
+        }
+        let card = self.zone(zones[0]).last().expect("checked").card;
+        let royal = matches!(card.rank, Rank::King | Rank::Queen);
+        let takes = |home: &ZoneId| {
+            let home = &self.spec.zones[home.index()];
+            home.fixed_suit == Some(card.suit) && royal == (home.capacity == Some(2))
+        };
+        let mut homes = self.spec.zones_of(rule.to).into_iter();
+        homes.find(takes).unwrap_or(first)
     }
 
     /// How many open cards at the end of the pile follow each other like this.
@@ -1456,6 +1512,14 @@ impl RuleGame {
                 .flatten()
                 .filter(|card| card.face_up)
                 .count(),
+            WinRule::ColoursApart(role) => {
+                let half = self.spec.zones_of(role).len() / 2;
+                let right = |(i, pile): (usize, &Vec<CardState>)| {
+                    let apart = |card: &&CardState| card.card.suit.is_red() == (i < half);
+                    pile.iter().filter(apart).count()
+                };
+                self.piles_of(role).enumerate().map(right).sum()
+            }
             // Points are not cards.
             WinRule::HandPoints(_) => 0,
             WinRule::SuitedGapRows(_) => self.gap_runs().into_iter().sum(),
@@ -1486,7 +1550,7 @@ impl RuleGame {
                 self.hands_are_full() && self.hand_points() >= u32::from(goal)
             }
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
-            WinRule::SortedColumns(_) | WinRule::FoursInColumns => {
+            WinRule::SortedColumns(_) | WinRule::FoursInColumns | WinRule::ColoursApart(_) => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
             }
             WinRule::RestInPlace { role, count } => {
@@ -1691,8 +1755,12 @@ impl Game for RuleGame {
             Action::CompoundMove { .. } => unreachable!("compound moves handled above"),
             Action::Remove(_) | Action::Pair(..) | Action::RemoveGroup(_) => {
                 let rule = self.spec.pair.as_ref().expect("checked");
-                let to = self.spec.first_of(rule.to).expect("validated");
-                let zones = self.removed_by(action);
+                let mut zones = self.removed_by(action);
+                let to = self.home_of_removed(rule, &zones);
+                if rule.matching == PairMatch::CourtInSuit {
+                    // The Ace goes first, so that the Jack takes the next cards.
+                    zones.sort_by_key(|&zone| self.zone(zone).last().map(|top| top.card.rank));
+                }
                 for &from in &zones {
                     let c = self.state.zones[from.index()].pop().expect("checked");
                     self.state.zones[to.index()].push(c);

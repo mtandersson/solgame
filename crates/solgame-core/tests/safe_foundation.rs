@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 55] = [
+const WAITS: [(&str, &str); 60] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -215,6 +215,20 @@ const WAITS: [(&str, &str); 55] = [
     ("carousel", "the Aces share a home, red and black in turn"),
     ("floradora", "a King may still hold a Queen"),
     ("big-bertha", "a King may still hold a Queen"),
+    (
+        "der-kleine-napoleon",
+        "the first card decides whether the homes go up or down",
+    ),
+    (
+        "napoleon",
+        "the first card decides whether the homes go up or down",
+    ),
+    (
+        "the-little-corporal",
+        "the first card decides whether the homes go up or down",
+    ),
+    ("dial", "the player chooses the colour that comes first"),
+    ("german-clock", "the player chooses the order of the suits"),
 ];
 
 /// Run `check` for every game, several at a time.

@@ -3,6 +3,7 @@
 use crate::engine::{EmptyAccepts, Link, MaxRun, RankStep, SuitRule};
 
 pub(crate) mod bakers_dozen;
+pub(crate) mod both_ways;
 pub(crate) mod canfield;
 pub(crate) mod fan;
 pub(crate) mod flower_garden;
@@ -12,6 +13,7 @@ pub(crate) mod freecell;
 pub(crate) mod gap_rows;
 pub(crate) mod golf;
 pub(crate) mod hands;
+pub(crate) mod homes;
 pub(crate) mod inverted;
 pub(crate) mod jokers;
 pub(crate) mod klondike;
@@ -19,6 +21,7 @@ pub(crate) mod large;
 pub(crate) mod layers;
 pub(crate) mod memory;
 pub(crate) mod milligan;
+
 pub(crate) mod osmosis;
 pub(crate) mod other;
 pub(crate) mod pairing;

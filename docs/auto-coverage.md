@@ -51,7 +51,8 @@ long before the finish. `assist::safe_foundation_action` reads the rules:
 
 Kings in Pyramid and other cards that are only ever removed alone also leave
 at once (`assist::safe_single_removal`). In Neighbour they
-stay, because the cards close up after them and other cards then touch. In Apophis
+stay, because the cards close up after them and other cards then touch. In Camelot
+the Tens stay, because every gap must be filled before more cards can leave. In Apophis
 and Anubis a King on a waste stays while the wastes can be turned over, because it
 decides which waste the later cards come to.
 

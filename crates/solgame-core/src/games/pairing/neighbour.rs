@@ -16,6 +16,7 @@ pub fn neighbour() -> Arc<GameSpec> {
     spec.compaction = Some(CompactionRule {
         to: ZoneRole::Tableau,
         trigger: CompactionTrigger::AfterRemoval,
+        order: CompactionOrder::CloseUp,
     });
     spec.finish()
 }

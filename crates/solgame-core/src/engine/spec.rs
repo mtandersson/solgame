@@ -389,6 +389,12 @@ pub enum EmptyAccepts {
     /// This rank, until every card of it is at the bottom of a pile of the same
     /// role. From then on any card.
     RankFirst(Rank),
+    /// Any card except of these ranks.
+    AllBut(&'static [Rank]),
+    /// Any card that makes a run of this many neighbouring ranks possible together
+    /// with the cards in the other piles of the role, in any order. King and Ace are
+    /// neighbours.
+    RunWithMates(u8),
     /// Any card, once all piles of this role are empty.
     AnyAfter(ZoneRole),
     Any,
@@ -403,12 +409,15 @@ pub struct Vacancy {
     /// A second rank that will do as well as `rank`.
     pub or: Option<Rank>,
     pub suit: Option<Suit>,
+    /// Ranks it does not take.
+    pub not: &'static [Rank],
 }
 
 impl Vacancy {
     pub fn accepts(self, card: Card) -> bool {
         (self.rank.is_none_or(|rank| rank == card.rank) || self.or == Some(card.rank))
             && self.suit.is_none_or(|suit| suit == card.suit)
+            && !self.not.contains(&card.rank)
     }
 }
 
@@ -608,6 +617,8 @@ pub enum DealRowWidth {
     AllowFinalPartial,
     /// Deal to occupied target zones, or only the first target if all are empty.
     OccupiedOnly,
+    /// Deal to the empty target zones, or to all of them if none is empty.
+    EmptyFirst,
     /// Deal one card, always to the first target zone.
     FirstOnly,
     /// Deal to every target zone except those that end in an open run down from a
@@ -681,6 +692,8 @@ pub enum PairMatch {
     /// Ranks that add up to eleven, two Jacks, or a Queen and a King.
     ElevenOrCourt,
     EqualRank,
+    /// Equal ranks from Ace up to this one.
+    EqualUpTo(Rank),
     /// Equal ranks and both red or both black.
     RankAndColour,
     /// Equal ranks, one red and one black.
@@ -760,6 +773,8 @@ pub enum PairReach {
 pub enum SingleRemoval {
     Never,
     Rank(Rank),
+    /// This rank and every higher one.
+    From(Rank),
     /// A card of a row between two others of the same rank or suit.
     Enclosed,
     /// Another eligible pile has a higher exposed card of the same suit.
@@ -781,6 +796,21 @@ impl PairRule {
 pub struct CompactionRule {
     pub to: ZoneRole,
     pub trigger: CompactionTrigger,
+    pub order: CompactionOrder,
+}
+
+/// How the gaps are filled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompactionOrder {
+    /// The cards slide forward in reading order, and new ones fill the end.
+    CloseUp,
+    /// The cards slide up in their columns, this many to a row, and new ones fill
+    /// the gaps below.
+    Upwards { columns: u8 },
+    /// New cards fill the gaps. Once the stock is empty the cards slide forward.
+    GapsFirst,
+    /// New cards fill the gaps, and no other card moves.
+    GapsOnly,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -900,6 +930,9 @@ pub enum WinRule {
     CountIn { role: ZoneRole, count: u16 },
     /// Every card is face up.
     AllFaceUp,
+    /// This many cards are in the role, and every card in the tableau is of the rank
+    /// that its zone takes when empty.
+    RestInPlace { role: ZoneRole, count: u16 },
     /// Exactly this many zones of the role hold cards (all of them).
     PilesLeft { role: ZoneRole, count: u8 },
     /// Every tableau zone is empty or holds one run of thirteen, from King down to
@@ -975,6 +1008,11 @@ pub struct GameSpec {
     /// The game starts with a card from a pile of this role to a foundation. Nothing
     /// else may be done before.
     pub opens_from: Option<ZoneRole>,
+    /// Cards are removed only once every tableau zone holds a card, and from then on
+    /// until the next card is placed. Once the supply is used up they always can be.
+    pub removes_when_full: bool,
+    /// How often the player may draw from the stock in the whole game.
+    pub most_draws: Option<u8>,
     /// The deal names one card, never one of the first two, that must lie on top of
     /// the last pile.
     pub names_last_card: bool,
@@ -1043,6 +1081,8 @@ impl GameSpec {
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
+            removes_when_full: false,
+            most_draws: None,
             names_last_card: false,
             hands: None,
             flip_exposed: false,
@@ -1421,6 +1461,7 @@ impl GameSpec {
                     && matches!(
                         row.width,
                         DealRowWidth::OccupiedOnly
+                            | DealRowWidth::EmptyFirst
                             | DealRowWidth::FirstOnly
                             | DealRowWidth::SkipKingRuns(_)
                             | DealRowWidth::DivertFinalPartial { .. }

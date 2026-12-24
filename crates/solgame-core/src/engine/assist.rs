@@ -479,6 +479,7 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
             DealRowWidth::DivertFinalPartial { to } => to == role,
             DealRowWidth::Full
             | DealRowWidth::FirstOnly
+            | DealRowWidth::EmptyFirst
             | DealRowWidth::AllowFinalPartial
             | DealRowWidth::SkipKingRuns(_) => false,
         };
@@ -631,19 +632,20 @@ fn follows_set_order(game: &RuleGame, to: ZoneId) -> bool {
 /// Remove a card that is only ever removed alone, such as a King in Pyramid.
 ///
 /// Where the cards close up afterwards, as in Neighbour, taking it changes which
-/// cards touch, so the player chooses when. On one of several wastes that can still
+/// cards touch, so the player chooses when. Where a full table is needed before cards
+/// can leave (Camelot), each card taken is one more place to fill. On one of several wastes that can still
 /// be turned over, it decides which waste every later card comes to.
 pub fn safe_single_removal(game: &RuleGame) -> Option<Action> {
-    if game.spec().compaction.is_some() {
+    if game.spec().compaction.is_some() || game.spec().removes_when_full {
         return None;
     }
     let pair = game.spec().pair.as_ref()?;
-    let SingleRemoval::Rank(rank) = pair.single else {
+    let (SingleRemoval::Rank(rank) | SingleRemoval::From(rank)) = pair.single else {
         return None;
     };
     // Every other rank is at least one, so a full sum leaves nothing to add.
     let alone = match pair.matching {
-        PairMatch::Sum(total) => total == rank.value(),
+        PairMatch::Sum(total) => total <= rank.value(),
         // In Eighteens the Twos to Tens are exactly enough for the court cards,
         // so an Ace in a group would leave some of them behind.
         PairMatch::Group(rule) if rule.with_court => rank == Rank::Ace && rule.total == 18,

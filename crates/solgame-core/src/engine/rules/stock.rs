@@ -90,6 +90,9 @@ impl RuleGame {
             .spec
             .first_of(ZoneRole::Waste)
             .ok_or(IllegalMove::NoStock)?;
+        if self.draws_left() == Some(0) {
+            return Err(IllegalMove::NoRedeals);
+        }
         let draw = usize::from(self.cards_per_draw()).min(self.zone(stock).len());
         if draw > 0 {
             if self.spec.zones[waste.index()]
@@ -109,7 +112,16 @@ impl RuleGame {
         }
     }
 
+    /// How often the player may still draw, where that is limited.
+    pub fn draws_left(&self) -> Option<u8> {
+        let most = self.spec.most_draws?;
+        Some(most.saturating_sub(self.state.draws_used))
+    }
+
     pub(super) fn apply_checked_draw(&mut self, events: &mut Events) {
+        if self.spec.most_draws.is_some() {
+            self.state.draws_used += 1;
+        }
         let draw = usize::from(self.cards_per_draw());
         let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
         let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
@@ -208,6 +220,11 @@ impl RuleGame {
             if targets.is_empty() {
                 targets.extend(first);
             }
+        }
+        if rule.width == DealRowWidth::EmptyFirst
+            && targets.iter().any(|&zone| self.zone(zone).is_empty())
+        {
+            targets.retain(|&zone| self.zone(zone).is_empty());
         }
         if rule.width == DealRowWidth::FirstOnly {
             targets.truncate(1);

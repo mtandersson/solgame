@@ -1138,6 +1138,7 @@ fn vacancy_names_the_suit_and_rank_a_home_takes() {
             rank,
             or: None,
             suit,
+            not: &[],
         })
     };
     assert_eq!(

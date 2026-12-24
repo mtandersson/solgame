@@ -15,4 +15,5 @@ pub(crate) mod links;
 pub(crate) mod pharaohs;
 pub(crate) mod pyramid;
 pub(crate) mod pyramid_dozen;
+pub(crate) mod russian_aces;
 pub(crate) mod triangle;

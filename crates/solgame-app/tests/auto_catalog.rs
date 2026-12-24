@@ -208,6 +208,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "perpetual-motion",
             "quartets",
             "foursome",
+            "triple-alliance",
         ]
     );
     for id in [

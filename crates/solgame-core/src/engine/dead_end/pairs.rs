@@ -5,6 +5,7 @@
 use super::super::rules::Seen;
 use super::super::{PairMatch, RuleGame, SingleRemoval, ZoneRole};
 use super::reach::{Reach, Tables};
+use crate::Rank;
 
 /// Cards that depend on each other; larger groups are left to the search.
 const MOST_IN_GROUP: usize = 20;
@@ -40,7 +41,11 @@ impl Pairs {
         }
         let free = Reach::of(game, seen, tables, None)?;
         let needs_partner = |&i: &usize| {
-            let alone = |rank| matches!(rule.single, SingleRemoval::Rank(single) if single == rank);
+            let alone = |rank: Rank| match rule.single {
+                SingleRemoval::Rank(single) => single == rank,
+                SingleRemoval::From(first) => rank.value() >= first.value(),
+                _ => false,
+            };
             !free.is_gone(i) && free.card(i).is_some_and(|card| !alone(card.rank))
         };
         Some(Self {

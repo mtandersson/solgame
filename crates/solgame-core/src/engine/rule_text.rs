@@ -7,10 +7,10 @@ use std::fmt::Write as _;
 
 use super::registry::{Family, RuleText};
 use super::{
-    CollectRule, ColourRule, CompactionTrigger, DealRowRule, DealRowWidth, EmptyAccepts, GameSpec,
-    GroupRule, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance,
-    RankStep, Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, Turned,
-    WinRule, ZoneId, ZoneRole, ZoneSpec,
+    CollectRule, ColourRule, CompactionOrder, CompactionTrigger, DealRowRule, DealRowWidth,
+    EmptyAccepts, GameSpec, GroupRule, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairReach,
+    PairRule, RankAdvance, RankStep, Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup,
+    SuitRule, Turned, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Rank, Suit};
 
@@ -764,6 +764,10 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
             );
             return Some(lines);
         }
+        PairMatch::EqualUpTo(most) => format!(
+            "Remove {two} of the same rank, from Ace to {}. The suits do not matter.",
+            name(most)
+        ),
         PairMatch::RankOrSuit => format!("Remove {two} of the same rank or the same suit."),
         PairMatch::Never | PairMatch::Stretch(_) => return None,
     }];
@@ -775,7 +779,9 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
         SingleRemoval::Rank(rank) => {
             lines.push(format!("Remove {} by itself.", with_article(rank)));
         }
-        SingleRemoval::Dominated { .. } | SingleRemoval::Enclosed => return None,
+        SingleRemoval::From(_) | SingleRemoval::Dominated { .. } | SingleRemoval::Enclosed => {
+            return None
+        }
     }
     match pair.reach {
         PairReach::Any => {}
@@ -1826,6 +1832,7 @@ fn stock(spec: &GameSpec) -> Option<String> {
             DealRowWidth::DivertFinalPartial { .. }
             | DealRowWidth::OccupiedOnly
             | DealRowWidth::FirstOnly
+            | DealRowWidth::EmptyFirst
             | DealRowWidth::SkipKingRuns(_),
         ) => return None,
         (Tableau, _) if row.require_no_empty => {
@@ -1977,7 +1984,7 @@ fn filling_gaps(spec: &GameSpec) -> Option<String> {
                     .into(),
             )
         }
-        (None, Some(rule)) if rule.to == Tableau => Some(match rule.trigger {
+        (None, Some(rule)) if rule.to == Tableau && rule.order == CompactionOrder::CloseUp => Some(match rule.trigger {
             CompactionTrigger::AfterRemoval => {
                 "After each removal the cards left slide forward in reading order, and the stock \
                  fills the end of the grid. It is never drawn by hand."

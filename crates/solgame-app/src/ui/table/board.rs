@@ -17,6 +17,26 @@ use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{Game as _, Outcome as GenericOutcome, RuleGame, ZoneRole};
 use solgame_core::DrawProfile;
 
+/// The court cards that belong on this place, where only some of them do.
+fn court_place(game: &RuleGame, zone: solgame_core::engine::ZoneId) -> &'static str {
+    use solgame_core::{engine::EmptyAccepts, Rank};
+    let court = [Rank::Jack, Rank::Queen, Rank::King];
+    let named = match game.spec().zones[zone.index()].empty_override {
+        Some(EmptyAccepts::Rank(rank)) if game.spec().pair.is_some() => Some(rank),
+        Some(EmptyAccepts::AllBut(ranks)) => {
+            let mut fits = court.into_iter().filter(|rank| !ranks.contains(rank));
+            fits.next().filter(|_| fits.next().is_none())
+        }
+        _ => None,
+    };
+    match named {
+        Some(Rank::Jack) => "Jack",
+        Some(Rank::Queen) => "Queen",
+        Some(Rank::King) => "King",
+        _ => "",
+    }
+}
+
 /// What each row and column is worth, at its end.
 fn hand_points(game: &RuleGame, board: &GenericBoard) {
     let ink = crate::table_theme::caption();
@@ -366,6 +386,7 @@ pub(crate) fn render_generic(
                         ZoneRole::Reserve if feed.is_some() => "Empty",
                         ZoneRole::Reserve => "Reserve",
                         ZoneRole::Tableau if feed.is_some() => "Park",
+                        ZoneRole::Tableau => court_place(game, zone),
                         _ => "",
                     })
                 })

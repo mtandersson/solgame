@@ -646,6 +646,12 @@ the table, and the next card of the stock. Such a deal is listed as *Helped* in
 Statistics. It does not count towards wins, streaks, records or the daily
 patience, and neither does playing the same deal again.
 
+**Options > Game > Say when the deal is over**, set to **Can't be won**, tells you when
+a deal can no longer be won. It knows only the cards you have seen and which ones must still be hidden,
+never where they are, and speaks up only if no order of them could be won. So it can
+miss a lost deal, above all early in a deal with many hidden cards. Undo may still
+save the deal. A win counts as usual; Statistics shows that the warning was on.
+
 In **Appearance**, choose four-colour suits for green clubs and blue
 diamonds. Illustrated decks keep the original court art and show the suit
 colour in both corner indices. Keyboard focus is dashed, selection has a

@@ -19,7 +19,7 @@ pub(crate) const MAX_DIRECTORY_ENTRIES: usize = 10_000;
 pub const RECENT_LIMIT: usize = 8;
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct AttemptId {
     nanos: u128,
     process: u32,
@@ -156,6 +156,8 @@ impl WinStats {
 pub struct Summary {
     by_game: HashMap<Variant, WinStats>,
     pub total: WinStats,
+    /// The wins that had the warning about lost deals on (#1041).
+    pub warned_wins: usize,
 }
 
 /// One deal in the history.
@@ -163,6 +165,8 @@ pub struct Summary {
 pub struct Entry {
     pub deal: Win,
     pub outcome: Outcome,
+    /// Whether the warning about lost deals was on.
+    pub warned: bool,
     /// When it ended, as far as the file tells.
     pub recorded: Option<SystemTime>,
 }
@@ -178,6 +182,7 @@ impl Summary {
             let won = entry.outcome == Outcome::Won;
             let date = entry.recorded.filter(|_| won);
             summary.count(entry.deal, won, entry.outcome == Outcome::Lost, date);
+            summary.warned_wins += usize::from(won && entry.warned);
         }
         summary
     }
@@ -522,6 +527,7 @@ impl History {
         let mut log = Vec::new();
         let mut counted = std::collections::HashSet::new();
         let helped = self.helped()?;
+        let warned = self.warned();
         // A later win supersedes a loss, and leaving a stuck board is not
         // abandonment. A saved deal that was resumed and won is only a win.
         for outcome in Outcome::RECORDED {
@@ -541,6 +547,7 @@ impl History {
                     } else {
                         outcome
                     },
+                    warned: warned.contains(&id),
                     deal,
                     recorded,
                 });
@@ -582,6 +589,31 @@ impl History {
             helped.extend(read_record(&path, id, magic)?.map(|record| (record, shown)));
         }
         Ok(Helped(helped))
+    }
+
+    /// Note that a deal is played with the warning about lost deals on. It counts
+    /// as any other deal.
+    pub fn record_warned(&self, mut record: Win) -> io::Result<bool> {
+        record.score = None;
+        write_record(&self.warned_dir(), record, WARNED_MAGIC)
+    }
+
+    /// The attempts that had the warning about lost deals on. It is only a mark, so
+    /// the statistics do without it if it cannot be read.
+    pub fn warned(&self) -> std::collections::HashSet<AttemptId> {
+        let ids = Self::outcome_ids(&self.warned_dir()).unwrap_or_else(|error| {
+            eprintln!("Could not read which deals had the warning on: {error}");
+            Vec::new()
+        });
+        ids.into_iter().collect()
+    }
+
+    pub fn is_warned(&self, id: AttemptId) -> bool {
+        self.warned_dir().join(id.key()).exists()
+    }
+
+    fn warned_dir(&self) -> PathBuf {
+        self.dir.join("warned")
     }
 
     pub fn record_lost(&self, record: Win) -> io::Result<bool> {
@@ -800,6 +832,7 @@ const WIN_MAGIC: &str = "SOLGAME-WIN-1";
 const LOST_MAGIC: &str = "SOLGAME-LOST-1";
 const ABANDON_MAGIC: &str = "SOLGAME-ABANDON-1";
 const HELPED_MAGIC: &str = "SOLGAME-HELPED-1";
+const WARNED_MAGIC: &str = "SOLGAME-WARNED-1";
 
 fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
     let meta = match fs::symlink_metadata(path) {
@@ -827,6 +860,7 @@ pub(crate) fn parse_record(folder: &str, name: &str, bytes: &[u8]) -> Option<Win
         "lost" => LOST_MAGIC,
         "abandoned" => ABANDON_MAGIC,
         "helped" => HELPED_MAGIC,
+        "warned" => WARNED_MAGIC,
         _ => return None,
     };
     if bytes.len() as u64 > MAX_RECORD_BYTES {
@@ -1518,6 +1552,27 @@ mod tests {
         ] {
             assert!(history.record_abandoned(wrong).is_err());
         }
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn a_win_with_the_warning_on_counts_and_is_marked() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-warned-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let deal = Deal {
+            variant: Variant::KLONDIKE_DRAW_ONE,
+            shuffle_version: 1,
+            seed: 7,
+        };
+        let (mut plain, mut warned) = (Attempt::start(deal), Attempt::start(deal));
+        assert!(history.record_warned(warned.progress(12))?);
+        assert!(!history.record_warned(warned.progress(15))?);
+        history.record(plain.won(90))?;
+        history.record(warned.won(80))?;
+
+        let summary = history.summary()?;
+        assert_eq!((summary.total.wins, summary.warned_wins), (2, 1));
+        assert!(history.is_warned(warned.id()) && !history.is_warned(plain.id()));
         fs::remove_dir_all(dir)
     }
 

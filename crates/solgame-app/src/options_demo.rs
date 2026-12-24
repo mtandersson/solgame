@@ -347,8 +347,9 @@ pub fn draw(area: Rect, id: usize, choice: usize, look: Appearance, still: bool)
         panel::TIMER => scene.time(on),
         panel::STUCK => {
             scene.deal(usual);
-            if on && t > 0.25 {
-                scene.notice("No moves left", &["Undo", "New deal"]);
+            if choice > 0 && t > 0.25 {
+                let says = ["", "No moves left", "Can't be won"][choice];
+                scene.notice(says, &["Undo", "New deal"]);
             }
         }
         panel::AUTO => {

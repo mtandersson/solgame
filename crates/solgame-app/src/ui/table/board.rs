@@ -437,6 +437,8 @@ pub(crate) fn render_generic(
         )
     } else if active.game.outcome() == GenericOutcome::Stuck && look.show_stuck {
         chrome::STUCK.into()
+    } else if crate::lost_warning::showing() {
+        crate::lost_warning::TEXT.into()
     } else {
         // The outcome of the last action, then where focus is now.
         said(active.message, active.announcement())

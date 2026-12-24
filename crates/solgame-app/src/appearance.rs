@@ -80,6 +80,8 @@ pub struct Appearance {
     /// Classic Klondike only, taking effect on the next deal.
     pub scoring: ScoringMode,
     pub show_stuck: bool,
+    /// With `show_stuck`, also say when the deal can no longer be won (#1041).
+    pub warn_lost: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
     /// How their own table picture is shown.
@@ -111,6 +113,7 @@ impl Default for Appearance {
             show_timer: true,
             scoring: ScoringMode::None,
             show_stuck: true,
+            warn_lost: false,
             four_colour: false,
             picture: Showing::default(),
             own: [None; crate::themes::OWN],
@@ -260,6 +263,7 @@ mod tests {
             confirm_abandon: false,
             show_timer: false,
             show_stuck: false,
+            warn_lost: true,
             four_colour: true,
             picture: Showing {
                 fit: crate::own_picture::Fit::Tiles,

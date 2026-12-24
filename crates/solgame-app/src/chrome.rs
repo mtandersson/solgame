@@ -695,6 +695,10 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
 }
 
 pub const STUCK: &str = "No more useful moves.";
+/// Whether the message stands beside the ways out of a deal that is over.
+fn offers_exits(text: &str) -> bool {
+    [STUCK, crate::lost_warning::TEXT].contains(&text)
+}
 const EXITS: [(Tool, &str); 3] = [
     (Tool::Undo, "Undo (U)"),
     (Tool::Replay, "Replay deal (R)"),
@@ -735,7 +739,7 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
         STATUS_TOP - MESSAGE_TOP,
         rgb(palette().surface),
     );
-    if text == STUCK {
+    if offers_exits(text) {
         for (i, (_, label)) in EXITS.iter().enumerate() {
             let r = exit_rect(i);
             draw_rectangle(r.x, r.y, r.w, r.h, rgb(palette().bar));
@@ -746,7 +750,7 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
     if let Some(supply) = supply {
         // Keep the exhausted-game action buttons and use the feedback area
         // even when the optional deal/status footer is turned off.
-        let end = if text == STUCK {
+        let end = if offers_exits(text) {
             exit_rect(0).x
         } else {
             v.right()

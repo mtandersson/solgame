@@ -4,10 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("nine-across", "Nine Across", None);
 
 pub fn nine_across() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..Link::DOWN_ALTERNATING
-    };
+    let down = Link::DOWN_ALTERNATING.step(RankStep::DescendingWrap);
     let mut spec = Table {
         onto: down,
         run: down,
@@ -24,7 +21,7 @@ pub fn nine_across() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
+        if rule.to == Foundation {
             rule.onto.rank = RankStep::AscendingWrap;
             rule.empty = EmptyAccepts::SharedFoundationBase;
         }

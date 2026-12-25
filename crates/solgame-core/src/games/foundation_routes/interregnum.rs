@@ -9,20 +9,14 @@ pub fn interregnum() -> Arc<GameSpec> {
     spec.stock = None;
     spec.zones.truncate(1);
     spec.zones[0].grid = (0, 2);
-    spec.zones.extend((0..8).map(|i| {
-        ZoneSpec::new(
-            format!("indicator{}", i + 1),
-            ZoneRole::Reserve,
-            Layout::Pile,
-            (i + 1, 0),
-        )
-        .capacity(1)
-    }));
-    for (i, indicator) in spec.zones_of(ZoneRole::Reserve).into_iter().enumerate() {
+    spec.zones.extend(
+        ZoneSpec::row("indicator", Reserve, Layout::Pile, 8, (1, 0)).map(|pile| pile.capacity(1)),
+    );
+    for (i, indicator) in spec.zones_of(Reserve).into_iter().enumerate() {
         spec.zones.push(
             ZoneSpec::new(
                 format!("foundation{}", i + 1),
-                ZoneRole::Foundation,
+                Foundation,
                 Layout::Pile,
                 (i as u8 + 1, 1),
             )
@@ -30,36 +24,29 @@ pub fn interregnum() -> Arc<GameSpec> {
             .foundation_indicator(indicator),
         );
     }
-    spec.zones.extend((0..8).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (i + 1, 2),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "tableau",
+        Tableau,
+        Layout::FanDown,
+        8,
+        (1, 2),
+    ));
     spec.deal = vec![
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
-        DealStep::OneEach {
-            role: ZoneRole::Reserve,
-            face_up: true,
-        },
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Reserve),
         DealStep::REST,
     ];
     spec.deal_row = Some(DealRowRule {
-        to: ZoneRole::Tableau,
+        to: Tableau,
         require_no_empty: false,
         width: DealRowWidth::Full,
         per_pile: 1,
         redeals: 0,
     });
     let wrap = link(RankStep::AscendingWrap, SuitRule::Any);
-    spec.rules = [ZoneRole::Tableau, ZoneRole::Reserve]
+    spec.rules = [Tableau, Reserve]
         .into_iter()
-        .map(|from| one(from, ZoneRole::Foundation, wrap))
+        .map(|from| one(from, Foundation, wrap))
         .collect();
     spec.finish()
 }

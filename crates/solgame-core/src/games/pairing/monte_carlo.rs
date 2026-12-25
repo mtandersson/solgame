@@ -7,7 +7,7 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         .map(|i| {
             ZoneSpec::new(
                 format!("grid{}", i + 1),
-                ZoneRole::Tableau,
+                Tableau,
                 Layout::Pile,
                 (i % 5, i / 5),
             )
@@ -15,35 +15,24 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         })
         .collect::<Vec<_>>();
     zones.push(ZoneSpec::stock((0, 0)));
-    zones.push(ZoneSpec::new(
-        "discard",
-        ZoneRole::Discard,
-        Layout::Pile,
-        (0, 1),
-    ));
+    zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (0, 1)));
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
         rules: vec![],
         pair: Some(PairRule {
             matching: PairMatch::EqualRank,
             reach: PairReach::Neighbors { diagonal: true },
             single: SingleRemoval::Never,
-            from: vec![ZoneRole::Tableau],
-            to: ZoneRole::Discard,
+            from: vec![Tableau],
+            to: Discard,
         }),
         compaction: Some(CompactionRule {
-            to: ZoneRole::Tableau,
+            to: Tableau,
             trigger: CompactionTrigger::ManualFill,
             order: CompactionOrder::CloseUp,
         }),
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

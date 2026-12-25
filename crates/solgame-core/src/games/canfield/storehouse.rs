@@ -10,16 +10,10 @@ pub fn storehouse() -> Arc<GameSpec> {
         Profile {
             columns: 4,
             reserve: 13,
-            tableau: Link {
-                rank: RankStep::DescendingWrap,
-                ..SAME_SUIT
-            },
+            tableau: SAME_SUIT.step(RankStep::DescendingWrap),
             run: MaxRun::Unlimited,
             homes: HomeOpening::Dealt(Rank::Two),
-            stock: StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(2),
-            },
+            stock: StockPolicy::new(1, Redeals::Limited(2)),
         },
     )
 }

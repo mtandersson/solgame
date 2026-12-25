@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quads", "Quads", None);
 
 pub fn quads() -> Arc<GameSpec> {
     let deal = vec![DealStep::PilesWithoutRank {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         size: 4,
         rank: Rank::Ace,
     }];

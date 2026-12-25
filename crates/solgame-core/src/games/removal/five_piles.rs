@@ -5,38 +5,30 @@ pub const FIVE_PILES: &str = IDENTITY.key;
 pub fn five_piles() -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
-        ZoneSpec::new("discard", ZoneRole::Discard, Layout::Pile, (1, 0)),
-        ZoneSpec::new("grace1", ZoneRole::Reserve, Layout::Pile, (3, 0)).capacity(1),
-        ZoneSpec::new("grace2", ZoneRole::Reserve, Layout::Pile, (4, 0)).capacity(1),
+        ZoneSpec::new("discard", Discard, Layout::Pile, (1, 0)),
+        ZoneSpec::new("grace1", Reserve, Layout::Pile, (3, 0)).capacity(1),
+        ZoneSpec::new("grace2", Reserve, Layout::Pile, (4, 0)).capacity(1),
     ];
     zones.extend(ZoneSpec::columns(5));
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
         rules: vec![],
         deal_row: Some(DealRowRule {
             per_pile: 1,
             redeals: 0,
-            to: ZoneRole::Tableau,
+            to: Tableau,
             require_no_empty: false,
-            width: DealRowWidth::DivertFinalPartial {
-                to: ZoneRole::Reserve,
-            },
+            width: DealRowWidth::DivertFinalPartial { to: Reserve },
         }),
         pair: Some(PairRule {
             matching: PairMatch::Sum(13),
             reach: PairReach::Any,
             single: SingleRemoval::Rank(Rank::King),
-            from: vec![ZoneRole::Tableau, ZoneRole::Reserve],
-            to: ZoneRole::Discard,
+            from: vec![Tableau, Reserve],
+            to: Discard,
         }),
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

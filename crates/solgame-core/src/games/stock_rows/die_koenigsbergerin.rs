@@ -8,7 +8,7 @@ pub fn die_koenigsbergerin() -> Arc<GameSpec> {
     let mut spec = Table {
         empty: EmptyAccepts::Any,
         opening: vec![DealStep::RowsWithoutRank {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rows: 3,
             rank: Rank::Ace,
         }],

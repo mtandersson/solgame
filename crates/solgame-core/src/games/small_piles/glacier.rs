@@ -1,14 +1,10 @@
 use crate::games::klondike::table::{equal, homes_from, Feed, Table, ANY_SUIT};
 use crate::games::prelude::*;
-use ZoneRole::Foundation;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("glacier", "Glacier", None);
 
 pub fn glacier() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ANY_SUIT
-    };
+    let down = ANY_SUIT.step(RankStep::DescendingWrap);
     let mut spec = Table {
         opening: equal(12, 1, 1),
         onto: down,
@@ -36,7 +32,7 @@ pub fn glacier() -> Arc<GameSpec> {
         home.grid.0 += 2;
     }
     homes_from(&mut spec, EmptyAccepts::Rank(Rank::Ace));
-    for waste in spec.zones_of(ZoneRole::Waste) {
+    for waste in spec.zones_of(Waste) {
         spec.zones[waste.index()].capacity = Some(2);
     }
     spec.finish()

@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("anno-domini", "Anno Domini", None);
 
 pub fn anno_domini() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
     let mut spec = stock_game(IDENTITY, 1, 2);
     let up = link(RankStep::AscendingWrap, SuitRule::Same);
     // One rank above each digit of 2026, with a Ten for the zero.
@@ -12,23 +11,16 @@ pub fn anno_domini() -> Arc<GameSpec> {
     spec.zones.extend((0..).zip(first).map(|(i, rank)| {
         home(i, rank, up, 13, (2 + i as u8, 0)).empty_override(EmptyAccepts::RankInNewSuit(rank))
     }));
-    spec.zones.extend((0..4).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            Tableau,
-            Layout::FanDown,
-            (2 + i, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "tableau",
+        Tableau,
+        Layout::FanDown,
+        4,
+        (2, 1),
+    ));
     spec.deal = vec![
-        DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        },
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
         DealStep::REST,
     ];
     let down = Link {

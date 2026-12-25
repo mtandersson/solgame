@@ -6,7 +6,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("les-quatre-coins", "Les Quatre Coins", None);
 
 pub fn les_quatre_coins() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let kinds = up_and_down().map(|kind| kind.empty());
     let mut spec = table(IDENTITY, 2, Supply::Rows, kinds);
     // Four piles on each side, between two corners.

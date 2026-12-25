@@ -12,10 +12,7 @@ pub(super) fn game(identity: BuiltinIdentity, decks: u8) -> GameSpec {
         zones: Vec::new(),
         deal: Vec::new(),
         rules: Vec::new(),
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         ..GameSpec::named(identity)
     }
 }
@@ -76,30 +73,12 @@ pub(super) fn builds<const N: usize>(
 ) -> Vec<MoveRule> {
     sources
         .into_iter()
-        .map(|from| MoveRule {
-            from,
-            to,
-            max_run: MaxRun::One,
-            run: ANY,
-            onto,
-            empty,
-        })
+        .map(|from| MoveRule::single(from, to, onto, empty))
         .collect()
 }
 
 pub(super) const fn suited(rank: RankStep) -> Link {
-    Link {
-        rank,
-        suit: SuitRule::Same,
-        ..ANY
-    }
-}
-
-pub(super) const fn up(role: ZoneRole) -> DealStep {
-    DealStep::OneEach {
-        role,
-        face_up: true,
-    }
+    ANY.step(rank).suits(SuitRule::Same)
 }
 
 pub(super) const fn aces_home(fixed: bool) -> DealStep {
@@ -114,10 +93,6 @@ pub(super) const fn aces_home(fixed: bool) -> DealStep {
             rank: Rank::Ace,
         }
     }
-}
-
-pub(super) const fn stock_rest() -> DealStep {
-    DealStep::REST
 }
 
 /// Foundations that take any suit: four Aces for each deck.

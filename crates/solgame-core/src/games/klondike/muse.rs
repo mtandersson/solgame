@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("muse", "Muse", None);
 
 pub fn muse() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Tableau};
     Table {
         max_run: MaxRun::Unlimited,
         deal: vec![

@@ -4,7 +4,6 @@ use super::two_way::{
     columns, filled_from, finished, onto_columns, table, up_and_down, Supply, GAPS_ONLY,
 };
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Stock, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("marshal", "Marshal", None);
 

@@ -5,17 +5,12 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("giza", "Giza", None);
 pub const GIZA: &str = IDENTITY.key;
 
 pub fn giza() -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "discard",
-        ZoneRole::Discard,
-        Layout::Pile,
-        (0, 0),
-    )];
+    let mut zones = vec![ZoneSpec::new("discard", Discard, Layout::Pile, (0, 0))];
     add_pyramid(&mut zones);
     zones.extend((0..8).map(|i| {
         ZoneSpec::new(
             format!("tableau{}", i + 1),
-            ZoneRole::Tableau,
+            Tableau,
             Layout::FanDown,
             (i % 4, i / 4),
         )
@@ -23,25 +18,18 @@ pub fn giza() -> Arc<GameSpec> {
     let spec = GameSpec {
         zones,
         deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Pyramid,
-                face_up: true,
-            },
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![3; 8],
-                face_up_tail: 3,
-            },
+            DealStep::one_each(Pyramid),
+            DealStep::open(Tableau, vec![3; 8]),
         ],
         rules: vec![],
         pair: Some(PairRule {
             matching: PairMatch::Sum(13),
             reach: PairReach::Any,
             single: SingleRemoval::Rank(Rank::King),
-            from: vec![ZoneRole::Pyramid, ZoneRole::Tableau],
-            to: ZoneRole::Discard,
+            from: vec![Pyramid, Tableau],
+            to: Discard,
         }),
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

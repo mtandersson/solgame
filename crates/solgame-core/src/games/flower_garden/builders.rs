@@ -7,16 +7,8 @@ use crate::engine::*;
 use crate::{Rank, Suit};
 
 pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc<GameSpec> {
-    let mut zones = (0..6)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 2),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut zones =
+        ZoneSpec::row("tableau", ZoneRole::Tableau, Layout::FanDown, 6, (0, 2)).collect::<Vec<_>>();
     zones.extend(Suit::ALL.into_iter().enumerate().map(|(pile, suit)| {
         ZoneSpec::new(
             format!("foundation{}", pile + 1),
@@ -54,18 +46,11 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
                         MaxRun::One
                     },
                     run: if allows_run {
-                        Link {
-                            rank: RankStep::Descending,
-                            suit: SuitRule::Same,
-                            ..link
-                        }
+                        link.step(RankStep::Descending).suits(SuitRule::Same)
                     } else {
                         link
                     },
-                    onto: Link {
-                        rank: RankStep::Descending,
-                        ..link
-                    },
+                    onto: link.step(RankStep::Descending),
                     empty: EmptyAccepts::Any,
                 },
                 MoveRule {
@@ -73,11 +58,7 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
                     to: ZoneRole::Foundation,
                     max_run: MaxRun::One,
                     run: link,
-                    onto: Link {
-                        rank: RankStep::Ascending,
-                        suit: SuitRule::Same,
-                        ..link
-                    },
+                    onto: link.step(RankStep::Ascending).suits(SuitRule::Same),
                     empty: EmptyAccepts::Rank(Rank::Ace),
                 },
             ]
@@ -86,15 +67,8 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
     let spec = GameSpec {
         zones,
         deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![6; 6],
-                face_up_tail: 6,
-            },
-            DealStep::OneEach {
-                role: ZoneRole::Reserve,
-                face_up: true,
-            },
+            DealStep::open(ZoneRole::Tableau, vec![6; 6]),
+            DealStep::one_each(ZoneRole::Reserve),
         ],
         rules,
         ..GameSpec::named(identity)

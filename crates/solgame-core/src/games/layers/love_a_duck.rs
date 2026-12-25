@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("love-a-duck", "Love a Du
 pub fn love_a_duck() -> Arc<GameSpec> {
     let table = Table {
         opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights: [vec![1; 19], vec![3; 11]].concat(),
             face_up_tail: 3,
         }],

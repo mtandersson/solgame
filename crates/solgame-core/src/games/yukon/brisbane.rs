@@ -6,7 +6,6 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brisbane", "Brisbane", N
 pub const BRISBANE: &str = IDENTITY.key;
 
 pub fn brisbane() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = renamed(klondike::yukon(), IDENTITY);
     spec.deal = vec![
         DealStep::Heights {
@@ -14,11 +13,7 @@ pub fn brisbane() -> Arc<GameSpec> {
             heights: vec![0, 1, 2, 3, 4, 5, 6],
             face_up_tail: 0,
         },
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![5, 5, 5, 4, 4, 4, 4],
-            face_up_tail: 5,
-        },
+        DealStep::open(Tableau, vec![5, 5, 5, 4, 4, 4, 4]),
     ];
     for rule in &mut spec.rules {
         if rule.from == Tableau && rule.to == Tableau {

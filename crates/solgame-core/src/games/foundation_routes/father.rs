@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("father", "Father", None);
 
 pub fn father() -> Arc<GameSpec> {
-    use ZoneRole::Waste;
     let mut spec = table(
         IDENTITY,
         2,

@@ -6,14 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("single-rail", "Single Ra
 pub fn single_rail() -> Arc<GameSpec> {
     let mut game = open_stock_runs(IDENTITY, (4, 1), 1, ColourRule::Any, Redeals::Limited(0));
     let spec = Arc::make_mut(&mut game);
-    use ZoneRole::{Foundation, Tableau, Waste};
-    spec.deal.insert(
-        1,
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
-    );
+    spec.deal.insert(1, DealStep::one_each(Waste));
     let takeback = spec
         .rules
         .iter()

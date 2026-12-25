@@ -8,7 +8,7 @@ pub fn aunt_mary() -> Arc<GameSpec> {
     let mut spec = single_pass(IDENTITY.key, IDENTITY.title);
     keep_six_columns(&mut spec);
     spec.deal[0] = DealStep::OpenTails {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         columns: (1..=6).rev().map(|open| (6, open)).collect(),
     };
     spec.finish()

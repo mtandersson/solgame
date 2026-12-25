@@ -10,10 +10,7 @@ use ZoneRole::{Cell, Foundation, Stock, Tableau};
 /// Columns that start with one open card each.
 pub(super) fn single_cards(decks: u8, columns: u8, empty: EmptyAccepts) -> Table {
     Table {
-        opening: vec![DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         empty,
         ..Table::new(decks, columns, Feed::Rows)
     }
@@ -29,9 +26,7 @@ pub(super) fn add_pocket(spec: &mut GameSpec) {
 
 pub(super) fn add_cells(spec: &mut GameSpec, count: u8) {
     spec.zones.extend(
-        (0..count).map(|i| {
-            ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i, 2)).capacity(1)
-        }),
+        ZoneSpec::row("cell", Cell, Layout::Pile, count, (0, 2)).map(|cell| cell.capacity(1)),
     );
     set_aside(spec, MaxRun::One, MaxRun::One);
 }
@@ -43,18 +38,12 @@ fn set_aside(spec: &mut GameSpec, into: MaxRun, out: MaxRun) {
         .iter()
         .find(|rule| (rule.from, rule.to) == (Tableau, Tableau))
         .expect("columns are built");
-    let up_in_suit = Link {
-        rank: RankStep::Ascending,
-        ..SAME_SUIT
-    };
+    let up_in_suit = SAME_SUIT.step(RankStep::Ascending);
     spec.rules.extend([
         MoveRule {
             to: Cell,
             max_run: into,
-            onto: Link {
-                rank: RankStep::Never,
-                ..ALTERNATING
-            },
+            onto: ALTERNATING.step(RankStep::Never),
             empty: EmptyAccepts::Any,
             ..build
         },

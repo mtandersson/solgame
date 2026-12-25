@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-freecell", "Tripl
 
 pub fn triple_freecell() -> Arc<GameSpec> {
     let mut spec = enlarge(double_freecell_traditional(), IDENTITY, 3, 13);
-    spec.zones.retain(|zone| zone.role != ZoneRole::Cell);
+    spec.zones.retain(|zone| zone.role != Cell);
     spec.zones.extend((0..10).map(|i| cell(i, false)));
     spec.finish()
 }

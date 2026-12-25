@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quadruple-yukon", "Quadr
 pub fn quadruple_yukon() -> Arc<GameSpec> {
     let mut spec = enlarge(yukon(), IDENTITY, 4, 16);
     spec.deal = vec![DealStep::OpenTails {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         columns: (0..16)
             .map(|hidden| {
                 let open = match hidden {

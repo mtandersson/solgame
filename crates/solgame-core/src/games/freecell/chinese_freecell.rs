@@ -14,10 +14,7 @@ pub fn chinese_freecell() -> Arc<GameSpec> {
     .spec(IDENTITY);
     // Two decks without their clubs.
     let suits = [Suit::Spades, Suit::Hearts, Suit::Diamonds].repeat(2);
-    let homes = spec
-        .zones
-        .iter_mut()
-        .filter(|zone| zone.role == ZoneRole::Foundation);
+    let homes = spec.zones.iter_mut().filter(|zone| zone.role == Foundation);
     for (home, &suit) in homes.zip(&suits) {
         home.fixed_suit = Some(suit);
         home.capacity = Some(13);

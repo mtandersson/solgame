@@ -10,7 +10,7 @@ pub const TRIPEAKS_NON_WRAPPING: &str = IDENTITY.key;
 pub fn tripeaks() -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
-        ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (2, 0)),
+        ZoneSpec::new("waste", Waste, Layout::Pile, (2, 0)),
     ];
     // Rows 1..=4 hold 3, 6, 9 and 10 cards. Columns are in half-card units.
     const ROWS: [u16; 4] = [3, 6, 9, 10];
@@ -38,11 +38,7 @@ pub fn tripeaks() -> Arc<GameSpec> {
                 2 => 2 * i + 1,
                 _ => 2 * i,
             };
-            let role = if row == 3 {
-                ZoneRole::Tableau
-            } else {
-                ZoneRole::Pyramid
-            };
+            let role = if row == 3 { Tableau } else { Pyramid };
             zones.push(
                 ZoneSpec::new(
                     format!("peak{}-{}", row + 1, i + 1),
@@ -55,43 +51,23 @@ pub fn tripeaks() -> Arc<GameSpec> {
             );
         }
     }
-    let adjacent = Link {
-        rank: RankStep::Adjacent,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
-    let to_waste = |from| MoveRule {
-        from,
-        to: ZoneRole::Waste,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: adjacent,
-        empty: EmptyAccepts::None,
-    };
+    let adjacent = Link::ANY.step(RankStep::Adjacent);
+    let to_waste = |from| MoveRule::single(from, Waste, adjacent, EmptyAccepts::None);
     let spec = GameSpec {
         zones,
         deal: vec![
             DealStep::OneEach {
-                role: ZoneRole::Pyramid,
+                role: Pyramid,
                 face_up: false,
             },
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::OneEach {
-                role: ZoneRole::Waste,
-                face_up: true,
-            },
+            DealStep::one_each(Tableau),
+            DealStep::one_each(Waste),
             DealStep::REST,
         ],
-        rules: vec![to_waste(ZoneRole::Tableau), to_waste(ZoneRole::Pyramid)],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        rules: vec![to_waste(Tableau), to_waste(Pyramid)],
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         flip_exposed: true,
-        win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
+        win: WinRule::ZonesEmpty(Pyramid),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

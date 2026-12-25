@@ -12,7 +12,7 @@ pub fn dark_pyramid() -> Arc<GameSpec> {
     let mut spec = pairing(IDENTITY, 1, PairMatch::Sum(13), supply, add_pyramid);
     let columns = (0..28).map(|card| (1, u8::from(card >= 21))).collect();
     spec.deal[0] = DealStep::OpenTails {
-        role: ZoneRole::Pyramid,
+        role: Pyramid,
         columns,
     };
     spec.flip_exposed = true;

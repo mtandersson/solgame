@@ -6,30 +6,17 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-cards", "Eight Car
 pub fn eight_cards() -> Arc<GameSpec> {
     let court = SingleRemoval::From(Rank::Jack);
     let mut spec = grid(IDENTITY, 8, 4, PairMatch::Sum(11), PairReach::Any, court);
-    for (zone, column) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role != ZoneRole::Tableau)
-        .zip(0..)
-    {
+    for (zone, column) in spec.zones.iter_mut().filter(|z| z.role != Tableau).zip(0..) {
         zone.grid = (4, 2 * column);
     }
-    let waste = ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (4, 1));
+    let waste = ZoneSpec::new("waste", Waste, Layout::Pile, (4, 1));
     spec.zones.push(waste.capacity(1));
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
     spec.most_draws = Some(2);
     if let Some(pair) = &mut spec.pair {
-        pair.from.push(ZoneRole::Waste);
+        pair.from.push(Waste);
     }
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.finish()
 }
 

@@ -22,11 +22,7 @@ pub(crate) fn with_jokers(
     spec.rules_revision = 1;
     spec.shuffle_revision = 1;
     spec.jokers = JOKERS;
-    let equal = Link {
-        rank: RankStep::Equal,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let equal = Link::ANY.step(RankStep::Equal);
     // Last, so that all other piles keep their numbers.
     spec.zones.push(
         ZoneSpec::new("jokers", Discard, Layout::Pile, grid)

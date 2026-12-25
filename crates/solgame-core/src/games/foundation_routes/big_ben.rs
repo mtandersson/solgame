@@ -6,7 +6,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-ben", "Big Ben", None);
 
 pub fn big_ben() -> Arc<GameSpec> {
-    use ZoneRole::{Tableau, Waste};
     let suits = [Suit::Clubs, Suit::Hearts, Suit::Spades, Suit::Diamonds];
     let mut spec = table(IDENTITY, 2, Supply::Waste(0), hours(9, suits));
     columns(&mut spec, 12, 6, 3, 3);

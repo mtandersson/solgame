@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rosamunds-bower", "Rosamund's Bower", None);
 
 pub fn rosamunds_bower() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Pyramid, Reserve, Tableau, Waste};
     let pile = |name: &str, role, at| ZoneSpec::new(name, role, Layout::Pile, at);
     // The King and Rosamund leave last.
     let last = |name, at| ZoneSpec {
@@ -61,10 +60,7 @@ pub fn rosamunds_bower() -> Arc<GameSpec> {
                 count: 7,
                 face_up: false,
             },
-            DealStep::OneEach {
-                role: Tableau,
-                face_up: true,
-            },
+            DealStep::one_each(Tableau),
             DealStep::REST,
         ],
         rules,
@@ -75,12 +71,7 @@ pub fn rosamunds_bower() -> Arc<GameSpec> {
             per_pile: 1,
             redeals: 3,
         }),
-        refill: Some(RefillRule {
-            count: 1,
-            from: Reserve,
-            to: Tableau,
-            fallback: None,
-        }),
+        refill: Some(RefillRule::one(Reserve, Tableau)),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

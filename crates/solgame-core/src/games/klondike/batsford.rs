@@ -7,29 +7,18 @@ pub const BATSFORD: &str = IDENTITY.key;
 pub fn batsford() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(double_klondike());
     spec.rename(IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
-    spec.zones.push(ZoneSpec::new(
-        "tableau10",
-        ZoneRole::Tableau,
-        Layout::FanDown,
-        (9, 1),
-    ));
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
     spec.zones
-        .push(ZoneSpec::new("reserve", ZoneRole::Reserve, Layout::Pile, (10, 0)).capacity(3));
-    let same_rank = Link {
-        rank: RankStep::Equal,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+        .push(ZoneSpec::new("tableau10", Tableau, Layout::FanDown, (9, 1)));
+    spec.zones
+        .push(ZoneSpec::new("reserve", Reserve, Layout::Pile, (10, 0)).capacity(3));
+    let same_rank = Link::ANY.step(RankStep::Equal);
     // Empty reserve takes a king, and the same-rank link preserves that
     // invariant until the last king has been removed.
-    for from in [ZoneRole::Tableau, ZoneRole::Waste] {
+    for from in [Tableau, Waste] {
         spec.rules.push(MoveRule {
             from,
-            to: ZoneRole::Reserve,
+            to: Reserve,
             max_run: MaxRun::One,
             run: same_rank,
             onto: same_rank,
@@ -39,12 +28,9 @@ pub fn batsford() -> Arc<GameSpec> {
     let exits: Vec<_> = spec
         .rules
         .iter()
-        .filter(|rule| {
-            rule.from == ZoneRole::Waste
-                && matches!(rule.to, ZoneRole::Tableau | ZoneRole::Foundation)
-        })
+        .filter(|rule| rule.from == Waste && matches!(rule.to, Tableau | Foundation))
         .map(|rule| MoveRule {
-            from: ZoneRole::Reserve,
+            from: Reserve,
             ..*rule
         })
         .collect();

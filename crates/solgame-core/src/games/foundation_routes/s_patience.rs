@@ -3,7 +3,6 @@ use super::two_way::{
     columns, finished, kind, onto_columns, table, whatever_the_suits, Kind, Supply,
 };
 use crate::games::prelude::*;
-use ZoneRole::Waste;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("s-patience", "S Patience", None);
 

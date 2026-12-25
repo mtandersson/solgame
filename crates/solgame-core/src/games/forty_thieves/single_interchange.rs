@@ -8,7 +8,7 @@ pub fn single_interchange() -> Arc<GameSpec> {
     Table {
         opening: (0..5)
             .map(|row| DealStep::OneEach {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 face_up: row % 2 == 0,
             })
             .collect(),

@@ -7,11 +7,7 @@ pub fn floradora() -> Arc<GameSpec> {
     let mut game = classic_stock_game(
         IDENTITY,
         (6, 6),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
+        Link::ANY.step(RankStep::Descending),
         MaxRun::One,
         false,
     );
@@ -19,28 +15,20 @@ pub fn floradora() -> Arc<GameSpec> {
     for (i, zone) in spec
         .zones
         .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
+        .filter(|z| z.role == Foundation)
         .enumerate()
     {
         zone.fixed_suit = Some(Suit::ALL[i % 4]);
         zone.capacity = Some(12);
     }
-    for column in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == ZoneRole::Tableau)
-    {
+    for column in spec.zones.iter_mut().filter(|z| z.role == Tableau) {
         column.grid.0 += 3;
     }
     spec.zones.push(
-        ZoneSpec::new("kings", ZoneRole::Foundation, Layout::Pile, (0, 1))
+        ZoneSpec::new("kings", Foundation, Layout::Pile, (0, 1))
             .capacity(8)
             .empty_override(EmptyAccepts::Rank(Rank::King))
-            .onto_override(Link {
-                rank: RankStep::Equal,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            }),
+            .onto_override(Link::ANY.step(RankStep::Equal)),
     );
     spec.validate().expect("valid Floradora rules");
     game

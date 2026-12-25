@@ -9,7 +9,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("deuces-and-queens", "Deuces and Queens", None);
 
 pub fn deuces_and_queens() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
     let near = link(RankStep::AdjacentWrap, SuitRule::Any);
     let mut spec = table(
         IDENTITY,

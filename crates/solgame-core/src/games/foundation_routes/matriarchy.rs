@@ -1,7 +1,6 @@
 use super::builders::one;
 use super::two_way::{finished, kind, table, Supply, GAPS_ONLY};
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("matriarchy", "Matriarchy", None);
 
@@ -15,15 +14,8 @@ pub fn matriarchy() -> Arc<GameSpec> {
             kind(2, Rank::King, RankStep::AscendingWrap, 12).empty(),
         ],
     );
-    spec.stock = Some(StockPolicy {
-        draw: 2,
-        redeals: Redeals::OneMoreEachPass,
-    });
-    spec.deal.push(DealStep::Heights {
-        role: Waste,
-        heights: vec![2],
-        face_up_tail: 2,
-    });
+    spec.stock = Some(StockPolicy::new(2, Redeals::OneMoreEachPass));
+    spec.deal.push(DealStep::open(Waste, vec![2]));
     spec.rules.push(one(Foundation, Foundation, GAPS_ONLY));
     finished(spec)
 }

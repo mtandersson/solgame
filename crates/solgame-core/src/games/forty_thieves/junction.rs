@@ -5,10 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("junction", "Junction", N
 
 pub fn junction() -> Arc<GameSpec> {
     let mut spec = Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         max_run: MaxRun::OneWithEmptyBuffers,
         empty: EmptyAccepts::Any,
         ..Table::new(

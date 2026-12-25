@@ -9,24 +9,21 @@ pub fn deuces() -> Arc<GameSpec> {
     for (foundation, suit) in spec
         .zones
         .iter_mut()
-        .filter(|zone| zone.role == ZoneRole::Foundation)
+        .filter(|zone| zone.role == Foundation)
         .zip(Suit::ALL.into_iter().cycle())
     {
         foundation.fixed_suit = Some(suit);
     }
     spec.deal = vec![
         DealStep::RankToSuitPiles {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             rank: Rank::Two,
         },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
+        DealStep::one_each(Tableau),
         DealStep::REST,
     ];
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
+        if rule.to == Foundation {
             rule.onto.rank = RankStep::AscendingWrap;
             rule.empty = EmptyAccepts::Rank(Rank::Two);
         }

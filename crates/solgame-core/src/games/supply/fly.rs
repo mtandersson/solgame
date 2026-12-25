@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fly", "Fly", None);
 
 pub fn fly() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve};
     with_reserve(
         heaps(IDENTITY, 2, 5, UP),
         vec![

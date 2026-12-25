@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("realm", "Realm", None);
 
 pub fn realm() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut game = bakers_dozen();
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
@@ -21,17 +20,9 @@ pub fn realm() -> Arc<GameSpec> {
             .capacity(13)
             .fixed_suit(suit)
             .empty_override(EmptyAccepts::Rank(Rank::King))
-            .onto_override(Link {
-                rank: RankStep::Descending,
-                suit: SuitRule::Same,
-                colour: ColourRule::Any,
-            })
+            .onto_override(Link::ANY.step(RankStep::Descending).suits(SuitRule::Same))
         }));
-    spec.deal = vec![DealStep::Heights {
-        role: Tableau,
-        heights: vec![7, 7, 7, 7, 6, 6, 6, 6],
-        face_up_tail: 7,
-    }];
+    spec.deal = vec![DealStep::open(Tableau, vec![7, 7, 7, 7, 6, 6, 6, 6])];
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
         rule.onto.rank = RankStep::Adjacent;
         rule.onto.colour = ColourRule::Alternating;

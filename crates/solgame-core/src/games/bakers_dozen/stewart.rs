@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stewart", "Stewart", None);
 
 pub fn stewart() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = Table {
         deal: std::iter::once(DealStep::RankToSuitPiles {
             role: Foundation,

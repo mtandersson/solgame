@@ -2,8 +2,6 @@ use crate::games::klondike::table::{equal, with_cells, Feed, Table};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{column, lay_out, row};
 
-use ZoneRole::{Cell, Foundation, Stock, Tableau, Waste};
-
 /// Eight open columns, single cards, and a stock that turns up the next card only when
 /// the one before has been played.
 pub(super) fn one_at_a_time(height: u8) -> Table {

@@ -10,7 +10,7 @@ pub fn king_tut() -> Arc<GameSpec> {
         open: false,
     };
     let mut spec = pairing(IDENTITY, 1, PairMatch::Sum(13), supply, add_pyramid);
-    spec.win = WinRule::ZonesEmpty(ZoneRole::Pyramid);
+    spec.win = WinRule::ZonesEmpty(Pyramid);
     spec.finish()
 }
 

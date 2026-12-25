@@ -23,12 +23,7 @@ pub(super) fn group_grid(
         PairReach::Any,
         single,
     );
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(ZoneRole::Stock, ZoneRole::Tableau));
     spec.finish()
 }
 
@@ -63,13 +58,7 @@ pub(super) fn grid(
     ));
     GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(ZoneRole::Tableau), DealStep::REST],
         rules: vec![],
         pair: Some(PairRule {
             matching,

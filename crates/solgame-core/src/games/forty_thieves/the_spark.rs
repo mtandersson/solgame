@@ -1,10 +1,7 @@
 use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
 use crate::games::prelude::*;
 
-const UP: Link = Link {
-    rank: RankStep::Ascending,
-    ..SAME_SUIT
-};
+const UP: Link = SAME_SUIT.step(RankStep::Ascending);
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("the-spark", "The Spark", None);
 
@@ -20,7 +17,7 @@ pub fn the_spark() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
+        if rule.to == Foundation {
             rule.onto.rank = RankStep::Descending;
         }
     }

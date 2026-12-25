@@ -7,11 +7,11 @@ pub fn box_fan() -> Arc<GameSpec> {
     let mut game = playable_fan(IDENTITY, false);
     let spec = Arc::make_mut(&mut game);
     spec.zones
-        .retain(|z| z.role != ZoneRole::Tableau || z.grid.1 * 9 + z.grid.0 < 16);
+        .retain(|z| z.role != Tableau || z.grid.1 * 9 + z.grid.0 < 16);
     for (i, zone) in spec
         .zones
         .iter_mut()
-        .filter(|z| z.role == ZoneRole::Tableau)
+        .filter(|z| z.role == Tableau)
         .enumerate()
     {
         zone.grid = (2 + (i % 4) as u8, (i / 4) as u8);
@@ -19,21 +19,17 @@ pub fn box_fan() -> Arc<GameSpec> {
     for (i, zone) in spec
         .zones
         .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
+        .filter(|z| z.role == Foundation)
         .enumerate()
     {
         zone.grid = (6, i as u8);
     }
     spec.deal = vec![
         DealStep::RankToSuitPiles {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             rank: Rank::Ace,
         },
-        DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![3; 16],
-            face_up_tail: 3,
-        },
+        DealStep::open(Tableau, vec![3; 16]),
     ];
     spec.validate().expect("valid Box Fan");
     game

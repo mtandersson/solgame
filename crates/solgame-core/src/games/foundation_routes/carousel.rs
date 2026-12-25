@@ -11,7 +11,6 @@ pub fn carousel() -> Arc<GameSpec> {
 /// Evens, odds and a shared home for the Aces, over columns that the waste fills up
 /// again. Every column gets two cards and one more for each deck.
 pub(super) fn wheel(identity: BuiltinIdentity, decks: u8, piles: u8) -> GameSpec {
-    use ZoneRole::{Foundation, Stock, Tableau, Waste};
     let (per_suit, height) = (usize::from(decks), decks + 2);
     let mut spec = table(
         identity,

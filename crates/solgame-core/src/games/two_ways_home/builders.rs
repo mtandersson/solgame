@@ -1,13 +1,8 @@
 use crate::games::klondike::table::{Table, ALTERNATING, SAME_COLOUR, SAME_SUIT};
 use crate::games::prelude::*;
 
-use ZoneRole::{Foundation, Tableau};
-
 fn up(link: Link) -> Link {
-    Link {
-        rank: RankStep::Ascending,
-        ..link
-    }
+    link.step(RankStep::Ascending)
 }
 
 /// Two red and two black foundations are built up in one colour. The other four take

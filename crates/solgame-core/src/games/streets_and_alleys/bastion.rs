@@ -5,10 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bastion", "Bastion", Non
 
 pub fn bastion() -> Arc<GameSpec> {
     Table {
-        build: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::Adjacent),
         deal: columns_then_cells(vec![5; 10]),
         ..Table::new(1, 10, 2)
     }

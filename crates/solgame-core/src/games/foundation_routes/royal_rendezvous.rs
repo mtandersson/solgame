@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("royal-rendezvous", "Royal Rendezvous", None);
 
 pub fn royal_rendezvous() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Waste};
     let mut spec = table(
         IDENTITY,
         2,

@@ -7,10 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("countess", "Countess", N
 pub fn countess() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(canfield());
     spec.rename(IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 3,
-        redeals: Redeals::OneFewerEachPass,
-    });
+    spec.stock = Some(StockPolicy::new(3, Redeals::OneFewerEachPass));
     open_reserves(&mut spec, 4, 3);
     spec.finish()
 }

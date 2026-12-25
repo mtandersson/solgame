@@ -4,15 +4,9 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("turncoats", "Turncoats", None);
 
 pub fn turncoats() -> Arc<GameSpec> {
-    let either_way = Link {
-        rank: RankStep::Adjacent,
-        ..ALTERNATING
-    };
+    let either_way = ALTERNATING.step(RankStep::Adjacent);
     let mut spec = Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         onto: either_way,
         run: either_way,
         max_run: MaxRun::One,
@@ -23,12 +17,7 @@ pub fn turncoats() -> Arc<GameSpec> {
     // The stock only fills gaps.
     spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.deal.push(DealStep::REST);
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.finish()
 }
 

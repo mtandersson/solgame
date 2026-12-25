@@ -7,7 +7,6 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cats-tail", "Cat's Tail"
 /// The cells above the columns and the foundations beside them, which leaves the most
 /// room for columns of any length.
 pub(super) fn homes_beside(mut spec: GameSpec) -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let homes = column(4, (9.5, 0.)).chain(column(4, (10.5, 0.)));
     lay_out(&mut spec, Foundation, homes);
     lay_out(&mut spec, Cell, row(9, (0., 0.)));
@@ -18,7 +17,7 @@ pub(super) fn homes_beside(mut spec: GameSpec) -> Arc<GameSpec> {
 pub fn cats_tail() -> Arc<GameSpec> {
     let spec = Table {
         deal: vec![DealStep::PilesFromRank {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rank: Rank::King,
             home: None,
             first: false,

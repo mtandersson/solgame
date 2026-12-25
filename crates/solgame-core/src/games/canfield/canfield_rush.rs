@@ -6,10 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("canfield-rush", "Canfiel
 pub fn canfield_rush() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(canfield());
     spec.rename(IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 3,
-        redeals: Redeals::OneFewerEachPass,
-    });
+    spec.stock = Some(StockPolicy::new(3, Redeals::OneFewerEachPass));
     spec.finish()
 }
 

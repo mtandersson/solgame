@@ -1,10 +1,9 @@
-use super::builders::{builds, game, homes, piles, stock_rest, suited, up};
+use super::builders::{builds, game, homes, piles, suited};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("vague", "Vague", None);
 
 pub fn vague() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau};
     let mut spec = game(IDENTITY, 1);
     spec.stock = None;
     spec.zones = vec![ZoneSpec::stock((0, 0))];
@@ -13,19 +12,14 @@ pub fn vague() -> Arc<GameSpec> {
     let places = (1..4).flat_map(|row| (0..6).map(move |column| (column, row)));
     spec.zones
         .extend(piles(Tableau, "tableau", places, Some(1)));
-    spec.deal = vec![up(Tableau), stock_rest()];
+    spec.deal = vec![DealStep::one_each(Tableau), DealStep::REST];
     spec.rules = builds(
         [Tableau],
         Foundation,
         suited(RankStep::AscendingWrap),
         EmptyAccepts::Any,
     );
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.finish()
 }
 

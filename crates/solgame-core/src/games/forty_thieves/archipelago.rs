@@ -5,14 +5,10 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("archipelago", "Archipela
 
 pub fn archipelago() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Waste,
+        Waste,
         IDENTITY,
         TableRules {
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::ANY.step(RankStep::Adjacent).suits(SuitRule::Same),
             cells: 4,
             runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,

@@ -21,20 +21,18 @@ pub fn clock() -> Arc<GameSpec> {
             } else {
                 (i as u8 % 6, (i as u8 / 6) * 2)
             };
-            ZoneSpec::new(*name, ZoneRole::Tableau, Layout::Pile, (x, y))
+            ZoneSpec::new(*name, Tableau, Layout::Pile, (x, y))
         })
         .collect();
     let spec = GameSpec {
         zones,
         deal: vec![DealStep::BatchEach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             count: 4,
             face_up: false,
         }],
         rules: Vec::new(),
-        clock: Some(ClockRule {
-            role: ZoneRole::Tableau,
-        }),
+        clock: Some(ClockRule { role: Tableau }),
         win: WinRule::AllFaceUp,
         ..GameSpec::named(IDENTITY)
     };

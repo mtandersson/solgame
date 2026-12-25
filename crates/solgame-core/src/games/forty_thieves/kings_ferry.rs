@@ -8,11 +8,7 @@ pub fn kings_ferry() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::Ascending),
             cells: 2,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Rank(Rank::Ace),

@@ -16,15 +16,10 @@ pub(super) fn two_deck_staircase(
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
     ];
-    zones.extend((0..8).map(|pile| {
-        ZoneSpec::new(
-            format!("foundation{}", pile + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (pile + 2, 0),
-        )
-        .capacity(13)
-    }));
+    zones.extend(
+        ZoneSpec::row("foundation", ZoneRole::Foundation, Layout::Pile, 8, (2, 0))
+            .map(|home| home.capacity(13)),
+    );
     zones.extend(ZoneSpec::columns(columns));
 
     let alternating_down = Link::DOWN_ALTERNATING;
@@ -60,10 +55,7 @@ pub(super) fn two_deck_staircase(
         zones,
         deal: vec![DealStep::Staircase(ZoneRole::Tableau), DealStep::REST],
         rules,
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(1),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(1))),
         flip_exposed: true,
         ..GameSpec::named(identity)
     };
@@ -77,10 +69,7 @@ pub(super) fn suited_staircase(
 ) -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
     spec.rename(identity);
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Unlimited,
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Unlimited));
     let link = Link::DOWN_IN_SUIT;
     for rule in spec
         .rules
@@ -123,10 +112,7 @@ pub(super) fn single_use_reserves(
         )
         .capacity(1)
     }));
-    deal.push(DealStep::OneEach {
-        role: Reserve,
-        face_up: true,
-    });
+    deal.push(DealStep::one_each(Reserve));
     spec.deal = deal;
     spec.finish()
 }
@@ -150,15 +136,10 @@ pub(super) fn single_reserve_stack(
             .capacity(writable_capacity.unwrap_or(8)),
     );
     if writable_capacity.is_some() {
-        spec.rules
-            .extend([Tableau, Foundation].map(|from| MoveRule {
-                from,
-                to: Reserve,
-                max_run: MaxRun::One,
-                run: ANY_COLOUR_SUIT,
-                onto: ANY_COLOUR_SUIT,
-                empty: EmptyAccepts::Any,
-            }));
+        spec.rules.extend(
+            [Tableau, Foundation]
+                .map(|from| MoveRule::single(from, Reserve, ANY_COLOUR_SUIT, EmptyAccepts::Any)),
+        );
     }
     spec.deal = vec![
         DealStep::BatchEach {
@@ -166,11 +147,7 @@ pub(super) fn single_reserve_stack(
             count: 8,
             face_up: true,
         },
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![8, 8, 4, 2, 0, 2, 4, 8, 8],
-            face_up_tail: 8,
-        },
+        DealStep::open(Tableau, vec![8, 8, 4, 2, 0, 2, 4, 8, 8]),
     ];
     spec.finish()
 }
@@ -188,14 +165,13 @@ fn tableau_reserve_base(
     spec.stock = None;
     spec.rules.retain(|rule| rule.from != Waste);
     spec.flip_exposed = true;
-    spec.zones.extend((0..columns).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            Tableau,
-            Layout::FanDown,
-            (i, 2),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "tableau",
+        Tableau,
+        Layout::FanDown,
+        columns,
+        (0, 2),
+    ));
     for rule in tableau_rules(&mut spec) {
         rule.empty = EmptyAccepts::Any;
         if !packed {

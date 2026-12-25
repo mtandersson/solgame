@@ -1,10 +1,9 @@
-use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("four-seasons", "Four Seasons", None);
 
 pub fn four_seasons() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
     let mut spec = game(IDENTITY, 1);
     spec.zones = supply((3, 0), (4, 0));
     spec.zones
@@ -23,17 +22,14 @@ pub fn four_seasons() -> Arc<GameSpec> {
     );
     spec.deal = vec![
         DealStep::FirstCardToSuitPile { role: Foundation },
-        up(Tableau),
-        up(Waste),
-        stock_rest(),
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
     ];
     spec.rules = builds(
         [Tableau, Waste],
         Tableau,
-        Link {
-            rank: RankStep::DescendingWrap,
-            ..ANY
-        },
+        ANY.step(RankStep::DescendingWrap),
         EmptyAccepts::Any,
     );
     spec.rules.extend(builds(

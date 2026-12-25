@@ -6,7 +6,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("boulevard", "Boulevard", None);
 
 pub fn boulevard() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Waste};
     let mut spec = table(
         IDENTITY,
         2,

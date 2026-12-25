@@ -34,10 +34,7 @@ pub(super) fn with_cell(spec: &mut GameSpec) {
             to: ZoneRole::Cell,
             max_run: MaxRun::One,
             empty: EmptyAccepts::Any,
-            onto: Link {
-                rank: RankStep::Never,
-                ..tableau.onto
-            },
+            onto: tableau.onto.step(RankStep::Never),
             ..tableau
         },
         MoveRule {
@@ -73,14 +70,13 @@ pub(super) fn open_castle(
     suit: SuitRule,
 ) -> Arc<GameSpec> {
     let mut zones = ZoneSpec::columns(heights.len() as u8).collect::<Vec<_>>();
-    zones.extend((0..4).map(|pile| {
-        ZoneSpec::new(
-            format!("foundation{}", pile + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (pile, 0),
-        )
-    }));
+    zones.extend(ZoneSpec::row(
+        "foundation",
+        ZoneRole::Foundation,
+        Layout::Pile,
+        4,
+        (0, 0),
+    ));
 
     let run = Link::ANY;
     let spec = GameSpec {
@@ -100,7 +96,7 @@ pub(super) fn open_castle(
                 to: ZoneRole::Tableau,
                 max_run: MaxRun::OneWithEmptyBuffers,
                 run,
-                onto: Link { rank, suit, ..run },
+                onto: run.step(rank).suits(suit),
                 empty: EmptyAccepts::Any,
             },
             MoveRule {
@@ -108,11 +104,7 @@ pub(super) fn open_castle(
                 to: ZoneRole::Foundation,
                 max_run: MaxRun::One,
                 run,
-                onto: Link {
-                    rank: RankStep::Ascending,
-                    suit: SuitRule::Same,
-                    ..run
-                },
+                onto: run.step(RankStep::Ascending).suits(SuitRule::Same),
                 empty: EmptyAccepts::Rank(Rank::Ace),
             },
         ],

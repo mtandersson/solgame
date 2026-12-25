@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("castle-of-indolence", "Castle of Indolence", None);
 
 pub fn castle_of_indolence() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
     let mut spec = game(IDENTITY, 2);
     spec.stock = None;
     spec.zones.extend(homes((0..8).map(|x| (x, 0)), false));
@@ -14,33 +13,19 @@ pub fn castle_of_indolence() -> Arc<GameSpec> {
     spec.zones
         .extend(piles(Tableau, "tableau", (0..8).map(|x| (x, 2)), None));
     spec.deal = vec![
-        DealStep::Heights {
-            role: Reserve,
-            heights: vec![13; 4],
-            face_up_tail: 13,
-        },
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![7, 7, 7, 7, 6, 6, 6, 6],
-            face_up_tail: 7,
-        },
+        DealStep::open(Reserve, vec![13; 4]),
+        DealStep::open(Tableau, vec![7, 7, 7, 7, 6, 6, 6, 6]),
     ];
     spec.rules = builds(
         [Tableau, Reserve],
         Tableau,
-        Link {
-            rank: RankStep::Descending,
-            ..ANY
-        },
+        ANY.step(RankStep::Descending),
         EmptyAccepts::Any,
     );
     spec.rules.extend(builds(
         [Tableau, Reserve],
         Foundation,
-        Link {
-            rank: RankStep::Ascending,
-            ..ANY
-        },
+        ANY.step(RankStep::Ascending),
         EmptyAccepts::Rank(Rank::Ace),
     ));
     spec.finish()

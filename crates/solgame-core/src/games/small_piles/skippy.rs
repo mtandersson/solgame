@@ -6,10 +6,7 @@ use crate::games::shapes::builders::{column, lay_out};
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("skippy", "Skippy", None);
 
 pub fn skippy() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ANY_SUIT
-    };
+    let down = ANY_SUIT.step(RankStep::DescendingWrap);
     let mut spec = Table {
         opening: equal(16, 4, 4),
         onto: down,
@@ -29,7 +26,7 @@ pub fn skippy() -> Arc<GameSpec> {
     with_cells(&mut spec, 4, 1);
     dealt_base(&mut spec);
     in_rows(&mut spec, 8);
-    lay_out(&mut spec, ZoneRole::Cell, column(4, (0., 1.25)));
+    lay_out(&mut spec, Cell, column(4, (0., 1.25)));
     spec.finish()
 }
 

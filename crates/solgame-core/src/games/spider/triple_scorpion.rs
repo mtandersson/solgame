@@ -6,10 +6,10 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-scorpion", "Tripl
 
 pub fn triple_scorpion() -> Arc<GameSpec> {
     let mut spec = enlarge(scorpion(), IDENTITY, 3, 13);
-    spec.zones.retain(|zone| zone.role != ZoneRole::Stock);
+    spec.zones.retain(|zone| zone.role != Stock);
     spec.deal_row = None;
     spec.deal = vec![DealStep::OpenTails {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         columns: [vec![(12, 7); 6], vec![(12, 12); 7]].concat(),
     }];
     spec.finish()

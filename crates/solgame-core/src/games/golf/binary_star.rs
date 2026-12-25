@@ -14,12 +14,12 @@ pub fn binary_star() -> Arc<GameSpec> {
     .spec(IDENTITY);
     for (i, zone) in (0..).zip(&mut spec.zones) {
         zone.grid = match zone.role {
-            ZoneRole::Tableau => ((i - 2) % 9, (i - 2) / 9),
+            Tableau => ((i - 2) % 9, (i - 2) / 9),
             _ => (i, 0),
         };
     }
     let start = |rank, suit| DealStep::SpecificCard {
-        role: ZoneRole::Foundation,
+        role: Foundation,
         card: Card { rank, suit },
         face_up: true,
     };

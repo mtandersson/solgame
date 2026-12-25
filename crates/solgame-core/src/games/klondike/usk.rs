@@ -7,7 +7,7 @@ pub fn usk() -> Arc<GameSpec> {
     let heights = vec![8, 8, 8, 7, 6, 5, 4, 3, 2, 1];
     let mut spec = Table {
         opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights: heights.clone(),
             face_up_tail: 8,
         }],

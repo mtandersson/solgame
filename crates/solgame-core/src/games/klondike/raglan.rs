@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("raglan", "Raglan", None);
 
 pub fn raglan() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     single_use_reserves(
         IDENTITY,
         9,
@@ -14,11 +13,7 @@ pub fn raglan() -> Arc<GameSpec> {
                 role: Foundation,
                 rank: Rank::Ace,
             },
-            DealStep::Heights {
-                role: Tableau,
-                heights: vec![1, 2, 3, 4, 5, 6, 7, 7, 7],
-                face_up_tail: 7,
-            },
+            DealStep::open(Tableau, vec![1, 2, 3, 4, 5, 6, 7, 7, 7]),
         ],
         ColourRule::Alternating,
         false,

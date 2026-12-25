@@ -15,7 +15,6 @@ fn not_here((column, row): (u8, u8)) -> &'static [Rank] {
 }
 
 pub fn camelot() -> Arc<GameSpec> {
-    use ZoneRole::{Discard, Stock, Tableau, Waste};
     let mut zones: Vec<_> = (0..16)
         .map(|i| {
             let at = (i % 4, i / 4);
@@ -29,30 +28,14 @@ pub fn camelot() -> Arc<GameSpec> {
     zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (4, 2)));
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: Waste,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
-        rules: vec![MoveRule {
-            from: Waste,
-            to: Tableau,
-            max_run: MaxRun::One,
-            run: Link::ANY,
-            onto: Link {
-                rank: RankStep::Never,
-                ..Link::ANY
-            },
-            empty: EmptyAccepts::Any,
-        }],
-        refill: Some(RefillRule {
-            count: 1,
-            from: Stock,
-            to: Waste,
-            fallback: None,
-        }),
+        deal: vec![DealStep::one_each(Waste), DealStep::REST],
+        rules: vec![MoveRule::single(
+            Waste,
+            Tableau,
+            Link::ANY.step(RankStep::Never),
+            EmptyAccepts::Any,
+        )],
+        refill: Some(RefillRule::one(Stock, Waste)),
         pair: Some(PairRule {
             matching: PairMatch::Sum(10),
             reach: PairReach::Any,

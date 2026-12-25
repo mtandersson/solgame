@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dieppe", "Dieppe", None)
 pub fn dieppe() -> Arc<GameSpec> {
     Table {
         opening: vec![DealStep::RowsSendingHome {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rows: 3,
             sent: SentHome::AfterRowRefilled,
         }],

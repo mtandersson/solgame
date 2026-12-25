@@ -6,7 +6,7 @@ use ZoneRole::{Foundation, Stock, Tableau};
 
 /// One card at a time, whatever the suits.
 pub(super) fn line(from: ZoneRole, to: ZoneRole, rank: RankStep, empty: EmptyAccepts) -> MoveRule {
-    let link = Link { rank, ..Link::ANY };
+    let link = Link::ANY.step(rank);
     MoveRule {
         from,
         to,
@@ -28,21 +28,9 @@ pub(super) fn three_columns(identity: BuiltinIdentity, suit: Suit, replaces: boo
     GameSpec {
         zones,
         left_out: SHORT_DECK.to_vec(),
-        deal: vec![
-            DealStep::OneEach {
-                role: Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
         rules: vec![line(Tableau, Foundation, RankStep::Any, EmptyAccepts::Any)],
-        deal_row: Some(DealRowRule {
-            to: Tableau,
-            require_no_empty: false,
-            width: DealRowWidth::AllowFinalPartial,
-            per_pile: 1,
-            redeals: 0,
-        }),
+        deal_row: Some(DealRowRule::to(Tableau)),
         // The first row of a round is dealt with the shuffle.
         most_draws: Some(4),
         gather: Some(GatherRule {

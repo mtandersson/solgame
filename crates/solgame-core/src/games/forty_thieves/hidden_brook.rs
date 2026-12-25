@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hidden-brook", "Hidden B
 
 pub fn hidden_brook() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Stock,
+        Stock,
         IDENTITY,
         TableRules {
             build: Link::DOWN_IN_SUIT,

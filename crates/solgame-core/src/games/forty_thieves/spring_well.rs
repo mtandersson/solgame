@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spring-well", "Spring We
 
 pub fn spring_well() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Waste,
+        Waste,
         IDENTITY,
         TableRules {
             build: Link::DOWN_ALTERNATING,

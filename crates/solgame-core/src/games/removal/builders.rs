@@ -107,10 +107,7 @@ pub(super) fn pairing(
     }));
     zones.push(ZoneSpec::new("removed", Discard, Layout::Pile, (4, 0)));
     add(&mut zones);
-    let mut deal = vec![DealStep::OneEach {
-        role: Pyramid,
-        face_up: true,
-    }];
+    let mut deal = vec![DealStep::one_each(Pyramid)];
     let mut from = vec![Pyramid];
     if wastes > 0 {
         deal.push(DealStep::Rest {
@@ -128,7 +125,7 @@ pub(super) fn pairing(
         deal,
         rules: vec![],
         stock: match supply {
-            Supply::Waste { draw, redeals, .. } => Some(StockPolicy { draw, redeals }),
+            Supply::Waste { draw, redeals, .. } => Some(StockPolicy::new(draw, redeals)),
             _ => None,
         },
         deal_row: match supply {

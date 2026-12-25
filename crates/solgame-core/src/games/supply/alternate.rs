@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alternate", "Alternate", None);
 
 pub fn alternate() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     let colours = |rank| Link {
         rank,
         colour: ColourRule::Alternating,

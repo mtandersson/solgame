@@ -4,14 +4,10 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("foursome", "Foursome", None);
 
 pub fn foursome() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Stock, Tableau};
     let mut spec = cells_for_fours(IDENTITY, 6);
     spec.zones
         .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
-    let open = |role| DealStep::OneEach {
-        role,
-        face_up: true,
-    };
+    let open = |role| DealStep::one_each(role);
     spec.deal = vec![open(Cell), open(Tableau), DealStep::REST];
     spec.deal_row = Some(DealRowRule {
         to: Tableau,

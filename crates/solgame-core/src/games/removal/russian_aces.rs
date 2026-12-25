@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("russian-aces", "Russian 
 pub fn russian_aces() -> Arc<GameSpec> {
     let mut spec = GameSpec {
         deal_row: Some(DealRowRule {
-            to: ZoneRole::Tableau,
+            to: Tableau,
             require_no_empty: false,
             width: DealRowWidth::EmptyFirst,
             per_pile: 1,

@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("the-bogey", "The Bogey", None);
 
 pub fn the_bogey() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Discard, Tableau, Waste};
     let single =
         |name: String, role, x| ZoneSpec::new(name, role, Layout::Pile, (x, 0)).capacity(1);
     let mut zones = vec![
@@ -20,10 +19,7 @@ pub fn the_bogey() -> Arc<GameSpec> {
     zones.extend(ZoneSpec::columns(12));
     let lower = |from| {
         let rule = line(from, Tableau, RankStep::Lower, EmptyAccepts::Any);
-        let suited = Link {
-            suit: SuitRule::Same,
-            ..rule.onto
-        };
+        let suited = rule.onto.suits(SuitRule::Same);
         MoveRule {
             onto: suited,
             ..rule
@@ -31,22 +27,13 @@ pub fn the_bogey() -> Arc<GameSpec> {
     };
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: Cell,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Cell), DealStep::REST],
         rules: vec![
             lower(Cell),
             lower(Waste),
             line(Cell, Discard, RankStep::Any, EmptyAccepts::Any),
         ],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Unlimited,
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Unlimited)),
         course: Some(Course::ForcedCard),
         win: WinRule::AllCardsIn(Tableau),
         ..GameSpec::named(IDENTITY)

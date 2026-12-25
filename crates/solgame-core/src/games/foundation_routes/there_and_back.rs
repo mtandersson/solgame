@@ -5,7 +5,6 @@ use super::two_way::{columns, onto_columns, GAPS_ONLY};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{column, lay_out, row};
 use Rank::*;
-use ZoneRole::{Foundation, Stock, Tableau, Waste};
 
 pub(super) static UP_AND_DOWN: [Rank; 26] = [
     Ace, Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, King, Queen,

@@ -8,9 +8,9 @@ pub const ALASKA: &str = IDENTITY.key;
 pub fn alaska() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(russian());
     spec.rename(IDENTITY);
-    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
+    spec.rules.retain(|rule| rule.from != Foundation);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.onto.rank = RankStep::Adjacent;
         }
     }

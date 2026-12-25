@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("aglet", "Aglet", None);
 
 pub fn aglet() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let mut spec = game(IDENTITY, 1);
     spec.stock = None;
     spec.zones
@@ -14,14 +13,7 @@ pub fn aglet() -> Arc<GameSpec> {
     spec.zones.extend(piles(Tableau, "tableau", columns, None));
     spec.zones
         .push(ZoneSpec::new("cell1", Cell, Layout::FanDown, (8, 1)).capacity(48));
-    spec.deal = vec![
-        aces_home(false),
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![6; 8],
-            face_up_tail: 6,
-        },
-    ];
+    spec.deal = vec![aces_home(false), DealStep::open(Tableau, vec![6; 8])];
     spec.rules = builds([Tableau], Cell, ANY, EmptyAccepts::Any);
     spec.rules.extend(builds(
         [Cell, Tableau],

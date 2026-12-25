@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sun-vault", "Sun Vault",
 
 pub fn sun_vault() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Stock,
+        Stock,
         IDENTITY,
         TableRules {
             build: Link {

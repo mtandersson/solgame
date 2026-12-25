@@ -7,7 +7,7 @@ pub const QUEENIE: &str = IDENTITY.key;
 
 pub fn queenie() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), IDENTITY);
-    deal_rows(&mut spec, DealStep::OpenStaircase(ZoneRole::Tableau));
+    deal_rows(&mut spec, DealStep::OpenStaircase(Tableau));
     spec.finish()
 }
 

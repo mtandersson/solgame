@@ -32,15 +32,14 @@ pub(crate) fn enlarge(
 }
 
 pub(crate) fn homes(count: u8) -> impl Iterator<Item = ZoneSpec> {
-    (0..count).map(|i| {
-        ZoneSpec::new(
-            format!("foundation{}", i + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (i, 0),
-        )
-        .capacity(13)
-    })
+    ZoneSpec::row(
+        "foundation",
+        ZoneRole::Foundation,
+        Layout::Pile,
+        count,
+        (0, 0),
+    )
+    .map(|home| home.capacity(13))
 }
 
 /// Give every home a suit and start it with that suit's Ace.

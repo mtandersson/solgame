@@ -8,10 +8,7 @@ pub fn wasatch() -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     if let Some(stock) = &mut spec.stock {
-        *stock = StockPolicy {
-            draw: 3,
-            redeals: Redeals::Unlimited,
-        };
+        *stock = StockPolicy::new(3, Redeals::Unlimited);
     }
     game
 }

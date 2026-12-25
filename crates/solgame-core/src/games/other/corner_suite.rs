@@ -5,58 +5,43 @@ pub const CORNER_SUITE: &str = IDENTITY.key;
 pub fn corner_suite() -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
-        ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
+        ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
     ];
-    zones.extend((0..4).map(|pile| {
-        ZoneSpec::new(
-            format!("foundation{}", pile + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (pile + 2, 0),
-        )
-        .capacity(13)
-    }));
+    zones.extend(
+        ZoneSpec::row("foundation", Foundation, Layout::Pile, 4, (2, 0))
+            .map(|home| home.capacity(13)),
+    );
     zones.extend(ZoneSpec::columns(9));
-    let down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let down = Link::ANY.step(RankStep::Descending);
     let up_suited = Link::UP_IN_SUIT;
-    let rules = [
-        (ZoneRole::Tableau, EmptyAccepts::None),
-        (ZoneRole::Waste, EmptyAccepts::Any),
-    ]
-    .into_iter()
-    .flat_map(|(from, empty)| {
-        [
-            MoveRule {
-                from,
-                to: ZoneRole::Tableau,
-                max_run: MaxRun::One,
-                run: down,
-                onto: down,
-                empty,
-            },
-            MoveRule {
-                from,
-                to: ZoneRole::Foundation,
-                max_run: MaxRun::One,
-                run: up_suited,
-                onto: up_suited,
-                empty: EmptyAccepts::Rank(Rank::Ace),
-            },
-        ]
-    })
-    .collect();
+    let rules = [(Tableau, EmptyAccepts::None), (Waste, EmptyAccepts::Any)]
+        .into_iter()
+        .flat_map(|(from, empty)| {
+            [
+                MoveRule {
+                    from,
+                    to: Tableau,
+                    max_run: MaxRun::One,
+                    run: down,
+                    onto: down,
+                    empty,
+                },
+                MoveRule {
+                    from,
+                    to: Foundation,
+                    max_run: MaxRun::One,
+                    run: up_suited,
+                    onto: up_suited,
+                    empty: EmptyAccepts::Rank(Rank::Ace),
+                },
+            ]
+        })
+        .collect();
     let spec = GameSpec {
         zones,
         deal: vec![DealStep::REST],
         rules,
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

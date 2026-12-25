@@ -7,18 +7,15 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("intelligence", "Intellig
 pub fn intelligence() -> Arc<GameSpec> {
     let rows = [equal(18, 3, 3), vec![DealStep::REST]];
     let mut spec = Redealt {
-        onto: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        onto: SAME_SUIT.step(RankStep::Adjacent),
         aces_home: false,
         ..Redealt::new(2, 18, 2, rows.concat())
     }
     .spec(IDENTITY);
     spec.refill = Some(RefillRule {
         count: 3,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
+        from: Stock,
+        to: Tableau,
         fallback: None,
     });
     spec.gather = Some(GatherRule {

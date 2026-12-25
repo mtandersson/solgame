@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("king-cell", "KingCell", None);
 
 pub fn king_cell() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let mut game = build(Profile::Classic, IDENTITY);
     let spec = Arc::make_mut(&mut game);
     for rule in spec.rules.iter_mut().filter(|r| r.to == Tableau) {

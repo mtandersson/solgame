@@ -9,11 +9,7 @@ pub fn harbor_lights() -> Arc<GameSpec> {
         IDENTITY.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::ANY.step(RankStep::Adjacent).suits(SuitRule::Same),
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,
             heights: [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],

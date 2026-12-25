@@ -2,12 +2,7 @@
 
 use crate::games::prelude::*;
 
-use ZoneRole::{Cell, Foundation, Tableau};
-
-pub(super) const SAME_RANK: Link = Link {
-    rank: RankStep::Equal,
-    ..Link::ANY
-};
+pub(super) const SAME_RANK: Link = Link::ANY.step(RankStep::Equal);
 
 /// Cards go to the columns on others of their rank.
 pub(super) fn same_rank(from: ZoneRole, max_run: MaxRun, empty: EmptyAccepts) -> MoveRule {
@@ -36,10 +31,8 @@ pub(super) fn send_fours(from: ZoneRole) -> CollectRule {
 /// that build up or down in alternating colours.
 pub(super) fn cells_for_fours(identity: BuiltinIdentity, columns: u8) -> GameSpec {
     let mut spec = GameSpec::named(identity);
-    spec.zones = (0..4)
-        .map(|i| {
-            ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i + 1, 0)).capacity(1)
-        })
+    spec.zones = ZoneSpec::row("cell", Cell, Layout::Pile, 4, (1, 0))
+        .map(|cell| cell.capacity(1))
         .collect();
     let home = ZoneSpec::new("foundation1", Foundation, Layout::Pile, (columns - 1, 0));
     spec.zones.push(home.capacity(52));

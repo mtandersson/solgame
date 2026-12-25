@@ -7,7 +7,7 @@ pub fn red_and_black() -> Arc<GameSpec> {
     let table = Table {
         opening: [
             vec![DealStep::RanksToPiles {
-                role: ZoneRole::Foundation,
+                role: Foundation,
                 ranks: vec![Rank::Ace; 8],
             }],
             equal(8, 1, 1),
@@ -24,15 +24,8 @@ pub fn red_and_black() -> Arc<GameSpec> {
         )
     };
     let mut spec = table.spec(IDENTITY);
-    for rule in spec
-        .rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Foundation)
-    {
-        rule.onto = Link {
-            rank: RankStep::Ascending,
-            ..ALTERNATING
-        };
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Foundation) {
+        rule.onto = ALTERNATING.step(RankStep::Ascending);
     }
     spec.finish()
 }

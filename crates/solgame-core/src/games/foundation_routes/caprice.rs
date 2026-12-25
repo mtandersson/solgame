@@ -7,9 +7,9 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("caprice", "Caprice", Non
 pub fn caprice() -> Arc<GameSpec> {
     let mut spec = table(IDENTITY, 2, Supply::Rows, up_and_down());
     columns(&mut spec, 12, 12, 1, 1);
-    spec.refill = filled_from(ZoneRole::Stock, None);
+    spec.refill = filled_from(Stock, None);
     spec.rules.push(onto_columns(
-        ZoneRole::Tableau,
+        Tableau,
         link(RankStep::Adjacent, SuitRule::Same),
         EmptyAccepts::Any,
     ));

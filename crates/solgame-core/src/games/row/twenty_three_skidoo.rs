@@ -6,11 +6,11 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twenty-three-skidoo", "2
 pub fn twenty_three_skidoo() -> Arc<GameSpec> {
     folded(IDENTITY, |spec| {
         spec.reach = Some(Reach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             offsets: vec![2, 3],
         });
         spec.win = WinRule::PilesLeft {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             count: 2,
         };
     })

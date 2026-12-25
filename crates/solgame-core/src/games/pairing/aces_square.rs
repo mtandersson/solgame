@@ -13,14 +13,9 @@ pub fn aces_square() -> Arc<GameSpec> {
         PairReach::RowOrColumn,
         SingleRemoval::Never,
     );
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.win = WinRule::CountIn {
-        role: ZoneRole::Discard,
+        role: Discard,
         count: 48,
     };
     spec.finish()

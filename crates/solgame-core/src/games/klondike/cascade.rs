@@ -20,16 +20,13 @@ pub fn cascade() -> Arc<GameSpec> {
     .spec(IDENTITY);
     with_cells(&mut spec, 2, 1);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Foundation {
+        if zone.role == Foundation {
             zone.fixed_suit = None;
         }
     }
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto = Link {
-                rank: RankStep::Ascending,
-                ..ALTERNATING
-            };
+        if rule.to == Foundation {
+            rule.onto = ALTERNATING.step(RankStep::Ascending);
         }
     }
     spec.finish()

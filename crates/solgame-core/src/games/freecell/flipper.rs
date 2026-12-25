@@ -11,8 +11,8 @@ pub fn flipper() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     spec.flip_exposed = true;
-    let cells = spec.zones_of(ZoneRole::Cell);
-    for (column, cell) in spec.zones_of(ZoneRole::Tableau).into_iter().zip(cells) {
+    let cells = spec.zones_of(Cell);
+    for (column, cell) in spec.zones_of(Tableau).into_iter().zip(cells) {
         spec.zones[column.index()].blocked_by = vec![cell];
     }
     spec.finish()

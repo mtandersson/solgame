@@ -1,4 +1,4 @@
-use super::builders::{aces_home, builds, game, homes, piles, stock_rest, up, ANY};
+use super::builders::{aces_home, builds, game, homes, piles, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("auld-lang-syne", "Auld Lang Syne", None);
@@ -11,7 +11,6 @@ pub fn auld_lang_syne() -> Arc<GameSpec> {
 /// Columns that get an open card each from the stock at a time, and give their
 /// cards only to four foundations of any suits.
 pub(super) fn rows(identity: BuiltinIdentity, columns: u8, aces: bool) -> GameSpec {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = game(identity, 1);
     spec.zones = vec![ZoneSpec::stock((1, 0))];
     // The foundations stand over the middle of the columns.
@@ -23,14 +22,12 @@ pub(super) fn rows(identity: BuiltinIdentity, columns: u8, aces: bool) -> GameSp
     if aces {
         spec.deal.push(aces_home(false));
     }
-    spec.deal.extend([up(Tableau), stock_rest()]);
+    spec.deal
+        .extend([DealStep::one_each(Tableau), DealStep::REST]);
     spec.rules = builds(
         [Tableau],
         Foundation,
-        Link {
-            rank: RankStep::Ascending,
-            ..ANY
-        },
+        ANY.step(RankStep::Ascending),
         EmptyAccepts::Rank(Rank::Ace),
     );
     spec.stock = None;

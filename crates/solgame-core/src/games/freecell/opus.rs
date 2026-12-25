@@ -4,12 +4,8 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("opus", "Opus", None);
 
 pub fn opus() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     Table {
-        build: Link {
-            rank: RankStep::DescendingWrap,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::DescendingWrap),
         max_run: MaxRun::Unlimited,
         empty: EmptyAccepts::BelowFoundationBase,
         deal: vec![

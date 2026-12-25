@@ -1,27 +1,27 @@
-use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("phalanx", "Phalanx", None);
 
 pub fn phalanx() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Waste};
     let mut spec = game(IDENTITY, 1);
     spec.zones = supply((0, 0), (0, 1));
     spec.zones.extend(homes((0..4).map(|row| (8, row)), true));
     let places = (0..3).flat_map(|row| (2..7).map(move |column| (column, row)));
     spec.zones
         .extend(piles(Reserve, "reserve", places, Some(1)));
-    spec.deal = vec![up(Reserve), up(Waste), stock_rest()];
+    spec.deal = vec![
+        DealStep::one_each(Reserve),
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
     spec.rules = builds(
         [Reserve, Waste],
         Foundation,
         suited(RankStep::Ascending),
         EmptyAccepts::Rank(Rank::Ace),
     );
-    let never = Link {
-        rank: RankStep::Never,
-        ..ANY
-    };
+    let never = ANY.step(RankStep::Never);
     spec.rules
         .extend(builds([Waste], Reserve, never, EmptyAccepts::Any));
     spec.finish()

@@ -4,29 +4,23 @@ pub const FOURTEEN_OUT: &str = IDENTITY.key;
 
 pub fn fourteen_out() -> Arc<GameSpec> {
     let mut zones = ZoneSpec::columns(12).collect::<Vec<_>>();
-    zones.push(ZoneSpec::new(
-        "discard",
-        ZoneRole::Discard,
-        Layout::Pile,
-        (0, 0),
-    ));
+    zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (0, 0)));
 
     let spec = GameSpec {
         zones,
-        deal: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4],
-            face_up_tail: 5,
-        }],
+        deal: vec![DealStep::open(
+            Tableau,
+            vec![5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4],
+        )],
         rules: Vec::new(),
         pair: Some(PairRule {
             matching: PairMatch::Sum(14),
             reach: PairReach::Any,
             single: SingleRemoval::Never,
-            from: vec![ZoneRole::Tableau],
-            to: ZoneRole::Discard,
+            from: vec![Tableau],
+            to: Discard,
         }),
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

@@ -21,7 +21,7 @@ pub fn doorway() -> Arc<GameSpec> {
     .spec(IDENTITY);
     with_cells(&mut spec, 2, 1);
     let cells = spec.zones.iter_mut();
-    let cells = cells.filter(|zone| zone.role == ZoneRole::Cell);
+    let cells = cells.filter(|zone| zone.role == Cell);
     for (cell, rank) in cells.zip([Rank::King, Rank::Queen]) {
         cell.empty_override = Some(EmptyAccepts::Rank(rank));
     }

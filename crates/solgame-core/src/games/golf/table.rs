@@ -57,24 +57,20 @@ impl Table {
         } else {
             homes.saturating_sub(self.columns) / 2
         };
-        zones.extend((0..self.columns).map(|i| {
-            ZoneSpec::new(
-                format!("tableau{}", i + 1),
-                Tableau,
-                Layout::FanDown,
-                (left + i, 1),
-            )
-        }));
+        zones.extend(ZoneSpec::row(
+            "tableau",
+            Tableau,
+            Layout::FanDown,
+            self.columns,
+            (left, 1),
+        ));
         let mut deal = vec![DealStep::Heights {
             role: Tableau,
             heights: vec![self.height; self.columns.into()],
             face_up_tail: self.height,
         }];
         if stock {
-            deal.push(DealStep::OneEach {
-                role,
-                face_up: true,
-            });
+            deal.push(DealStep::one_each(role));
             deal.push(DealStep::REST);
         }
         let any = Link::ANY;
@@ -82,36 +78,23 @@ impl Table {
             decks: self.decks,
             zones,
             deal,
-            rules: vec![MoveRule {
-                from: Tableau,
-                to: role,
-                max_run: MaxRun::One,
-                run: any,
-                onto: Link {
-                    rank: if self.wraps {
-                        RankStep::AdjacentWrap
-                    } else {
-                        RankStep::Adjacent
-                    },
-                    ..any
-                },
-                empty: if stock {
+            rules: vec![MoveRule::single(
+                Tableau,
+                role,
+                any.step(if self.wraps {
+                    RankStep::AdjacentWrap
+                } else {
+                    RankStep::Adjacent
+                }),
+                if stock {
                     EmptyAccepts::None
                 } else {
                     EmptyAccepts::Any
                 },
-            }],
-            stock: matches!(self.target, Target::Waste).then_some(StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(0),
-            }),
-            deal_row: matches!(self.target, Target::Rows).then_some(DealRowRule {
-                to: Tableau,
-                require_no_empty: false,
-                width: DealRowWidth::AllowFinalPartial,
-                per_pile: 1,
-                redeals: 0,
-            }),
+            )],
+            stock: matches!(self.target, Target::Waste)
+                .then_some(StockPolicy::new(1, Redeals::Limited(0))),
+            deal_row: matches!(self.target, Target::Rows).then_some(DealRowRule::to(Tableau)),
             win: if role == Waste {
                 WinRule::ZonesEmpty(Tableau)
             } else {

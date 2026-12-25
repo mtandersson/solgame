@@ -4,10 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("agnes-bernauer", "Agnes Bernauer", None);
 
 pub fn agnes_bernauer() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ALTERNATING
-    };
+    let down = ALTERNATING.step(RankStep::DescendingWrap);
     let reserves = Feed::Reserves { count: 7, cards: 1 };
     let mut spec = Table {
         opening: open_staircase(),

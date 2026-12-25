@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("free-fan", "Free Fan", None);
 
 pub fn free_fan() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let mut game = playable_fan(IDENTITY, true);
     let spec = Arc::make_mut(&mut game);
     for zone in &mut spec.zones {
@@ -14,20 +13,15 @@ pub fn free_fan() -> Arc<GameSpec> {
             _ => {}
         }
     }
-    spec.zones.extend((0..2).map(|i| {
-        ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i + 1, 0)).capacity(1)
-    }));
-    let departures = [Tableau, Foundation, Cell].map(|from| MoveRule {
-        from,
-        to: Cell,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link {
-            rank: RankStep::Never,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
-        empty: EmptyAccepts::Any,
+    spec.zones
+        .extend(ZoneSpec::row("cell", Cell, Layout::Pile, 2, (1, 0)).map(|cell| cell.capacity(1)));
+    let departures = [Tableau, Foundation, Cell].map(|from| {
+        MoveRule::single(
+            from,
+            Cell,
+            Link::ANY.step(RankStep::Never),
+            EmptyAccepts::Any,
+        )
     });
     let arrivals = [Tableau, Foundation].map(|to| {
         let template = spec

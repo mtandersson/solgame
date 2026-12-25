@@ -12,12 +12,7 @@ pub fn barricade_b() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     spec.deal_row = None;
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.finish()
 }
 

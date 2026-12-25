@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("vincent", "Vincent", None);
 
 pub fn vincent() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = Arc::unwrap_or_clone(bristol());
     spec.rename(IDENTITY);
     for rule in &mut spec.rules {

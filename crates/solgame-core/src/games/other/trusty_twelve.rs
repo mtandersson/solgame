@@ -8,31 +8,15 @@ pub fn trusty_twelve() -> Arc<GameSpec> {
     let any = Link::ANY;
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
-        rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Tableau,
-            max_run: MaxRun::One,
-            run: any,
-            onto: Link {
-                rank: RankStep::Descending,
-                ..any
-            },
-            empty: EmptyAccepts::None,
-        }],
-        refill: Some(RefillRule {
-            count: 1,
-            from: ZoneRole::Stock,
-            to: ZoneRole::Tableau,
-            fallback: None,
-        }),
-        win: WinRule::ZonesEmpty(ZoneRole::Stock),
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
+        rules: vec![MoveRule::single(
+            Tableau,
+            Tableau,
+            any.step(RankStep::Descending),
+            EmptyAccepts::None,
+        )],
+        refill: Some(RefillRule::one(Stock, Tableau)),
+        win: WinRule::ZonesEmpty(Stock),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

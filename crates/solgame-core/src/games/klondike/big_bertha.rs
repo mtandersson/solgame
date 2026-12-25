@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-bertha", "Big Bertha", None);
 
 pub fn big_bertha() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
     let mut spec = Table {
         reserves: 14,
         max_run: MaxRun::Unlimited,
@@ -15,10 +14,7 @@ pub fn big_bertha() -> Arc<GameSpec> {
                 heights: vec![6; 15],
                 face_up_tail: 9,
             },
-            DealStep::OneEach {
-                role: Reserve,
-                face_up: true,
-            },
+            DealStep::one_each(Reserve),
         ],
         ..Table::new(2, 15, 0)
     }
@@ -30,10 +26,7 @@ pub fn big_bertha() -> Arc<GameSpec> {
     let kings = ZoneSpec::new("kings", Foundation, Layout::Pile, (15, 0))
         .capacity(8)
         .empty_override(EmptyAccepts::Rank(Rank::King))
-        .onto_override(Link {
-            rank: RankStep::Equal,
-            ..ANY
-        });
+        .onto_override(ANY.step(RankStep::Equal));
     spec.zones.push(kings);
     spec.finish()
 }

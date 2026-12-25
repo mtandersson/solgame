@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("milligan-yukon", "Millig
 pub fn milligan_yukon() -> Arc<GameSpec> {
     let mut spec = GameSpec::clone(&row_stock_yukon(IDENTITY, 8, false));
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.empty = EmptyAccepts::Rank(Rank::King);
         }
     }

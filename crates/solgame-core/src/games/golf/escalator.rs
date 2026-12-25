@@ -5,7 +5,6 @@ use crate::games::removal::builders::add_rows;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("escalator", "Escalator", None);
 
 pub fn escalator() -> Arc<GameSpec> {
-    use ZoneRole::Pyramid;
     let mut spec = Table {
         decks: 1,
         columns: 0,
@@ -15,10 +14,7 @@ pub fn escalator() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     add_rows(&mut spec.zones, "pyramid", 7, (0, 1));
-    spec.deal[0] = DealStep::OneEach {
-        role: Pyramid,
-        face_up: true,
-    };
+    spec.deal[0] = DealStep::one_each(Pyramid);
     for rule in &mut spec.rules {
         rule.from = Pyramid;
     }

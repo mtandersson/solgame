@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("petal", "Petal", None);
 
 pub fn petal() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     let homes = vec![
         DealStep::MatesOfNextCardToSuitPiles { role: Foundation },
         DealStep::FirstCardToSuitPile { role: Foundation },

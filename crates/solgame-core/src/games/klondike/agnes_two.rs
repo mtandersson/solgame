@@ -4,10 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("agnes-two", "Agnes Two", None);
 
 pub fn agnes_two() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ALTERNATING
-    };
+    let down = ALTERNATING.step(RankStep::DescendingWrap);
     let mut spec = Table {
         opening: open_staircase(),
         onto: down,
@@ -28,9 +25,9 @@ pub fn agnes_two() -> Arc<GameSpec> {
     for zone in &mut spec.zones {
         // Halves of a card across and quarters of a card down.
         let (kind, first, down) = match zone.role {
-            ZoneRole::Foundation => (0, 4, 0),
-            ZoneRole::Reserve => (1, 0, 4),
-            ZoneRole::Tableau => (2, 0, 10),
+            Foundation => (0, 4, 0),
+            Reserve => (1, 0, 4),
+            Tableau => (2, 0, 10),
             _ => continue,
         };
         zone.grid = (first + 2 * counts[kind], down);

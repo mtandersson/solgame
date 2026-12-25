@@ -11,7 +11,7 @@ pub fn midnight_clover() -> Arc<GameSpec> {
     // Two rows of eight leave room to pick a covered card.
     let (mut column, mut home) = (0, 2);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Tableau {
+        if zone.role == Tableau {
             zone.grid = (column % 8, 1 + column / 8);
             column += 1;
         } else {
@@ -20,12 +20,12 @@ pub fn midnight_clover() -> Arc<GameSpec> {
         }
     }
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.onto = SAME_SUIT;
             rule.run = SAME_SUIT;
         }
     }
-    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
+    spec.rules.retain(|rule| rule.from != Foundation);
     spec.raise_buried = true;
     spec.validate().expect("valid Midnight Clover");
     game

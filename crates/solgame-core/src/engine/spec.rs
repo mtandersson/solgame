@@ -2394,3 +2394,106 @@ impl Link {
         ..Self::ANY
     };
 }
+
+// Short forms of what most games write out.
+
+impl ZoneSpec {
+    /// `count` piles from `(x, y)` to the right, numbered from one.
+    pub(crate) fn row(
+        name: &'static str,
+        role: ZoneRole,
+        layout: Layout,
+        count: u8,
+        (x, y): (u8, u8),
+    ) -> impl Iterator<Item = Self> {
+        (0..count).map(move |i| Self::new(format!("{name}{}", i + 1), role, layout, (x + i, y)))
+    }
+}
+
+impl Link {
+    pub(crate) const fn step(self, rank: RankStep) -> Self {
+        Self { rank, ..self }
+    }
+
+    pub(crate) const fn suits(self, suit: SuitRule) -> Self {
+        Self { suit, ..self }
+    }
+}
+
+impl MoveRule {
+    /// One card at a time.
+    pub(crate) const fn single(
+        from: ZoneRole,
+        to: ZoneRole,
+        onto: Link,
+        empty: EmptyAccepts,
+    ) -> Self {
+        Self {
+            from,
+            to,
+            max_run: MaxRun::One,
+            run: Link::ANY,
+            onto,
+            empty,
+        }
+    }
+}
+
+impl DealStep {
+    /// One open card to each pile.
+    pub(crate) const fn one_each(role: ZoneRole) -> Self {
+        Self::OneEach {
+            role,
+            face_up: true,
+        }
+    }
+
+    /// Piles of these heights with every card open.
+    pub(crate) fn open(role: ZoneRole, heights: Vec<u8>) -> Self {
+        let face_up_tail = heights.iter().copied().max().unwrap_or(0);
+        Self::Heights {
+            role,
+            heights,
+            face_up_tail,
+        }
+    }
+}
+
+impl StockPolicy {
+    pub(crate) const fn new(draw: u8, redeals: Redeals) -> Self {
+        Self { draw, redeals }
+    }
+}
+
+impl DealRowRule {
+    /// One card to each pile, vacant ones too; the last row may be short.
+    pub(crate) const fn to(to: ZoneRole) -> Self {
+        Self {
+            to,
+            require_no_empty: false,
+            width: DealRowWidth::AllowFinalPartial,
+            per_pile: 1,
+            redeals: 0,
+        }
+    }
+}
+
+impl RefillRule {
+    /// The next card of `from` goes to a vacant pile at once.
+    pub(crate) const fn one(from: ZoneRole, to: ZoneRole) -> Self {
+        Self {
+            count: 1,
+            from,
+            to,
+            fallback: None,
+        }
+    }
+
+    /// When `from` has run out, take the card from here.
+    pub(crate) const fn or(self, fallback: ZoneRole) -> Self {
+        Self {
+            fallback: Some(fallback),
+            ..self
+        }
+    }
+}

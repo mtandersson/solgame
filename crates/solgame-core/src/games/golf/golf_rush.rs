@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("golf-rush", "Golf Rush",
 pub const GOLF_RUSH: &str = IDENTITY.key;
 
 pub fn golf_rush() -> Arc<GameSpec> {
-    golf_profile(IDENTITY, DealStep::OpenStaircase(ZoneRole::Tableau))
+    golf_profile(IDENTITY, DealStep::OpenStaircase(Tableau))
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, golf_rush, CatalogDetails {

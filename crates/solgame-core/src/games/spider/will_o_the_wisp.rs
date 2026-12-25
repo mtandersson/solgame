@@ -8,7 +8,7 @@ pub const WILL_O_THE_WISP: &str = IDENTITY.key;
 pub fn will_o_the_wisp() -> Arc<GameSpec> {
     let mut spec = variant(SpiderProfile::Spiderette, IDENTITY);
     spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         heights: vec![3; 7],
         face_up_tail: 1,
     };

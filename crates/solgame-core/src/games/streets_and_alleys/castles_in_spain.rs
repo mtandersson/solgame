@@ -13,7 +13,7 @@ pub fn castles_in_spain() -> Arc<GameSpec> {
         SuitRule::Any,
     ));
     spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         heights: vec![4; 13],
         face_up_tail: 1,
     };

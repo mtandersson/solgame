@@ -13,10 +13,7 @@ pub fn acme() -> Arc<GameSpec> {
             tableau: Link::DOWN_IN_SUIT,
             run: MaxRun::One,
             homes: HomeOpening::Dealt(Rank::Ace),
-            stock: StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(1),
-            },
+            stock: StockPolicy::new(1, Redeals::Limited(1)),
         },
     )
 }

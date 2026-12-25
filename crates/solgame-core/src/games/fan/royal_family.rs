@@ -13,17 +13,14 @@ pub(super) fn family(
     redeals: u8,
 ) -> Arc<GameSpec> {
     let mut spec = Redealt {
-        onto: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        onto: SAME_SUIT.step(RankStep::Adjacent),
         max_run: MaxRun::OneWithEmptyBuffers,
         aces_home: false,
         ..Redealt::new(1, 12, 2, homes_first(base, 1, equal(12, 4, 4)))
     }
     .spec(identity);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
+        if rule.to == Foundation {
             rule.onto.rank = up;
             rule.empty = EmptyAccepts::Rank(base);
         } else {

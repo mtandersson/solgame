@@ -19,62 +19,30 @@ pub fn aces_and_kings() -> Arc<GameSpec> {
     spec.zones.extend((0..2).map(|i| {
         ZoneSpec::new(
             format!("reserve{}", i + 1),
-            ZoneRole::Reserve,
+            Reserve,
             Layout::FanDown,
             (7 * i, 1),
         )
         .capacity(13)
     }));
-    spec.zones.extend((0..4).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (i + 2, 1),
-        )
-        .capacity(1)
-    }));
+    spec.zones.extend(
+        ZoneSpec::row("tableau", Tableau, Layout::FanDown, 4, (2, 1)).map(|pile| pile.capacity(1)),
+    );
     spec.deal = vec![
-        DealStep::Heights {
-            role: ZoneRole::Reserve,
-            heights: vec![13; 2],
-            face_up_tail: 13,
-        },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
-        DealStep::OneEach {
-            role: ZoneRole::Waste,
-            face_up: true,
-        },
+        DealStep::open(Reserve, vec![13; 2]),
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
         DealStep::REST,
     ];
-    for from in [
-        ZoneRole::Waste,
-        ZoneRole::Reserve,
-        ZoneRole::Tableau,
-        ZoneRole::Foundation,
-    ] {
-        spec.rules.push(one(
-            from,
-            ZoneRole::Foundation,
-            link(RankStep::Never, SuitRule::Any),
-        ));
+    for from in [Waste, Reserve, Tableau, Foundation] {
+        spec.rules
+            .push(one(from, Foundation, link(RankStep::Never, SuitRule::Any)));
         // Until the stock is empty every single-card slot is occupied. No rule
         // places anything on an occupied slot; when open, any top card may fill it.
-        spec.rules.push(one(
-            from,
-            ZoneRole::Tableau,
-            link(RankStep::Never, SuitRule::Any),
-        ));
+        spec.rules
+            .push(one(from, Tableau, link(RankStep::Never, SuitRule::Any)));
     }
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.finish()
 }
 

@@ -1,6 +1,5 @@
 use super::builders::{in_suit, row, tree};
 use crate::games::prelude::*;
-use ZoneRole::{Reserve, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("napoleon-leaves-moscow", "Napoleon Leaves Moscow", None);

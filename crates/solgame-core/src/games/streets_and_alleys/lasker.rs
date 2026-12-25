@@ -5,10 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lasker", "Lasker", None)
 
 pub fn lasker() -> Arc<GameSpec> {
     Table {
-        build: Link {
-            rank: RankStep::AdjacentWrap,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::AdjacentWrap),
         max_run: MaxRun::Unlimited,
         home_link: UP_SUITED_WRAP,
         home_empty: EmptyAccepts::SharedFoundationBase,

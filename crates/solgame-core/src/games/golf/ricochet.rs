@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("ricochet", "Ricochet", None);
 
 pub fn ricochet() -> Arc<GameSpec> {
-    use ZoneRole::Pyramid;
     // Half cards from the left and the top edge: two bottom cards of each side,
     // then the three that lie on them, then the ring of twelve on top.
     const PLACES: [(u8, u8); 32] = [

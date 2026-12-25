@@ -8,11 +8,7 @@ pub fn headquarters() -> Arc<GameSpec> {
     let mut spec = common(IDENTITY, 2, 8);
     spec.zones.extend((0..6).map(|i| cell(i, true)));
     spec.zones.extend(homes(8, true, 13, 0));
-    spec.deal = vec![DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![13; 8],
-        face_up_tail: 13,
-    }];
+    spec.deal = vec![DealStep::open(Tableau, vec![13; 8])];
     spec.rules = routes(
         EmptyAccepts::None,
         true,

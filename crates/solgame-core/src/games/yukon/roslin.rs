@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("roslin", "Roslin", None)
 pub fn roslin() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), IDENTITY);
     for rule in &mut spec.rules {
-        if (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau) {
+        if (rule.from, rule.to) == (Tableau, Tableau) {
             rule.onto.rank = RankStep::Adjacent;
         }
     }

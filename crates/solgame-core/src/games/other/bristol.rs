@@ -4,76 +4,44 @@ pub const BRISTOL: &str = IDENTITY.key;
 
 pub fn bristol() -> Arc<GameSpec> {
     let mut zones = vec![ZoneSpec::stock((0, 0))];
-    zones.extend((0..3).map(|i| {
-        ZoneSpec::new(
-            format!("waste{}", i + 1),
-            ZoneRole::Waste,
-            Layout::Pile,
-            (i + 1, 0),
-        )
-    }));
-    zones.extend((0..4).map(|i| {
-        ZoneSpec::new(
-            format!("foundation{}", i + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (i + 4, 0),
-        )
-        .capacity(13)
-    }));
+    zones.extend(ZoneSpec::row("waste", Waste, Layout::Pile, 3, (1, 0)));
+    zones.extend(
+        ZoneSpec::row("foundation", Foundation, Layout::Pile, 4, (4, 0))
+            .map(|home| home.capacity(13)),
+    );
     zones.extend(ZoneSpec::columns(8));
     let any = Link::ANY;
-    let rules = [ZoneRole::Tableau, ZoneRole::Waste]
+    let rules = [Tableau, Waste]
         .into_iter()
         .flat_map(|from| {
             [
-                MoveRule {
+                MoveRule::single(
                     from,
-                    to: ZoneRole::Tableau,
-                    max_run: MaxRun::One,
-                    run: any,
-                    onto: Link {
-                        rank: RankStep::Descending,
-                        ..any
-                    },
-                    empty: EmptyAccepts::None,
-                },
-                MoveRule {
+                    Tableau,
+                    any.step(RankStep::Descending),
+                    EmptyAccepts::None,
+                ),
+                MoveRule::single(
                     from,
-                    to: ZoneRole::Foundation,
-                    max_run: MaxRun::One,
-                    run: any,
-                    onto: Link {
-                        rank: RankStep::Ascending,
-                        ..any
-                    },
-                    empty: EmptyAccepts::Rank(Rank::Ace),
-                },
+                    Foundation,
+                    any.step(RankStep::Ascending),
+                    EmptyAccepts::Rank(Rank::Ace),
+                ),
             ]
         })
         .collect();
     let spec = GameSpec {
         zones,
         deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![3; 8],
-                face_up_tail: 3,
-            },
+            DealStep::open(Tableau, vec![3; 8]),
             DealStep::StableRankFirst {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 rank: Rank::King,
             },
             DealStep::REST,
         ],
         rules,
-        deal_row: Some(DealRowRule {
-            to: ZoneRole::Waste,
-            require_no_empty: false,
-            width: DealRowWidth::AllowFinalPartial,
-            per_pile: 1,
-            redeals: 0,
-        }),
+        deal_row: Some(DealRowRule::to(Waste)),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

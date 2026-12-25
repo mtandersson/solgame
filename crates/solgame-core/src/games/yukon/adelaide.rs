@@ -6,10 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("adelaide", "Adelaide", N
 
 pub fn adelaide() -> Arc<GameSpec> {
     let mut spec = renamed(outback(), IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
     spec.finish()
 }
 

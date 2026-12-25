@@ -9,7 +9,7 @@ pub fn golf() -> Arc<GameSpec> {
     golf_profile(
         IDENTITY,
         DealStep::BatchEach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             count: CARDS_PER_COLUMN as u8,
             face_up: true,
         },

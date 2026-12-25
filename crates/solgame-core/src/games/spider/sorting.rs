@@ -2,13 +2,9 @@
 
 use super::table::{Finish, Table, SAME_SUIT};
 use crate::games::prelude::*;
-use ZoneRole::{Reserve, Tableau};
 
 /// In suit or with equal cards. Only cards that all go one of these ways move together.
-pub(super) const SUITED_OR_EQUAL: Link = Link {
-    rank: RankStep::SuitedOrEqual,
-    ..Link::ANY
-};
+pub(super) const SUITED_OR_EQUAL: Link = Link::ANY.step(RankStep::SuitedOrEqual);
 
 /// Open columns that build in suit or with equal cards.
 pub(super) fn matching(
@@ -51,14 +47,13 @@ pub(super) fn from_reserves(
         ..Table::spider(1, vec![(0, 0); columns.into()])
     }
     .spec(identity);
-    spec.zones.extend((0..8).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            Reserve,
-            Layout::FanDown,
-            (i, 0),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "reserve",
+        Reserve,
+        Layout::FanDown,
+        8,
+        (0, 0),
+    ));
     spec.deal = vec![DealStep::RoundRobin {
         role: Reserve,
         face_up: true,

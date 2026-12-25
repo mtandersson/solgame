@@ -110,10 +110,7 @@ pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameS
     }
     match table.supply {
         Supply::Waste { draw, redeals } => {
-            spec.stock = Some(StockPolicy {
-                draw,
-                redeals: Redeals::Limited(redeals),
-            })
+            spec.stock = Some(StockPolicy::new(draw, Redeals::Limited(redeals)))
         }
         Supply::Rows { fill_gaps_first } => {
             spec.stock = None;
@@ -157,11 +154,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
             (index, 1),
         ));
     }
-    let suited = |rank| Link {
-        rank,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let suited = |rank| Link::ANY.step(rank).suits(SuitRule::Same);
     let mut rules = Vec::new();
     for from in [ZoneRole::Tableau, ZoneRole::Waste] {
         rules.push(MoveRule {
@@ -196,18 +189,11 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
         run_suits: None,
         zones,
         deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![4; 10],
-                face_up_tail: 4,
-            },
+            DealStep::open(ZoneRole::Tableau, vec![4; 10]),
             DealStep::REST,
         ],
         rules,
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         deal_row: None,
         collect: None,
         pair: None,
@@ -285,10 +271,7 @@ pub(crate) fn classic_stock_game(
                 rank: Rank::Ace,
             },
         );
-        spec.stock = Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(1),
-        });
+        spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
     }
     spec.finish()
 }
@@ -336,7 +319,7 @@ pub(super) fn open_stock_runs(
     let mut game = classic_stock_game(identity, opening, descending, MaxRun::Unlimited, false);
     let spec = Arc::make_mut(&mut game);
     spec.decks = decks;
-    spec.stock = Some(StockPolicy { draw: 1, redeals });
+    spec.stock = Some(StockPolicy::new(1, redeals));
     spec.zones
         .retain(|z| z.role != Foundation || z.grid.0 < 2 + 4 * decks);
     for (i, home) in spec
@@ -427,12 +410,7 @@ pub(super) fn refill_table(
     table: TableRules,
 ) -> Arc<GameSpec> {
     let mut spec = build_table(identity.key, identity.title, table);
-    Arc::make_mut(&mut spec).refill = Some(RefillRule {
-        count: 1,
-        from: source,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    Arc::make_mut(&mut spec).refill = Some(RefillRule::one(source, ZoneRole::Tableau));
     spec.validate().expect("valid automatic refill");
     spec
 }

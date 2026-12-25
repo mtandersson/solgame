@@ -5,14 +5,10 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("strategerie", "Strategerie", None);
 
 pub fn strategerie() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau, Waste};
     let mut spec = heaps(IDENTITY, 1, 4, UP);
     let beside = (5..9).map(|column| (column, 1));
     spec.zones.extend(piles(Cell, "cell", beside, Some(1)));
-    let never = Link {
-        rank: RankStep::Never,
-        ..ANY
-    };
+    let never = ANY.step(RankStep::Never);
     spec.rules
         .extend(builds([Waste], Cell, never, EmptyAccepts::Any));
     spec.rules

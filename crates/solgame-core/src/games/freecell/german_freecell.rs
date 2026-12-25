@@ -10,7 +10,7 @@ pub fn german_freecell() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     let cells = spec.zones.iter_mut();
-    let cells = cells.filter(|zone| zone.role == ZoneRole::Cell);
+    let cells = cells.filter(|zone| zone.role == Cell);
     for (cell, suit) in cells.zip(Suit::ALL) {
         cell.fixed_suit = Some(suit);
     }

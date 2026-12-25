@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("good-measure", "Good Measure", None);
 
 pub fn good_measure() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = Table {
         build: ANY_SUIT,
         max_run: MaxRun::One,
@@ -14,11 +13,7 @@ pub fn good_measure() -> Arc<GameSpec> {
                 role: Foundation,
                 ranks: vec![Rank::Ace; 2],
             },
-            DealStep::Heights {
-                role: Tableau,
-                heights: vec![5; 10],
-                face_up_tail: 5,
-            },
+            DealStep::open(Tableau, vec![5; 10]),
             DealStep::StableRankFirst {
                 role: Tableau,
                 rank: Rank::King,

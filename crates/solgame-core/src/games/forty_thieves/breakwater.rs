@@ -7,11 +7,7 @@ pub const BREAKWATER: &str = IDENTITY.key;
 pub fn breakwater() -> Arc<GameSpec> {
     interchange_family(
         IDENTITY,
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
+        Link::ANY.step(RankStep::Descending),
         EmptyAccepts::Any,
     )
 }

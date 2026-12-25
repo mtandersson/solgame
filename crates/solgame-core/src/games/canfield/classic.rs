@@ -16,10 +16,7 @@ pub fn canfield() -> Arc<GameSpec> {
             },
             run: MaxRun::Unlimited,
             homes: HomeOpening::Seeded,
-            stock: StockPolicy {
-                draw: 3,
-                redeals: Redeals::Unlimited,
-            },
+            stock: StockPolicy::new(3, Redeals::Unlimited),
         },
     )
 }

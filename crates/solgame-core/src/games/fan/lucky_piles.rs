@@ -5,10 +5,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lucky-piles", "Lucky Piles", None);
 
 pub fn lucky_piles() -> Arc<GameSpec> {
-    let either_way = Link {
-        rank: RankStep::Adjacent,
-        ..SAME_SUIT
-    };
+    let either_way = SAME_SUIT.step(RankStep::Adjacent);
     lucky(IDENTITY, either_way, KINGS_ONLY)
 }
 

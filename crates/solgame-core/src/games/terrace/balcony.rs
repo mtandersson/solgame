@@ -16,15 +16,12 @@ pub fn balcony() -> Arc<GameSpec> {
     let build = *spec
         .rules
         .iter()
-        .find(|rule| (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau))
+        .find(|rule| (rule.from, rule.to) == (Tableau, Tableau))
         .expect("columns are built");
     // Gaps stay open only when the stock and the waste have run out.
     spec.rules.push(MoveRule {
-        from: ZoneRole::Reserve,
-        onto: Link {
-            rank: RankStep::Never,
-            ..build.onto
-        },
+        from: Reserve,
+        onto: build.onto.step(RankStep::Never),
         ..build
     });
     spec.finish()

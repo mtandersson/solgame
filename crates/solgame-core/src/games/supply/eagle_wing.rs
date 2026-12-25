@@ -1,11 +1,10 @@
-use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up};
+use super::builders::{builds, game, homes, piles, suited, supply};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eagle-wing", "Eagle Wing", None);
 pub const EAGLE_WING: &str = IDENTITY.key;
 
 pub fn eagle_wing() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau, Waste};
     let mut spec = game(IDENTITY, 1);
     spec.zones = supply((0, 0), (1, 0));
     spec.zones
@@ -34,9 +33,9 @@ pub fn eagle_wing() -> Arc<GameSpec> {
             count: 13,
             face_up: false,
         },
-        up(Tableau),
-        up(Waste),
-        stock_rest(),
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
     ];
     spec.rules = builds(
         [Tableau, Waste, Reserve],
@@ -50,16 +49,8 @@ pub fn eagle_wing() -> Arc<GameSpec> {
         suited(RankStep::AscendingWrap),
         EmptyAccepts::SharedFoundationBase,
     ));
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(2),
-    });
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Reserve,
-        to: Tableau,
-        fallback: None,
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(2)));
+    spec.refill = Some(RefillRule::one(Reserve, Tableau));
     spec.finish()
 }
 

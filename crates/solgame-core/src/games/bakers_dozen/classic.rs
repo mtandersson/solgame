@@ -7,7 +7,7 @@ pub fn bakers_dozen() -> Arc<GameSpec> {
     zones.extend(Suit::ALL.into_iter().enumerate().map(|(pile, suit)| {
         ZoneSpec::new(
             format!("foundation{}", pile + 1),
-            ZoneRole::Foundation,
+            Foundation,
             Layout::Pile,
             (pile as u8, 0),
         )
@@ -19,38 +19,27 @@ pub fn bakers_dozen() -> Arc<GameSpec> {
     let spec = GameSpec {
         zones,
         deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![4; 13],
-                face_up_tail: 4,
-            },
+            DealStep::open(Tableau, vec![4; 13]),
             DealStep::StableRankFirst {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 rank: Rank::King,
             },
         ],
         rules: vec![
             MoveRule {
-                from: ZoneRole::Tableau,
-                to: ZoneRole::Tableau,
+                from: Tableau,
+                to: Tableau,
                 max_run: MaxRun::One,
                 run,
-                onto: Link {
-                    rank: RankStep::Descending,
-                    ..run
-                },
+                onto: run.step(RankStep::Descending),
                 empty: EmptyAccepts::None,
             },
             MoveRule {
-                from: ZoneRole::Tableau,
-                to: ZoneRole::Foundation,
+                from: Tableau,
+                to: Foundation,
                 max_run: MaxRun::One,
                 run,
-                onto: Link {
-                    rank: RankStep::Ascending,
-                    suit: SuitRule::Same,
-                    ..run
-                },
+                onto: run.step(RankStep::Ascending).suits(SuitRule::Same),
                 empty: EmptyAccepts::Rank(Rank::Ace),
             },
         ],

@@ -4,11 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("four-winds", "Four Winds", None);
 
 pub fn four_winds() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Waste};
-    let single = DealStep::OneEach {
-        role: Reserve,
-        face_up: true,
-    };
+    let single = DealStep::one_each(Reserve);
     let feed = Feed::Waste {
         draw: 1,
         redeals: Redeals::Limited(1),
@@ -30,10 +26,7 @@ pub fn four_winds() -> Arc<GameSpec> {
         to: Reserve,
         max_run: MaxRun::One,
         run: home.run,
-        onto: Link {
-            rank: RankStep::Never,
-            ..home.onto
-        },
+        onto: home.onto.step(RankStep::Never),
         empty: EmptyAccepts::Any,
     }));
     // One suit in each corner of the table, with the stock in the middle.

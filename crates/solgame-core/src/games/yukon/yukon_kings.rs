@@ -6,10 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("yukon-kings", "Yukon Kin
 pub fn yukon_kings() -> Arc<GameSpec> {
     let columns = [(1, 1), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (11, 5)];
     Table {
-        onto: Link {
-            rank: RankStep::DescendingWrap,
-            ..ALTERNATING
-        },
+        onto: ALTERNATING.step(RankStep::DescendingWrap),
         run: LOOSE,
         empty: KINGS_ONLY,
         finish: Finish::Columns(ALTERNATING),

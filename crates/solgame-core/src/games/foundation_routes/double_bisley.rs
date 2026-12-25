@@ -13,14 +13,14 @@ pub fn double_bisley() -> Arc<GameSpec> {
     let mut spec = table(IDENTITY, 2, Supply::None, homes);
     columns(&mut spec, 24, 8, 4, 4);
     spec.rules.push(onto_columns(
-        ZoneRole::Tableau,
+        Tableau,
         link(RankStep::Adjacent, SuitRule::Same),
         EmptyAccepts::None,
     ));
     let rows = (0..3_u8).flat_map(|i| row(8, (0., 1.75 * f32::from(i))));
-    lay_out(&mut spec, ZoneRole::Tableau, rows);
+    lay_out(&mut spec, Tableau, rows);
     let homes = (0..4_u8).flat_map(|i| column(4, (8.5 + f32::from(i), 0.5)));
-    lay_out(&mut spec, ZoneRole::Foundation, homes);
+    lay_out(&mut spec, Foundation, homes);
     finished(spec)
 }
 

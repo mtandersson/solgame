@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("clink", "Clink", None);
 pub const CLINK: &str = IDENTITY.key;
 
 pub fn clink() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let mut spec = common(IDENTITY, 1, 8);
     spec.zones.extend((0..2).map(|i| cell(i, false)));
     spec.zones.extend(homes(2, false, 26, 3));
@@ -14,15 +13,8 @@ pub fn clink() -> Arc<GameSpec> {
             role: Foundation,
             rank: Rank::Ace,
         },
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![6; 8],
-            face_up_tail: 6,
-        },
-        DealStep::OneEach {
-            role: Cell,
-            face_up: true,
-        },
+        DealStep::open(Tableau, vec![6; 8]),
+        DealStep::one_each(Cell),
     ];
     spec.rules = routes(
         EmptyAccepts::Any,

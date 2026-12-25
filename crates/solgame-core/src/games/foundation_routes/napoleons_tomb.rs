@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("napoleons-tomb", "Napoleon’s Tomb", None);
 
 pub fn napoleons_tomb() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Waste};
     let mut spec = stock_game(IDENTITY, 1, 0);
     let up = link(RankStep::Ascending, SuitRule::Any);
     let round = link(RankStep::DescendingRoundFrom(Rank::Six), SuitRule::Any);
@@ -21,13 +20,7 @@ pub fn napoleons_tomb() -> Arc<GameSpec> {
             ZoneSpec::new(format!("cell{i}"), Cell, Layout::Pile, grid).capacity(1)
         }),
     );
-    spec.deal = vec![
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
-        DealStep::REST,
-    ];
+    spec.deal = vec![DealStep::one_each(Waste), DealStep::REST];
     let never = link(RankStep::Never, SuitRule::Any);
     spec.rules = vec![
         one(Waste, Foundation, never),

@@ -5,11 +5,10 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alexandria", "Alexandria
 
 pub fn alexandria() -> Arc<GameSpec> {
     Table {
-        opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
-            face_up_tail: 7,
-        }],
+        opening: vec![DealStep::open(
+            Tableau,
+            vec![1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+        )],
         ..Table::new(
             3,
             13,

@@ -9,7 +9,7 @@ pub fn castle_mount() -> Arc<GameSpec> {
     spec.deal = vec![columns(vec![12; 12], 12)];
     start_with_aces(&mut spec);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.max_run = MaxRun::UnlimitedWithEmptyBuffers;
             rule.run = Link::DOWN_IN_SUIT;
         }

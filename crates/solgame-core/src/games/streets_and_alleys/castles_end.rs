@@ -10,17 +10,8 @@ pub fn castles_end() -> Arc<GameSpec> {
     };
     Table {
         reserves: 2,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Reserve,
-                face_up: true,
-            },
-            open(ZoneRole::Tableau),
-        ],
-        build: Link {
-            rank: RankStep::AdjacentWrap,
-            ..ALTERNATING
-        },
+        deal: vec![DealStep::one_each(Reserve), open(Tableau)],
+        build: ALTERNATING.step(RankStep::AdjacentWrap),
         max_run: MaxRun::OneWithEmptyBuffers,
         home_link: UP_SUITED_WRAP,
         home_empty: EmptyAccepts::SharedFoundationBase,

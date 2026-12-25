@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("evening-star", "Evening 
 
 pub fn evening_star() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Stock,
+        Stock,
         IDENTITY,
         TableRules {
             build: Link::UP_IN_SUIT,

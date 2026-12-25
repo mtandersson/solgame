@@ -4,40 +4,34 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dutchess", "Dutchess", None);
 
 pub fn dutchess() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..Link::DOWN_ALTERNATING
-    };
+    let down = Link::DOWN_ALTERNATING.step(RankStep::DescendingWrap);
     let feed = Feed::Waste {
         draw: 1,
         redeals: Redeals::Limited(1),
     };
     let mut spec = Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         onto: down,
         run: down,
         max_run: MaxRun::OneOrWholeRun,
-        empty: EmptyAccepts::AnyAfter(ZoneRole::Reserve),
+        empty: EmptyAccepts::AnyAfter(Reserve),
         ..Table::new(1, 4, feed)
     }
     .spec(IDENTITY);
     with_reserves(&mut spec, 4, 3);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Tableau {
+        if zone.role == Tableau {
             zone.grid.0 += 5;
         }
     }
     // The player chooses the first card.
     homes_from(&mut spec, EmptyAccepts::SharedFoundationBase);
     for rule in &mut spec.rules {
-        if (rule.from, rule.to) == (ZoneRole::Reserve, ZoneRole::Tableau) {
+        if (rule.from, rule.to) == (Reserve, Tableau) {
             rule.empty = EmptyAccepts::Any;
         }
     }
-    spec.opens_from = Some(ZoneRole::Reserve);
+    spec.opens_from = Some(Reserve);
     spec.finish()
 }
 

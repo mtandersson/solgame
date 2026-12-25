@@ -6,10 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("batsford-again", "Batsfo
 pub fn batsford_again() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(batsford());
     spec.rename(IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
     spec.finish()
 }
 

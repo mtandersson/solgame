@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quadrangle", "Quadrangle", None);
 
 pub fn quadrangle() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     // Only the first home gets a card.
     let mut homes = vec![(0, 0); 8];
     homes[0] = (1, 1);

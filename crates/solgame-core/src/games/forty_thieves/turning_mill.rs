@@ -5,14 +5,10 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("turning-mill", "Turning 
 
 pub fn turning_mill() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Stock,
+        Stock,
         IDENTITY,
         TableRules {
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::DescendingWrap),
             cells: 4,
             runs: MaxRun::One,
             empty: EmptyAccepts::None,

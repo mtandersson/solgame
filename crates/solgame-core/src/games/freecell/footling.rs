@@ -10,12 +10,12 @@ pub fn footling() -> Arc<GameSpec> {
     let mut spec = common(IDENTITY, 1, 8);
     spec.zones.extend((0..4).map(|i| cell(i, false)));
     spec.zones.push(
-        ZoneSpec::new("foundation", ZoneRole::Foundation, Layout::Pile, (5, 0))
+        ZoneSpec::new("foundation", Foundation, Layout::Pile, (5, 0))
             .capacity(52)
             .rank_groups(NonZeroU8::new(4).unwrap()),
     );
     spec.deal = vec![DealStep::RoundRobin {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         face_up: true,
     }];
     spec.rules = routes(EmptyAccepts::Any, false, ANY, EmptyAccepts::Rank(Rank::Ace));

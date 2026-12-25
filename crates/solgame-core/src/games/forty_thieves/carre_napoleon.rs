@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("carre-napoleon", "Carre Napoleon", None);
 
 pub fn carre_napoleon() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     Table {
         opening: vec![
             DealStep::RanksToPiles {

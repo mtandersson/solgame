@@ -41,10 +41,7 @@ impl Terrace {
 
     /// Empty columns are filled from the waste, or from the stock without one.
     pub(super) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
-        let link = Link {
-            rank: RankStep::DescendingWrap,
-            ..self.columns_build
-        };
+        let link = self.columns_build.step(RankStep::DescendingWrap);
         let feed = Feed::Waste {
             draw: 1,
             redeals: Redeals::Limited(self.redeals),
@@ -88,10 +85,7 @@ impl Terrace {
             to: Foundation,
             max_run: MaxRun::One,
             run: link,
-            onto: Link {
-                rank: RankStep::AscendingWrap,
-                ..self.homes_build
-            },
+            onto: self.homes_build.step(RankStep::AscendingWrap),
             empty: EmptyAccepts::SharedFoundationBase,
         };
         spec.rules.retain(|rule| rule.to != Foundation);

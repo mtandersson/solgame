@@ -7,7 +7,7 @@ pub fn zingara() -> Arc<GameSpec> {
     let mut spec = all_dealt(
         IDENTITY,
         DealStep::PilesByRank {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rank: Rank::Seven,
             homes: Some(Rank::Nine),
         },

@@ -10,7 +10,6 @@ pub fn one234() -> Arc<GameSpec> {
 /// Four foundations that go up by one to four ranks from whatever card they were
 /// dealt, and eight open columns.
 pub(super) fn by_steps(identity: BuiltinIdentity) -> GameSpec {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = GameSpec::named(identity);
     let steps = [
         RankAdvance::One,
@@ -30,15 +29,8 @@ pub(super) fn by_steps(identity: BuiltinIdentity) -> GameSpec {
     }));
     spec.zones.extend(ZoneSpec::columns(8));
     spec.deal = vec![
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![6; 8],
-            face_up_tail: 6,
-        },
-        DealStep::OneEach {
-            role: Foundation,
-            face_up: true,
-        },
+        DealStep::open(Tableau, vec![6; 8]),
+        DealStep::one_each(Foundation),
     ];
     let never = link(RankStep::Never, SuitRule::Any);
     spec.rules = vec![one(Tableau, Foundation, never)];

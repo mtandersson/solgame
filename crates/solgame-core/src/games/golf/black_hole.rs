@@ -3,30 +3,21 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("black-hole", "Black Hole
 pub const BLACK_HOLE: &str = IDENTITY.key;
 
 pub fn black_hole() -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "target",
-        ZoneRole::Foundation,
-        Layout::Pile,
-        (0, 0),
-    )];
+    let mut zones = vec![ZoneSpec::new("target", Foundation, Layout::Pile, (0, 0))];
     zones.extend((0..17).map(|fan| {
         ZoneSpec::new(
             format!("fan{}", fan + 1),
-            ZoneRole::Tableau,
+            Tableau,
             Layout::FanDown,
             (fan % 9, 1 + fan / 9),
         )
     }));
-    let adjacent = Link {
-        rank: RankStep::AdjacentWrap,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let adjacent = Link::ANY.step(RankStep::AdjacentWrap);
     let spec = GameSpec {
         zones,
         deal: vec![
             DealStep::SpecificCard {
-                role: ZoneRole::Foundation,
+                role: Foundation,
                 card: Card {
                     rank: Rank::Ace,
                     suit: Suit::Spades,
@@ -34,13 +25,13 @@ pub fn black_hole() -> Arc<GameSpec> {
                 face_up: true,
             },
             DealStep::RoundRobin {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 face_up: true,
             },
         ],
         rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Foundation,
+            from: Tableau,
+            to: Foundation,
             max_run: MaxRun::One,
             run: adjacent,
             onto: adjacent,

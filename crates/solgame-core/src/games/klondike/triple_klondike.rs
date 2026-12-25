@@ -7,10 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-klondike", "Tripl
 
 pub fn triple_klondike() -> Arc<GameSpec> {
     let mut spec = enlarge(double_klondike(), IDENTITY, 3, 13);
-    spec.stock = Some(StockPolicy {
-        draw: 3,
-        redeals: Redeals::Unlimited,
-    });
+    spec.stock = Some(StockPolicy::new(3, Redeals::Unlimited));
     allow_takeback(&mut spec);
     spec.finish()
 }

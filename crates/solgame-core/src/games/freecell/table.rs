@@ -17,14 +17,8 @@ pub(in crate::games) const SAME_SUIT: Link = Link {
     suit: SuitRule::Same,
     ..ALTERNATING
 };
-pub(in crate::games) const ANY_SUIT: Link = Link {
-    suit: SuitRule::Any,
-    ..SAME_SUIT
-};
-pub(in crate::games) const OTHER_SUIT: Link = Link {
-    suit: SuitRule::Different,
-    ..SAME_SUIT
-};
+pub(in crate::games) const ANY_SUIT: Link = SAME_SUIT.suits(SuitRule::Any);
+pub(in crate::games) const OTHER_SUIT: Link = SAME_SUIT.suits(SuitRule::Different);
 
 /// Widest top row that still leaves the cards side by side.
 const ROW: u8 = 11;
@@ -192,7 +186,4 @@ impl Table {
 }
 
 /// Homes that go on from King to Ace.
-pub(in crate::games) const UP_SUITED_WRAP: Link = Link {
-    rank: RankStep::AscendingWrap,
-    ..UP_SUITED
-};
+pub(in crate::games) const UP_SUITED_WRAP: Link = UP_SUITED.step(RankStep::AscendingWrap);

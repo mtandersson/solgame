@@ -2,10 +2,7 @@ use crate::games::klondike::table::{equal, half_go_down, Feed, Table, SAME_SUIT}
 use crate::games::prelude::*;
 
 /// One rank up or down in the same suit.
-const UP_OR_DOWN: Link = Link {
-    rank: RankStep::Adjacent,
-    ..SAME_SUIT
-};
+const UP_OR_DOWN: Link = SAME_SUIT.step(RankStep::Adjacent);
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("wheatsheaf", "Wheatsheaf", None);
 

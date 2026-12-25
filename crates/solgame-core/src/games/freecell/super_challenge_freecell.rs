@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("super-challenge-freecell", "Super Challenge FreeCell", None);
 
 pub fn super_challenge_freecell() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     Table {
         deal: vec![
             DealStep::RanksToPiles {

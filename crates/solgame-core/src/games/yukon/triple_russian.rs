@@ -9,7 +9,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-russian", "Triple
 pub fn triple_russian() -> Arc<GameSpec> {
     let mut spec = enlarge(russian(), IDENTITY, 3, 13);
     spec.deal = vec![DealStep::OpenTails {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         columns: (0..13).map(|hidden| (hidden + 6, 6)).collect(),
     }];
     spec.finish()

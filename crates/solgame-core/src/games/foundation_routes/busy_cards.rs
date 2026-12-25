@@ -10,21 +10,21 @@ pub fn busy_cards() -> Arc<GameSpec> {
     columns(&mut spec, 12, 12, 8, 8);
     let in_suit = link(RankStep::Adjacent, SuitRule::Same);
     spec.rules.extend([
-        onto_columns(ZoneRole::Tableau, in_suit, EmptyAccepts::Any),
-        onto_columns(ZoneRole::Cell, in_suit, EmptyAccepts::Any),
-        one(ZoneRole::Tableau, ZoneRole::Cell, GAPS_ONLY),
-        one(ZoneRole::Cell, ZoneRole::Foundation, GAPS_ONLY),
+        onto_columns(Tableau, in_suit, EmptyAccepts::Any),
+        onto_columns(Cell, in_suit, EmptyAccepts::Any),
+        one(Tableau, Cell, GAPS_ONLY),
+        one(Cell, Foundation, GAPS_ONLY),
     ]);
-    let pairs = spec.zones_of(ZoneRole::Tableau);
+    let pairs = spec.zones_of(Tableau);
     for (i, pair) in pairs.chunks(2).enumerate() {
         let name = format!("cell{}", i + 1);
-        let cell = ZoneSpec::new(name, ZoneRole::Cell, Layout::Pile, (0, 0));
+        let cell = ZoneSpec::new(name, Cell, Layout::Pile, (0, 0));
         spec.zones.push(cell.capacity(1).blocked_by(pair.to_vec()));
     }
-    lay_out(&mut spec, ZoneRole::Foundation, row(8, (2., 0.)));
+    lay_out(&mut spec, Foundation, row(8, (2., 0.)));
     let above = (0..6_u8).map(|i| (0.5 + 2. * f32::from(i), 1.));
-    lay_out(&mut spec, ZoneRole::Cell, above);
-    lay_out(&mut spec, ZoneRole::Tableau, row(12, (0., 2.)));
+    lay_out(&mut spec, Cell, above);
+    lay_out(&mut spec, Tableau, row(12, (0., 2.)));
     finished(spec)
 }
 

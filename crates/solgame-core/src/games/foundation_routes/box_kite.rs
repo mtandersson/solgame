@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("box-kite", "Box Kite", None);
 
 pub fn box_kite() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = table(IDENTITY, 2, Supply::None, up_and_down());
     columns(&mut spec, 12, 12, 8, 1);
     spec.rules.push(onto_columns(

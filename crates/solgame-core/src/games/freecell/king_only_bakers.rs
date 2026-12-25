@@ -10,14 +10,14 @@ pub fn king_only_bakers() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(bakers());
     spec.rename(IDENTITY);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.empty = EmptyAccepts::Rank(Rank::King);
-            if rule.from == ZoneRole::Tableau {
+            if rule.from == Tableau {
                 rule.max_run = MaxRun::FreeCellsOnly;
             }
         }
     }
-    spec.rules.push(to_cell(ZoneRole::Cell, false));
+    spec.rules.push(to_cell(Cell, false));
     spec.finish()
 }
 

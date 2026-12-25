@@ -7,26 +7,12 @@ pub const YUKON_CELLS: &str = IDENTITY.key;
 
 pub fn yukon_cells() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), IDENTITY);
-    spec.zones.extend((0..2).map(|i| {
-        ZoneSpec::new(
-            format!("cell{}", i + 1),
-            ZoneRole::Cell,
-            Layout::Pile,
-            (i, 0),
-        )
-        .capacity(1)
-    }));
-    let feed = single_card_feed(&spec, ZoneRole::Cell, EmptyAccepts::Rank(Rank::King));
+    spec.zones
+        .extend(ZoneSpec::row("cell", Cell, Layout::Pile, 2, (0, 0)).map(|cell| cell.capacity(1)));
+    let feed = single_card_feed(&spec, Cell, EmptyAccepts::Rank(Rank::King));
     spec.rules.extend(feed);
     spec.rules
-        .extend([ZoneRole::Tableau, ZoneRole::Cell].map(|from| MoveRule {
-            from,
-            to: ZoneRole::Cell,
-            max_run: MaxRun::One,
-            run: ANY,
-            onto: ANY,
-            empty: EmptyAccepts::Any,
-        }));
+        .extend([Tableau, Cell].map(|from| MoveRule::single(from, Cell, ANY, EmptyAccepts::Any)));
     spec.finish()
 }
 

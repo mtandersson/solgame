@@ -7,7 +7,7 @@ pub fn darwin() -> Arc<GameSpec> {
     let mut spec = Table {
         opening: equal(10, 8, 8),
         onto: SAME_SUIT,
-        empty: EmptyAccepts::RankUntil(Rank::King, ZoneRole::Stock),
+        empty: EmptyAccepts::RankUntil(Rank::King, Stock),
         takeback: true,
         ..Table::new(
             3,
@@ -20,7 +20,7 @@ pub fn darwin() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     for rule in &mut spec.rules {
-        if (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau) {
+        if (rule.from, rule.to) == (Tableau, Tableau) {
             rule.run = Link::ANY;
             rule.max_run = MaxRun::Unlimited;
         }

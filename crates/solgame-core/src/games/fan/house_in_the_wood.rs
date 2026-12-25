@@ -1,16 +1,12 @@
 use crate::games::freecell::table::{Table, SAME_SUIT};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("house-in-the-wood", "House in the Wood", None);
 
 pub fn house_in_the_wood() -> Arc<GameSpec> {
-    let either = Link {
-        rank: RankStep::Adjacent,
-        ..SAME_SUIT
-    };
+    let either = SAME_SUIT.step(RankStep::Adjacent);
     let mut spec = Table {
         build: either,
         max_run: MaxRun::One,

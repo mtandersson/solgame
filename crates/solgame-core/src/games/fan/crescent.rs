@@ -6,7 +6,6 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crescent", "Crescent", N
 /// One Ace and one King of every suit start the eight foundations: four build up
 /// and four down.
 pub(super) fn aces_and_kings(spec: &mut GameSpec) {
-    use ZoneRole::{Foundation, Tableau};
     let bases = [Rank::Ace, Rank::King];
     let seeds: Vec<_> = bases
         .iter()
@@ -39,7 +38,6 @@ pub(super) fn aces_and_kings(spec: &mut GameSpec) {
 /// Sixteen open columns of six in an arc, one Ace and one King of every suit at
 /// home, and this many turns of all columns.
 pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let deal = vec![DealStep::BatchEach {
         role: Tableau,
         count: 6,
@@ -47,11 +45,7 @@ pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
     }];
     let mut spec = Table {
         deal,
-        build: Link {
-            rank: RankStep::AdjacentWrap,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
+        build: Link::ANY.step(RankStep::AdjacentWrap).suits(SuitRule::Same),
         max_run: MaxRun::One,
         empty: EmptyAccepts::None,
         ..Table::new(2, 16, 0)

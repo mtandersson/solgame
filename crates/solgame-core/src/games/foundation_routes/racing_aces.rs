@@ -6,7 +6,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("racing-aces", "Racing Aces", None);
 
 pub fn racing_aces() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
     let mut spec = enlarge(aces_and_kings(), IDENTITY, 3, 6);
     // Unlike in the other large games, a card may go from one home to another.
     spec.rules = aces_and_kings().rules.clone();
@@ -21,28 +20,16 @@ pub fn racing_aces() -> Arc<GameSpec> {
         };
         home(i, base, link(step, SuitRule::Any), size, (i as u8, 0))
     }));
-    spec.zones.extend((0..3).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            Reserve,
-            Layout::FanDown,
-            (i, 1),
-        )
-        .capacity(13)
-    }));
+    spec.zones.extend(
+        ZoneSpec::row("reserve", Reserve, Layout::FanDown, 3, (0, 1))
+            .map(|reserve| reserve.capacity(13)),
+    );
     for slot in spec.zones.iter_mut().filter(|zone| zone.role == Tableau) {
         slot.capacity = Some(1);
     }
     spec.deal = vec![
-        DealStep::Heights {
-            role: Reserve,
-            heights: vec![13; 3],
-            face_up_tail: 13,
-        },
-        DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        },
+        DealStep::open(Reserve, vec![13; 3]),
+        DealStep::one_each(Tableau),
         DealStep::REST,
     ];
     spec.finish()

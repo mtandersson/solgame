@@ -69,22 +69,15 @@ pub(super) fn build_with_layout(
             profile.vacancy()
         },
     };
-    let to_foundation = |from| MoveRule {
-        from,
-        to: ZoneRole::Foundation,
-        max_run: MaxRun::One,
-        run: any,
-        onto: build_up,
-        empty: EmptyAccepts::Rank(Rank::Ace),
+    let to_foundation = |from| {
+        MoveRule::single(
+            from,
+            ZoneRole::Foundation,
+            build_up,
+            EmptyAccepts::Rank(Rank::Ace),
+        )
     };
-    let to_cell = |from| MoveRule {
-        from,
-        to: ZoneRole::Cell,
-        max_run: MaxRun::One,
-        run: any,
-        onto: any,
-        empty: EmptyAccepts::Any,
-    };
+    let to_cell = |from| MoveRule::single(from, ZoneRole::Cell, any, EmptyAccepts::Any);
     let mut rules = vec![
         to_tableau(
             ZoneRole::Tableau,

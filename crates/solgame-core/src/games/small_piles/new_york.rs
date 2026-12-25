@@ -5,10 +5,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("new-york", "New York", None);
 
 pub fn new_york() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ALTERNATING
-    };
+    let down = ALTERNATING.step(RankStep::DescendingWrap);
     let table = Table {
         onto: down,
         run: down,

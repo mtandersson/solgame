@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pyramid-dozen", "Pyramid Dozen", None);
 
 pub fn pyramid_dozen() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = pairing(
         IDENTITY,
         1,
@@ -20,11 +19,7 @@ pub fn pyramid_dozen() -> Arc<GameSpec> {
             (i % 3, i / 3),
         )
     }));
-    spec.deal.push(DealStep::Heights {
-        role: Tableau,
-        heights: vec![4; 6],
-        face_up_tail: 4,
-    });
+    spec.deal.push(DealStep::open(Tableau, vec![4; 6]));
     if let Some(pair) = &mut spec.pair {
         pair.from.push(Tableau);
     }

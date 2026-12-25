@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("king-albert", "King Albert", None);
 
 pub fn king_albert() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     single_use_reserves(
         IDENTITY,
         9,

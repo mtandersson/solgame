@@ -13,25 +13,18 @@ pub fn criss_cross() -> Arc<GameSpec> {
         52,
     );
     let spec = Arc::make_mut(&mut game);
-    spec.zones.push(ZoneSpec::new(
-        "waste",
-        ZoneRole::Waste,
-        Layout::Pile,
-        (1, 0),
-    ));
+    spec.zones
+        .push(ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)));
     let [.., DealStep::Rest { face_up, .. }] = &mut spec.deal[..] else {
         unreachable!("the stock is dealt last")
     };
     *face_up = true;
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
     spec.pair
         .as_mut()
         .expect("equal ranks")
         .from
-        .extend([ZoneRole::Waste, ZoneRole::Stock]);
+        .extend([Waste, Stock]);
     spec.validate()
         .expect("built-in Criss Cross rules are valid");
     game

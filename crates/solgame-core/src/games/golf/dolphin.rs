@@ -3,27 +3,15 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dolphin", "Dolphin", None);
 
 pub fn dolphin() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let mut spec = GameSpec::named(IDENTITY);
-    spec.zones = (0..4)
-        .map(|i| ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i, 0)).capacity(1))
+    spec.zones = ZoneSpec::row("cell", Cell, Layout::Pile, 4, (0, 0))
+        .map(|cell| cell.capacity(1))
         .collect();
     spec.zones
         .push(ZoneSpec::new("foundation1", Foundation, Layout::Pile, (6, 0)).capacity(52));
     spec.zones.extend(ZoneSpec::columns(8));
-    spec.deal = vec![DealStep::Heights {
-        role: Tableau,
-        heights: vec![7, 7, 7, 7, 6, 6, 6, 6],
-        face_up_tail: 7,
-    }];
-    let rule = |from, to, rank| MoveRule {
-        from,
-        to,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link { rank, ..Link::ANY },
-        empty: EmptyAccepts::Any,
-    };
+    spec.deal = vec![DealStep::open(Tableau, vec![7, 7, 7, 7, 6, 6, 6, 6])];
+    let rule = |from, to, rank| MoveRule::single(from, to, Link::ANY.step(rank), EmptyAccepts::Any);
     spec.rules = vec![
         rule(Tableau, Foundation, RankStep::AscendingWrap),
         rule(Cell, Foundation, RankStep::AscendingWrap),

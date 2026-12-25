@@ -4,23 +4,16 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("ladies-battle", "Ladies Battle", None);
 
 pub fn ladies_battle() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
     let columns = vec![
         DealStep::RankToUnsuitedPiles {
             role: Reserve,
             rank: Rank::Jack,
         },
-        DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        },
+        DealStep::one_each(Tableau),
     ];
     let table = Table {
         opening: homes_first(Rank::Queen, 1, columns),
-        onto: Link {
-            rank: RankStep::DescendingWrap,
-            ..Link::DOWN_ALTERNATING
-        },
+        onto: Link::DOWN_ALTERNATING.step(RankStep::DescendingWrap),
         max_run: MaxRun::One,
         empty: EmptyAccepts::Any,
         base: Rank::Queen,

@@ -1,7 +1,6 @@
 use super::builders::{one_at_a_time, with_side_piles};
 use crate::games::klondike::table::{play_from_reserves, Table, SAME_SUIT};
 use crate::games::prelude::*;
-use ZoneRole::Reserve;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("interment", "Interment", None);
 

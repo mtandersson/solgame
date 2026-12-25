@@ -14,26 +14,23 @@ const SUITS: [(Suit, Rank, RankAdvance); 4] = [
 
 pub fn abacus() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::russian(), IDENTITY);
-    deal_rows(&mut spec, DealStep::OpenStaircase(ZoneRole::Tableau));
+    deal_rows(&mut spec, DealStep::OpenStaircase(Tableau));
     fill_gaps_with_any(&mut spec);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.onto.rank = RankStep::DescendingBySuit;
         } else {
             rule.empty = EmptyAccepts::None;
         }
     }
     let homes = spec.zones.iter_mut();
-    let homes = homes.filter(|zone| zone.role == ZoneRole::Foundation);
+    let homes = homes.filter(|zone| zone.role == Foundation);
     for (home, (suit, _, step)) in homes.zip(SUITS) {
         home.fixed_suit = Some(suit);
-        home.onto_override = Some(Link {
-            rank: RankStep::Advance(step),
-            ..Link::UP_IN_SUIT
-        });
+        home.onto_override = Some(Link::UP_IN_SUIT.step(RankStep::Advance(step)));
     }
     let first_cards = SUITS.map(|(suit, rank, _)| DealStep::SpecificCard {
-        role: ZoneRole::Foundation,
+        role: Foundation,
         card: Card { suit, rank },
         face_up: true,
     });

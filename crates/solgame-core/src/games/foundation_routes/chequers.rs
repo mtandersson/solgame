@@ -11,18 +11,18 @@ pub fn chequers() -> Arc<GameSpec> {
     let mut spec = table(IDENTITY, 2, Supply::Rows, homes);
     spec.deal_row = None;
     columns(&mut spec, 25, 9, 4, 4);
-    spec.refill = filled_from(ZoneRole::Stock, None);
+    spec.refill = filled_from(Stock, None);
     spec.rules.push(onto_columns(
-        ZoneRole::Tableau,
+        Tableau,
         link(RankStep::Adjacent, SuitRule::Same),
         EmptyAccepts::Any,
     ));
     let rows = [(9, 0.), (8, 1.75), (8, 3.5)];
     let places = rows.into_iter().flat_map(|(count, y)| row(count, (0., y)));
-    lay_out(&mut spec, ZoneRole::Tableau, places);
+    lay_out(&mut spec, Tableau, places);
     let homes = column(4, (9.5, 1.)).chain(column(4, (10.5, 1.)));
-    lay_out(&mut spec, ZoneRole::Foundation, homes);
-    lay_out(&mut spec, ZoneRole::Stock, row(1, (10., 0.)));
+    lay_out(&mut spec, Foundation, homes);
+    lay_out(&mut spec, Stock, row(1, (10., 0.)));
     finished(spec)
 }
 

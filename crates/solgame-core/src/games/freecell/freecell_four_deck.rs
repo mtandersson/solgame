@@ -8,7 +8,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn freecell_four_deck() -> Arc<GameSpec> {
     let mut spec = enlarge(double_freecell_traditional(), IDENTITY, 4, 14);
-    spec.zones.retain(|zone| zone.role != ZoneRole::Cell);
+    spec.zones.retain(|zone| zone.role != Cell);
     spec.zones.extend((0..14).map(|i| cell(i, false)));
     spec.finish()
 }

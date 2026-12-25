@@ -6,16 +6,11 @@ pub const AUSTRALIAN_PATIENCE: &str = IDENTITY.key;
 pub fn australian_patience() -> Arc<GameSpec> {
     let mut zones = ZoneSpec::columns(7).collect::<Vec<_>>();
     zones.push(ZoneSpec::stock((0, 0)));
-    zones.push(ZoneSpec::new(
-        "waste",
-        ZoneRole::Waste,
-        Layout::Pile,
-        (1, 0),
-    ));
+    zones.push(ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)));
     zones.extend(Suit::ALL.into_iter().enumerate().map(|(index, suit)| {
         ZoneSpec::new(
             format!("foundation{}", index + 1),
-            ZoneRole::Foundation,
+            Foundation,
             Layout::Pile,
             (3 + index as u8, 0),
         )
@@ -24,56 +19,38 @@ pub fn australian_patience() -> Arc<GameSpec> {
     }));
 
     let arbitrary_packet = Link::ANY;
-    let build_down = Link {
-        rank: RankStep::Descending,
-        suit: SuitRule::Same,
-        ..arbitrary_packet
-    };
-    let build_up = Link {
-        rank: RankStep::Ascending,
-        ..build_down
-    };
-    let rules = [
-        (ZoneRole::Tableau, MaxRun::Unlimited),
-        (ZoneRole::Waste, MaxRun::One),
-    ]
-    .into_iter()
-    .flat_map(|(from, max_run)| {
-        [
-            MoveRule {
-                from,
-                to: ZoneRole::Tableau,
-                max_run,
-                run: arbitrary_packet,
-                onto: build_down,
-                empty: EmptyAccepts::Rank(Rank::King),
-            },
-            MoveRule {
-                from,
-                to: ZoneRole::Foundation,
-                max_run: MaxRun::One,
-                run: arbitrary_packet,
-                onto: build_up,
-                empty: EmptyAccepts::Rank(Rank::Ace),
-            },
-        ]
-    })
-    .collect();
+    let build_down = arbitrary_packet
+        .step(RankStep::Descending)
+        .suits(SuitRule::Same);
+    let build_up = build_down.step(RankStep::Ascending);
+    let rules = [(Tableau, MaxRun::Unlimited), (Waste, MaxRun::One)]
+        .into_iter()
+        .flat_map(|(from, max_run)| {
+            [
+                MoveRule {
+                    from,
+                    to: Tableau,
+                    max_run,
+                    run: arbitrary_packet,
+                    onto: build_down,
+                    empty: EmptyAccepts::Rank(Rank::King),
+                },
+                MoveRule {
+                    from,
+                    to: Foundation,
+                    max_run: MaxRun::One,
+                    run: arbitrary_packet,
+                    onto: build_up,
+                    empty: EmptyAccepts::Rank(Rank::Ace),
+                },
+            ]
+        })
+        .collect();
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![4; 7],
-                face_up_tail: 4,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::open(Tableau, vec![4; 7]), DealStep::REST],
         rules,
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

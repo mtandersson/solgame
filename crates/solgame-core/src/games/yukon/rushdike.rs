@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rushdike", "Rushdike", N
 
 pub fn rushdike() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::russian(), IDENTITY);
-    deal_rows(&mut spec, DealStep::Staircase(ZoneRole::Tableau));
+    deal_rows(&mut spec, DealStep::Staircase(Tableau));
     spec.finish()
 }
 

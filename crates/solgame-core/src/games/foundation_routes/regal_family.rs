@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("regal-family", "Regal Family", None);
 
 pub fn regal_family() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let down = |count| {
         let mut kind = kind(count, Rank::Ten, RankStep::DescendingWrap, 13).empty();
         kind.suits = [Suit::Clubs, Suit::Hearts, Suit::Spades].repeat(count);

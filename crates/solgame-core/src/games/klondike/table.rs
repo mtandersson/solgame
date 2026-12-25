@@ -19,14 +19,8 @@ pub(in crate::games) const ANY_SUIT: Link = Link {
     colour: ColourRule::Any,
     ..ALTERNATING
 };
-pub(in crate::games) const SAME_SUIT: Link = Link {
-    suit: SuitRule::Same,
-    ..ANY_SUIT
-};
-pub(in crate::games) const OTHER_SUIT: Link = Link {
-    suit: SuitRule::Different,
-    ..ANY_SUIT
-};
+pub(in crate::games) const SAME_SUIT: Link = ANY_SUIT.suits(SuitRule::Same);
+pub(in crate::games) const OTHER_SUIT: Link = ANY_SUIT.suits(SuitRule::Different);
 pub(in crate::games) const KINGS_ONLY: EmptyAccepts = EmptyAccepts::Rank(Rank::King);
 
 #[derive(Clone, Copy)]
@@ -126,14 +120,13 @@ impl Table {
             Feed::Reserves { count, cards } => (count, cards),
             _ => (0, 1),
         };
-        zones.extend((0..reserves).map(|i| {
-            ZoneSpec::new(
-                format!("reserve{}", i + 1),
-                Reserve,
-                Layout::FanDown,
-                (i, 2),
-            )
-        }));
+        zones.extend(ZoneSpec::row(
+            "reserve",
+            Reserve,
+            Layout::FanDown,
+            reserves,
+            (0, 2),
+        ));
 
         let mut rules = Vec::new();
         let between = match self.max_run {
@@ -162,14 +155,11 @@ impl Table {
                 to: Foundation,
                 max_run: MaxRun::One,
                 run: self.run,
-                onto: Link {
-                    rank: if self.base == Rank::Ace {
-                        RankStep::Ascending
-                    } else {
-                        RankStep::AscendingWrap
-                    },
-                    ..SAME_SUIT
-                },
+                onto: SAME_SUIT.step(if self.base == Rank::Ace {
+                    RankStep::Ascending
+                } else {
+                    RankStep::AscendingWrap
+                }),
                 empty: EmptyAccepts::Rank(self.base),
             });
         }
@@ -197,7 +187,7 @@ impl Table {
             deal,
             rules,
             stock: match self.feed {
-                Feed::Waste { draw, redeals } => Some(StockPolicy { draw, redeals }),
+                Feed::Waste { draw, redeals } => Some(StockPolicy::new(draw, redeals)),
                 _ => None,
             },
             deal_row: match self.feed {
@@ -206,12 +196,9 @@ impl Table {
                 Feed::Reserves { .. } => Some(row(Reserve)),
                 _ => None,
             },
-            refill: self.refill.then_some(RefillRule {
-                count: 1,
-                from: Waste,
-                to: Tableau,
-                fallback: Some(Stock),
-            }),
+            refill: self
+                .refill
+                .then_some(RefillRule::one(Waste, Tableau).or(Stock)),
             flip_exposed: true,
             ..GameSpec::named(identity)
         };
@@ -295,14 +282,13 @@ pub(in crate::games) fn homes_from(spec: &mut GameSpec, empty: EmptyAccepts) {
 
 /// `count` reserves with this many open cards each, dealt before the columns.
 pub(in crate::games) fn with_reserves(spec: &mut GameSpec, count: u8, cards: u8) {
-    spec.zones.extend((0..count).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            Reserve,
-            Layout::FanDown,
-            (i, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "reserve",
+        Reserve,
+        Layout::FanDown,
+        count,
+        (0, 1),
+    ));
     let role = Reserve;
     spec.deal.insert(
         0,
@@ -347,9 +333,9 @@ pub(in crate::games) fn with_cells(spec: &mut GameSpec, count: u8, capacity: u8)
     } else {
         Layout::FanDown
     };
-    spec.zones.extend((0..count).map(|i| {
-        ZoneSpec::new(format!("cell{}", i + 1), Cell, layout, (column + i, 1)).capacity(capacity)
-    }));
+    spec.zones.extend(
+        ZoneSpec::row("cell", Cell, layout, count, (column, 1)).map(|cell| cell.capacity(capacity)),
+    );
     let exits = spec.rules.iter().filter(|rule| rule.from == Waste);
     let exits: Vec<_> = exits
         .map(|rule| MoveRule {
@@ -363,14 +349,11 @@ pub(in crate::games) fn with_cells(spec: &mut GameSpec, count: u8, capacity: u8)
         to: Cell,
         max_run: MaxRun::One,
         run: SAME_SUIT,
-        onto: Link {
-            rank: if capacity == 1 {
-                RankStep::Never
-            } else {
-                RankStep::Any
-            },
-            ..ANY_SUIT
-        },
+        onto: ANY_SUIT.step(if capacity == 1 {
+            RankStep::Never
+        } else {
+            RankStep::Any
+        }),
         empty: EmptyAccepts::Any,
     }));
 }
@@ -397,10 +380,7 @@ pub(in crate::games) fn pocket(spec: &mut GameSpec, capacity: u8) {
         to: Cell,
         max_run: MaxRun::One,
         run: SAME_SUIT,
-        onto: Link {
-            rank: RankStep::Any,
-            ..ANY_SUIT
-        },
+        onto: ANY_SUIT.step(RankStep::Any),
         empty: EmptyAccepts::Any,
     });
 }
@@ -415,7 +395,7 @@ pub(in crate::games) fn half_go_down(spec: &mut GameSpec) {
         } else {
             (Rank::King, RankStep::Descending)
         };
-        home.onto_override = Some(Link { rank, ..SAME_SUIT });
+        home.onto_override = Some(SAME_SUIT.step(rank));
         home.empty_override = Some(EmptyAccepts::Rank(first));
     }
 }

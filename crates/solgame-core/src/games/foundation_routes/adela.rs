@@ -2,7 +2,6 @@ use super::builders::link;
 use super::two_way::{columns, filled_from, finished, kind, onto_columns, table, Supply};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Foundation, Stock, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("adela", "Adela", None);
 

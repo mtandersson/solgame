@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rainbow-fan", "Rainbow Fan", None);
 
 pub fn rainbow_fan() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau};
     let mut spec = Table {
         deal: vec![
             DealStep::BatchEach {
@@ -15,11 +14,7 @@ pub fn rainbow_fan() -> Arc<GameSpec> {
             },
             DealStep::REST,
         ],
-        build: Link {
-            rank: RankStep::Adjacent,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
+        build: Link::ANY.step(RankStep::Adjacent).suits(SuitRule::Same),
         max_run: MaxRun::One,
         empty: EmptyAccepts::None,
         ..Table::new(2, 20, 0)

@@ -7,10 +7,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn tasmanian_patience() -> Arc<GameSpec> {
     let mut spec = renamed(australian_patience(), IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 3,
-        redeals: Redeals::Unlimited,
-    });
+    spec.stock = Some(StockPolicy::new(3, Redeals::Unlimited));
     spec.finish()
 }
 

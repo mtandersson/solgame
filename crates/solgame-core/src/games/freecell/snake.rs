@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("snake", "Snake", None);
 pub fn snake() -> Arc<GameSpec> {
     let spec = Table {
         deal: vec![DealStep::PilesFromRank {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rank: Rank::King,
             home: Some(Rank::Ace),
             first: false,

@@ -4,17 +4,14 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("swiss", "Swiss", None);
 
 pub fn swiss() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingAceHigh,
-        ..ALTERNATING
-    };
+    let down = ALTERNATING.step(RankStep::DescendingAceHigh);
     let once = Feed::Waste {
         draw: 1,
         redeals: Redeals::Limited(0),
     };
     Table {
         opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights: vec![1, 2, 3, 4, 5, 4, 3, 2, 1],
             face_up_tail: 1,
         }],

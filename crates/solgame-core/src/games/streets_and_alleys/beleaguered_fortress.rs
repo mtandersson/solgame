@@ -5,23 +5,16 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("beleaguered-fortress", "Beleaguered Fortress", None);
 
 pub fn beleaguered_fortress() -> Arc<GameSpec> {
-    use ZoneRole::{Reserve, Tableau};
     Table {
         reserves: 12,
-        build: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::Adjacent),
         deal: vec![
             DealStep::Heights {
                 role: Tableau,
                 heights: vec![5; 8],
                 face_up_tail: 9,
             },
-            DealStep::OneEach {
-                role: Reserve,
-                face_up: true,
-            },
+            DealStep::one_each(Reserve),
         ],
         ..Table::new(1, 8, 0)
     }

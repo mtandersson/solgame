@@ -2,7 +2,6 @@ use super::builders::link;
 use super::there_and_back::{square, UP_AND_DOWN};
 use super::two_way::filled_from;
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Stock, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("solid-square", "Solid Square", None);
 

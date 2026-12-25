@@ -5,10 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("squadron", "Squadron", N
 
 pub fn squadron() -> Arc<GameSpec> {
     let mut opening = equal(10, 4, 4);
-    opening.push(DealStep::OneEach {
-        role: ZoneRole::Cell,
-        face_up: true,
-    });
+    opening.push(DealStep::one_each(Cell));
     let table = Table {
         opening,
         onto: SAME_SUIT,

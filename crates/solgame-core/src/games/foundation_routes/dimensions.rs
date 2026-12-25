@@ -4,24 +4,12 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dimensions", "Dimensions", None);
 
 pub fn dimensions() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Waste};
     let mut spec = stock_game(IDENTITY, 1, 0);
-    spec.zones.extend((0..3).map(|i| {
-        ZoneSpec::new(
-            format!("foundation{}", i + 1),
-            Foundation,
-            Layout::Pile,
-            (3 + i, 0),
-        )
-        .capacity(52)
-    }));
-    spec.deal = vec![
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
-        DealStep::REST,
-    ];
+    spec.zones.extend(
+        ZoneSpec::row("foundation", Foundation, Layout::Pile, 3, (3, 0))
+            .map(|home| home.capacity(52)),
+    );
+    spec.deal = vec![DealStep::one_each(Waste), DealStep::REST];
     let onto = link(RankStep::SameRankOrSuit, SuitRule::Any);
     spec.rules = vec![one(Waste, Foundation, onto)];
     spec.finish()

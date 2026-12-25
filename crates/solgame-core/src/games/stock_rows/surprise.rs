@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("surprise", "Surprise", N
 pub fn surprise() -> Arc<GameSpec> {
     let mut spec = Table {
         opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights: vec![1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1],
             face_up_tail: 1,
         }],

@@ -8,7 +8,7 @@ pub fn marie_rose() -> Arc<GameSpec> {
     let mut spec = enlarge(forty_thieves(), IDENTITY, 3, 12);
     spec.deal = vec![columns(vec![5; 12], 5), DealStep::REST];
     for rule in &mut spec.rules {
-        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
+        if rule.from == Tableau && rule.to == Tableau {
             rule.run = rule.onto;
             rule.max_run = MaxRun::Unlimited;
         }

@@ -8,12 +8,10 @@ pub const MOOSEHIDE: &str = IDENTITY.key;
 pub fn moosehide() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), IDENTITY);
     for rule in &mut spec.rules {
-        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
-            rule.onto = Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Different,
-            };
+        if rule.from == Tableau && rule.to == Tableau {
+            rule.onto = Link::ANY
+                .step(RankStep::Descending)
+                .suits(SuitRule::Different);
         }
     }
     spec.finish()

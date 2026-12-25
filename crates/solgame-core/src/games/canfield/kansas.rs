@@ -12,10 +12,7 @@ pub fn kansas() -> Arc<GameSpec> {
             tableau: ANY_SUIT_WRAPPING,
             run: MaxRun::Unlimited,
             homes: HomeOpening::Seeded,
-            stock: StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(0),
-            },
+            stock: StockPolicy::new(1, Redeals::Limited(0)),
         },
     )
 }

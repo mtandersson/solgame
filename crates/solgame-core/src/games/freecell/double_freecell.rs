@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-freecell", "Double FreeCell", None);
 
 pub fn double_freecell() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     Table {
         homes: 4,
         deal: vec![

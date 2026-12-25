@@ -1,6 +1,5 @@
 use super::builders::{row, Shape, NEVER};
 use crate::games::prelude::*;
-use ZoneRole::{Cell, Foundation, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("step-up", "Step-Up", None);
 
@@ -20,10 +19,7 @@ pub fn step_up() -> Arc<GameSpec> {
         .push(DealStep::FirstCardToSuitPile { role: Foundation });
     shape.deal(Cell, vec![1; 13], 1);
     shape.deal(Tableau, vec![1; 9], 1);
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..Link::DOWN_ALTERNATING
-    };
+    let down = Link::DOWN_ALTERNATING.step(RankStep::DescendingWrap);
     shape.singles(&[Tableau, Waste], Tableau, down, EmptyAccepts::Any);
     shape.singles(&[Tableau, Waste], Cell, NEVER, EmptyAccepts::Any);
     shape.play_home(&[Cell, Waste, Tableau]);

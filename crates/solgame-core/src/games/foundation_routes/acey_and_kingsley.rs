@@ -13,20 +13,13 @@ pub fn acey_and_kingsley() -> Arc<GameSpec> {
     spec.deal.insert(
         0,
         DealStep::RanksToPiles {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             ranks,
         },
     );
     // The first card of the stock is turned by the player.
-    spec.deal.retain(|step| {
-        !matches!(
-            step,
-            DealStep::OneEach {
-                role: ZoneRole::Waste,
-                ..
-            }
-        )
-    });
+    spec.deal
+        .retain(|step| !matches!(step, DealStep::OneEach { role: Waste, .. }));
     spec.validate()
         .expect("built-in Acey and Kingsley rules are valid");
     game

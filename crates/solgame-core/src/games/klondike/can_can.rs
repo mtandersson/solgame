@@ -7,7 +7,7 @@ pub fn can_can() -> Arc<GameSpec> {
     let heights = [vec![4; 10], vec![3; 3]].concat();
     let mut spec = Table {
         opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights,
             face_up_tail: 4,
         }],
@@ -16,7 +16,7 @@ pub fn can_can() -> Arc<GameSpec> {
     .spec(IDENTITY);
     with_reserves(&mut spec, 3, 1);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Reserve {
+        if zone.role == Reserve {
             zone.layout = Layout::Pile;
             zone.capacity = Some(1);
         }

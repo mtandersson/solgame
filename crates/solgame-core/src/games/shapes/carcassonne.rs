@@ -1,6 +1,5 @@
 use super::builders::{row, tree};
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("carcassonne", "Carcassonne", None);
 
@@ -20,10 +19,7 @@ pub fn carcassonne() -> Arc<GameSpec> {
         rows: 9,
         sent: SentHome::AfterRow,
     });
-    let beside = Link {
-        rank: RankStep::Adjacent,
-        ..Link::ANY
-    };
+    let beside = Link::ANY.step(RankStep::Adjacent);
     shape.singles(&[Tableau, Reserve], Tableau, beside, EmptyAccepts::None);
     shape.play_home(&[Tableau, Reserve, Foundation]);
     shape.finish()

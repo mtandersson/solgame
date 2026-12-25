@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mamy-susan", "Mamy Susan", None);
 
 pub fn mamy_susan() -> Arc<GameSpec> {
-    use ZoneRole::{Reserve, Tableau};
     let opening = [
         vec![DealStep::OpenTails {
             role: Reserve,

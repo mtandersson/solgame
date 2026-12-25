@@ -81,7 +81,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Binary Star, Eliminator, Ants, Striptease, Uintah, Bobby | The homes go up and down, so each card is a choice. |
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
 | Castle’s End, Chessboard, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman | You choose the rank the homes start at. |
-| Carousel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste holds one to three cards, since the column would get fewer than four. |
+| Carousel, Great Wheel, Greater Wheel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste is too short to fill the column again. |
 | Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |
 | Osmium, Open Osmium, Genesis, Genesis Plus | You choose the order of the ranks, so Auto only plays ranks that another home already has at that place. |
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
@@ -92,6 +92,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Moojub | The player chooses which home is started or continued next. |
 | S Patience | Homes of any suit start at different ranks, so a card fits several of them. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
+| Virginia Reel, Three Up, Blue Jacket | Only the Aces in the rows, while the stock holds cards: a gap there must be filled before the next deal. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |
 | Bisley, Gilbert, Box Kite and others where some homes go up and some down | Only a King or Queen that a lower card still out could be laid on. |
 

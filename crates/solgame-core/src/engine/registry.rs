@@ -143,6 +143,8 @@ pub enum Grid {
     ClockFace,
     /// Sixteen or so columns in an arc that opens upwards, around the foundations.
     Crescent,
+    /// Three rows of small piles over a row of reserves, with the stock at the right.
+    Gallery,
     /// Pyramids of any size, also upside down or side by side.
     Pyramids,
 }
@@ -1081,6 +1083,18 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::foundation_routes::grand_duchess::DEFINITION,
     crate::games::foundation_routes::parisienne::DEFINITION,
     crate::games::foundation_routes::big_ben::DEFINITION,
+    crate::games::foundation_routes::great_wheel::DEFINITION,
+    crate::games::foundation_routes::greater_wheel::DEFINITION,
+    crate::games::foundation_routes::zeus::DEFINITION,
+    crate::games::foundation_routes::picture_gallery::DEFINITION,
+    crate::games::foundation_routes::big_picture_gallery::DEFINITION,
+    crate::games::foundation_routes::huge_picture_gallery::DEFINITION,
+    crate::games::foundation_routes::royal_parade::DEFINITION,
+    crate::games::foundation_routes::big_parade::DEFINITION,
+    crate::games::foundation_routes::virginia_reel::DEFINITION,
+    crate::games::foundation_routes::three_up::DEFINITION,
+    crate::games::foundation_routes::blue_jacket::DEFINITION,
+    crate::games::foundation_routes::devils_grip::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2232,6 +2246,18 @@ mod tests {
             crate::games::foundation_routes::grand_duchess::grand_duchess(),
             crate::games::foundation_routes::parisienne::parisienne(),
             crate::games::foundation_routes::big_ben::big_ben(),
+            crate::games::foundation_routes::great_wheel::great_wheel(),
+            crate::games::foundation_routes::greater_wheel::greater_wheel(),
+            crate::games::foundation_routes::zeus::zeus(),
+            crate::games::foundation_routes::picture_gallery::picture_gallery(),
+            crate::games::foundation_routes::big_picture_gallery::big_picture_gallery(),
+            crate::games::foundation_routes::huge_picture_gallery::huge_picture_gallery(),
+            crate::games::foundation_routes::royal_parade::royal_parade(),
+            crate::games::foundation_routes::big_parade::big_parade(),
+            crate::games::foundation_routes::virginia_reel::virginia_reel(),
+            crate::games::foundation_routes::three_up::three_up(),
+            crate::games::foundation_routes::blue_jacket::blue_jacket(),
+            crate::games::foundation_routes::devils_grip::devils_grip(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

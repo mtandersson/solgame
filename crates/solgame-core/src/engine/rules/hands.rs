@@ -130,14 +130,20 @@ impl RuleGame {
             && !self.zone(to).is_empty()
     }
 
-    /// Send the lower card of `to` back to where the upper one came from.
-    pub(super) fn finish_swap(&mut self, from: ZoneId, to: ZoneId, events: &mut Events) {
-        let card = self.state.zones[to.index()].remove(0);
-        self.state.zones[from.index()].push(card);
+    /// Send the `lower` cards of `to` back to where the upper ones came from.
+    pub(super) fn finish_swap(
+        &mut self,
+        from: ZoneId,
+        to: ZoneId,
+        lower: usize,
+        events: &mut Events,
+    ) {
+        let cards: Vec<_> = self.state.zones[to.index()].drain(..lower).collect();
+        self.state.zones[from.index()].extend(cards);
         events.push(Event::CardsMoved {
             from: to,
             to: from,
-            count: 1,
+            count: lower as u8,
         });
     }
 

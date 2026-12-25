@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 62] = [
+const WAITS: [(&str, &str); 67] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -218,6 +218,17 @@ const WAITS: [(&str, &str); 62] = [
     ("bobby", "the homes go up and down"),
     ("sticko", "the only home goes up and down"),
     ("carousel", "the Aces share a home, red and black in turn"),
+    (
+        "great-wheel",
+        "the Aces share a home, red and black in turn",
+    ),
+    (
+        "greater-wheel",
+        "the Aces share a home, red and black in turn",
+    ),
+    ("virginia-reel", "a gap in the rows stops the stock"),
+    ("three-up", "a gap in the rows stops the stock"),
+    ("blue-jacket", "a gap in the rows stops the stock"),
     ("floradora", "a King may still hold a Queen"),
     ("big-bertha", "a King may still hold a Queen"),
     (

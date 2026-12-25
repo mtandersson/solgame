@@ -252,6 +252,8 @@ pub enum RankStep {
     DescendingByTwo,
     /// As `DescendingByTwo`, and a Queen lies on an Ace, a King on a Two.
     DescendingByTwoWrap,
+    /// The placed card is three ranks above the card it lands on.
+    AscendingByThree,
     /// Advance by the declared number of ranks, wrapping after King.
     Advance(RankAdvance),
     /// Go back by the declared number of ranks, wrapping after Ace.
@@ -344,6 +346,7 @@ impl Link {
             RankStep::DescendingShort => short_step(u, l),
             RankStep::AscendingShort => short_step(l, u),
             RankStep::DescendingByTwo => u + 2 == l,
+            RankStep::AscendingByThree => u == l + 3,
             RankStep::DescendingByTwoWrap => u + 2 == l || u == l + 11,
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Retreat(step) => l == (u - 1 + step.value()) % 13 + 1,
@@ -689,7 +692,8 @@ impl DealRowWidth {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DealRowRule {
     pub to: ZoneRole,
-    /// Refuse an ordinary row while any of its target zones is empty.
+    /// Refuse an ordinary row while any of its target zones is empty. In a
+    /// [`Gallery`], while any pile of the gallery is.
     pub require_no_empty: bool,
     pub width: DealRowWidth,
     /// How many cards each zone gets before the next one's turn.
@@ -1037,10 +1041,31 @@ pub enum WinRule {
     SortedColumns(Link),
     /// Every tableau zone is empty or holds the four cards of one rank.
     FoursInColumns,
+    /// Every card is on a foundation or in a tableau zone that starts with the rank it
+    /// takes when empty. Such a zone keeps its cards.
+    Gallery(Gallery),
     /// Every hand has its cards and they earn this many points together.
     HandPoints(u16),
     /// Every suit lies in order on a grid of single cards.
     SuitedGapRows(GapGrid),
+}
+
+/// Rows of piles that each start with a rank of their own, dealt with any cards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Gallery {
+    /// A pile that starts with another rank is built on too.
+    pub builds_anywhere: bool,
+    pub trades: Trades,
+}
+
+/// When two piles that start with the wrong ranks may change places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trades {
+    Never,
+    /// If both come to the right place.
+    BothRight,
+    /// If one of them does.
+    OneRight,
 }
 
 /// Single cards on a grid that move into its gaps, until every suit lies in order.
@@ -1144,7 +1169,7 @@ pub struct GameSpec {
     pub course: Option<Course>,
     /// Every open card of a reserve can be played to a foundation, not just the last.
     pub loose_reserves: bool,
-    /// Cards move from column to column only while the stock is empty.
+    /// Cards from the columns and the waste go onto columns only while the stock is empty.
     pub builds_last: bool,
     /// Sides of the table, which may share zones at the corners. No card may be
     /// played from a side that the last played card also came from.
@@ -1284,6 +1309,13 @@ impl GameSpec {
     pub fn has_manual_fill(&self) -> bool {
         self.compaction
             .is_some_and(|rule| rule.trigger == CompactionTrigger::ManualFill)
+    }
+
+    pub fn gallery(&self) -> Option<Gallery> {
+        match self.win {
+            WinRule::Gallery(gallery) => Some(gallery),
+            _ => None,
+        }
     }
 
     pub fn gap_grid(&self) -> Option<GapGrid> {
@@ -1711,6 +1743,13 @@ impl GameSpec {
             }
         } {
             return err("this course of the game needs other piles");
+        }
+        let has_rank = |zone: &ZoneSpec| {
+            zone.role != ZoneRole::Tableau
+                || matches!(zone.empty_override, Some(EmptyAccepts::Rank(_)))
+        };
+        if self.gallery().is_some() && !self.zones.iter().all(has_rank) {
+            return err("every pile of a gallery needs a rank to start with");
         }
         if self.drops_down
             && (self.collect.is_some()

@@ -1143,6 +1143,9 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::reserves::twilight_zone::DEFINITION,
     crate::games::reserves::gloria::DEFINITION,
     crate::games::forty_thieves::alexandria::DEFINITION,
+    crate::games::forty_thieves::carre_napoleon::DEFINITION,
+    crate::games::forty_thieves::blind_patience::DEFINITION,
+    crate::games::forty_thieves::octave::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2351,6 +2354,9 @@ mod tests {
             crate::games::reserves::twilight_zone::twilight_zone(),
             crate::games::reserves::gloria::gloria(),
             crate::games::forty_thieves::alexandria::alexandria(),
+            crate::games::forty_thieves::carre_napoleon::carre_napoleon(),
+            crate::games::forty_thieves::blind_patience::blind_patience(),
+            crate::games::forty_thieves::octave::octave(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -74,6 +74,9 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             )
         }
         Action::TurnUp(zone) => turned(game, zone),
+        Action::TurnLastReserve(zone) if spec.zones[zone.index()].role == ZoneRole::Tableau => {
+            "Turn up the hidden card at the end of the column.".into()
+        }
         Action::TurnLastReserve(_) => "Turn the last card of the reserve.".into(),
         Action::Fill => "Close the gaps and fill the table up from the stock.".into(),
         Action::Redeal if spec.gather.as_ref().is_some_and(|rule| rule.shuffled) => {

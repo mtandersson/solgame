@@ -195,7 +195,8 @@ impl RuleGame {
         let goes_home =
             |event: &Event| matches!(*event, Event::CardsMoved { to, .. } if is_home(to));
         let opens = || self.cards_in(ZoneRole::Foundation) == 1 && turn.iter().any(goes_home);
-        self.state.placed.is_some() || self.spec.refills_once && !opens()
+        let one_waste = self.follows_course(Course::OpensWastes) && self.state.redeals_used == 0;
+        one_waste || self.state.placed.is_some() || self.spec.refills_once && !opens()
     }
 
     pub(super) fn check_forced_card(&self) -> Result<(), IllegalMove> {

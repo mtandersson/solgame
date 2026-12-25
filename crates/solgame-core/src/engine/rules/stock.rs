@@ -143,6 +143,10 @@ impl RuleGame {
         if self.draws_left() == Some(0) {
             return Err(IllegalMove::NoRedeals);
         }
+        let deals_itself = self.follows_course(Course::OpensWastes) && self.state.redeals_used > 0;
+        if deals_itself {
+            return Err(IllegalMove::NoRedeals);
+        }
         if self.cells_come_first() {
             return Err(IllegalMove::DoesNotFit);
         }

@@ -55,6 +55,11 @@ For a three- or four-deck version of a game, start from `enlarge` in
 homes and columns; the new file then sets the deal and what differs. Add the
 game to `crates/solgame-core/tests/large_games.rs`.
 
+Write the rules of a game with columns as a line or two in
+`crates/solgame-core/tests/older_games.rs`, and those of a game that removes pairs
+or groups in `pairing_relatives.rs`. Both compare every move the board offers with
+the written rules. An app test is only for something new that the app does.
+
 The registry function `staircase_fixture` shows the smallest example.
 It borrows Golf Rush mechanics and presentation to exercise the complete
 storage path with a different identity. Only the second command registers

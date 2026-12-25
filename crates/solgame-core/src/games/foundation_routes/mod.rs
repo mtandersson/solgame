@@ -45,6 +45,7 @@ pub(crate) mod interregnum;
 pub(crate) mod khedive;
 pub(crate) mod kingdom;
 pub(crate) mod les_quatre_coins;
+pub(crate) mod matriarchy;
 pub(crate) mod matrimony;
 pub(crate) mod mount_olympus;
 pub(crate) mod napoleons_tomb;

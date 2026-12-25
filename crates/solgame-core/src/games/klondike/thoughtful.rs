@@ -11,6 +11,7 @@ pub fn thoughtful(draw: DrawProfile, redeals: Redeals) -> Arc<GameSpec> {
     let id = match (draw, redeals) {
         (3, Redeals::Unlimited) => GameId::new(IDENTITY.key),
         (_, Redeals::Unlimited) => GameId::new(format!("thoughtful-draw{draw}")),
+        (_, Redeals::OneMoreEachPass) => GameId::new(format!("thoughtful-draw{draw}-longer")),
         (_, Redeals::OneFewerEachPass) => GameId::new(format!("thoughtful-draw{draw}-rush")),
         (_, Redeals::Limited(limit)) => {
             GameId::new(format!("thoughtful-draw{draw}-redeals{limit}"))

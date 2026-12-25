@@ -1671,7 +1671,7 @@ impl GenericTable {
                 self.message = "Press this fan again to bring the card to the top. Esc cancels.";
             } else if self.buried_draw_index(spot).is_some() {
                 self.selected = Some(spot);
-                self.message = if self.game.spec().loose_reserves {
+                self.message = if self.game.spec().plays_buried_freely() {
                     "Choose a destination."
                 } else {
                     "Buried draw: choose a destination. Esc cancels."
@@ -1716,7 +1716,7 @@ impl GenericTable {
             }) {
                 self.selected = None;
                 self.refocus(spot);
-                self.message = if self.game.spec().loose_reserves {
+                self.message = if self.game.spec().plays_buried_freely() {
                     "Card played."
                 } else {
                     "Buried draw used."

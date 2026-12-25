@@ -4,6 +4,7 @@ mod builders;
 pub(crate) mod herz_zu_herz;
 pub(crate) mod hit_or_miss;
 pub(crate) mod knockout;
+pub(crate) mod laras_game;
 pub(crate) mod moojub;
 pub(crate) mod rosamunds_bower;
 pub(crate) mod the_bogey;

@@ -286,6 +286,7 @@ fn building(link: Link) -> Option<String> {
             });
         }
         RankStep::DescendingRoundFrom(_) => "down",
+        RankStep::Lower => "down with any gaps",
         RankStep::Equal => return Some("with cards of the same rank".into()),
         RankStep::SuitedOrEqual => {
             return Some("down in one suit or with cards of the same rank".into())

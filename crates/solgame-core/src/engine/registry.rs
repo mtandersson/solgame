@@ -1062,6 +1062,14 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::homes::german_clock::DEFINITION,
     crate::games::homes::kings_audience::DEFINITION,
     crate::games::spider::fire_and_ice::DEFINITION,
+    crate::games::courses::knockout::DEFINITION,
+    crate::games::courses::herz_zu_herz::DEFINITION,
+    crate::games::courses::hit_or_miss::DEFINITION,
+    crate::games::courses::the_last_monarch::DEFINITION,
+    crate::games::courses::the_bogey::DEFINITION,
+    crate::games::courses::valentine::DEFINITION,
+    crate::games::courses::moojub::DEFINITION,
+    crate::games::courses::rosamunds_bower::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2194,6 +2202,14 @@ mod tests {
             crate::games::homes::german_clock::german_clock(),
             crate::games::homes::kings_audience::kings_audience(),
             crate::games::spider::fire_and_ice::fire_and_ice(),
+            crate::games::courses::knockout::knockout(),
+            crate::games::courses::herz_zu_herz::herz_zu_herz(),
+            crate::games::courses::hit_or_miss::hit_or_miss(),
+            crate::games::courses::the_last_monarch::the_last_monarch(),
+            crate::games::courses::the_bogey::the_bogey(),
+            crate::games::courses::valentine::valentine(),
+            crate::games::courses::moojub::moojub(),
+            crate::games::courses::rosamunds_bower::rosamunds_bower(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

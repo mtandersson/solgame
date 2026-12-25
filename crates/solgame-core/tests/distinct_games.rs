@@ -50,6 +50,7 @@ fn fingerprint(entry: &registry::Entry) -> String {
         (
             &spec.left_out,
             spec.home_order,
+            spec.course,
             spec.opens_from,
             &spec.reach,
         ),

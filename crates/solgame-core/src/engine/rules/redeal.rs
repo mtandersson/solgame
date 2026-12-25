@@ -30,6 +30,18 @@ impl RuleGame {
         }
         if let Some(rule) = &self.spec.gather {
             let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+            if rule.order == GatherOrder::UnderStock {
+                let waste = self.cards_in(ZoneRole::Waste);
+                return if waste == 0 && !self.zone(stock).is_empty() {
+                    Err(IllegalMove::NotPlayable)
+                } else {
+                    Ok(())
+                };
+            }
+            // The rows of this round come first.
+            if self.draws_left().is_some_and(|left| left > 0) {
+                return Err(IllegalMove::NotPlayable);
+            }
             // A card that waits beside the stock has to be played first.
             let waiting = self
                 .spec
@@ -73,7 +85,7 @@ impl RuleGame {
         }
     }
 
-    fn shuffle_redeal(&mut self, loose: &mut [CardState]) {
+    pub(super) fn shuffle_redeal(&mut self, loose: &mut [CardState]) {
         self.state.redeals_used += 1;
         // Revision-1 stream: separate the redeals from initial dealing and each other.
         let seed = self.seed.wrapping_add(
@@ -97,6 +109,10 @@ impl RuleGame {
     }
 
     pub(super) fn redeal_gathered(&mut self, rule: &GatherRule) {
+        if rule.order == GatherOrder::UnderStock {
+            return self.redeal_under_stock();
+        }
+        self.state.draws_used = 0;
         let columns = self.spec.zones_of(ZoneRole::Tableau);
         let cells = if rule.cells {
             self.spec.zones_of(ZoneRole::Cell)
@@ -137,6 +153,7 @@ impl RuleGame {
                     rows(&rule.heights);
                 }
             }
+            GatherOrder::UnderStock => unreachable!("redealt above"),
             GatherOrder::Columns => {
                 for (&column, &height) in columns.iter().zip(&rule.heights) {
                     targets.extend(std::iter::repeat_n(column, height.into()));

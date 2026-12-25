@@ -7,8 +7,8 @@
 
 use super::super::rules::Seen;
 use super::super::{
-    EmptyAccepts, GameSpec, Link, MaxRun, PairMatch, RuleGame, SingleRemoval, SuitRule, WinRule,
-    ZoneId, ZoneRole, ZoneSpec,
+    Course, EmptyAccepts, GameSpec, Link, MaxRun, PairMatch, RuleGame, SingleRemoval, SuitRule,
+    WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -136,6 +136,7 @@ fn is_beyond(game: &RuleGame) -> bool {
         || spec.jokers > 0
         || spec.reach.is_some()
         || spec.clock.is_some()
+        || spec.course == Some(Course::Captures)
         || spec
             .rules
             .iter()

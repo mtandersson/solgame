@@ -209,6 +209,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "quartets",
             "foursome",
             "triple-alliance",
+            "valentine"
         ]
     );
     for id in [
@@ -252,7 +253,8 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "cribbage-square",
             "cribbage-shuffle",
             "cribbage-patience",
-            "fire-and-ice"
+            "fire-and-ice",
+            "the-bogey"
         ]
     );
     for (route, ids) in &groups {

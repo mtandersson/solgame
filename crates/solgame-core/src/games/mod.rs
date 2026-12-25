@@ -5,6 +5,7 @@ use crate::engine::{EmptyAccepts, Link, MaxRun, RankStep, SuitRule};
 pub(crate) mod bakers_dozen;
 pub(crate) mod both_ways;
 pub(crate) mod canfield;
+pub(crate) mod courses;
 pub(crate) mod fan;
 pub(crate) mod flower_garden;
 pub(crate) mod forty_thieves;

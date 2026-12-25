@@ -1,6 +1,7 @@
 //! The generic engine: interprets a [`GameSpec`] over zones of cards.
 
 mod compound;
+mod course;
 mod fits;
 mod hands;
 mod jokers;
@@ -23,9 +24,9 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, CollectRule, CompactionOrder, DealId, EmptyAccepts, GameSpec, GapFit, HomeOrder,
-    Link, MaxRun, MoveRule, PairMatch, PairRule, RankStep, Redeals, SpecError, Vacancy, WinRule,
-    ZoneId, ZoneRole,
+    ClockRule, CollectRule, CompactionOrder, Course, DealId, EmptyAccepts, GameSpec, GapFit,
+    HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule, RankStep, Redeals, SpecError, Vacancy,
+    WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -43,6 +44,12 @@ struct Snapshot {
     draws_used: u8,
     /// Whether cards may be removed now, where that waits for a full table.
     clearing: bool,
+    /// The rank called for the card turned last, from 1 to 13, where ranks are called.
+    called: u8,
+    /// Whether the last call has had its card.
+    answered: bool,
+    /// Rounds of the stock begun since a card last matched its call.
+    vain_rounds: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +161,9 @@ impl RuleGame {
                 waste_batches: Vec::new(),
                 draws_used: 0,
                 clearing: false,
+                called: 0,
+                answered: false,
+                vain_rounds: 1,
             },
             history: crate::History::new(),
         };
@@ -210,8 +220,11 @@ impl RuleGame {
             .find(|r| r.from == from && r.to == to)
     }
 
-    /// Whether a zone that covers this one still holds cards.
+    /// Whether a zone that covers this one still holds cards, or its turn has not come.
     pub fn is_covered(&self, zone: ZoneId) -> bool {
+        if let Some(home) = self.spec.zones[zone.index()].leaves_after {
+            return self.cards_in(ZoneRole::Foundation) < usize::from(home);
+        }
         let covers = &self.spec.zones[zone.index()].blocked_by;
         let holds = |cover: &ZoneId| !self.zone(*cover).is_empty();
         if self.spec.zones[zone.index()].freed_by_any {
@@ -665,6 +678,14 @@ impl RuleGame {
             return self.check_clock(clock, from, count, to);
         }
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
+        if self.follows_course(Course::Captures) && from_role == ZoneRole::Tableau {
+            return match self.role(to) {
+                Some(ZoneRole::Tableau) if count == 1 => self.check_capture(from, to),
+                Some(ZoneRole::Tableau) => Err(IllegalMove::CountOutOfRange),
+                Some(_) => Err(IllegalMove::NoRule),
+                None => Err(IllegalMove::UnknownZone),
+            };
+        }
         if self.is_covered(from) {
             return Err(IllegalMove::NotPlayable);
         }
@@ -828,6 +849,7 @@ impl RuleGame {
         let home = self.spec.zones.get(zone.index()).filter(|home| {
             self.is_open(zone) && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
         })?;
+        let mut left_suit = None;
         // The first rank may be settled, or still missing, by the other homes.
         let settled = match self
             .spec
@@ -843,18 +865,33 @@ impl RuleGame {
                 None
             }
             Some(HomeOrder::AllAlike) => self.shared_foundation_base(),
+            Some(HomeOrder::ColumnByColumn) => {
+                let homes = self.spec.zones_of(ZoneRole::Foundation);
+                let at = homes.iter().position(|&home| home == zone)?;
+                if at > 0 && self.zone(homes[at - 1]).is_empty() {
+                    return None;
+                }
+                left_suit = at.checked_sub(4).and_then(|left| {
+                    let first = self.zone(homes[left]).first();
+                    first.map(|first| first.card.suit)
+                });
+                None
+            }
             Some(HomeOrder::OneWay | HomeOrder::SuitsAlike) | None => None,
         };
         let any = Vacancy {
             rank: settled,
             or: None,
-            suit: home.fixed_suit,
+            suit: home.fixed_suit.or(left_suit),
             not: &[],
         };
         let only = |rank| Vacancy {
             rank: Some(rank),
             ..any
         };
+        if self.follows_course(Course::Calls) && home.role == ZoneRole::Foundation {
+            return self.called_rank().map(only);
+        }
         let mut found = None;
         for rule in self.spec.rules.iter().filter(|rule| rule.to == home.role) {
             if self.spec.zones_of(rule.from).iter().all(|&id| id == zone) {
@@ -985,6 +1022,9 @@ impl RuleGame {
                     .find_map(|&home| self.zone(home).get(..2))
                     .is_none_or(|two| goes_up(two[0].card, two[1].card) == goes_up(top.card, card))
             }
+            HomeOrder::ColumnByColumn => {
+                !self.zone(to).is_empty() || self.starts_next_home(card, to, &homes)
+            }
             HomeOrder::SuitsAlike => {
                 let next = self.zone(to).len();
                 let mut mates = homes.iter().filter_map(|&home| self.zone(home).get(next));
@@ -1071,6 +1111,13 @@ impl RuleGame {
         }
         if dest_spec.role == ZoneRole::Foundation && !self.follows_other_homes(base, to) {
             return Err(IllegalMove::DoesNotFit);
+        }
+        if self.follows_course(Course::Calls) {
+            return if self.called_rank() == Some(base.rank) {
+                Ok(())
+            } else {
+                Err(IllegalMove::DoesNotFit)
+            };
         }
         let fits = match self.zone(to).last() {
             None if dest_spec.foundation_indicator.is_some() => {
@@ -1283,6 +1330,10 @@ impl RuleGame {
                 .stock
                 .is_some_and(|p| p.redeals == Redeals::Unlimited)
         {
+            return false;
+        }
+        // With other calls the same cards may match in the next round.
+        if self.follows_course(Course::Calls) {
             return false;
         }
         let Some(stock) = self.spec.first_of(ZoneRole::Stock) else {
@@ -1738,10 +1789,12 @@ impl Game for RuleGame {
             }
             Action::Move { from, count, to } => {
                 let swaps = self.swaps(from, to);
+                self.capture(from, to, &mut events);
                 self.shift_cards(from, count, to, &mut events);
                 if swaps {
                     self.finish_swap(from, to, &mut events);
                 }
+                self.after_move(from, &mut events);
                 if !self.spec.sides.is_empty() {
                     self.state.active = Some(from);
                 }

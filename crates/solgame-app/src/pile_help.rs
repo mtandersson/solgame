@@ -329,16 +329,24 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             },
         ),
     };
+    if let Some(rank) = game.called_rank().filter(|_| spec.role == ZoneRole::Waste) {
+        rule = format!("{} is called.", solgame_app::announcer::rank_name(rank));
+    }
     // Say "covered" only while a covering pile still has cards.
     if game.is_covered(zone) && !(spec.role == ZoneRole::Cell && count == 0) {
-        let cover = spec.blocked_by[0].index();
-        rule = if spec.role == ZoneRole::Foundation {
+        let cover = spec.blocked_by.first();
+        let cover = cover.map(|cover| game.spec().zones[cover.index()].role);
+        rule = if spec.leaves_after.is_some() {
+            "Leaves when all other cards are home."
+        } else if spec.role == ZoneRole::Cell && cover == Some(ZoneRole::Waste) {
+            "Locked until the turned card is played."
+        } else if spec.role == ZoneRole::Foundation {
             "Cards can go back when the stock has run out."
         } else if spec.freed_by_any && spec.blocked_by.len() > 1 {
             "Locked until one of the side piles is empty."
         } else if spec.role == ZoneRole::Cell {
             "Locked until its side pile is empty."
-        } else if game.spec().zones[cover].role == ZoneRole::Cell {
+        } else if cover == Some(ZoneRole::Cell) {
             "Locked while the cell above it holds a card."
         } else {
             "Covered by other cards."

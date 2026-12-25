@@ -192,12 +192,14 @@ impl std::error::Error for HouseRuleError {}
 impl HouseRules {
     /// The current value of every setting the player may change in this game.
     pub fn of(spec: &GameSpec) -> Self {
+        // Turns of their own count on the stock and the table as they are.
+        if spec.course.is_some() {
+            return Self::default();
+        }
+        let stock = spec.stock.filter(|_| spec.gather.is_none());
         Self {
-            draw: spec
-                .stock
-                .filter(|_| max_draw(spec) > 1)
-                .map(|stock| stock.draw),
-            redeals: spec.stock.map(|stock| stock.redeals),
+            draw: stock.filter(|_| max_draw(spec) > 1).map(|stock| stock.draw),
+            redeals: stock.map(|stock| stock.redeals),
             empty: empty_columns(spec),
             build: column_build(spec),
             together: together(spec),

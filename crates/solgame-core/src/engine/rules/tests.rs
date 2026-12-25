@@ -1093,6 +1093,10 @@ fn draw_three_fan_is_the_newest_batch_across_play_undo_redo_and_recycle() {
 fn vacancy_matches_the_cards_every_game_accepts_on_an_empty_pile() {
     for entry in crate::engine::registry::entries() {
         let dealt = entry.start(7).unwrap();
+        // Which card may start a home also depends on the other piles.
+        if dealt.spec.home_order == Some(HomeOrder::ColumnByColumn) {
+            continue;
+        }
         for index in 0..dealt.spec.zones.len() {
             let zone = ZoneId(index as u16);
             let mut game = dealt.clone();

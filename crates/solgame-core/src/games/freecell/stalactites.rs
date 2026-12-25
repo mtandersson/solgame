@@ -10,15 +10,11 @@ pub fn stalactites() -> Arc<GameSpec> {
 
 /// Four cards of any rank start the homes, which build by `step` whatever the suit.
 pub(super) fn build(identity: BuiltinIdentity, step: RankStep) -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
-    let first_homes = DealStep::OneEach {
-        role: Foundation,
-        face_up: true,
-    };
+    let first_homes = DealStep::one_each(Foundation);
     let mut spec = Table {
         deal: vec![first_homes, ALL_TO_COLUMNS],
         max_run: MaxRun::One,
-        home_link: Link { rank: step, ..ANY },
+        home_link: ANY.step(step),
         home_empty: EmptyAccepts::None,
         ..Table::new(1, 8, 2)
     }

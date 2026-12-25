@@ -18,27 +18,17 @@ pub fn seven_devils() -> Arc<GameSpec> {
         )
     }
     .spec(IDENTITY);
-    use ZoneRole::{Foundation, Reserve};
     spec.zones.extend((0..7).map(|i| {
         let name = format!("reserve{}", i + 1);
         ZoneSpec::new(name, Reserve, Layout::Pile, (i, 2))
     }));
-    spec.deal.insert(
-        1,
-        DealStep::OneEach {
-            role: Reserve,
-            face_up: true,
-        },
-    );
+    spec.deal.insert(1, DealStep::one_each(Reserve));
     spec.rules.push(MoveRule {
         from: Reserve,
         to: Foundation,
         max_run: MaxRun::One,
         run: SAME_SUIT,
-        onto: Link {
-            rank: RankStep::Ascending,
-            ..SAME_SUIT
-        },
+        onto: SAME_SUIT.step(RankStep::Ascending),
         empty: EmptyAccepts::Rank(Rank::Ace),
     });
     spec.finish()

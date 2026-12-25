@@ -9,15 +9,12 @@ pub fn triple_interchange() -> Arc<GameSpec> {
     let mut spec = enlarge(interchange(), IDENTITY, 3, 9);
     spec.deal = (0..9)
         .map(|row| DealStep::OneEach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             face_up: row % 2 == 0,
         })
         .chain([DealStep::REST])
         .collect();
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Unlimited,
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Unlimited));
     empty_columns_take(&mut spec, EmptyAccepts::Any);
     spec.finish()
 }

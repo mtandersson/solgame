@@ -1,8 +1,6 @@
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{in_suit, row, Shape, NEVER};
 
-use ZoneRole::{Reserve, Stock, Tableau, Waste};
-
 /// The suits of the foundations that go up and of those that go down.
 pub(super) type Suits<'a> = (&'a [Suit], &'a [Suit]);
 
@@ -77,7 +75,7 @@ pub(super) fn dealt_reserves(
     reserves: u8,
     step: RankStep,
 ) -> std::sync::Arc<GameSpec> {
-    let across = shape.0.zones_of(ZoneRole::Foundation).len() as u8;
+    let across = shape.0.zones_of(Foundation).len() as u8;
     // With many foundations there is no room for the reserves beside the columns.
     let (stock, first_reserve) = if across > 8 {
         let left = f32::from(across - reserves) / 2.;

@@ -4,14 +4,8 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("penta", "Penta", None);
 
 pub fn penta() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ANY_SUIT
-    };
-    let up = Link {
-        rank: RankStep::AscendingWrap,
-        ..ANY_SUIT
-    };
+    let down = ANY_SUIT.step(RankStep::DescendingWrap);
+    let up = ANY_SUIT.step(RankStep::AscendingWrap);
     let table = Table {
         opening: equal(6, 1, 1),
         base: Rank::Five,
@@ -29,15 +23,12 @@ pub fn penta() -> Arc<GameSpec> {
         )
     };
     let mut spec = table.spec(IDENTITY);
-    for (zones, first, last) in [
-        (ZoneRole::Foundation, up, down),
-        (ZoneRole::Tableau, down, up),
-    ] {
+    for (zones, first, last) in [(Foundation, up, down), (Tableau, down, up)] {
         let half = spec.zones_of(zones).len() / 2;
         for (i, id) in spec.zones_of(zones).into_iter().enumerate() {
             let zone = &mut spec.zones[id.index()];
             zone.onto_override = Some(if i < half { first } else { last });
-            if zones == ZoneRole::Tableau {
+            if zones == Tableau {
                 // Each half stands under its own foundations.
                 zone.grid.0 += if i < half { 2 } else { 3 };
             }

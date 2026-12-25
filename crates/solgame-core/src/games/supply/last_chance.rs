@@ -1,14 +1,13 @@
-use super::builders::{builds, piles, suited, up, ANY};
+use super::builders::{builds, piles, suited, ANY};
 use super::waste_heaps::heaps;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("last-chance", "Last Chance", None);
 
 pub fn last_chance() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau, Waste};
     let home = suited(RankStep::Ascending);
     let mut spec = heaps(IDENTITY, 1, 7, home);
-    let before = [ZoneRole::Stock, Waste].map(|role| spec.first_of(role).expect("supply"));
+    let before = [Stock, Waste].map(|role| spec.first_of(role).expect("supply"));
     // The hidden card turns up once nothing is left of the stock.
     spec.zones.extend(
         piles(Reserve, "reserve", [(7, 1)], Some(1)).map(|zone| zone.blocked_by(before.into())),
@@ -17,17 +16,14 @@ pub fn last_chance() -> Arc<GameSpec> {
     spec.deal.splice(
         0..0,
         [
-            up(Tableau),
+            DealStep::one_each(Tableau),
             DealStep::OneEach {
                 role: Reserve,
                 face_up: false,
             },
         ],
     );
-    let never = Link {
-        rank: RankStep::Never,
-        ..ANY
-    };
+    let never = ANY.step(RankStep::Never);
     spec.rules
         .extend(builds([Tableau], Tableau, never, EmptyAccepts::Any));
     spec.rules.extend(builds(

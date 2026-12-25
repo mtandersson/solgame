@@ -4,10 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("jane", "Jane", None);
 
 pub fn jane() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ALTERNATING
-    };
+    let down = ALTERNATING.step(RankStep::DescendingWrap);
     let reserves = Feed::Reserves { count: 7, cards: 1 };
     let mut spec = Table {
         onto: down,
@@ -18,25 +15,17 @@ pub fn jane() -> Arc<GameSpec> {
     .spec(IDENTITY);
     dealt_base(&mut spec);
     // The open next card, which the stock replaces when it is played.
-    let next = ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)).capacity(1);
+    let next = ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)).capacity(1);
     spec.zones.push(next);
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Waste,
-        fallback: None,
-    });
-    let one_card = DealStep::OneEach {
-        role: ZoneRole::Waste,
-        face_up: true,
-    };
+    spec.refill = Some(RefillRule::one(Stock, Waste));
+    let one_card = DealStep::one_each(Waste);
     spec.deal.insert(spec.deal.len() - 1, one_card);
     let exits: Vec<_> = spec
         .rules
         .iter()
-        .filter(|rule| rule.from == ZoneRole::Reserve)
+        .filter(|rule| rule.from == Reserve)
         .map(|rule| MoveRule {
-            from: ZoneRole::Waste,
+            from: Waste,
             ..*rule
         })
         .collect();

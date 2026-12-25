@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("demon-fan", "Demon Fan",
 pub fn demon_fan() -> Arc<GameSpec> {
     let heights = [vec![3; 16], vec![2; 2]].concat();
     let columns = vec![DealStep::Heights {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         heights: heights.clone(),
         face_up_tail: 1,
     }];

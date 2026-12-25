@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rouge-et-noir", "Rouge e
 pub fn rouge_et_noir() -> Arc<GameSpec> {
     let table = Table {
         opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights: vec![8, 7, 6, 5, 4, 3, 2, 1, 1, 0],
             face_up_tail: 1,
         }],

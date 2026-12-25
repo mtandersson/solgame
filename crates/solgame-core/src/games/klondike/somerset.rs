@@ -7,11 +7,7 @@ pub fn somerset() -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
         max_run: MaxRun::OneWithEmptyBuffers,
-        opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![1, 2, 3, 4, 5, 6, 7, 8, 8, 8],
-            face_up_tail: 8,
-        }],
+        opening: vec![DealStep::open(Tableau, vec![1, 2, 3, 4, 5, 6, 7, 8, 8, 8])],
         ..Table::new(1, 10, Feed::Nothing)
     }
     .build(IDENTITY)

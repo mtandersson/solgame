@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crossroads", "Crossroads
 pub fn crossroads() -> Arc<GameSpec> {
     let opening = (0..7)
         .map(|row| DealStep::OneEach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             face_up: row % 2 == 0,
         })
         .collect();

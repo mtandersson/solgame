@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-dot", "Double Dot", None);
 
 pub fn double_dot() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let down = link(RankStep::DescendingByTwoWrap, SuitRule::Any);
     let mut spec = table(
         IDENTITY,

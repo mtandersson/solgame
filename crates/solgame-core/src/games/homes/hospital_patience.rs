@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("hospital-patience", "Hospital Patience", None);
 
 pub fn hospital_patience() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Waste};
     let feed = Feed::Waste {
         draw: 3,
         redeals: Redeals::Unlimited,

@@ -13,15 +13,8 @@ pub(super) const BOARD: DesktopProfile = DesktopProfile {
     ..DesktopProfile::DEFAULT
 };
 
-const SUITED: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Same,
-};
-const ANY: Link = Link {
-    suit: SuitRule::Any,
-    ..SUITED
-};
+const SUITED: Link = Link::ANY.step(RankStep::Any).suits(SuitRule::Same);
+const ANY: Link = SUITED.suits(SuitRule::Any);
 
 /// Where the cards that are not in the columns wait.
 #[derive(Clone, Copy)]
@@ -53,17 +46,6 @@ fn piles(
     (0..count).map(move |i| ZoneSpec::new(format!("{name}{}", i + 1), role, layout, (i, row)))
 }
 
-fn one(from: ZoneRole, to: ZoneRole, onto: Link, empty: EmptyAccepts) -> MoveRule {
-    MoveRule {
-        from,
-        to,
-        max_run: MaxRun::One,
-        run: ANY,
-        onto,
-        empty,
-    }
-}
-
 impl Table {
     pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
         let mut zones = Vec::new();
@@ -71,11 +53,7 @@ impl Table {
         let mut sources = Vec::new();
         let mut stock = None;
         if self.started {
-            deal.push(DealStep::Heights {
-                role: Foundation,
-                heights: vec![1, 0, 0, 0],
-                face_up_tail: 1,
-            });
+            deal.push(DealStep::open(Foundation, vec![1, 0, 0, 0]));
         }
         if self.columns > 0 {
             sources.push(Tableau);
@@ -90,10 +68,7 @@ impl Table {
                 zones.push(ZoneSpec::stock((0, 0)));
                 zones.push(ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)));
                 sources.push(Waste);
-                stock = Some(StockPolicy {
-                    draw,
-                    redeals: Redeals::Unlimited,
-                });
+                stock = Some(StockPolicy::new(draw, Redeals::Unlimited));
                 deal.push(DealStep::REST);
             }
             Supply::Open(count) => {
@@ -101,10 +76,7 @@ impl Table {
                     piles(Reserve, "reserve", count, Layout::Pile, 0).map(|zone| zone.capacity(1)),
                 );
                 sources.push(Reserve);
-                deal.push(DealStep::OneEach {
-                    role: Reserve,
-                    face_up: true,
-                });
+                deal.push(DealStep::one_each(Reserve));
             }
         }
         zones.extend(piles(Cell, "cell", self.cells, Layout::Pile, 0).map(|cell| cell.capacity(1)));
@@ -120,13 +92,13 @@ impl Table {
         };
         let mut rules = Vec::new();
         if self.cells > 0 {
-            rules.push(one(Tableau, Cell, ANY, EmptyAccepts::Any));
+            rules.push(MoveRule::single(Tableau, Cell, ANY, EmptyAccepts::Any));
             sources.push(Cell);
         }
         rules.extend(
             sources
                 .into_iter()
-                .map(|from| one(from, Foundation, SUITED, first)),
+                .map(|from| MoveRule::single(from, Foundation, SUITED, first)),
         );
         let spec = GameSpec {
             zones,

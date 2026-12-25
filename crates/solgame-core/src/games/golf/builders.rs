@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, StockPolicy, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    DealStep, EmptyAccepts, GameSpec, Layout, Link, MoveRule, RankStep, Redeals, StockPolicy,
+    WinRule, ZoneRole, ZoneSpec,
 };
 use crate::golf::COLUMNS;
 
@@ -26,28 +26,16 @@ pub(super) fn golf_profile(identity: BuiltinIdentity, tableau_deal: DealStep) ->
         zones,
         deal: vec![
             tableau_deal,
-            DealStep::OneEach {
-                role: ZoneRole::Waste,
-                face_up: true,
-            },
+            DealStep::one_each(ZoneRole::Waste),
             DealStep::REST,
         ],
-        rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Waste,
-            max_run: MaxRun::One,
-            run: Link::ANY,
-            onto: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
-            empty: EmptyAccepts::None,
-        }],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        rules: vec![MoveRule::single(
+            ZoneRole::Tableau,
+            ZoneRole::Waste,
+            Link::ANY.step(RankStep::Adjacent),
+            EmptyAccepts::None,
+        )],
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         win: WinRule::ZonesEmpty(ZoneRole::Tableau),
         ..GameSpec::named(identity)
     };

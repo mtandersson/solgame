@@ -7,16 +7,9 @@ pub const BIG_HARP: &str = IDENTITY.key;
 pub fn big_harp() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(crate::engine::double_klondike::double_klondike());
     spec.rename(IDENTITY);
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
-    spec.zones.push(ZoneSpec::new(
-        "tableau10",
-        ZoneRole::Tableau,
-        Layout::FanDown,
-        (9, 1),
-    ));
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
+    spec.zones
+        .push(ZoneSpec::new("tableau10", Tableau, Layout::FanDown, (9, 1)));
     for rule in tableau_rules(&mut spec) {
         rule.empty = EmptyAccepts::Any;
     }

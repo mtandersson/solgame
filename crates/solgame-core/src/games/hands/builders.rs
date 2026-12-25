@@ -5,8 +5,8 @@ use std::sync::Arc;
 use crate::engine::hands::HandPoints;
 use crate::engine::registry::{BoardProfile, BuiltinIdentity, DesktopProfile, Grid};
 use crate::engine::{
-    DealStep, EmptyAccepts, GameSpec, HandRule, Layout, Link, MaxRun, MoveRule, RankStep,
-    RefillRule, WinRule, ZoneRole, ZoneSpec,
+    DealStep, EmptyAccepts, GameSpec, HandRule, Layout, Link, MoveRule, RankStep, RefillRule,
+    WinRule, ZoneRole, ZoneSpec,
 };
 
 use ZoneRole::{Stock, Tableau, Waste};
@@ -23,14 +23,7 @@ pub(super) const CRIBBAGE_POINTS: &str = "Each group of cards that adds up to 15
 pub(super) const JACKS: &str = "A Jack in a hand earns 1 point if it is of the starter's suit. A Jack as the starter earns 2 points once.";
 
 fn move_one(from: ZoneRole, to: ZoneRole, rank: RankStep, empty: EmptyAccepts) -> MoveRule {
-    MoveRule {
-        from,
-        to,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link { rank, ..Link::ANY },
-        empty,
-    }
+    MoveRule::single(from, to, Link::ANY.step(rank), empty)
 }
 
 /// A square of single cards that is won with `goal` points.
@@ -55,13 +48,6 @@ fn next_card(column: u8) -> ZoneSpec {
     ZoneSpec::new("waste", Waste, Layout::Pile, (column, 1)).capacity(1)
 }
 
-const fn one_each(role: ZoneRole) -> DealStep {
-    DealStep::OneEach {
-        role,
-        face_up: true,
-    }
-}
-
 /// The player puts one card after the other in an empty place, where it stays.
 pub(super) fn placed(
     identity: BuiltinIdentity,
@@ -78,14 +64,9 @@ pub(super) fn placed(
     };
     let mut spec = square(identity, rule, goal);
     spec.zones.push(next_card(size));
-    spec.deal = vec![one_each(Waste), DealStep::REST];
+    spec.deal = vec![DealStep::one_each(Waste), DealStep::REST];
     spec.rules = vec![move_one(Waste, Tableau, RankStep::Never, EmptyAccepts::Any)];
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Waste,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Waste));
     spec.finish()
 }
 
@@ -104,10 +85,10 @@ pub(super) fn swapped(
         rounds: None,
     };
     let mut spec = square(identity, rule, goal);
-    spec.deal = vec![one_each(Tableau)];
+    spec.deal = vec![DealStep::one_each(Tableau)];
     if points == HandPoints::Cribbage {
         spec.zones.push(next_card(size));
-        spec.deal.push(one_each(Waste));
+        spec.deal.push(DealStep::one_each(Waste));
     }
     spec.deal.push(DealStep::REST);
     spec.rules = vec![move_one(Tableau, Tableau, RankStep::Any, EmptyAccepts::Any)];
@@ -135,7 +116,7 @@ pub(super) fn rounds(identity: BuiltinIdentity, rounds: u8, goal: u16) -> Arc<Ga
                 heights: vec![1, 1, 0, 0],
                 face_up_tail: 0,
             },
-            one_each(Tableau),
+            DealStep::one_each(Tableau),
             DealStep::REST,
         ],
         rules: vec![move_one(Tableau, Cell, RankStep::Never, EmptyAccepts::Any)],

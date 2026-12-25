@@ -6,10 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("arachnida", "Arachnida",
 
 pub fn arachnida() -> Arc<GameSpec> {
     Table {
-        onto: Link {
-            rank: RankStep::EqualOrDescending,
-            ..Link::ANY
-        },
+        onto: Link::ANY.step(RankStep::EqualOrDescending),
         run: SUITED_OR_EQUAL,
         rows: Some(DealRowRule {
             require_no_empty: true,

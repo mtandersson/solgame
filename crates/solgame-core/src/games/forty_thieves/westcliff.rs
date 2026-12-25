@@ -9,11 +9,11 @@ pub fn westcliff() -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
     spec.decks = 1;
     spec.zones
-        .retain(|zone| zone.role != ZoneRole::Foundation || zone.grid.0 < 6);
+        .retain(|zone| zone.role != Foundation || zone.grid.0 < 6);
     for (zone, suit) in spec
         .zones
         .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
+        .filter(|z| z.role == Foundation)
         .zip(Suit::ALL)
     {
         zone.fixed_suit = Some(suit);

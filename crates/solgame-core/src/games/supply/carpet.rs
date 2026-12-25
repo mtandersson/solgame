@@ -1,11 +1,10 @@
-use super::builders::{aces_home, builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{aces_home, builds, game, homes, piles, suited, supply, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("carpet", "Carpet", None);
 pub const CARPET: &str = IDENTITY.key;
 
 pub fn carpet() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Waste};
     let mut spec = game(IDENTITY, 1);
     spec.zones = supply((0, 0), (0, 1));
     spec.zones
@@ -16,7 +15,12 @@ pub fn carpet() -> Arc<GameSpec> {
         (0..4).flat_map(|row| (2..7).map(move |col| (col, row))),
         Some(1),
     ));
-    spec.deal = vec![aces_home(true), up(Reserve), up(Waste), stock_rest()];
+    spec.deal = vec![
+        aces_home(true),
+        DealStep::one_each(Reserve),
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
     spec.rules = builds(
         [Reserve, Waste],
         Foundation,
@@ -26,10 +30,7 @@ pub fn carpet() -> Arc<GameSpec> {
     spec.rules.extend(builds(
         [Waste],
         Reserve,
-        Link {
-            rank: RankStep::Never,
-            ..ANY
-        },
+        ANY.step(RankStep::Never),
         EmptyAccepts::Any,
     ));
     spec.finish()

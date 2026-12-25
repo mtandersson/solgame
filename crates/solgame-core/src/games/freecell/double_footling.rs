@@ -2,7 +2,6 @@ use super::cell_builders::cell;
 use super::footling::footling;
 use crate::games::prelude::*;
 use std::num::NonZeroU8;
-use ZoneRole::Foundation;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-footling", "Double Footling", None);
 

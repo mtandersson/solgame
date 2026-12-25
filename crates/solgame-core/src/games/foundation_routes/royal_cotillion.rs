@@ -6,7 +6,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-cotillion", "Royal Cotillion", None);
 
 pub fn royal_cotillion() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Waste};
     let mut spec = table(
         IDENTITY,
         2,

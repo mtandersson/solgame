@@ -1,8 +1,6 @@
 use crate::games::klondike::table::{Feed, Table, ANY_SUIT};
 use crate::games::prelude::*;
 
-use ZoneRole::{Foundation, Tableau};
-
 const COLUMNS: u8 = 8;
 
 /// A row of eight foundations that build alike, whatever the suits.
@@ -64,10 +62,7 @@ impl Heads {
             head,
             court: None,
             homes: Vec::new(),
-            onto: Link {
-                rank: RankStep::Never,
-                ..Link::ANY
-            },
+            onto: Link::ANY.step(RankStep::Never),
             waits: false,
         }
     }
@@ -94,11 +89,8 @@ impl Heads {
         spec.zones.retain(|zone| zone.role != Foundation);
         let columns = spec.zones_of(Tableau);
         if let Some(rank) = self.court {
-            let row = (0..COLUMNS).map(|i| {
-                ZoneSpec::new(format!("court{}", i + 1), Foundation, Layout::Pile, (i, 0))
-                    .capacity(1)
-                    .empty_override(EmptyAccepts::None)
-            });
+            let row = ZoneSpec::row("court", Foundation, Layout::Pile, COLUMNS, (0, 0))
+                .map(|pile| pile.capacity(1).empty_override(EmptyAccepts::None));
             spec.zones.extend(row);
             spec.deal.insert(
                 0,
@@ -118,10 +110,7 @@ impl Heads {
                 let mut home = ZoneSpec::new(name, Foundation, Layout::Pile, place)
                     .capacity(homes.cards)
                     .empty_override(EmptyAccepts::Rank(homes.first))
-                    .onto_override(Link {
-                        rank: homes.step,
-                        ..Link::ANY
-                    });
+                    .onto_override(Link::ANY.step(homes.step));
                 home.starts_over = homes
                     .over_columns
                     .map(|in_suit| StartsOver { column, in_suit });
@@ -144,10 +133,7 @@ pub(super) fn all_dealt(
     build: Option<Link>,
     home: u8,
 ) -> GameSpec {
-    let onto = build.unwrap_or(Link {
-        rank: RankStep::Never,
-        ..Link::ANY
-    });
+    let onto = build.unwrap_or(Link::ANY.step(RankStep::Never));
     let base = match opening {
         DealStep::PilesByRank {
             rank,

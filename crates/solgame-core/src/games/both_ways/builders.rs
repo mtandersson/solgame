@@ -6,15 +6,8 @@ use crate::Rank;
 use ZoneRole::{Cell, Foundation, Reserve, Tableau};
 
 /// Up or down in suit, and round from King to Ace.
-const BOTH_WAYS: Link = Link {
-    rank: RankStep::AdjacentWrap,
-    colour: ColourRule::Any,
-    suit: SuitRule::Same,
-};
-const ALONE: Link = Link {
-    rank: RankStep::Never,
-    ..BOTH_WAYS
-};
+const BOTH_WAYS: Link = Link::ANY.step(RankStep::AdjacentWrap).suits(SuitRule::Same);
+const ALONE: Link = BOTH_WAYS.step(RankStep::Never);
 
 pub(super) const HOME: &str = "The top card of a column, a cell or a side pile can go to a foundation. Cards do not come back from there.";
 pub(super) const BUILD: &str = "Build the columns up or down in suit, one card at a time. You can turn around whenever you like, and Ace and King are neighbours.";
@@ -64,10 +57,7 @@ pub(super) fn homes_go_one_way(spec: &mut GameSpec) {
 /// One pile that takes any card from a column. Its top card goes home or to an
 /// empty column.
 pub(super) fn with_heap(spec: &mut GameSpec) {
-    let any = Link {
-        rank: RankStep::Any,
-        ..Link::ANY
-    };
+    let any = Link::ANY.step(RankStep::Any);
     let heap = ZoneSpec::new("cell1", Cell, Layout::Pile, (0, 0));
     spec.zones.push(heap);
     let home = *spec

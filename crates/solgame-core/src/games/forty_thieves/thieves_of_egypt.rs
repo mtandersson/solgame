@@ -6,11 +6,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn thieves_of_egypt() -> Arc<GameSpec> {
     Table {
-        opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![1, 3, 5, 7, 9, 10, 8, 6, 4, 2],
-            face_up_tail: 10,
-        }],
+        opening: vec![DealStep::open(Tableau, vec![1, 3, 5, 7, 9, 10, 8, 6, 4, 2])],
         ..Table::new(
             2,
             10,

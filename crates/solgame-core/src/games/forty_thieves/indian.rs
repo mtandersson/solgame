@@ -4,12 +4,9 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("indian", "Indian", None);
 
 pub fn indian() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
-    let layout = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Different,
-    };
+    let layout = Link::ANY
+        .step(RankStep::Descending)
+        .suits(SuitRule::Different);
     let mut game = classic_stock_game(IDENTITY, (10, 3), layout, MaxRun::One, false);
     let spec = Arc::make_mut(&mut game);
     spec.flip_exposed = true;
@@ -19,10 +16,7 @@ pub fn indian() -> Arc<GameSpec> {
             heights: vec![3; 10],
             face_up_tail: 2,
         },
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
+        DealStep::one_each(Waste),
         DealStep::REST,
     ];
     for (i, home) in spec

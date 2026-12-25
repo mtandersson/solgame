@@ -6,9 +6,7 @@ pub const CITADEL: &str = IDENTITY.key;
 
 pub fn citadel() -> Arc<GameSpec> {
     let mut spec = suited_castle(IDENTITY);
-    spec.deal[1] = DealStep::RoundRobinWithFoundationPromotions {
-        role: ZoneRole::Tableau,
-    };
+    spec.deal[1] = DealStep::RoundRobinWithFoundationPromotions { role: Tableau };
     spec.finish()
 }
 

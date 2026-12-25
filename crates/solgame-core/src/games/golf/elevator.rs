@@ -8,7 +8,7 @@ pub fn elevator() -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     spec.deal[0] = DealStep::OpenTails {
-        role: ZoneRole::Pyramid,
+        role: Pyramid,
         columns: (0..28).map(|card| (1, u8::from(card >= 21))).collect(),
     };
     spec.flip_exposed = true;

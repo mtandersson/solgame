@@ -1,24 +1,14 @@
-use super::builders::up;
 use super::waste_heaps::{heaps, one_home, UP};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("circle-nine", "Circle Nine", None);
 
 pub fn circle_nine() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau, Waste};
     let mut spec = heaps(IDENTITY, 1, 9, UP);
     one_home(&mut spec);
-    spec.deal.insert(0, up(Foundation));
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Waste,
-        to: Tableau,
-        fallback: Some(Stock),
-    });
+    spec.deal.insert(0, DealStep::one_each(Foundation));
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
     spec.finish()
 }
 

@@ -6,15 +6,11 @@ pub const HAWAIIAN: &str = IDENTITY.key;
 
 pub fn hawaiian() -> Arc<GameSpec> {
     let mut spec = wide_yukon(IDENTITY);
-    spec.zones.push(ZoneSpec::new(
-        "reserve",
-        ZoneRole::Reserve,
-        Layout::Pile,
-        (0, 0),
-    ));
+    spec.zones
+        .push(ZoneSpec::new("reserve", Reserve, Layout::Pile, (0, 0)));
     spec.deal = vec![
         DealStep::BatchEach {
-            role: ZoneRole::Reserve,
+            role: Reserve,
             count: 54,
             face_up: true,
         },
@@ -23,9 +19,9 @@ pub fn hawaiian() -> Arc<GameSpec> {
     spec.flip_exposed = false;
     spec.rules
         .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Tableau)
+        .filter(|rule| rule.to == Tableau)
         .for_each(|rule| rule.empty = EmptyAccepts::Any);
-    let feed = single_card_feed(&spec, ZoneRole::Reserve, EmptyAccepts::Any);
+    let feed = single_card_feed(&spec, Reserve, EmptyAccepts::Any);
     spec.rules.extend(feed);
     spec.finish()
 }

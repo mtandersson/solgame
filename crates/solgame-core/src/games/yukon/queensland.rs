@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("queensland", "Queensland
 pub fn queensland() -> Arc<GameSpec> {
     let mut spec = renamed(brisbane(), IDENTITY);
     for rule in &mut spec.rules {
-        if (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau) {
+        if (rule.from, rule.to) == (Tableau, Tableau) {
             rule.onto = Link::DOWN_IN_SUIT;
         }
     }

@@ -12,13 +12,7 @@ pub fn russian_point() -> Arc<GameSpec> {
         opening([(1, 1), (3, 1), (5, 1), (7, 1), (5, 1), (3, 1), (1, 1)]),
         DealStep::REST,
     ];
-    spec.deal_row = Some(DealRowRule {
-        to: ZoneRole::Tableau,
-        require_no_empty: false,
-        width: DealRowWidth::AllowFinalPartial,
-        per_pile: 1,
-        redeals: 0,
-    });
+    spec.deal_row = Some(DealRowRule::to(Tableau));
     spec.finish()
 }
 

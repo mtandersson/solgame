@@ -1,7 +1,6 @@
 use super::builders::one;
 use super::two_way::{finished, kind, singles, table, whatever_the_suits, Kind, Supply, GAPS_ONLY};
 use crate::games::prelude::*;
-use ZoneRole::Foundation;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("windmill", "Windmill", None);
 

@@ -4,21 +4,13 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("valentine", "Valentine", None);
 
 pub fn valentine() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau, Waste};
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)).capacity(1),
     ];
     zones.extend(ZoneSpec::columns(4));
-    let down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
-    let one = |role| DealStep::OneEach {
-        role,
-        face_up: true,
-    };
+    let down = Link::ANY.step(RankStep::Descending).suits(SuitRule::Same);
+    let one = |role| DealStep::one_each(role);
     let build = |from| MoveRule {
         max_run: MaxRun::Unlimited,
         run: down,
@@ -29,16 +21,8 @@ pub fn valentine() -> Arc<GameSpec> {
         zones,
         deal: vec![one(Tableau), one(Waste), DealStep::REST],
         rules: vec![build(Tableau), build(Waste)],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
-        refill: Some(RefillRule {
-            count: 1,
-            from: Waste,
-            to: Tableau,
-            fallback: Some(Stock),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
+        refill: Some(RefillRule::one(Waste, Tableau).or(Stock)),
         gather: Some(GatherRule {
             redeals: GatherRule::NO_LIMIT,
             heights: vec![1; 4],

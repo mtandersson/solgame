@@ -2,10 +2,7 @@ use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT, KINGS_ONLY, SA
 use crate::games::prelude::*;
 
 /// Whatever lies on a card moves with it.
-const LOOSE: Link = Link {
-    rank: RankStep::Any,
-    ..ANY_SUIT
-};
+const LOOSE: Link = ANY_SUIT.step(RankStep::Any);
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cornelius", "Cornelius", None);
 

@@ -3,9 +3,8 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-alliance", "Triple Alliance", None);
 
 pub fn triple_alliance() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
-    let mut zones: Vec<_> = (0..3)
-        .map(|i| ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i, 0)).capacity(1))
+    let mut zones: Vec<_> = ZoneSpec::row("cell", Cell, Layout::Pile, 3, (0, 0))
+        .map(|cell| cell.capacity(1))
         .collect();
     zones.push(ZoneSpec::new("foundation", Foundation, Layout::Pile, (4, 0)).capacity(52));
     zones.extend((0..18).map(|i| {
@@ -19,17 +18,12 @@ pub fn triple_alliance() -> Arc<GameSpec> {
             heights: [vec![3; 16], vec![2; 2]].concat(),
             face_up_tail: 3,
         }],
-        rules: vec![MoveRule {
-            from: Tableau,
-            to: Cell,
-            max_run: MaxRun::One,
-            run: Link::ANY,
-            onto: Link {
-                rank: RankStep::Never,
-                ..Link::ANY
-            },
-            empty: EmptyAccepts::RunWithMates(3),
-        }],
+        rules: vec![MoveRule::single(
+            Tableau,
+            Cell,
+            Link::ANY.step(RankStep::Never),
+            EmptyAccepts::RunWithMates(3),
+        )],
         collect: Some(CollectRule {
             from: Cell,
             to: Foundation,

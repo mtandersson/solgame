@@ -1,7 +1,6 @@
 use super::there_and_back::{one_way, UP_AND_DOWN};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{in_suit, row, Shape};
-use ZoneRole::{Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("frames", "Frames", None);
 

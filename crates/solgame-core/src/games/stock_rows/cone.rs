@@ -1,14 +1,10 @@
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{column, row, Shape};
-use ZoneRole::{Foundation, Reserve, Stock, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cone", "Cone", None);
 
 pub fn cone() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..Link::DOWN_ALTERNATING
-    };
+    let down = Link::DOWN_ALTERNATING.step(RankStep::DescendingWrap);
     let mut shape = Shape::new(IDENTITY, 2);
     shape.piles("stock", Stock, Layout::Pile, [(0., 0.)]);
     shape.piles("reserve", Reserve, Layout::Pile, column(4, (0., 1.)));

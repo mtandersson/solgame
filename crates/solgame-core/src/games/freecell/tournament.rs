@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tournament", "Tournament", None);
 
 pub fn tournament() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Stock, Tableau};
     let cells = DealStep::OneEachWithRank {
         role: Cell,
         ranks: vec![Rank::Ace, Rank::King],

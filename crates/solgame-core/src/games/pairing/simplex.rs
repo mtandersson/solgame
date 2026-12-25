@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simplex", "Simplex", None);
 
 pub fn simplex() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
     let mut spec = GameSpec::named(IDENTITY);
     spec.zones = vec![
         ZoneSpec::stock((0, 0)),
@@ -12,21 +11,12 @@ pub fn simplex() -> Arc<GameSpec> {
         ZoneSpec::new("foundation1", Foundation, Layout::Pile, (8, 0)).capacity(52),
     ];
     spec.zones.extend(ZoneSpec::columns(9));
-    spec.deal = vec![
-        DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        },
-        DealStep::REST,
-    ];
+    spec.deal = vec![DealStep::one_each(Tableau), DealStep::REST];
     spec.rules = vec![
         same_rank(Tableau, MaxRun::Unlimited, EmptyAccepts::Any),
         same_rank(Waste, MaxRun::One, EmptyAccepts::Any),
     ];
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
     spec.collect = Some(send_fours(Tableau));
     spec.finish()
 }

@@ -4,41 +4,26 @@ pub const NESTOR: &str = IDENTITY.key;
 
 pub fn nestor() -> Arc<GameSpec> {
     let mut zones = ZoneSpec::columns(8).collect::<Vec<_>>();
-    zones.extend((0..4).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            ZoneRole::Reserve,
-            Layout::Pile,
-            (i, 0),
-        )
-        .capacity(1)
-    }));
-    zones.push(ZoneSpec::new(
-        "discard",
-        ZoneRole::Discard,
-        Layout::Pile,
-        (0, 0),
-    ));
+    zones.extend(
+        ZoneSpec::row("reserve", Reserve, Layout::Pile, 4, (0, 0))
+            .map(|reserve| reserve.capacity(1)),
+    );
+    zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (0, 0)));
     let spec = GameSpec {
         zones,
         deal: vec![
-            DealStep::RankDistinctEightBySix {
-                role: ZoneRole::Tableau,
-            },
-            DealStep::OneEach {
-                role: ZoneRole::Reserve,
-                face_up: true,
-            },
+            DealStep::RankDistinctEightBySix { role: Tableau },
+            DealStep::one_each(Reserve),
         ],
         rules: vec![],
         pair: Some(PairRule {
             matching: PairMatch::EqualRank,
             reach: PairReach::Any,
             single: SingleRemoval::Never,
-            from: vec![ZoneRole::Tableau, ZoneRole::Reserve],
-            to: ZoneRole::Discard,
+            from: vec![Tableau, Reserve],
+            to: Discard,
         }),
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

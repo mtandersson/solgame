@@ -13,11 +13,7 @@ use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
 /// Every second rank, going round after the King.
 pub(super) const BY_TWO: RankStep = RankStep::Advance(RankAdvance::Two);
 /// Nothing lies on another card, but any card may go to an empty pile.
-pub(super) const GAPS_ONLY: Link = Link {
-    rank: RankStep::Never,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
+pub(super) const GAPS_ONLY: Link = Link::ANY.step(RankStep::Never);
 
 /// Foundations that start and build alike: `per_suit` for each suit in turn.
 pub(super) struct Kind {
@@ -92,13 +88,7 @@ pub(super) fn table(
         spec.stock = None;
     }
     if supply == Supply::Rows {
-        spec.deal_row = Some(DealRowRule {
-            to: Tableau,
-            require_no_empty: false,
-            width: DealRowWidth::AllowFinalPartial,
-            per_pile: 1,
-            redeals: 0,
-        });
+        spec.deal_row = Some(DealRowRule::to(Tableau));
     }
     replace_homes(&mut spec, kinds);
     spec
@@ -211,14 +201,13 @@ pub(super) fn piles_at(spec: &mut GameSpec, places: impl IntoIterator<Item = (u8
 
 /// Reserves of `cards` cards each. Nothing ever goes there.
 pub(super) fn reserves(spec: &mut GameSpec, count: u8, cards: u8, open: u8) {
-    spec.zones.extend((0..count).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            Reserve,
-            Layout::FanDown,
-            (i, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "reserve",
+        Reserve,
+        Layout::FanDown,
+        count,
+        (0, 1),
+    ));
     spec.deal.push(DealStep::Heights {
         role: Reserve,
         heights: vec![cards; usize::from(count)],

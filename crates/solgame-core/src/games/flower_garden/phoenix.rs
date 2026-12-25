@@ -7,10 +7,10 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("phoenix", "Phoenix", Non
 pub fn phoenix() -> Arc<GameSpec> {
     let mut game = build_garden(IDENTITY, true);
     for rule in &mut Arc::make_mut(&mut game).rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.onto = ALTERNATING;
             rule.run = ALTERNATING;
-            if rule.from == ZoneRole::Tableau {
+            if rule.from == Tableau {
                 rule.max_run = MaxRun::Unlimited;
             }
         }

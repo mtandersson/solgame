@@ -1,7 +1,6 @@
 use super::builders::{built_wastes, ONE_OF_EACH};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::Shape;
-use ZoneRole::{Reserve, Stock};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("grants-reinforcement", "Grant's Reinforcement", None);
@@ -9,12 +8,7 @@ const IDENTITY: BuiltinIdentity =
 pub fn grants_reinforcement() -> Arc<GameSpec> {
     let shape = Shape::new(IDENTITY, 2);
     let mut shape = built_wastes(shape, ONE_OF_EACH, (4, 12), 1, EmptyAccepts::None);
-    shape.0.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Reserve,
-        fallback: None,
-    });
+    shape.0.refill = Some(RefillRule::one(Stock, Reserve));
     shape.finish()
 }
 

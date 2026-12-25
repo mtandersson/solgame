@@ -14,7 +14,7 @@ pub fn neighbour() -> Arc<GameSpec> {
         SingleRemoval::Rank(Rank::King),
     );
     spec.compaction = Some(CompactionRule {
-        to: ZoneRole::Tableau,
+        to: Tableau,
         trigger: CompactionTrigger::AfterRemoval,
         order: CompactionOrder::CloseUp,
     });

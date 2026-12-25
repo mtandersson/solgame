@@ -11,19 +11,9 @@ pub fn dumfries() -> Arc<GameSpec> {
 /// the other colour. The next card of the stock turns up as soon as the last one
 /// is played.
 pub(super) fn equal_or_lower(identity: BuiltinIdentity, columns: u8) -> Arc<GameSpec> {
-    let onto = Link {
-        rank: RankStep::EqualOrDescending,
-        ..ALTERNATING
-    };
+    let onto = ALTERNATING.step(RankStep::EqualOrDescending);
     let mut spec = Table {
-        opening: [
-            equal(columns, 1, 1),
-            vec![DealStep::OneEach {
-                role: ZoneRole::Waste,
-                face_up: true,
-            }],
-        ]
-        .concat(),
+        opening: [equal(columns, 1, 1), vec![DealStep::one_each(Waste)]].concat(),
         onto,
         run: onto,
         max_run: MaxRun::OneOrWholeRun,
@@ -40,17 +30,12 @@ pub(super) fn equal_or_lower(identity: BuiltinIdentity, columns: u8) -> Arc<Game
     .spec(identity);
     spec.stock = None;
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Waste {
+        if zone.role == Waste {
             zone.layout = Layout::Pile;
             zone.capacity = Some(1);
         }
     }
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Waste,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Waste));
     spec.finish()
 }
 

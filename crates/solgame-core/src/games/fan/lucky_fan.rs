@@ -8,13 +8,13 @@ pub fn lucky_fan() -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     spec.deal = vec![DealStep::Heights {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         heights: [vec![3; 16], vec![2; 2]].concat(),
         face_up_tail: 3,
     }];
-    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
+    spec.rules.retain(|rule| rule.from != Foundation);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Tableau {
+        if zone.role == Tableau {
             zone.capacity = Some(3);
         }
     }

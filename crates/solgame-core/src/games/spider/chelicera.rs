@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("chelicera", "Chelicera", None);
 
 pub fn chelicera() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
     let mut spec = Table {
         finish: Finish::Columns(SAME_SUIT),
         ..Table::scorpion(1, [4, 4, 4, 4, 7, 7, 7].map(|n| (n, n)).into())

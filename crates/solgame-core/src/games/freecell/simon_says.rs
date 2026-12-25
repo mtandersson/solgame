@@ -6,14 +6,8 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simon-says", "Simon Says
 
 pub fn simon_says() -> Arc<GameSpec> {
     Table {
-        onto: Link {
-            rank: RankStep::DescendingWrap,
-            ..ANY_SUIT
-        },
-        run: Link {
-            rank: RankStep::DescendingWrap,
-            ..SAME_SUIT
-        },
+        onto: ANY_SUIT.step(RankStep::DescendingWrap),
+        run: SAME_SUIT.step(RankStep::DescendingWrap),
         finish: Finish::Columns(SAME_SUIT),
         cells: 2,
         ..Table::spider(1, freecell_columns())

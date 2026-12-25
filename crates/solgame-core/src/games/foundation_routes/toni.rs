@@ -1,7 +1,6 @@
 use super::builders::one;
 use super::two_way::{columns, dealt_again, finished, table, up_and_down, Supply, GAPS_ONLY};
 use crate::games::prelude::*;
-use ZoneRole::Foundation;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("toni", "Toni", None);
 

@@ -16,7 +16,7 @@ pub fn alternative() -> Arc<GameSpec> {
     );
     columns(&mut spec, 16, 8, 3, 3);
     spec.rules.push(onto_columns(
-        ZoneRole::Tableau,
+        Tableau,
         link(RankStep::Adjacent, SuitRule::Same),
         EmptyAccepts::None,
     ));

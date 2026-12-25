@@ -1,6 +1,5 @@
 use super::builders::{row, Shape};
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("archway", "Archway", None);
 

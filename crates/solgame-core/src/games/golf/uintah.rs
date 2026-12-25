@@ -4,25 +4,20 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("uintah", "Uintah", None);
 
 pub fn uintah() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     let mut game = robert();
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     if let Some(stock) = &mut spec.stock {
-        *stock = StockPolicy {
-            draw: 3,
-            redeals: Redeals::Unlimited,
-        };
+        *stock = StockPolicy::new(3, Redeals::Unlimited);
     }
     spec.zones.retain(|zone| zone.role != Foundation);
-    spec.zones.extend((0..4).map(|i| {
-        ZoneSpec::new(
-            format!("foundation{}", i + 1),
-            Foundation,
-            Layout::Pile,
-            (3 + i, 0),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "foundation",
+        Foundation,
+        Layout::Pile,
+        4,
+        (3, 0),
+    ));
     spec.deal[0] = DealStep::FirstOfEachSuit { role: Foundation };
     for rule in &mut spec.rules {
         rule.onto.colour = ColourRule::Same;

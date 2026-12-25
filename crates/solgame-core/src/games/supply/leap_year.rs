@@ -10,13 +10,10 @@ pub fn leap_year() -> Arc<GameSpec> {
     let mut spec = enlarge(auld_lang_syne(), IDENTITY, 4, 8);
     spec.deal = vec![
         DealStep::RanksToPiles {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             ranks: vec![Rank::Ace; 16],
         },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
+        DealStep::one_each(Tableau),
         DealStep::REST,
     ];
     spec.finish()

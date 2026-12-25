@@ -99,11 +99,7 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
     let link = Link::ANY;
     let (home_link, home_open) = match profile.homes {
         FanHomes::Suited => (
-            Link {
-                rank: RankStep::Ascending,
-                suit: SuitRule::Same,
-                ..link
-            },
+            link.step(RankStep::Ascending).suits(SuitRule::Same),
             EmptyAccepts::Rank(Rank::Ace),
         ),
         FanHomes::Alternating => (
@@ -115,11 +111,7 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
             EmptyAccepts::Rank(Rank::Ace),
         ),
         FanHomes::SuitedWrapping => (
-            Link {
-                rank: RankStep::AscendingWrap,
-                suit: SuitRule::Same,
-                ..link
-            },
+            link.step(RankStep::AscendingWrap).suits(SuitRule::Same),
             EmptyAccepts::SharedFoundationBase,
         ),
     };
@@ -133,11 +125,7 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
                 MaxRun::One
             },
             run: link,
-            onto: Link {
-                rank: profile.rank,
-                suit: profile.suit,
-                ..link
-            },
+            onto: link.step(profile.rank).suits(profile.suit),
             empty: profile.empty,
         },
         MoveRule {

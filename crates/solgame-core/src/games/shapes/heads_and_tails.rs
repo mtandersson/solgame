@@ -1,6 +1,5 @@
 use super::builders::{column, in_suit, row, Shape, NEVER};
 use crate::games::prelude::*;
-use ZoneRole::{Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("heads-and-tails", "Heads and Tails", None);
 

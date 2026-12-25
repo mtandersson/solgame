@@ -1,16 +1,12 @@
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{row, Shape};
-use ZoneRole::{Cell, Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twilight-zone", "Twilight Zone", None);
 
 pub fn twilight_zone() -> Arc<GameSpec> {
     let mut shape = Shape::new(IDENTITY, 2);
     shape.waste(1, (0., 0.), (1., 1.25));
-    let alternating = Link {
-        rank: RankStep::Ascending,
-        ..Link::DOWN_ALTERNATING
-    };
+    let alternating = Link::DOWN_ALTERNATING.step(RankStep::Ascending);
     let homes = row(4, (3., 0.)).chain(row(4, (3., 1.)));
     for home in shape.homes(Rank::Ace, RankStep::Ascending, 13, homes) {
         let home = &mut shape.0.zones[home.index()];

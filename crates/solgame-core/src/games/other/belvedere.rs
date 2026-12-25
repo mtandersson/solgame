@@ -7,7 +7,7 @@ pub fn belvedere() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(bristol());
     spec.rename(IDENTITY);
     let first_ace = DealStep::RanksToPiles {
-        role: ZoneRole::Foundation,
+        role: Foundation,
         ranks: vec![Rank::Ace],
     };
     spec.deal.insert(0, first_ace);

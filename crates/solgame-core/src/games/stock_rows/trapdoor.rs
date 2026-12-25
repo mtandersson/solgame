@@ -1,7 +1,6 @@
 use crate::games::klondike::table::{equal, Feed, Table};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{column, lay_out, row};
-use ZoneRole::{Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trapdoor", "Trapdoor", None);
 

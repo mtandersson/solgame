@@ -8,14 +8,11 @@ pub fn american_toad() -> Arc<GameSpec> {
     let mut spec = with_decks(canfield(), IDENTITY, 2, 8, 20);
     // Once the reserve is gone, only the waste starts a column.
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau && rule.from != ZoneRole::Waste {
+        if rule.to == Tableau && rule.from != Waste {
             rule.empty = EmptyAccepts::None;
         }
     }
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
     spec.finish()
 }
 

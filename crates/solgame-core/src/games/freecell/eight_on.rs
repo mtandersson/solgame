@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-on", "Eight On", None);
 
 pub fn eight_on() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     Table {
         build: SAME_SUIT,
         deal: [

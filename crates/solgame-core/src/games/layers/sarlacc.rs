@@ -15,14 +15,14 @@ pub fn sarlacc() -> Arc<GameSpec> {
         .rules
         .iter()
         .map(|rule| MoveRule {
-            from: ZoneRole::Cell,
+            from: Cell,
             max_run: MaxRun::One,
             ..*rule
         })
         .collect();
     spec.rules.extend(from_cells);
     with_cells(&mut spec, 6, 1);
-    for (cell, column) in spec.zones_of(ZoneRole::Cell).into_iter().zip(0..) {
+    for (cell, column) in spec.zones_of(Cell).into_iter().zip(0..) {
         spec.zones[cell.index()].grid = (column, 0);
     }
     spec.finish()

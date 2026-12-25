@@ -1,7 +1,6 @@
 use crate::games::freecell::table::{Table, SAME_SUIT};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cromwell", "Cromwell", None);
 

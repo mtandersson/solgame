@@ -9,7 +9,7 @@ pub fn capricieuse() -> Arc<GameSpec> {
     columns(&mut spec, 12, 12, 8, 8);
     spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.rules.push(onto_columns(
-        ZoneRole::Tableau,
+        Tableau,
         link(RankStep::Adjacent, SuitRule::Same),
         EmptyAccepts::Any,
     ));

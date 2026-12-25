@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("exiled-kings", "Exiled Kings", None);
 
 pub fn exiled_kings() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     Table {
         build: ANY_SUIT,
         deal: vec![

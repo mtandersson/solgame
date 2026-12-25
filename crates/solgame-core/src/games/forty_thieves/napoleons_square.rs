@@ -16,7 +16,7 @@ pub fn napoleons_square() -> Arc<GameSpec> {
     for (i, zone) in spec
         .zones
         .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
+        .filter(|z| z.role == Foundation)
         .enumerate()
     {
         zone.fixed_suit = Some(Suit::ALL[i / 2]);

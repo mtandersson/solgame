@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hit-or-miss", "Hit or Miss", None);
 
 pub fn hit_or_miss() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Waste};
     let zones = vec![
         ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
@@ -14,10 +13,7 @@ pub fn hit_or_miss() -> Arc<GameSpec> {
         zones,
         deal: vec![DealStep::REST],
         rules: vec![line(Waste, Foundation, RankStep::Any, EmptyAccepts::Any)],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Unlimited,
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Unlimited)),
         course: Some(Course::Calls),
         ..GameSpec::named(IDENTITY)
     };

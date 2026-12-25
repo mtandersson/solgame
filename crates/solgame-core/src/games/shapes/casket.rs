@@ -1,6 +1,5 @@
 use super::builders::{column, in_suit, Shape};
 use crate::games::prelude::*;
-use ZoneRole::{Cell, Discard, Reserve, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("casket", "Casket", None);
 

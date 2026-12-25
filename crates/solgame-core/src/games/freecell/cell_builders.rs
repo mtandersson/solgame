@@ -10,15 +10,8 @@ const DOWN: Link = Link {
     colour: ColourRule::Alternating,
     ..ANY
 };
-pub(super) const UP_SUITED: Link = Link {
-    rank: RankStep::Ascending,
-    suit: SuitRule::Same,
-    ..ANY
-};
-const CLOSED: Link = Link {
-    rank: RankStep::Never,
-    ..ANY
-};
+pub(super) const UP_SUITED: Link = ANY.step(RankStep::Ascending).suits(SuitRule::Same);
+const CLOSED: Link = ANY.step(RankStep::Never);
 
 pub(super) fn common(identity: BuiltinIdentity, decks: u8, columns: u8) -> GameSpec {
     let zones = ZoneSpec::columns(columns).collect();
@@ -98,14 +91,7 @@ pub(super) fn routes(
                     empty: tableau_empty,
                 },
                 to_cell(from, fan),
-                MoveRule {
-                    from,
-                    to: Foundation,
-                    max_run: MaxRun::One,
-                    run: ANY,
-                    onto: home_link,
-                    empty: home_empty,
-                },
+                MoveRule::single(from, Foundation, home_link, home_empty),
             ]
         })
         .collect()

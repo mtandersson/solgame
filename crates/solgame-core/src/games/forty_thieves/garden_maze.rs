@@ -5,14 +5,10 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("garden-maze", "Garden Ma
 
 pub fn garden_maze() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Waste,
+        Waste,
         IDENTITY,
         TableRules {
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::Adjacent),
             cells: 2,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::None,

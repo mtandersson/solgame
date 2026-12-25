@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("st-helena", "St. Helena", None);
 
 pub fn st_helena() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     // The Kings lie above the Aces.
     let kinds = [
         kind(1, Rank::King, RankStep::Descending, 13),

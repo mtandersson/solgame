@@ -7,10 +7,7 @@ const IDENTITY: BuiltinIdentity =
 pub fn kingsdown_eights() -> Arc<GameSpec> {
     let reserves = Feed::Reserves { count: 8, cards: 4 };
     Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         max_run: MaxRun::OneWithEmptyBuffers,
         empty: EmptyAccepts::Any,
         ..Table::new(2, 8, reserves)

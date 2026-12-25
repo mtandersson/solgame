@@ -1,6 +1,5 @@
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{row, Shape};
-use ZoneRole::{Stock, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("octave", "Octave", None);
 
@@ -8,10 +7,7 @@ pub fn octave() -> Arc<GameSpec> {
     let mut shape = Shape::new(IDENTITY, 2);
     shape.piles("stock", Stock, Layout::Pile, [(0., 3.75)]);
     shape.piles("waste", Waste, Layout::Pile, row(8, (1., 3.75)));
-    shape.0.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
+    shape.0.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
     let homes = shape.homes(Rank::Ace, RankStep::Ascending, 10, row(8, (0.5, 0.)));
     shape.start_homes(&homes, Rank::Ace);
     shape.piles("column", Tableau, Layout::FanDown, row(8, (0.5, 1.)));
@@ -19,15 +15,10 @@ pub fn octave() -> Arc<GameSpec> {
     let both = [Tableau, Waste];
     shape.singles(&both, Tableau, Link::DOWN_ALTERNATING, EmptyAccepts::Any);
     shape.play_home(&both);
-    shape.0.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Waste,
-        fallback: None,
-    });
+    shape.0.refill = Some(RefillRule::one(Stock, Waste));
     shape.0.course = Some(Course::OpensWastes);
     shape.0.win = WinRule::CountIn {
-        role: ZoneRole::Foundation,
+        role: Foundation,
         count: 80,
     };
     shape.finish()

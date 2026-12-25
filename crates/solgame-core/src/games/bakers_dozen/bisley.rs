@@ -4,12 +4,8 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bisley", "Bisley", None);
 
 pub fn bisley() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = Table {
-        build: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::Adjacent),
         max_run: MaxRun::One,
         empty: EmptyAccepts::None,
         deal: vec![
@@ -30,20 +26,13 @@ pub fn bisley() -> Arc<GameSpec> {
     for zone in &mut spec.zones {
         zone.fixed_suit = None;
     }
-    spec.zones.extend((0..4).map(|i| {
-        ZoneSpec::new(
-            format!("descending{}", i + 1),
-            Foundation,
-            Layout::Pile,
-            (i, 0),
-        )
-        .capacity(13)
-        .empty_override(EmptyAccepts::Rank(Rank::King))
-        .onto_override(Link {
-            rank: RankStep::Descending,
-            ..SAME_SUIT
-        })
-    }));
+    spec.zones.extend(
+        ZoneSpec::row("descending", Foundation, Layout::Pile, 4, (0, 0)).map(|pile| {
+            pile.capacity(13)
+                .empty_override(EmptyAccepts::Rank(Rank::King))
+                .onto_override(SAME_SUIT.step(RankStep::Descending))
+        }),
+    );
     spec.finish()
 }
 

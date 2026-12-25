@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("retinue", "Retinue", Non
 pub fn retinue() -> Arc<GameSpec> {
     let spec = Table {
         deal: vec![DealStep::PilesFromRank {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rank: Rank::King,
             home: Some(Rank::Ace),
             first: true,

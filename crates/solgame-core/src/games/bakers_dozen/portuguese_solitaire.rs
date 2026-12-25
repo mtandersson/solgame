@@ -9,15 +9,11 @@ pub fn portuguese_solitaire() -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     spec.deal.truncate(1);
-    for rule in spec
-        .rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Tableau)
-    {
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
         rule.empty = EmptyAccepts::Rank(Rank::King);
     }
     let mut return_to_tableau = spec.rules[0];
-    return_to_tableau.from = ZoneRole::Foundation;
+    return_to_tableau.from = Foundation;
     spec.rules.push(return_to_tableau);
     spec.validate().expect("valid Portuguese Solitaire");
     game

@@ -4,18 +4,12 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("czarina", "Czarina", None);
 
 pub fn czarina() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau, Waste};
     let mut game = four_seasons();
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     spec.deal
         .retain(|step| !matches!(step, DealStep::OneEach { role: Waste, .. }));
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.validate().expect("built-in Czarina rules are valid");
     game
 }

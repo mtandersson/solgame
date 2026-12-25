@@ -2,7 +2,6 @@ use super::builders::link;
 use super::there_and_back::{one_way, square, SEVEN_TO_ACE};
 use super::two_way::filled_from;
 use crate::games::prelude::*;
-use ZoneRole::{Stock, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("boomerang", "Boomerang", None);
 

@@ -23,7 +23,6 @@ pub(super) fn hours(start: usize, suits: [Suit; 4]) -> impl Iterator<Item = Kind
 }
 
 pub fn grandfathers_clock() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let suits = [Suit::Hearts, Suit::Spades, Suit::Diamonds, Suit::Clubs];
     let mut spec = table(IDENTITY, 1, Supply::None, hours(5, suits));
     columns(&mut spec, 8, 8, 5, 5);

@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("echo-chamber", "Echo Cha
 
 pub fn echo_chamber() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Waste,
+        Waste,
         IDENTITY,
         TableRules {
             build: Link {

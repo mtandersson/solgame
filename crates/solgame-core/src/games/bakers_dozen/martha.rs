@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("martha", "Martha", None)
 
 pub fn martha() -> Arc<GameSpec> {
     let row = |face_up| DealStep::OneEach {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         face_up,
     };
     Table {

@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("the-last-monarch", "The Last Monarch", None);
 
 pub fn the_last_monarch() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
     let row = |role, name: &str, count: u8, x: u8, y: u8| -> Vec<ZoneSpec> {
         let zone = |i| {
             let name = format!("{name}{}", i + 1);
@@ -21,17 +20,10 @@ pub fn the_last_monarch() -> Arc<GameSpec> {
     let homes = row(Foundation, "foundation", 4, 8, 0);
     let homes = homes.into_iter().zip(Suit::ALL);
     zones.extend(homes.map(|(home, suit)| home.fixed_suit(suit).capacity(13)));
-    let up = Link {
-        rank: RankStep::Ascending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let up = Link::ANY.step(RankStep::Ascending).suits(SuitRule::Same);
     let spec = GameSpec {
         zones,
-        deal: vec![DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        }],
+        deal: vec![DealStep::one_each(Tableau)],
         rules: vec![
             line(Tableau, Tableau, RankStep::Any, EmptyAccepts::None),
             MoveRule {

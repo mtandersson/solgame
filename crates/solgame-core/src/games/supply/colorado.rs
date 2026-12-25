@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("colorado", "Colorado", None);
 
 pub fn colorado() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau, Waste};
     let mut spec = heaps(IDENTITY, 2, 20, suited(RankStep::Ascending));
     both_ways(&mut spec);
     for (i, heap) in spec
@@ -16,23 +15,12 @@ pub fn colorado() -> Arc<GameSpec> {
     {
         heap.grid = (i as u8 % 10, 1 + i as u8 / 10);
     }
-    spec.deal[0] = DealStep::OneEach {
-        role: Tableau,
-        face_up: true,
-    };
+    spec.deal[0] = DealStep::one_each(Tableau);
     spec.rules.retain(|rule| rule.to != Tableau);
     spec.rules
         .extend(builds([Waste], Tableau, ANY, EmptyAccepts::None));
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Waste,
-        to: Tableau,
-        fallback: Some(Stock),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
     spec.finish()
 }
 

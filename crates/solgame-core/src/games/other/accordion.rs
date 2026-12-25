@@ -6,41 +6,25 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("accordion", "Accordion",
 pub const ACCORDION: &str = IDENTITY.key;
 
 pub fn accordion() -> Arc<GameSpec> {
-    let zones = (0..52u8)
-        .map(|i| {
-            ZoneSpec::new(
-                format!("pile{}", i + 1),
-                ZoneRole::Tableau,
-                Layout::Pile,
-                (i, 0),
-            )
-        })
-        .collect();
-    let matches = Link {
-        rank: RankStep::SameRankOrSuit,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let zones = ZoneSpec::row("pile", Tableau, Layout::Pile, 52u8, (0, 0)).collect();
+    let matches = Link::ANY.step(RankStep::SameRankOrSuit);
     let spec = GameSpec {
         zones,
-        deal: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        deal: vec![DealStep::one_each(Tableau)],
         rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Tableau,
+            from: Tableau,
+            to: Tableau,
             max_run: MaxRun::WholePile,
             run: matches,
             onto: matches,
             empty: EmptyAccepts::None,
         }],
         reach: Some(Reach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             offsets: vec![1, 3],
         }),
         win: WinRule::PilesLeft {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             count: 1,
         },
         ..GameSpec::named(IDENTITY)

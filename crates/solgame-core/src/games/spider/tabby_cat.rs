@@ -13,13 +13,13 @@ pub fn tabby_cat() -> Arc<GameSpec> {
         ..Table::spider(1, vec![(1, 1); 4])
     }
     .spec(IDENTITY);
-    let cell = spec.first_of(ZoneRole::Cell).expect("the cat has a tail");
+    let cell = spec.first_of(Cell).expect("the cat has a tail");
     let zone = &mut spec.zones[cell.index()];
     zone.grid = (4, 1);
     zone.layout = Layout::FanDown;
     zone.capacity = None;
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Cell {
+        if rule.to == Cell {
             rule.onto.rank = RankStep::Never;
         }
         rule.max_run = MaxRun::Unlimited;

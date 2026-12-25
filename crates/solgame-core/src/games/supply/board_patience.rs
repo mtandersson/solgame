@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("board-patience", "Board Patience", None);
 
 pub fn board_patience() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = game(IDENTITY, 1);
     spec.stock = None;
     spec.zones.extend(homes((3..7).map(|x| (x, 0)), true));

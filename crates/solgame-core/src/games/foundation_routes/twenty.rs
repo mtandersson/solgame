@@ -6,7 +6,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twenty", "Twenty", None);
 
 pub fn twenty() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
     let mut spec = table(IDENTITY, 2, Supply::Rows, up_and_down());
     columns(&mut spec, 20, 10, 1, 1);
     spec.rules

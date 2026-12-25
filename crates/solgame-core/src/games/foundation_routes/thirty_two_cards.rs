@@ -1,6 +1,5 @@
 use super::two_way::{filled_from, finished, singles, table, up_and_down, Kind, Supply};
 use crate::games::prelude::*;
-use ZoneRole::Stock;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("thirty-two-cards", "Thirty-Two Cards", None);

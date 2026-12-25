@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twin-falls", "Twin Falls
 
 pub fn twin_falls() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Stock,
+        Stock,
         IDENTITY,
         TableRules {
             build: Link {

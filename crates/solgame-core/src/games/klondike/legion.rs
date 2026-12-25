@@ -5,14 +5,11 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("legion", "Legion", None)
 
 pub fn legion() -> Arc<GameSpec> {
     // The columns grow by a hidden row and an open one, two columns shorter each time.
-    let mut opening = vec![DealStep::OneEach {
-        role: ZoneRole::Tableau,
-        face_up: true,
-    }];
+    let mut opening = vec![DealStep::one_each(Tableau)];
     for inset in 1..4 {
         opening.extend([0, 1].map(|face_up_tail| {
             DealStep::Heights {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 heights: (0..8)
                     .map(|column| u8::from((inset..8 - inset).contains(&column)))
                     .collect(),

@@ -1,11 +1,10 @@
-use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("congress", "Congress", None);
 pub const CONGRESS: &str = IDENTITY.key;
 
 pub fn congress() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau, Waste};
     let mut spec = game(IDENTITY, 2);
     spec.zones = supply((0, 0), (1, 0));
     spec.zones.extend(homes(
@@ -36,14 +35,15 @@ pub fn congress() -> Arc<GameSpec> {
         ],
         None,
     ));
-    spec.deal = vec![up(Tableau), up(Waste), stock_rest()];
+    spec.deal = vec![
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
     spec.rules = builds(
         [Tableau, Waste],
         Tableau,
-        Link {
-            rank: RankStep::Descending,
-            ..ANY
-        },
+        ANY.step(RankStep::Descending),
         EmptyAccepts::None,
     );
     spec.rules.extend(builds(
@@ -52,12 +52,7 @@ pub fn congress() -> Arc<GameSpec> {
         suited(RankStep::Ascending),
         EmptyAccepts::Rank(Rank::Ace),
     ));
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Waste,
-        to: Tableau,
-        fallback: Some(Stock),
-    });
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
     spec.finish()
 }
 

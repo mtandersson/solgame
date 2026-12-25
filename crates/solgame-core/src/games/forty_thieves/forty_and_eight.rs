@@ -7,16 +7,9 @@ pub const FORTY_AND_EIGHT: &str = IDENTITY.key;
 pub fn forty_and_eight() -> Arc<GameSpec> {
     let mut spec = base(IDENTITY.key, IDENTITY.title);
     spec.zones
-        .retain(|zone| zone.role != ZoneRole::Tableau || zone.grid.0 < 8);
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![5; 8],
-        face_up_tail: 5,
-    };
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
+        .retain(|zone| zone.role != Tableau || zone.grid.0 < 8);
+    spec.deal[0] = DealStep::open(Tableau, vec![5; 8]);
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
     spec.finish()
 }
 

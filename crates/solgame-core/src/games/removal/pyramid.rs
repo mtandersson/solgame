@@ -7,32 +7,23 @@ pub const PYRAMID: &str = IDENTITY.key;
 pub fn pyramid() -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
-        ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (2, 0)),
-        ZoneSpec::new("removed", ZoneRole::Discard, Layout::Pile, (4, 0)),
+        ZoneSpec::new("waste", Waste, Layout::Pile, (2, 0)),
+        ZoneSpec::new("removed", Discard, Layout::Pile, (4, 0)),
     ];
     add_pyramid(&mut zones);
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Pyramid,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Pyramid), DealStep::REST],
         rules: vec![],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         pair: Some(PairRule {
             matching: PairMatch::Sum(13),
             reach: PairReach::Any,
             single: SingleRemoval::Rank(Rank::King),
-            from: vec![ZoneRole::Pyramid, ZoneRole::Waste],
-            to: ZoneRole::Discard,
+            from: vec![Pyramid, Waste],
+            to: Discard,
         }),
-        win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
+        win: WinRule::ZonesEmpty(Pyramid),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

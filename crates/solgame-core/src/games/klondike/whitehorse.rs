@@ -5,10 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("whitehorse", "Whitehorse
 
 pub fn whitehorse() -> Arc<GameSpec> {
     let table = Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         takeback: true,
         ..Table::new(
             1,
@@ -20,12 +17,7 @@ pub fn whitehorse() -> Arc<GameSpec> {
         )
     };
     let mut spec = table.spec(IDENTITY);
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Waste,
-        to: ZoneRole::Tableau,
-        fallback: Some(ZoneRole::Stock),
-    });
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
     spec.finish()
 }
 

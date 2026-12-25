@@ -9,17 +9,13 @@ pub fn napoleons_shoulder() -> Arc<GameSpec> {
     let mut game = classic_stock_game(
         IDENTITY,
         (12, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
+        Link::ANY.step(RankStep::Descending),
         MaxRun::One,
         false,
     );
     let spec = Arc::make_mut(&mut game);
     for rule in &mut spec.rules {
-        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
+        if rule.from == Tableau && rule.to == Tableau {
             rule.empty = EmptyAccepts::None;
         }
     }

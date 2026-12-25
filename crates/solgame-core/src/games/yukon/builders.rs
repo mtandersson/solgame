@@ -28,19 +28,10 @@ pub(super) fn row_stock_yukon(identity: BuiltinIdentity, columns: u8, open: bool
             heights: (0..columns).collect(),
             face_up_tail: if open { columns } else { 0 },
         },
-        DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        },
+        DealStep::one_each(Tableau),
         DealStep::REST,
     ];
-    spec.deal_row = Some(DealRowRule {
-        to: Tableau,
-        require_no_empty: false,
-        width: DealRowWidth::AllowFinalPartial,
-        per_pile: 1,
-        redeals: 0,
-    });
+    spec.deal_row = Some(DealRowRule::to(Tableau));
     spec.flip_exposed = true;
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
         rule.empty = EmptyAccepts::Any;
@@ -106,17 +97,15 @@ pub(super) fn single_card_feed(
             .iter()
             .find(|rule| rule.from == ZoneRole::Tableau && rule.to == to)
             .expect("Yukon routes exist");
-        MoveRule {
+        MoveRule::single(
             from,
             to,
-            max_run: MaxRun::One,
-            run: ANY,
-            onto: template.onto,
-            empty: if to == ZoneRole::Tableau {
+            template.onto,
+            if to == ZoneRole::Tableau {
                 tableau_empty
             } else {
                 template.empty
             },
-        }
+        )
     })
 }

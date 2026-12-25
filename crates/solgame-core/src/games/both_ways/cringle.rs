@@ -1,13 +1,9 @@
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{row, Shape};
-use ZoneRole::{Foundation, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cringle", "Cringle", None);
 
-const UP: Link = Link {
-    rank: RankStep::Ascending,
-    ..Link::DOWN_ALTERNATING
-};
+const UP: Link = Link::DOWN_ALTERNATING.step(RankStep::Ascending);
 
 pub fn cringle() -> Arc<GameSpec> {
     let mut shape = Shape::new(IDENTITY, 2);

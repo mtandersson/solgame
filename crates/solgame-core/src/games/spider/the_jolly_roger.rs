@@ -1,19 +1,12 @@
 use super::table::{Finish, Table, ROWS};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("the-jolly-roger", "The Jolly Roger", None);
 
 pub fn the_jolly_roger() -> Arc<GameSpec> {
-    let by_two = Link {
-        rank: RankStep::DescendingByTwoAcesApart,
-        ..Link::ANY
-    };
-    let suited = Link {
-        suit: SuitRule::Same,
-        ..by_two
-    };
+    let by_two = Link::ANY.step(RankStep::DescendingByTwoAcesApart);
+    let suited = by_two.suits(SuitRule::Same);
     let mut spec = Table {
         onto: by_two,
         run: suited,

@@ -1,15 +1,11 @@
 use super::table::{Table, ANY_SUIT};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Cell, Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("limpopo", "Limpopo", None);
 
 pub fn limpopo() -> Arc<GameSpec> {
-    let any = Link {
-        rank: RankStep::Any,
-        ..ANY_SUIT
-    };
+    let any = ANY_SUIT.step(RankStep::Any);
     let mut spec = Table {
         max_run: MaxRun::Unlimited,
         ..Table::new(2, 8, 2)

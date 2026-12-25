@@ -1,6 +1,5 @@
 use super::builders::{row, Shape};
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("lady-of-the-manor", "Lady of the Manor", None);
@@ -10,10 +9,7 @@ pub fn lady_of_the_manor() -> Arc<GameSpec> {
     for home in shape.homes(Rank::Ace, RankStep::Ascending, 13, row(8, (0., 4.))) {
         let zone = &mut shape.0.zones[home.index()];
         zone.fixed_suit = None;
-        zone.onto_override = Some(Link {
-            rank: RankStep::Ascending,
-            ..Link::ANY
-        });
+        zone.onto_override = Some(Link::ANY.step(RankStep::Ascending));
     }
     let left = [(0., 2.), (0., 1.)].into_iter();
     let arch = left.chain(row(8, (0., 0.))).chain([(7., 1.), (7., 2.)]);

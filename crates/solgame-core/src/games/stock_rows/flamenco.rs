@@ -14,7 +14,7 @@ pub fn flamenco() -> Arc<GameSpec> {
     half_go_down(&mut spec);
     let homes = [Rank::Ace, Rank::King].map(|rank| {
         Suit::ALL.map(|suit| DealStep::SpecificCard {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             card: Card { rank, suit },
             face_up: true,
         })

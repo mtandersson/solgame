@@ -6,10 +6,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn selective_freecell() -> Arc<GameSpec> {
     Table {
-        build: Link {
-            rank: RankStep::DescendingWrap,
-            ..ALTERNATING
-        },
+        build: ALTERNATING.step(RankStep::DescendingWrap),
         home_link: UP_SUITED_WRAP,
         home_empty: EmptyAccepts::SharedFoundationBase,
         ..Table::new(1, 8, 4)

@@ -5,32 +5,20 @@ pub const ACES_UP: &str = IDENTITY.key;
 pub fn aces_up() -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
-        ZoneSpec::new("discard", ZoneRole::Discard, Layout::Pile, (1, 0)),
+        ZoneSpec::new("discard", Discard, Layout::Pile, (1, 0)),
     ];
     zones.extend(ZoneSpec::columns(4));
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
-        rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Tableau,
-            max_run: MaxRun::One,
-            run: Link::ANY,
-            onto: Link {
-                rank: RankStep::Never,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
-            empty: EmptyAccepts::Any,
-        }],
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
+        rules: vec![MoveRule::single(
+            Tableau,
+            Tableau,
+            Link::ANY.step(RankStep::Never),
+            EmptyAccepts::Any,
+        )],
         deal_row: Some(DealRowRule {
-            to: ZoneRole::Tableau,
+            to: Tableau,
             require_no_empty: false,
             width: DealRowWidth::Full,
             per_pile: 1,
@@ -40,11 +28,11 @@ pub fn aces_up() -> Arc<GameSpec> {
             matching: PairMatch::Never,
             reach: PairReach::Any,
             single: SingleRemoval::Dominated { ace_high: true },
-            from: vec![ZoneRole::Tableau],
-            to: ZoneRole::Discard,
+            from: vec![Tableau],
+            to: Discard,
         }),
         win: WinRule::CountIn {
-            role: ZoneRole::Discard,
+            role: Discard,
             count: 48,
         },
         ..GameSpec::named(IDENTITY)

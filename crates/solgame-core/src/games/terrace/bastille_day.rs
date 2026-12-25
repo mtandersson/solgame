@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bastille-day", "Bastille Day", None);
 
 pub fn bastille_day() -> Arc<GameSpec> {
-    use ZoneRole::{Reserve, Tableau};
     let feed = Feed::Waste {
         draw: 1,
         redeals: Redeals::Limited(0),
@@ -24,27 +23,18 @@ pub fn bastille_day() -> Arc<GameSpec> {
     let mut bastille = ZoneSpec::new("bastille", Reserve, Layout::Pile, (2, 0))
         .capacity(12)
         .empty_override(EmptyAccepts::None)
-        .onto_override(Link {
-            rank: RankStep::Never,
-            ..Link::ANY
-        })
+        .onto_override(Link::ANY.step(RankStep::Never))
         .blocked_by(vec![reserve]);
     bastille.stays_open = true;
     spec.zones.push(bastille);
-    spec.rules.push(MoveRule {
-        from: Reserve,
-        to: Reserve,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link::ANY,
-        empty: EmptyAccepts::Any,
-    });
+    spec.rules.push(MoveRule::single(
+        Reserve,
+        Reserve,
+        Link::ANY,
+        EmptyAccepts::Any,
+    ));
     // The Bastille gets its cards from a step of its own.
-    spec.deal[0] = DealStep::Heights {
-        role: Reserve,
-        heights: vec![9, 0],
-        face_up_tail: 9,
-    };
+    spec.deal[0] = DealStep::open(Reserve, vec![9, 0]);
     let kings = DealStep::RankOverOthers {
         role: Reserve,
         rank: Rank::King,

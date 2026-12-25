@@ -8,11 +8,7 @@ pub const GROUNDS_FOR_A_DIVORCE: &str = IDENTITY.key;
 
 pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
     let mut spec = variant(SpiderProfile::FourSuit, IDENTITY);
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![5; 10],
-        face_up_tail: 5,
-    };
+    spec.deal[0] = DealStep::open(Tableau, vec![5; 10]);
     let transfer = &mut spec.rules[0];
     transfer.max_run = MaxRun::UnlimitedWithEmptyBuffers;
     transfer.run.rank = RankStep::DescendingWrap;
@@ -23,7 +19,7 @@ pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
         .link
         .rank = RankStep::DescendingWrap;
     spec.deal_row = Some(DealRowRule {
-        to: ZoneRole::Tableau,
+        to: Tableau,
         require_no_empty: false,
         width: DealRowWidth::OccupiedOnly,
         per_pile: 1,

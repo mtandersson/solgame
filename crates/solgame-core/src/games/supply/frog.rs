@@ -7,10 +7,10 @@ pub fn frog() -> Arc<GameSpec> {
     with_reserve(
         heaps(IDENTITY, 2, 5, UP),
         vec![DealStep::PileWithRankHome {
-            role: ZoneRole::Reserve,
+            role: Reserve,
             count: 13,
             rank: Rank::Ace,
-            home: ZoneRole::Foundation,
+            home: Foundation,
         }],
     )
 }

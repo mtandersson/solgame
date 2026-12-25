@@ -9,17 +9,14 @@ pub fn duke() -> Arc<GameSpec> {
         redeals: Redeals::Limited(2),
     };
     let mut spec = Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         empty: EmptyAccepts::Any,
         ..Table::new(1, 4, feed)
     }
     .spec(IDENTITY);
     with_reserves(&mut spec, 4, 3);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Tableau {
+        if zone.role == Tableau {
             zone.grid.0 += 5;
         }
     }

@@ -10,7 +10,6 @@ pub fn mount_olympus() -> Arc<GameSpec> {
 
 /// Nine columns of this height, with evens and odds at home.
 pub(super) fn olympus(identity: BuiltinIdentity, height: u8, empty: EmptyAccepts) -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
     let down = link(RankStep::DescendingByTwo, SuitRule::Same);
     let mut spec = table(
         identity,

@@ -5,33 +5,26 @@ pub const LINKS: &str = IDENTITY.key;
 pub fn links() -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
-        ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
-        ZoneSpec::new("discard", ZoneRole::Discard, Layout::Pile, (2, 0)),
+        ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
+        ZoneSpec::new("discard", Discard, Layout::Pile, (2, 0)),
     ];
     zones.extend(ZoneSpec::columns(7));
     let spec = GameSpec {
         zones,
         deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![4, 5, 5, 5, 5, 5, 4],
-                face_up_tail: 5,
-            },
+            DealStep::open(Tableau, vec![4, 5, 5, 5, 5, 5, 4]),
             DealStep::REST,
         ],
         rules: Vec::new(),
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         pair: Some(PairRule {
             matching: PairMatch::Sum(13),
             reach: PairReach::Any,
             single: SingleRemoval::Rank(Rank::King),
-            from: vec![ZoneRole::Tableau, ZoneRole::Waste],
-            to: ZoneRole::Discard,
+            from: vec![Tableau, Waste],
+            to: Discard,
         }),
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

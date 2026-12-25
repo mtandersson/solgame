@@ -1,6 +1,5 @@
 use super::builders::{in_suit, row, Shape};
 use crate::games::prelude::*;
-use ZoneRole::{Reserve, Stock, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("well", "Well", None);
 

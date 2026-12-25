@@ -13,7 +13,6 @@ pub(super) fn up_and_down(
     heights: Vec<u8>,
     empty: EmptyAccepts,
 ) -> GameSpec {
-    use ZoneRole::{Foundation, Tableau};
     let columns = heights.len() as u8;
     let mut spec = GameSpec::named(identity);
     spec.zones =
@@ -24,17 +23,8 @@ pub(super) fn up_and_down(
         face_up_tail: heights.iter().copied().max().unwrap_or(0),
         heights,
     }];
-    let rule = |to, empty| MoveRule {
-        from: Tableau,
-        to,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link {
-            rank: RankStep::AdjacentWrap,
-            ..Link::ANY
-        },
-        empty,
-    };
+    let rule =
+        |to, empty| MoveRule::single(Tableau, to, Link::ANY.step(RankStep::AdjacentWrap), empty);
     spec.rules = vec![rule(Tableau, empty), rule(Foundation, EmptyAccepts::Any)];
     spec
 }

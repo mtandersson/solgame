@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trevi-garden", "Trevi Garden", None);
 
 pub fn trevi_garden() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Reserve, Tableau};
     let mut spec = Table {
         reserves: 14,
         max_run: MaxRun::Unlimited,
@@ -13,10 +12,7 @@ pub fn trevi_garden() -> Arc<GameSpec> {
                 role: Tableau,
                 face_up: row % 2 == 1,
             })
-            .chain([Cell, Reserve].map(|role| DealStep::OneEach {
-                role,
-                face_up: true,
-            }))
+            .chain([Cell, Reserve].map(|role| DealStep::one_each(role)))
             .collect(),
         ..Table::new(1, 6, 2)
     }

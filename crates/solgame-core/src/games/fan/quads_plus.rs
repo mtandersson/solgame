@@ -7,11 +7,11 @@ pub fn quads_plus() -> Arc<GameSpec> {
     let heights = [vec![4; 12], vec![0]].concat();
     let deal = vec![
         DealStep::RankToSuitPiles {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             rank: Rank::Ace,
         },
         DealStep::Heights {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             heights,
             face_up_tail: 4,
         },

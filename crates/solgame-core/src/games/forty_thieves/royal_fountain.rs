@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-fountain", "Royal 
 
 pub fn royal_fountain() -> Arc<GameSpec> {
     refill_table(
-        ZoneRole::Waste,
+        Waste,
         IDENTITY,
         TableRules {
             build: Link {

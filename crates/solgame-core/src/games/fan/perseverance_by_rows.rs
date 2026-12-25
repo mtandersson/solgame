@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn perseverance_by_rows() -> Arc<GameSpec> {
     let kings_down = DealStep::StableRankFirst {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         rank: Rank::King,
     };
     let columns = [equal(12, 4, 4), vec![kings_down]].concat();

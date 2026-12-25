@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lafayette", "Lafayette",
 pub fn lafayette() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(canfield());
     spec.rename(IDENTITY);
-    spec.zones.retain(|zone| zone.role != ZoneRole::Foundation);
+    spec.zones.retain(|zone| zone.role != Foundation);
     spec.zones.extend((0..8).map(|i| {
         let (base, rank) = if i < 4 {
             (Rank::Ace, RankStep::Ascending)
@@ -15,32 +15,28 @@ pub fn lafayette() -> Arc<GameSpec> {
         };
         ZoneSpec::new(
             format!("foundation{}", i + 1),
-            ZoneRole::Foundation,
+            Foundation,
             Layout::Pile,
             (i, 0),
         )
         .capacity(13)
         .empty_override(EmptyAccepts::Rank(base))
-        .onto_override(Link {
-            rank,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        })
+        .onto_override(Link::ANY.step(rank).suits(SuitRule::Same))
     }));
     spec.deal.retain(|step| {
         !matches!(
             step,
             DealStep::Heights {
-                role: ZoneRole::Foundation,
+                role: Foundation,
                 ..
             }
         )
     });
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.onto.rank = RankStep::Descending;
             rule.empty = EmptyAccepts::Rank(Rank::Seven);
-            if rule.from == ZoneRole::Tableau {
+            if rule.from == Tableau {
                 rule.run.rank = RankStep::Descending;
             }
         }

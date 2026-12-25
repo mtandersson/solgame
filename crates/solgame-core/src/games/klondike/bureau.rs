@@ -9,7 +9,7 @@ pub fn bureau() -> Arc<GameSpec> {
         redeals: Redeals::Limited(1),
     };
     let row = |face_up| DealStep::OneEach {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         face_up,
     };
     let mut spec = Table {
@@ -19,11 +19,8 @@ pub fn bureau() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto = Link {
-                rank: RankStep::Ascending,
-                ..ALTERNATING
-            };
+        if rule.to == Foundation {
+            rule.onto = ALTERNATING.step(RankStep::Ascending);
         }
     }
     spec.finish()

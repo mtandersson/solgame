@@ -13,10 +13,7 @@ pub fn coyote() -> Arc<GameSpec> {
             tableau: SAME_SUIT,
             run: MaxRun::Unlimited,
             homes: HomeOpening::Dealt(Rank::Ace),
-            stock: StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(1),
-            },
+            stock: StockPolicy::new(1, Redeals::Limited(1)),
         },
     )
 }

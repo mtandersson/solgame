@@ -61,13 +61,13 @@ pub(crate) fn build(
         onto: layout.onto(),
         empty: layout.vacancy(),
     };
-    let to_foundation = |from| MoveRule {
-        from,
-        to: ZoneRole::Foundation,
-        max_run: MaxRun::One,
-        run: ANY_COLOUR_SUIT,
-        onto: build_up,
-        empty: EmptyAccepts::Rank(Rank::Ace),
+    let to_foundation = |from| {
+        MoveRule::single(
+            from,
+            ZoneRole::Foundation,
+            build_up,
+            EmptyAccepts::Rank(Rank::Ace),
+        )
     };
     let spec = GameSpec {
         id,
@@ -106,7 +106,9 @@ pub(crate) fn build(
         .into_iter()
         .flatten()
         .collect(),
-        stock: layout.has_waste().then_some(StockPolicy { draw, redeals }),
+        stock: layout
+            .has_waste()
+            .then_some(StockPolicy::new(draw, redeals)),
         deal_row: layout.is_easthaven().then_some(DealRowRule {
             to: ZoneRole::Tableau,
             require_no_empty: false,
@@ -161,10 +163,7 @@ pub(super) fn short_columns(id: &str, title: &str, columns: usize, recycles: u8)
     if columns == 6 {
         keep_six_columns(&mut spec);
     }
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(recycles),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(recycles)));
     spec.deal[0] = DealStep::Heights {
         role: ZoneRole::Tableau,
         heights: vec![3; columns],

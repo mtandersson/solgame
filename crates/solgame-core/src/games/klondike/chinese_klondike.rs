@@ -20,7 +20,7 @@ pub fn chinese_klondike() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     spec.run_suits = Some([Suit::Spades, Suit::Hearts, Suit::Diamonds].repeat(3));
-    let last = spec.zones_of(ZoneRole::Foundation)[8].index();
+    let last = spec.zones_of(Foundation)[8].index();
     spec.zones.drain(last + 1..last + 4);
     spec.finish()
 }

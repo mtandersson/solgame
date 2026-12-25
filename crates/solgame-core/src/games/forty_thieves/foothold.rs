@@ -2,10 +2,7 @@ use crate::games::klondike::table::{equal, Feed, Table, ALTERNATING};
 use crate::games::prelude::*;
 
 /// One rank up or down in the other colour.
-const UP_OR_DOWN: Link = Link {
-    rank: RankStep::Adjacent,
-    ..ALTERNATING
-};
+const UP_OR_DOWN: Link = ALTERNATING.step(RankStep::Adjacent);
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("foothold", "Foothold", None);
 

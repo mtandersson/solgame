@@ -43,11 +43,7 @@ pub(super) fn build(
         ));
     }
     let same_suit_down = Link::DOWN_IN_SUIT;
-    let any_suit_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let any_suit_down = Link::ANY.step(RankStep::Descending);
     let spec = GameSpec {
         id: GameId::new(id),
         title: title.into(),

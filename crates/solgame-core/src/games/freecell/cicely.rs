@@ -5,15 +5,9 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cicely", "Cicely", None);
 
 pub fn cicely() -> Arc<GameSpec> {
-    let cells = DealStep::OneEach {
-        role: ZoneRole::Cell,
-        face_up: true,
-    };
+    let cells = DealStep::one_each(Cell);
     let table = Table {
-        build: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::Adjacent),
         ..table(8)
     };
     with_stock(table, IDENTITY, cells).finish()

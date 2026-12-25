@@ -10,11 +10,9 @@ pub fn giant() -> Arc<GameSpec> {
         ..single_cards(2, 8, EmptyAccepts::Any)
     }
     .spec(IDENTITY);
-    let stock = spec
-        .first_of(ZoneRole::Stock)
-        .expect("the rows come from a stock");
+    let stock = spec.first_of(Stock).expect("the rows come from a stock");
     for home in &mut spec.zones {
-        if home.role == ZoneRole::Foundation {
+        if home.role == Foundation {
             home.blocked_by = vec![stock];
         }
     }

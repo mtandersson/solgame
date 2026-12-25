@@ -7,7 +7,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("even-and-odd", "Even and Odd", None);
 
 pub fn even_and_odd() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Waste};
     let mut spec = table(
         IDENTITY,
         1,

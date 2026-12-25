@@ -23,7 +23,10 @@ stable ID in the sorted [link table](../crates/solgame-app/src/wikipedia.rs).
    the fields that differ from one deck, no stock and all cards on the
    foundations. `ZoneSpec::columns(7)`, `ZoneSpec::stock((0, 0))`,
    `DealStep::REST` and `Link::DOWN_ALTERNATING`, `DOWN_IN_SUIT`, `UP_IN_SUIT`
-   and `ANY` cover the common parts. Keep released rule and shuffle revisions
+   and `ANY` cover the common parts. So do `ZoneSpec::row`, `DealStep::one_each`,
+   `DealStep::open`, `MoveRule::single`, `Link::step`, `StockPolicy::new`,
+   `DealRowRule::to` and `RefillRule::one`. The prelude also brings in the pile
+   roles, so write `Tableau`, not `ZoneRole::Tableau`. Keep released rule and shuffle revisions
    stable.
 3. Supply the catalog name, family, rules, difficulty and tags. Choose
    `DesktopProfile::DEFAULT` for standard ten-column boards, or name a layout with

@@ -8,11 +8,7 @@ pub fn river_junction() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::Adjacent),
             cells: 1,
             runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,

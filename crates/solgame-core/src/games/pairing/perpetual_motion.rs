@@ -5,20 +5,13 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("perpetual-motion", "Perpetual Motion", None);
 
 pub fn perpetual_motion() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = GameSpec::named(IDENTITY);
     spec.zones = vec![
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("foundation1", Foundation, Layout::Pile, (3, 0)).capacity(52),
     ];
     spec.zones.extend(ZoneSpec::columns(4));
-    spec.deal = vec![
-        DealStep::OneEach {
-            role: Tableau,
-            face_up: true,
-        },
-        DealStep::REST,
-    ];
+    spec.deal = vec![DealStep::one_each(Tableau), DealStep::REST];
     spec.rules = vec![same_rank(Tableau, MaxRun::Unlimited, EmptyAccepts::None)];
     spec.deal_row = Some(DealRowRule {
         to: Tableau,

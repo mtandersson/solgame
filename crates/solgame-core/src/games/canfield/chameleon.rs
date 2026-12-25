@@ -10,17 +10,10 @@ pub fn chameleon() -> Arc<GameSpec> {
         Profile {
             columns: 3,
             reserve: 12,
-            tableau: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            tableau: Link::ANY.step(RankStep::DescendingWrap),
             run: MaxRun::Unlimited,
             homes: HomeOpening::Seeded,
-            stock: StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(0),
-            },
+            stock: StockPolicy::new(1, Redeals::Limited(0)),
         },
     )
 }

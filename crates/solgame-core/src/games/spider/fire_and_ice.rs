@@ -5,11 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fire-and-ice", "Fire and
 
 pub fn fire_and_ice() -> Arc<GameSpec> {
     let table = Table {
-        opening: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![6, 5, 5, 5, 5, 5, 5, 5, 5, 6],
-            face_up_tail: 6,
-        }],
+        opening: vec![DealStep::open(Tableau, vec![6, 5, 5, 5, 5, 5, 5, 5, 5, 6])],
         onto: Link {
             colour: ColourRule::Any,
             ..Link::DOWN_ALTERNATING
@@ -22,13 +18,13 @@ pub fn fire_and_ice() -> Arc<GameSpec> {
         ..Table::new(1, 10, Feed::Nothing)
     };
     let mut spec = table.spec(IDENTITY);
-    spec.zones.retain(|zone| zone.role == ZoneRole::Tableau);
-    spec.rules.retain(|rule| rule.to == ZoneRole::Tableau);
+    spec.zones.retain(|zone| zone.role == Tableau);
+    spec.rules.retain(|rule| rule.to == Tableau);
     for (zone, i) in spec.zones.iter_mut().zip(0..) {
         // A gap between the two sides.
         zone.grid = (i + i / 5, 0);
     }
-    spec.win = WinRule::ColoursApart(ZoneRole::Tableau);
+    spec.win = WinRule::ColoursApart(Tableau);
     spec.finish()
 }
 

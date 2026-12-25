@@ -1,7 +1,6 @@
 use super::table::Finish;
 use super::table::{Table, ANY_SUIT, ROWS};
 use crate::games::prelude::*;
-use ZoneRole::Foundation;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("waterfall", "Waterfall", None);
 
@@ -25,10 +24,7 @@ pub fn waterfall() -> Arc<GameSpec> {
     home.fixed_suit = None;
     home.capacity = Some(104);
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Foundation) {
-        rule.onto = Link {
-            rank: RankStep::AscendingSuitAfterSuit,
-            ..Link::ANY
-        };
+        rule.onto = Link::ANY.step(RankStep::AscendingSuitAfterSuit);
         rule.empty = EmptyAccepts::Card(Card {
             rank: Rank::Ace,
             suit: Suit::Clubs,

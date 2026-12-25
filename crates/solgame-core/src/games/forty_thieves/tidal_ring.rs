@@ -9,11 +9,7 @@ pub fn tidal_ring() -> Arc<GameSpec> {
         IDENTITY.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::DescendingWrap),
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],

@@ -8,7 +8,7 @@ pub fn kentish() -> Arc<GameSpec> {
     all_dealt(
         IDENTITY,
         DealStep::PilesByRank {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             rank: Rank::Ace,
             homes: None,
         },

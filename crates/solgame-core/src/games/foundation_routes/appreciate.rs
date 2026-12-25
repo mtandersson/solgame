@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("appreciate", "Appreciate", None);
 
 pub fn appreciate() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
     let mut spec = by_steps(IDENTITY);
     let homes = spec.zones_of(Foundation);
     let steps = [

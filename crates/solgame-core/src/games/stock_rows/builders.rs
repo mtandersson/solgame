@@ -1,6 +1,5 @@
 use crate::games::klondike::table::{with_reserves, Feed, Table, ALTERNATING};
 use crate::games::prelude::*;
-use ZoneRole::{Reserve, Tableau};
 
 /// Ten columns that rise to the middle, and this many open cards that only leave for
 /// the foundations.

@@ -4,17 +4,12 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bobby", "Bobby", None);
 
 pub fn bobby() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     let mut game = robert();
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
     spec.zones
         .push(ZoneSpec::new("second", Foundation, Layout::Pile, (3, 0)));
-    spec.deal[0] = DealStep::Heights {
-        role: Foundation,
-        heights: vec![1, 0],
-        face_up_tail: 1,
-    };
+    spec.deal[0] = DealStep::open(Foundation, vec![1, 0]);
     for rule in &mut spec.rules {
         rule.empty = EmptyAccepts::Any;
     }

@@ -7,11 +7,7 @@ use crate::engine::*;
 use crate::Rank;
 
 pub(crate) fn link(rank: RankStep, suit: SuitRule) -> Link {
-    Link {
-        rank,
-        colour: ColourRule::Any,
-        suit,
-    }
+    Link::ANY.step(rank).suits(suit)
 }
 
 pub(super) fn one(from: ZoneRole, to: ZoneRole, onto: Link) -> MoveRule {
@@ -46,10 +42,7 @@ pub(super) fn stock_game(identity: BuiltinIdentity, decks: u8, redeals: u8) -> G
         ],
         deal: Vec::new(),
         rules: Vec::new(),
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(redeals),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(redeals))),
         ..GameSpec::named(identity)
     }
 }
@@ -79,15 +72,10 @@ pub(super) fn arithmetic(identity: BuiltinIdentity, betsy: bool) -> Arc<GameSpec
         ));
     }
     if betsy {
-        spec.zones.extend((0..4).map(|i| {
-            ZoneSpec::new(
-                format!("indicator{}", i + 1),
-                ZoneRole::Discard,
-                Layout::Pile,
-                (i + 3, 0),
-            )
-            .capacity(1)
-        }));
+        spec.zones.extend(
+            ZoneSpec::row("indicator", ZoneRole::Discard, Layout::Pile, 4, (3, 0))
+                .map(|pile| pile.capacity(1)),
+        );
         spec.deal.push(DealStep::RanksToPiles {
             role: ZoneRole::Discard,
             ranks: regular.to_vec(),
@@ -98,14 +86,13 @@ pub(super) fn arithmetic(identity: BuiltinIdentity, betsy: bool) -> Arc<GameSpec
         };
     } else {
         spec.zones[1].capacity = Some(1);
-        spec.zones.extend((0..4).map(|i| {
-            ZoneSpec::new(
-                format!("holding{}", i + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (i + 3, 1),
-            )
-        }));
+        spec.zones.extend(ZoneSpec::row(
+            "holding",
+            ZoneRole::Tableau,
+            Layout::FanDown,
+            4,
+            (3, 1),
+        ));
         spec.rules.extend([
             one(
                 ZoneRole::Waste,
@@ -124,10 +111,7 @@ pub(super) fn arithmetic(identity: BuiltinIdentity, betsy: bool) -> Arc<GameSpec
             role: ZoneRole::Foundation,
             ranks: starting.to_vec(),
         },
-        DealStep::OneEach {
-            role: ZoneRole::Waste,
-            face_up: true,
-        },
+        DealStep::one_each(ZoneRole::Waste),
         DealStep::REST,
     ]);
     spec.rules.push(one(

@@ -23,7 +23,7 @@ pub fn barricade_a() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     any_suit_homes(&mut spec);
-    let waste = spec.first_of(ZoneRole::Waste).expect("one waste");
+    let waste = spec.first_of(Waste).expect("one waste");
     spec.zones[waste.index()].capacity = Some(1);
     spec.finish()
 }

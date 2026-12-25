@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("blind-patience", "Blind Patience", None);
 
 pub fn blind_patience() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = Table {
         opening: vec![DealStep::Heights {
             role: Tableau,

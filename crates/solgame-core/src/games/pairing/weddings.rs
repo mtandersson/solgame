@@ -13,7 +13,7 @@ pub fn weddings() -> Arc<GameSpec> {
         SingleRemoval::Never,
     );
     spec.compaction = Some(CompactionRule {
-        to: ZoneRole::Tableau,
+        to: Tableau,
         trigger: CompactionTrigger::ManualFill,
         order: CompactionOrder::Upwards { columns: 5 },
     });

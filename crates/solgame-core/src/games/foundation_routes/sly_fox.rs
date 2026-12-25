@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sly-fox", "Sly Fox", None);
 
 pub fn sly_fox() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Waste};
     let mut spec = table(IDENTITY, 2, Supply::Waste(0), up_and_down());
     // The drawn card has to find its place before the next one.
     spec.zones[1].grid = (0, 1);
@@ -19,7 +18,7 @@ pub fn sly_fox() -> Arc<GameSpec> {
         link(RankStep::Any, SuitRule::Any),
         EmptyAccepts::Any,
     ));
-    spec.refill = filled_from(Waste, Some(ZoneRole::Stock));
+    spec.refill = filled_from(Waste, Some(Stock));
     spec.course = Some(Course::Twenties);
     finished(spec)
 }

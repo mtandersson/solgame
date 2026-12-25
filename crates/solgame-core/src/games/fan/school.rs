@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("school", "School", None)
 pub fn school() -> Arc<GameSpec> {
     let deal = vec![
         DealStep::RankToSuitPiles {
-            role: ZoneRole::Foundation,
+            role: Foundation,
             rank: Rank::Ace,
         },
         DealStep::ShuffledFans {

@@ -1,17 +1,14 @@
 //! Sir Tommy and its relatives: every card of the stock goes home or on a heap of
 //! the player's choice, and leaves the heap only for a foundation.
 
-use super::builders::{aces_home, builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{aces_home, builds, game, homes, piles, suited, supply, ANY};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
 
 use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
 
-pub(super) const UP: Link = Link {
-    rank: RankStep::Ascending,
-    ..ANY
-};
+pub(super) const UP: Link = ANY.step(RankStep::Ascending);
 
 /// Empty heaps, and foundations from the Ace that build up by `home`. The next
 /// card of the stock turns up as soon as the last one is played.
@@ -23,13 +20,7 @@ pub(super) fn heaps(identity: BuiltinIdentity, decks: u8, heaps: u8, home: Link)
     spec.zones
         .extend(piles(Tableau, "tableau", (0..heaps).map(|i| (i, 1)), None));
     spec.zones[1].capacity = Some(1);
-    spec.deal = vec![
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
-        stock_rest(),
-    ];
+    spec.deal = vec![DealStep::one_each(Waste), DealStep::REST];
     spec.rules = builds([Waste], Tableau, ANY, EmptyAccepts::Any);
     spec.rules.extend(builds(
         [Tableau, Waste],
@@ -38,12 +29,7 @@ pub(super) fn heaps(identity: BuiltinIdentity, decks: u8, heaps: u8, home: Link)
         EmptyAccepts::Rank(Rank::Ace),
     ));
     spec.stock = None;
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Waste,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Waste));
     spec
 }
 
@@ -112,7 +98,7 @@ pub(super) fn one_home(spec: &mut GameSpec) {
         rule.empty = EmptyAccepts::Any;
     }
     // The heaps start with a card each.
-    spec.deal.insert(0, up(Tableau));
+    spec.deal.insert(0, DealStep::one_each(Tableau));
 }
 
 /// Heaps and foundations in suit with the Aces, and six open cards that wait for
@@ -121,7 +107,7 @@ pub(super) fn six_beside(identity: BuiltinIdentity, count: u8) -> std::sync::Arc
     let home = suited(RankStep::Ascending);
     let mut spec = heaps(identity, 1, count, home);
     aces_first(&mut spec);
-    spec.deal.insert(1, up(Reserve));
+    spec.deal.insert(1, DealStep::one_each(Reserve));
     spec.zones.extend(piles(
         Reserve,
         "reserve",
@@ -148,14 +134,13 @@ pub(super) fn from_piles(
     let mut spec = game(identity, 1);
     spec.stock = None;
     spec.zones.extend(homes((0..4).map(|i| (2 + i, 0)), false));
-    spec.zones.extend((0..count).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            Reserve,
-            Layout::FanDown,
-            (i, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::row(
+        "reserve",
+        Reserve,
+        Layout::FanDown,
+        count,
+        (0, 1),
+    ));
     let columns = (0..heaps).map(|i| (count + 1 + i, 1));
     spec.zones.extend(piles(Tableau, "tableau", columns, None));
     spec.deal = vec![DealStep::Heights {

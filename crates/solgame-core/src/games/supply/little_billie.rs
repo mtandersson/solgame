@@ -5,14 +5,10 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("little-billie", "Little Billie", None);
 
 pub fn little_billie() -> Arc<GameSpec> {
-    use ZoneRole::{Cell, Foundation, Tableau};
     let mut spec = game(IDENTITY, 2);
     both_ways(&mut spec);
-    spec.zones.extend(
-        (0..8).map(|i| {
-            ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i, 0)).capacity(1)
-        }),
-    );
+    spec.zones
+        .extend(ZoneSpec::row("cell", Cell, Layout::Pile, 8, (0, 0)).map(|cell| cell.capacity(1)));
     spec.zones.extend(piles(
         Tableau,
         "tableau",
@@ -20,7 +16,7 @@ pub fn little_billie() -> Arc<GameSpec> {
         None,
     ));
     spec.deal = vec![
-        super::builders::up(Cell),
+        DealStep::one_each(Cell),
         DealStep::BatchEach {
             role: Tableau,
             count: 4,

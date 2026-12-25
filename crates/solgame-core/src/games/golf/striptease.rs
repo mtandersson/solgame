@@ -3,11 +3,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("striptease", "Striptease", None);
 
 pub fn striptease() -> Arc<GameSpec> {
-    use ZoneRole::{Discard, Foundation, Reserve, Tableau};
-    let next = Link {
-        rank: RankStep::AdjacentWithoutQueens,
-        ..Link::ANY
-    };
+    let next = Link::ANY.step(RankStep::AdjacentWithoutQueens);
     let mut spec = GameSpec::named(IDENTITY);
     let row = |name: &str, role, layout, left, row| {
         let zones = (0..4u8)
@@ -42,21 +38,10 @@ pub fn striptease() -> Arc<GameSpec> {
             role: Reserve,
             face_up: false,
         },
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![11; 4],
-            face_up_tail: 11,
-        },
+        DealStep::open(Tableau, vec![11; 4]),
     ];
     spec.rules = [Tableau, Reserve]
-        .map(|from| MoveRule {
-            from,
-            to: Foundation,
-            max_run: MaxRun::One,
-            run: Link::ANY,
-            onto: next,
-            empty: EmptyAccepts::Any,
-        })
+        .map(|from| MoveRule::single(from, Foundation, next, EmptyAccepts::Any))
         .into();
     spec.flip_exposed = true;
     spec.win = WinRule::CountIn {

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, RefillRule, StockPolicy, SuitRule, ZoneRole, ZoneSpec,
+    DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Redeals,
+    RefillRule, StockPolicy, SuitRule, ZoneRole, ZoneSpec,
 };
 use crate::games::klondike::table::{play_from_reserves, Feed, Table, ANY_SUIT};
 use crate::games::large::enlarge;
@@ -60,17 +60,14 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
             (index + 1, 1),
         ));
     }
-    let any = Link::ANY;
     let build_down = profile.tableau;
-    let build_up = Link {
-        rank: if start == Some(Rank::Ace) {
+    let build_up = Link::ANY
+        .step(if start == Some(Rank::Ace) {
             RankStep::Ascending
         } else {
             RankStep::AscendingWrap
-        },
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+        })
+        .suits(SuitRule::Same);
     let mut rules = vec![MoveRule {
         from: ZoneRole::Tableau,
         to: ZoneRole::Tableau,
@@ -80,24 +77,20 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
         empty: EmptyAccepts::Any,
     }];
     for from in [ZoneRole::Waste, ZoneRole::Reserve] {
-        rules.push(MoveRule {
+        rules.push(MoveRule::single(
             from,
-            to: ZoneRole::Tableau,
-            max_run: MaxRun::One,
-            run: any,
-            onto: build_down,
-            empty: EmptyAccepts::Any,
-        });
+            ZoneRole::Tableau,
+            build_down,
+            EmptyAccepts::Any,
+        ));
     }
     for from in [ZoneRole::Tableau, ZoneRole::Waste, ZoneRole::Reserve] {
-        rules.push(MoveRule {
+        rules.push(MoveRule::single(
             from,
-            to: ZoneRole::Foundation,
-            max_run: MaxRun::One,
-            run: any,
-            onto: build_up,
-            empty: start.map_or(EmptyAccepts::FoundationBase, EmptyAccepts::Rank),
-        });
+            ZoneRole::Foundation,
+            build_up,
+            start.map_or(EmptyAccepts::FoundationBase, EmptyAccepts::Rank),
+        ));
     }
     let mut deal = Vec::new();
     if let Some(rank) = start {
@@ -112,41 +105,23 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
         face_up_tail: 1,
     });
     if start.is_none() {
-        deal.push(DealStep::Heights {
-            role: ZoneRole::Foundation,
-            heights: vec![1, 0, 0, 0],
-            face_up_tail: 1,
-        });
+        deal.push(DealStep::open(ZoneRole::Foundation, vec![1, 0, 0, 0]));
     }
-    deal.extend([
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
-        DealStep::REST,
-    ]);
+    deal.extend([DealStep::one_each(ZoneRole::Tableau), DealStep::REST]);
     let spec = GameSpec {
         zones,
         deal,
         rules,
         stock: Some(profile.stock),
         flip_exposed: true,
-        refill: Some(RefillRule {
-            count: 1,
-            from: ZoneRole::Reserve,
-            to: ZoneRole::Tableau,
-            fallback: None,
-        }),
+        refill: Some(RefillRule::one(ZoneRole::Reserve, ZoneRole::Tableau)),
         ..GameSpec::named(identity)
     };
     spec.finish()
 }
 
 /// Canfield columns that build regardless of suit.
-pub(super) const ANY_SUIT_WRAPPING: Link = Link {
-    rank: RankStep::DescendingWrap,
-    ..ANY_SUIT
-};
+pub(super) const ANY_SUIT_WRAPPING: Link = ANY_SUIT.step(RankStep::DescendingWrap);
 
 /// `source` with more decks and columns, and this many cards in the reserve.
 /// Keep the choice between a dealt base rank and Aces by calling
@@ -172,10 +147,7 @@ pub(super) fn with_decks(
             heights: first_home,
             face_up_tail: 1,
         },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
+        DealStep::one_each(ZoneRole::Tableau),
         DealStep::REST,
     ];
     spec

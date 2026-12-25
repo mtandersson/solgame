@@ -2,14 +2,8 @@ use crate::games::prelude::*;
 use crate::games::spider::table::{Finish, Table, ANY_SUIT};
 
 /// Down in rank, and a King lies on an Ace.
-const ROUND: Link = Link {
-    rank: RankStep::DescendingWrap,
-    ..ANY_SUIT
-};
-const ROUND_IN_SUIT: Link = Link {
-    suit: SuitRule::Same,
-    ..ROUND
-};
+const ROUND: Link = ANY_SUIT.step(RankStep::DescendingWrap);
+const ROUND_IN_SUIT: Link = ROUND.suits(SuitRule::Same);
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("york", "York", None);
 

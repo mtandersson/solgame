@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gay-gordons", "Gay Gordons", None);
 
 pub fn gay_gordons() -> Arc<GameSpec> {
-    use ZoneRole::{Reserve, Tableau};
     let mut game = fourteen_out();
     let spec = Arc::make_mut(&mut game);
     spec.rename(IDENTITY);
@@ -14,11 +13,7 @@ pub fn gay_gordons() -> Arc<GameSpec> {
         .push(ZoneSpec::new("reserve", Reserve, Layout::FanDown, (10, 1)));
     spec.zones.push(discard);
     spec.deal = vec![
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![5; 10],
-            face_up_tail: 5,
-        },
+        DealStep::open(Tableau, vec![5; 10]),
         DealStep::Rest {
             role: Reserve,
             face_up: true,

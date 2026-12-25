@@ -24,42 +24,19 @@ pub fn odd_and_even() -> Arc<GameSpec> {
     spec.zones.extend((0..9).map(|i| {
         ZoneSpec::new(
             format!("reserve{}", i + 1),
-            ZoneRole::Reserve,
+            Reserve,
             Layout::Pile,
             (3 + i % 3, i / 3 + 1),
         )
         .capacity(1)
     }));
-    spec.deal = vec![
-        DealStep::OneEach {
-            role: ZoneRole::Reserve,
-            face_up: true,
-        },
-        DealStep::REST,
-    ];
+    spec.deal = vec![DealStep::one_each(Reserve), DealStep::REST];
     spec.rules.extend([
-        one(
-            ZoneRole::Reserve,
-            ZoneRole::Foundation,
-            link(RankStep::Never, SuitRule::Any),
-        ),
-        one(
-            ZoneRole::Waste,
-            ZoneRole::Foundation,
-            link(RankStep::Never, SuitRule::Any),
-        ),
-        one(
-            ZoneRole::Waste,
-            ZoneRole::Reserve,
-            link(RankStep::Never, SuitRule::Any),
-        ),
+        one(Reserve, Foundation, link(RankStep::Never, SuitRule::Any)),
+        one(Waste, Foundation, link(RankStep::Never, SuitRule::Any)),
+        one(Waste, Reserve, link(RankStep::Never, SuitRule::Any)),
     ]);
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Waste,
-        to: ZoneRole::Reserve,
-        fallback: Some(ZoneRole::Stock),
-    });
+    spec.refill = Some(RefillRule::one(Waste, Reserve).or(Stock));
     spec.finish()
 }
 

@@ -8,11 +8,7 @@ pub fn diplomat() -> Arc<GameSpec> {
     classic_stock_game(
         IDENTITY,
         (8, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
+        Link::ANY.step(RankStep::Descending),
         MaxRun::OneWithEmptyBuffers,
         false,
     )

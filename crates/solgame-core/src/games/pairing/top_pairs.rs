@@ -44,14 +44,11 @@ pub(super) fn top_pairs(
     let discard_column = match supply {
         Supply::None => 0,
         Supply::OpenReserves(count) => {
-            spec.zones.extend((0..count).map(|i| {
-                ZoneSpec::new(format!("reserve{}", i + 1), Reserve, Layout::Pile, (i, 0))
-                    .capacity(1)
-            }));
-            spec.deal.push(DealStep::OneEach {
-                role: Reserve,
-                face_up: true,
-            });
+            spec.zones.extend(
+                ZoneSpec::row("reserve", Reserve, Layout::Pile, count, (0, 0))
+                    .map(|reserve| reserve.capacity(1)),
+            );
+            spec.deal.push(DealStep::one_each(Reserve));
             pair.from.push(Reserve);
             count
         }
@@ -61,12 +58,7 @@ pub(super) fn top_pairs(
             spec.zones
                 .push(ZoneSpec::new("hidden-supply", Stock, Layout::Pile, (0, 0)));
             spec.deal.push(DealStep::REST);
-            spec.refill = Some(RefillRule {
-                count: 1,
-                from: Stock,
-                to: Tableau,
-                fallback: None,
-            });
+            spec.refill = Some(RefillRule::one(Stock, Tableau));
             spec.flip_exposed = true;
             1
         }

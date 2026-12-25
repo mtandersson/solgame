@@ -12,7 +12,7 @@ pub fn variegated_canfield() -> Arc<GameSpec> {
     spec.deal.remove(1);
     start_with_aces(&mut spec);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
+        if rule.to == Foundation {
             rule.empty = EmptyAccepts::Rank(Rank::Ace);
             rule.onto.rank = RankStep::Ascending;
         } else {
@@ -20,10 +20,7 @@ pub fn variegated_canfield() -> Arc<GameSpec> {
             rule.run.rank = RankStep::Descending;
         }
     }
-    spec.stock = Some(StockPolicy {
-        draw: 3,
-        redeals: Redeals::Limited(2),
-    });
+    spec.stock = Some(StockPolicy::new(3, Redeals::Limited(2)));
     spec.finish()
 }
 

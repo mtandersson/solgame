@@ -42,13 +42,7 @@ pub(super) fn refill_pairs(
     ));
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(ZoneRole::Tableau), DealStep::REST],
         rules: Vec::new(),
         pair: Some(PairRule {
             matching,
@@ -57,12 +51,7 @@ pub(super) fn refill_pairs(
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),
-        refill: Some(RefillRule {
-            count: 1,
-            from: ZoneRole::Stock,
-            to: ZoneRole::Tableau,
-            fallback: None,
-        }),
+        refill: Some(RefillRule::one(ZoneRole::Stock, ZoneRole::Tableau)),
         win: match to_remove {
             52 => WinRule::AllCardsIn(ZoneRole::Discard),
             count => WinRule::CountIn {

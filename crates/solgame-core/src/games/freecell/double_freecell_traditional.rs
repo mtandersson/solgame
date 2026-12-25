@@ -9,7 +9,6 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
 pub const DOUBLE_FREECELL_TRADITIONAL: &str = IDENTITY.key;
 
 pub fn double_freecell_traditional() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = common(IDENTITY, 2, 10);
     for zone in &mut spec.zones {
         zone.grid.1 = 2;

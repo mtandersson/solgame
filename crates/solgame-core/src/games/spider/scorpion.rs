@@ -4,50 +4,35 @@ pub const SCORPION: &str = IDENTITY.key;
 
 pub fn scorpion() -> Arc<GameSpec> {
     let mut zones = vec![ZoneSpec::stock((0, 0))];
-    zones.extend((0..4).map(|pile| {
-        ZoneSpec::new(
-            format!("completed{}", pile + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (pile + 1, 0),
-        )
-        .capacity(13)
-    }));
+    zones.extend(
+        ZoneSpec::row("completed", Foundation, Layout::Pile, 4, (1, 0))
+            .map(|pile| pile.capacity(13)),
+    );
     zones.extend(ZoneSpec::columns(7));
     let suited_down = Link::DOWN_IN_SUIT;
     let spec = GameSpec {
         zones,
         deal: vec![
             DealStep::Heights {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 heights: vec![3, 3, 3, 3, 0, 0, 0],
                 face_up_tail: 0,
             },
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![4, 4, 4, 4, 7, 7, 7],
-                face_up_tail: 7,
-            },
+            DealStep::open(Tableau, vec![4, 4, 4, 4, 7, 7, 7]),
             DealStep::REST,
         ],
         rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Tableau,
+            from: Tableau,
+            to: Tableau,
             max_run: MaxRun::Unlimited,
             run: Link::ANY,
             onto: suited_down,
             empty: EmptyAccepts::Rank(Rank::King),
         }],
-        deal_row: Some(DealRowRule {
-            to: ZoneRole::Tableau,
-            require_no_empty: false,
-            width: DealRowWidth::AllowFinalPartial,
-            per_pile: 1,
-            redeals: 0,
-        }),
+        deal_row: Some(DealRowRule::to(Tableau)),
         collect: Some(CollectRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Foundation,
+            from: Tableau,
+            to: Foundation,
             len: 13,
             link: suited_down,
             across: false,

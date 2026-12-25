@@ -9,11 +9,7 @@ pub fn high_meadow() -> Arc<GameSpec> {
         IDENTITY.title,
         TableRules {
             cells: 0,
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::Ascending),
             runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],

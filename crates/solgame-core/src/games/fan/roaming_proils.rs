@@ -4,17 +4,13 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("roaming-proils", "Roaming Proils", None);
 
 pub fn roaming_proils() -> Arc<GameSpec> {
-    use ZoneRole::{Reserve, Tableau};
     let deal = vec![
         DealStep::Heights {
             role: Tableau,
             heights: vec![3; 17],
             face_up_tail: 1,
         },
-        DealStep::OneEach {
-            role: Reserve,
-            face_up: true,
-        },
+        DealStep::one_each(Reserve),
     ];
     let mut spec = same_rank(IDENTITY, 17, 2, None, EmptyAccepts::None, deal);
     spec.longest_run = Some(3);
@@ -26,17 +22,12 @@ pub fn roaming_proils() -> Arc<GameSpec> {
         ..rule
     });
     spec.rules.extend(leaves);
-    spec.rules.push(MoveRule {
-        from: Tableau,
-        to: Reserve,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link {
-            rank: RankStep::Never,
-            ..Link::ANY
-        },
-        empty: EmptyAccepts::Rank(Rank::King),
-    });
+    spec.rules.push(MoveRule::single(
+        Tableau,
+        Reserve,
+        Link::ANY.step(RankStep::Never),
+        EmptyAccepts::Rank(Rank::King),
+    ));
     spec.finish()
 }
 

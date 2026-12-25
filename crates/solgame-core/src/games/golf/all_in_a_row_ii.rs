@@ -3,22 +3,14 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("all-in-a-row-ii", "All in a Row II", None);
 
 pub fn all_in_a_row_ii() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
     let mut spec = GameSpec::named(IDENTITY);
     spec.zones = vec![
         ZoneSpec::new("foundation1", Foundation, Layout::Pile, (12, 0)).capacity(52),
         ZoneSpec::new("row", Reserve, Layout::Pile, (0, 0)),
     ];
     spec.zones.extend(ZoneSpec::columns(13));
-    spec.deal = vec![DealStep::Heights {
-        role: Tableau,
-        heights: vec![4; 13],
-        face_up_tail: 4,
-    }];
-    let up = Link {
-        rank: RankStep::AscendingWrap,
-        ..Link::ANY
-    };
+    spec.deal = vec![DealStep::open(Tableau, vec![4; 13])];
+    let up = Link::ANY.step(RankStep::AscendingWrap);
     spec.rules = vec![
         MoveRule {
             from: Tableau,

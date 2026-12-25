@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("linus", "Linus", None);
 pub fn linus() -> Arc<GameSpec> {
     let heights = [vec![3; 17], vec![1]].concat();
     let columns = vec![DealStep::Heights {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         heights: heights.clone(),
         face_up_tail: 3,
     }];

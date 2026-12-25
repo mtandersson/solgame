@@ -38,10 +38,7 @@ pub(super) fn thinned(
         .collect();
     zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (11, 0)));
     let mut deal = first;
-    deal.push(DealStep::OneEach {
-        role: Tableau,
-        face_up: true,
-    });
+    deal.push(DealStep::one_each(Tableau));
     let spec = GameSpec {
         zones,
         deal,

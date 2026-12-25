@@ -18,28 +18,23 @@ pub fn crispy() -> Arc<GameSpec> {
     let mut spec = grid(IDENTITY, 16, 4, ten, PairReach::Any, SingleRemoval::Never);
     for zone in &mut spec.zones {
         match zone.role {
-            ZoneRole::Tableau => zone.empty_override = Some(place_of(zone.grid)),
+            Tableau => zone.empty_override = Some(place_of(zone.grid)),
             _ => zone.grid.0 = 4,
         }
     }
-    spec.rules = vec![MoveRule {
-        from: ZoneRole::Tableau,
-        to: ZoneRole::Tableau,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link {
-            rank: RankStep::Never,
-            ..Link::ANY
-        },
-        empty: EmptyAccepts::None,
-    }];
+    spec.rules = vec![MoveRule::single(
+        Tableau,
+        Tableau,
+        Link::ANY.step(RankStep::Never),
+        EmptyAccepts::None,
+    )];
     spec.compaction = Some(CompactionRule {
-        to: ZoneRole::Tableau,
+        to: Tableau,
         trigger: CompactionTrigger::ManualFill,
         order: CompactionOrder::GapsOnly,
     });
     spec.win = WinRule::RestInPlace {
-        role: ZoneRole::Discard,
+        role: Discard,
         count: 40,
     };
     spec.finish()

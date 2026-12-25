@@ -9,11 +9,7 @@ pub fn crown_relay() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::Adjacent),
             cells: 2,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Rank(Rank::Ace),

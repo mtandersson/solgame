@@ -9,7 +9,7 @@ pub fn lanes() -> Arc<GameSpec> {
         max_run: MaxRun::OneWithEmptyBuffers,
         opening: [
             vec![DealStep::RankToSuitPiles {
-                role: ZoneRole::Foundation,
+                role: Foundation,
                 rank: Rank::Ace,
             }],
             equal(6, 3, 3),

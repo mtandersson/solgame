@@ -7,7 +7,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("grandfather", "Grandfather", None);
 
 pub fn grandfather() -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Waste};
     let mut spec = table(
         IDENTITY,
         2,

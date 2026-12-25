@@ -3,7 +3,6 @@ use super::two_way::{
 };
 use crate::games::klondike::table::ALTERNATING;
 use crate::games::prelude::*;
-use ZoneRole::{Reserve, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-aids", "Royal Aids", None);
 
@@ -16,10 +15,7 @@ pub fn royal_aids() -> Arc<GameSpec> {
             onto.colour = ColourRule::Alternating;
         }
     }
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Unlimited,
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Unlimited));
     reserves(&mut spec, 4, 10, 10);
     columns(&mut spec, 2, 2, 0, 0);
     let kings = EmptyAccepts::Rank(Rank::King);

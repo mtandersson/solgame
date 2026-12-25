@@ -13,7 +13,7 @@ pub fn yukonic_plague() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Reserve {
+        if zone.role == Reserve {
             zone.grid = (beside, 1);
             zone.layout = Layout::FanDown;
             zone.capacity = None;

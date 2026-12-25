@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("kings-audience", "King's Audience", None);
 
 pub fn kings_audience() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau, Waste};
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
@@ -19,20 +18,10 @@ pub fn kings_audience() -> Arc<GameSpec> {
         let name = format!("tableau{}", i + 1);
         ZoneSpec::new(name, Tableau, Layout::Pile, (1 + i % 8, 1 + i / 8)).capacity(1)
     }));
-    let down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let down = Link::ANY.step(RankStep::Descending).suits(SuitRule::Same);
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: Tableau,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
         rules: [Tableau, Waste]
             .map(|from| MoveRule {
                 from,
@@ -43,10 +32,7 @@ pub fn kings_audience() -> Arc<GameSpec> {
                 empty: EmptyAccepts::None,
             })
             .to_vec(),
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
         pair: Some(PairRule {
             matching: PairMatch::CourtInSuit,
             reach: PairReach::Any,
@@ -54,12 +40,7 @@ pub fn kings_audience() -> Arc<GameSpec> {
             from: vec![Tableau, Waste],
             to: Foundation,
         }),
-        refill: Some(RefillRule {
-            count: 1,
-            from: Waste,
-            to: Tableau,
-            fallback: Some(Stock),
-        }),
+        refill: Some(RefillRule::one(Waste, Tableau).or(Stock)),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

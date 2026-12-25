@@ -8,11 +8,9 @@ pub fn silver_spire() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::ANY
+                .step(RankStep::DescendingWrap)
+                .suits(SuitRule::Same),
             cells: 2,
             runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,

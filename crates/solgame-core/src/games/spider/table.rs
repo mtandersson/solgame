@@ -11,24 +11,12 @@ use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
 /// Any open card moves, with everything on top of it.
 pub(in crate::games) const LOOSE: Link = Link::ANY;
-pub(in crate::games) const ANY_SUIT: Link = Link {
-    rank: RankStep::Descending,
-    ..LOOSE
-};
-pub(in crate::games) const SAME_SUIT: Link = Link {
-    suit: SuitRule::Same,
-    ..ANY_SUIT
-};
+pub(in crate::games) const ANY_SUIT: Link = LOOSE.step(RankStep::Descending);
+pub(in crate::games) const SAME_SUIT: Link = ANY_SUIT.suits(SuitRule::Same);
 /// Down in one suit, and a King lies on an Ace.
-pub(in crate::games) const ROUND_IN_SUIT: Link = Link {
-    rank: RankStep::DescendingWrap,
-    ..SAME_SUIT
-};
+pub(in crate::games) const ROUND_IN_SUIT: Link = SAME_SUIT.step(RankStep::DescendingWrap);
 /// Down in any suit, and a King lies on an Ace.
-pub(in crate::games) const ROUND: Link = Link {
-    rank: RankStep::DescendingWrap,
-    ..LOOSE
-};
+pub(in crate::games) const ROUND: Link = LOOSE.step(RankStep::DescendingWrap);
 pub(in crate::games) const ALTERNATING: Link = Link {
     colour: ColourRule::Alternating,
     ..ANY_SUIT
@@ -68,13 +56,7 @@ pub(in crate::games) struct Table {
 }
 
 /// A row that reaches every column, vacant ones too; the last may be short.
-pub(in crate::games) const ROWS: DealRowRule = DealRowRule {
-    to: Tableau,
-    require_no_empty: false,
-    width: DealRowWidth::AllowFinalPartial,
-    per_pile: 1,
-    redeals: 0,
-};
+pub(in crate::games) const ROWS: DealRowRule = DealRowRule::to(Tableau);
 
 impl Table {
     /// Spider rules: any suit takes a card, one suit moves, full runs go home.
@@ -177,14 +159,7 @@ impl Table {
             onto: self.onto,
             empty: self.empty,
         };
-        let single = |from, to, onto, empty| MoveRule {
-            from,
-            to,
-            max_run: MaxRun::One,
-            run: LOOSE,
-            onto,
-            empty,
-        };
+        let single = |from, to, onto, empty| MoveRule::single(from, to, onto, empty);
         let mut rules = vec![to_column(
             Tableau,
             crate::games::runs(self.run, self.onto, self.empty),
@@ -215,10 +190,7 @@ impl Table {
             }),
             Finish::Columns(_) => None,
             Finish::Singles => {
-                let up = Link {
-                    rank: RankStep::Ascending,
-                    ..SAME_SUIT
-                };
+                let up = SAME_SUIT.step(RankStep::Ascending);
                 rules.extend(
                     sources
                         .iter()
@@ -233,10 +205,9 @@ impl Table {
             zones,
             deal,
             rules,
-            stock: self.waste.then_some(StockPolicy {
-                draw: 1,
-                redeals: Redeals::Limited(0),
-            }),
+            stock: self
+                .waste
+                .then_some(StockPolicy::new(1, Redeals::Limited(0))),
             deal_row: self.rows,
             collect,
             flip_exposed: true,

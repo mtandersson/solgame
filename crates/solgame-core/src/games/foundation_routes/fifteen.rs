@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fifteen", "Fifteen", None);
 
 pub fn fifteen() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = table(IDENTITY, 2, Supply::None, up_and_down().map(Kind::empty));
     columns(&mut spec, 15, 15, 7, 7);
     if let Some(DealStep::Heights { heights, .. }) = spec.deal.last_mut() {

@@ -1,6 +1,5 @@
 use crate::games::klondike::table::{Feed, Table};
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("laras-game", "Lara's Game", None);
 
@@ -20,10 +19,7 @@ pub fn laras_game() -> Arc<GameSpec> {
         home.fixed_suit = Some(Suit::ALL[i % 4]);
         if i >= 4 {
             home.empty_override = Some(EmptyAccepts::Rank(Rank::King));
-            home.onto_override = Some(Link {
-                rank: RankStep::Descending,
-                ..Link::ANY
-            });
+            home.onto_override = Some(Link::ANY.step(RankStep::Descending));
         }
     }
     spec.finish()

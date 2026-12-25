@@ -9,7 +9,7 @@ fn pyramid() -> Vec<DealStep> {
     let heights = (1..=7).chain((1..7).rev());
     (0..7)
         .map(|row: u8| DealStep::OpenTails {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             columns: heights
                 .clone()
                 .map(|height: u8| match height.checked_sub(row + 1) {

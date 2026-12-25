@@ -4,38 +4,26 @@ pub const SIMPLE_SIMON: &str = IDENTITY.key;
 
 pub fn simple_simon() -> Arc<GameSpec> {
     let mut zones = ZoneSpec::columns(10).collect::<Vec<_>>();
-    zones.extend((0..4).map(|pile| {
-        ZoneSpec::new(
-            format!("completed{}", pile + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (pile, 0),
-        )
-        .capacity(13)
-    }));
+    zones.extend(
+        ZoneSpec::row("completed", Foundation, Layout::Pile, 4, (0, 0))
+            .map(|pile| pile.capacity(13)),
+    );
 
     let same_suit_down = Link::DOWN_IN_SUIT;
     let spec = GameSpec {
         zones,
-        deal: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: vec![8, 8, 8, 7, 6, 5, 4, 3, 2, 1],
-            face_up_tail: 8,
-        }],
+        deal: vec![DealStep::open(Tableau, vec![8, 8, 8, 7, 6, 5, 4, 3, 2, 1])],
         rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Tableau,
+            from: Tableau,
+            to: Tableau,
             max_run: MaxRun::UnlimitedWithEmptyBuffers,
             run: same_suit_down,
-            onto: Link {
-                suit: SuitRule::Any,
-                ..same_suit_down
-            },
+            onto: same_suit_down.suits(SuitRule::Any),
             empty: EmptyAccepts::Any,
         }],
         collect: Some(CollectRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Foundation,
+            from: Tableau,
+            to: Foundation,
             len: 13,
             link: same_suit_down,
             across: false,

@@ -1,18 +1,9 @@
 use crate::games::prelude::*;
 
-use ZoneRole::{Foundation, Stock, Tableau, Waste};
-
-pub(crate) const NEVER: Link = Link {
-    rank: RankStep::Never,
-    ..Link::ANY
-};
+pub(crate) const NEVER: Link = Link::ANY.step(RankStep::Never);
 
 pub(crate) const fn in_suit(rank: RankStep) -> Link {
-    Link {
-        rank,
-        suit: SuitRule::Same,
-        ..Link::ANY
-    }
+    Link::ANY.step(rank).suits(SuitRule::Same)
 }
 
 /// A place on the table, counted in cards from the top left corner.
@@ -51,10 +42,7 @@ impl Shape {
     pub(crate) fn waste(&mut self, redeals: u8, stock: At, waste: At) {
         self.piles("stock", Stock, Layout::Pile, [stock]);
         self.piles("waste", Waste, Layout::Pile, [waste]);
-        self.0.stock = Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(redeals),
-        });
+        self.0.stock = Some(StockPolicy::new(1, Redeals::Limited(redeals)));
     }
 
     pub(crate) fn piles(
@@ -168,7 +156,6 @@ impl Shape {
 /// Four fields that the end of a long braid refills, and eight that take cards from
 /// the waste.
 pub(super) fn on_a_braid(identity: BuiltinIdentity, decks: u8, length: u8) -> Shape {
-    use ZoneRole::{Cell, Reserve};
     let mut shape = Shape::new(identity, decks);
     shape.waste(2, (6.5, 0.5), (6.5, 2.));
     let braid = shape.piles("braid", Reserve, Layout::FanDown, [(2.5, 0.)])[0];
@@ -217,7 +204,6 @@ pub(super) fn either_way(mut shape: Shape, decks: u8) -> Arc<GameSpec> {
 /// Sixteen open cards in rows of one and two, each row across the one before, between
 /// eight columns.
 pub(super) fn tree(identity: BuiltinIdentity) -> Shape {
-    use ZoneRole::Reserve;
     let mut shape = Shape::new(identity, 2);
     let mut places = Vec::new();
     for line in 0..11_u8 {

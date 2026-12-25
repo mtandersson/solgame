@@ -1,6 +1,5 @@
 use super::two_way::{columns, finished, kind, onto_columns, table, Supply, GAPS_ONLY};
 use crate::games::prelude::*;
-use ZoneRole::{Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("desert-island", "Desert Island", None);
 

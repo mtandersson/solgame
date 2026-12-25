@@ -11,7 +11,7 @@ pub fn guardian() -> Arc<GameSpec> {
     };
     let table = Table {
         opening: vec![DealStep::OpenTails {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             columns: [vec![(1, 0); 7], vec![(1, 1); 5]].concat(),
         }],
         empty: EmptyAccepts::Any,

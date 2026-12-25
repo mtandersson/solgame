@@ -5,12 +5,8 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("shifting", "Shifting", None);
 
 pub fn shifting() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = heaps(IDENTITY, 1, 4, UP);
-    let down = Link {
-        rank: RankStep::Descending,
-        ..ANY
-    };
+    let down = ANY.step(RankStep::Descending);
     spec.rules.extend(builds(
         [Tableau],
         Tableau,

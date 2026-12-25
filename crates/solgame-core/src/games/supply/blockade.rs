@@ -12,12 +12,7 @@ pub fn blockade() -> Arc<GameSpec> {
         ..Table::new(2, 12, Feed::Rows)
     }
     .spec(IDENTITY);
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Stock,
-        to: ZoneRole::Tableau,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Tableau));
     spec.finish()
 }
 

@@ -1,11 +1,10 @@
-use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-east", "Royal East", None);
 pub const ROYAL_EAST: &str = IDENTITY.key;
 
 pub fn royal_east() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
     let mut spec = game(IDENTITY, 1);
     spec.zones = supply((1, 1), (2, 1));
     spec.zones
@@ -18,17 +17,14 @@ pub fn royal_east() -> Arc<GameSpec> {
     ));
     spec.deal = vec![
         DealStep::FirstCardToSuitPile { role: Foundation },
-        up(Tableau),
-        up(Waste),
-        stock_rest(),
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
     ];
     spec.rules = builds(
         [Tableau, Waste],
         Tableau,
-        Link {
-            rank: RankStep::DescendingWrap,
-            ..ANY
-        },
+        ANY.step(RankStep::DescendingWrap),
         EmptyAccepts::Any,
     );
     spec.rules.extend(builds(

@@ -2,7 +2,6 @@ use super::two_way::{columns, finished, kind, onto_columns, table, Supply, BY_TW
 use crate::games::klondike::table::{KINGS_ONLY, SAME_SUIT};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Foundation, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("forest-glade", "Forest Glade", None);
 

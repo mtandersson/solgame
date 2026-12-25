@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("sixes-and-sevens", "Sixes and Sevens", None);
 
 pub fn sixes_and_sevens() -> Arc<GameSpec> {
-    use ZoneRole::{Tableau, Waste};
     let mut spec = table(
         IDENTITY,
         2,

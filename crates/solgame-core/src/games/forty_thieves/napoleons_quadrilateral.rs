@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity =
 
 pub fn napoleons_quadrilateral() -> Arc<GameSpec> {
     let rows = DealStep::RowsSendingHome {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         rows: 4,
         sent: SentHome::WhileDealt,
     };

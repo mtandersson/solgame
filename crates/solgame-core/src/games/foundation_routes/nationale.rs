@@ -8,7 +8,7 @@ pub fn nationale() -> Arc<GameSpec> {
     let mut spec = table(IDENTITY, 2, Supply::None, up_and_down());
     columns(&mut spec, 12, 12, 8, 8);
     spec.rules.push(onto_columns(
-        ZoneRole::Tableau,
+        Tableau,
         link(RankStep::AdjacentWrap, SuitRule::Same),
         EmptyAccepts::Any,
     ));

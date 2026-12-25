@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stonewall", "Stonewall",
 pub fn stonewall() -> Arc<GameSpec> {
     let deal = (0..6)
         .map(|row| DealStep::OneEach {
-            role: ZoneRole::Tableau,
+            role: Tableau,
             face_up: row % 2 == 1,
         })
         .collect();

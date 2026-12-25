@@ -3,64 +3,35 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sir-tommy", "Sir Tommy",
 pub const SIR_TOMMY: &str = IDENTITY.key;
 
 pub fn sir_tommy() -> Arc<GameSpec> {
-    let mut zones = (0..4)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("parking{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
-    zones.extend((0..4).map(|pile| {
-        ZoneSpec::new(
-            format!("foundation{}", pile + 1),
-            ZoneRole::Foundation,
-            Layout::Pile,
-            (pile, 0),
-        )
-        .capacity(13)
-    }));
-    zones.push(ZoneSpec::new("feed", ZoneRole::Reserve, Layout::Pile, (0, 0)).capacity(1));
+    let mut zones =
+        ZoneSpec::row("parking", Tableau, Layout::FanDown, 4, (0, 1)).collect::<Vec<_>>();
+    zones.extend(
+        ZoneSpec::row("foundation", Foundation, Layout::Pile, 4, (0, 0))
+            .map(|home| home.capacity(13)),
+    );
+    zones.push(ZoneSpec::new("feed", Reserve, Layout::Pile, (0, 0)).capacity(1));
     zones.push(ZoneSpec::stock((0, 0)));
 
     let unrestricted = Link::ANY;
-    let mut rules = vec![MoveRule {
-        from: ZoneRole::Reserve,
-        to: ZoneRole::Tableau,
-        max_run: MaxRun::One,
-        run: unrestricted,
-        onto: unrestricted,
-        empty: EmptyAccepts::Any,
-    }];
-    rules.extend([ZoneRole::Reserve, ZoneRole::Tableau].map(|from| MoveRule {
-        from,
-        to: ZoneRole::Foundation,
-        max_run: MaxRun::One,
-        run: unrestricted,
-        onto: Link {
-            rank: RankStep::Ascending,
-            ..unrestricted
-        },
-        empty: EmptyAccepts::Rank(Rank::Ace),
+    let mut rules = vec![MoveRule::single(
+        Reserve,
+        Tableau,
+        unrestricted,
+        EmptyAccepts::Any,
+    )];
+    rules.extend([Reserve, Tableau].map(|from| {
+        MoveRule::single(
+            from,
+            Foundation,
+            unrestricted.step(RankStep::Ascending),
+            EmptyAccepts::Rank(Rank::Ace),
+        )
     }));
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Reserve,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Reserve), DealStep::REST],
         rules,
-        refill: Some(RefillRule {
-            count: 1,
-            from: ZoneRole::Stock,
-            to: ZoneRole::Reserve,
-            fallback: None,
-        }),
+        refill: Some(RefillRule::one(Stock, Reserve)),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

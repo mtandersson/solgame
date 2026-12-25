@@ -13,12 +13,7 @@ pub fn brown_recluse() -> Arc<GameSpec> {
         ..Table::spider(2, vec![(1, 1); 10])
     }
     .spec(IDENTITY);
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: ZoneRole::Waste,
-        to: ZoneRole::Tableau,
-        fallback: Some(ZoneRole::Stock),
-    });
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
     spec.finish()
 }
 

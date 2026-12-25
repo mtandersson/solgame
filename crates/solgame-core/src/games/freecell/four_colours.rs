@@ -5,7 +5,6 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("four-colours", "Four Col
 pub const FOUR_COLOURS: &str = IDENTITY.key;
 
 pub fn four_colours() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = common(IDENTITY, 1, 7);
     for (i, suit) in Suit::ALL.into_iter().enumerate() {
         let i = i as u8;

@@ -11,7 +11,7 @@ pub fn precedence() -> Arc<GameSpec> {
     spec.zones
         .extend(ranks.map(|(rank, at)| home(at.into(), rank, down, 13, (at, 0))));
     spec.deal.push(DealStep::RanksToPiles {
-        role: ZoneRole::Foundation,
+        role: Foundation,
         ranks: vec![Rank::King],
     });
     spec.home_order = Some(HomeOrder::LeftToRight);

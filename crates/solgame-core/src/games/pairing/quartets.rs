@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quartets", "Quartets", N
 pub fn quartets() -> Arc<GameSpec> {
     let mut spec = cells_for_fours(IDENTITY, 8);
     spec.deal = vec![DealStep::Heights {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         heights: [vec![7; 4], vec![6; 4]].concat(),
         face_up_tail: 7,
     }];

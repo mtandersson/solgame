@@ -1,7 +1,6 @@
 use crate::games::klondike::table::{equal, with_cells, Feed, Table, ANY_SUIT};
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{lay_out, row};
-use ZoneRole::{Cell, Foundation, Stock, Tableau, Waste};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("zerline", "Zerline", None);
 

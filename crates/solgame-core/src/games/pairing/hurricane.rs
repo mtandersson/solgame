@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hurricane", "Hurricane", None);
 
 pub fn hurricane() -> Arc<GameSpec> {
-    use ZoneRole::{Discard, Reserve, Stock, Tableau};
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("discard", Discard, Layout::Pile, (4, 0)),
@@ -24,10 +23,7 @@ pub fn hurricane() -> Arc<GameSpec> {
                 count: 3,
                 face_up: true,
             },
-            DealStep::OneEach {
-                role: Tableau,
-                face_up: true,
-            },
+            DealStep::one_each(Tableau),
             DealStep::REST,
         ],
         pair: Some(PairRule {
@@ -37,12 +33,7 @@ pub fn hurricane() -> Arc<GameSpec> {
             from: vec![Reserve, Tableau],
             to: Discard,
         }),
-        refill: Some(RefillRule {
-            count: 1,
-            from: Stock,
-            to: Tableau,
-            fallback: None,
-        }),
+        refill: Some(RefillRule::one(Stock, Tableau)),
         win: WinRule::AllCardsIn(Discard),
         ..GameSpec::named(IDENTITY)
     };

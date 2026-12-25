@@ -7,7 +7,7 @@ pub fn bad_seven() -> Arc<GameSpec> {
     let mut spec = Table {
         opening: [true, false, true, false, true, false, true]
             .map(|face_up| DealStep::OneEach {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 face_up,
             })
             .into(),

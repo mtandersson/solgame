@@ -2,7 +2,6 @@ use super::table::{Table, ROWS};
 use crate::games::klondike::table::with_reserves;
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{column, lay_out, row};
-use ZoneRole::{Foundation, Reserve, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trapdoor-spider", "Trapdoor Spider", None);
 

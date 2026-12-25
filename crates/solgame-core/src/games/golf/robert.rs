@@ -3,36 +3,23 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("robert", "Robert", None)
 pub const ROBERT: &str = IDENTITY.key;
 
 pub fn robert() -> Arc<GameSpec> {
-    let adjacent = Link {
-        rank: RankStep::AdjacentWrap,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let adjacent = Link::ANY.step(RankStep::AdjacentWrap);
     let spec = GameSpec {
         zones: vec![
             ZoneSpec::stock((0, 0)),
-            ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
-            ZoneSpec::new("target", ZoneRole::Foundation, Layout::Pile, (2, 0)),
+            ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
+            ZoneSpec::new("target", Foundation, Layout::Pile, (2, 0)),
         ],
-        deal: vec![
-            DealStep::OneEach {
-                role: ZoneRole::Foundation,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Foundation), DealStep::REST],
         rules: vec![MoveRule {
-            from: ZoneRole::Waste,
-            to: ZoneRole::Foundation,
+            from: Waste,
+            to: Foundation,
             max_run: MaxRun::One,
             run: adjacent,
             onto: adjacent,
             empty: EmptyAccepts::None,
         }],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(2),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(2))),
         ..GameSpec::named(IDENTITY)
     };
     spec.finish()

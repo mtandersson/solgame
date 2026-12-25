@@ -8,11 +8,7 @@ pub fn three_keys() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
+            build: Link::ANY.step(RankStep::Descending),
             cells: 3,
             runs: MaxRun::One,
             empty: EmptyAccepts::Rank(Rank::King),

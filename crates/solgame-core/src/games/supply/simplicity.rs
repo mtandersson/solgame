@@ -4,19 +4,13 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simplicity", "Simplicity", None);
 
 pub fn simplicity() -> Arc<GameSpec> {
-    let down = Link {
-        rank: RankStep::DescendingWrap,
-        ..ALTERNATING
-    };
+    let down = ALTERNATING.step(RankStep::DescendingWrap);
     let feed = Feed::Waste {
         draw: 1,
         redeals: Redeals::Limited(0),
     };
     let mut spec = Table {
-        opening: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        opening: vec![DealStep::one_each(Tableau)],
         onto: down,
         run: down,
         max_run: MaxRun::One,

@@ -13,7 +13,7 @@ pub fn wood() -> Arc<GameSpec> {
     .spec(IDENTITY);
     spec.refill = None;
     for rule in &mut spec.rules {
-        if (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau) {
+        if (rule.from, rule.to) == (Tableau, Tableau) {
             rule.empty = EmptyAccepts::None;
         }
     }

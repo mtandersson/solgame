@@ -4,11 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("following", "Following", None);
 
 /// The columns go down and the foundations up, both from suit to suit in turn.
-const DOWN: Link = Link {
-    rank: RankStep::Descending,
-    suit: SuitRule::Next,
-    ..Link::ANY
-};
+const DOWN: Link = Link::ANY.step(RankStep::Descending).suits(SuitRule::Next);
 
 pub fn following() -> Arc<GameSpec> {
     let mut spec = Table {
@@ -27,16 +23,13 @@ pub fn following() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     for zone in &mut spec.zones {
-        if zone.role == ZoneRole::Foundation {
+        if zone.role == Foundation {
             zone.fixed_suit = None;
         }
     }
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto = Link {
-                rank: RankStep::Ascending,
-                ..DOWN
-            };
+        if rule.to == Foundation {
+            rule.onto = DOWN.step(RankStep::Ascending);
         }
     }
     spec.finish()

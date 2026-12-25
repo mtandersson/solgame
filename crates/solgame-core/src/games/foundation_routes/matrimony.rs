@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("matrimony", "Matrimony", None);
 
 pub fn matrimony() -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
     let couple = |suits: &[Suit]| {
         [
             (Rank::Jack, RankStep::DescendingWrap),

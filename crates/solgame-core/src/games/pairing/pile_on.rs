@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pile-on", "PileOn", None);
 
 pub fn pile_on() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
     let mut spec = GameSpec::named(IDENTITY);
     spec.zones = (0..15)
         .map(|i| {

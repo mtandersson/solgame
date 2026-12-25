@@ -6,16 +6,13 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("seven-by-seven", "Seven 
 pub fn seven_by_seven() -> Arc<GameSpec> {
     let mut spec = Table {
         deal: columns_then_cells(vec![7; 7]),
-        build: Link {
-            rank: RankStep::Adjacent,
-            ..SAME_SUIT
-        },
+        build: SAME_SUIT.step(RankStep::Adjacent),
         ..Table::new(1, 7, 3)
     }
     .spec(IDENTITY);
     // A card gains nothing by changing cells.
     spec.rules
-        .retain(|rule| (rule.from, rule.to) != (ZoneRole::Cell, ZoneRole::Cell));
+        .retain(|rule| (rule.from, rule.to) != (Cell, Cell));
     // Always empty: it only holds the redeals.
     spec.zones.push(ZoneSpec::stock((8, 0)));
     spec.gather = Some(GatherRule {

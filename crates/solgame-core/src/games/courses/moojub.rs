@@ -4,7 +4,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("moojub", "Moojub", None);
 
 pub fn moojub() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve};
     let mut zones = vec![ZoneSpec::stock((0, 0))];
     zones.extend((0..4).map(|i| {
         let name = format!("reserve{}", i + 1);
@@ -14,20 +13,12 @@ pub fn moojub() -> Arc<GameSpec> {
         let name = format!("foundation{}", i + 1);
         ZoneSpec::new(name, Foundation, Layout::Pile, (2 + i / 4, i % 4))
     }));
-    let up = Link {
-        rank: RankStep::AscendingWrap,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let up = Link::ANY
+        .step(RankStep::AscendingWrap)
+        .suits(SuitRule::Same);
     let spec = GameSpec {
         zones,
-        deal: vec![
-            DealStep::OneEach {
-                role: Reserve,
-                face_up: true,
-            },
-            DealStep::REST,
-        ],
+        deal: vec![DealStep::one_each(Reserve), DealStep::REST],
         rules: vec![MoveRule {
             onto: up,
             ..line(Reserve, Foundation, RankStep::Any, EmptyAccepts::Any)

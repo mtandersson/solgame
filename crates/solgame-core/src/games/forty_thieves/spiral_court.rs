@@ -8,11 +8,9 @@ pub fn spiral_court() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::ANY
+                .step(RankStep::DescendingWrap)
+                .suits(SuitRule::Same),
             cells: 3,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,

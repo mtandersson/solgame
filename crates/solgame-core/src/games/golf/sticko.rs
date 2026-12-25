@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sticko", "Sticko", None);
 
 pub fn sticko() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Stock};
     let mut spec = GameSpec::named(IDENTITY);
     spec.left_out = SHORT_DECK.into();
     spec.zones = vec![
@@ -20,33 +19,17 @@ pub fn sticko() -> Arc<GameSpec> {
         .capacity(1)
     }));
     spec.deal = vec![
-        DealStep::OneEach {
-            role: Reserve,
-            face_up: true,
-        },
-        DealStep::OneEach {
-            role: Foundation,
-            face_up: true,
-        },
+        DealStep::one_each(Reserve),
+        DealStep::one_each(Foundation),
         DealStep::REST,
     ];
-    spec.rules = vec![MoveRule {
-        from: Reserve,
-        to: Foundation,
-        max_run: MaxRun::One,
-        run: Link::ANY,
-        onto: Link {
-            rank: RankStep::UpInSuitOrDownInColour,
-            ..Link::ANY
-        },
-        empty: EmptyAccepts::None,
-    }];
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Reserve,
-        fallback: None,
-    });
+    spec.rules = vec![MoveRule::single(
+        Reserve,
+        Foundation,
+        Link::ANY.step(RankStep::UpInSuitOrDownInColour),
+        EmptyAccepts::None,
+    )];
+    spec.refill = Some(RefillRule::one(Stock, Reserve));
     spec.finish()
 }
 

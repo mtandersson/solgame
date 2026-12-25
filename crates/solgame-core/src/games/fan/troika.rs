@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("troika", "Troika", None)
 
 pub fn troika() -> Arc<GameSpec> {
     let deal = vec![DealStep::PilesWithoutRank {
-        role: ZoneRole::Tableau,
+        role: Tableau,
         size: 3,
         rank: Rank::Ace,
     }];

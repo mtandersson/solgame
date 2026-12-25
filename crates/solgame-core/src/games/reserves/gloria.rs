@@ -1,6 +1,5 @@
 use crate::games::prelude::*;
 use crate::games::shapes::builders::{row, Shape, NEVER};
-use ZoneRole::{Cell, Tableau};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gloria", "Gloria", None);
 

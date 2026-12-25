@@ -7,7 +7,7 @@ pub fn san_juan_hill() -> Arc<GameSpec> {
     Table {
         opening: [
             vec![DealStep::RanksToPiles {
-                role: ZoneRole::Foundation,
+                role: Foundation,
                 ranks: vec![Rank::Ace; 8],
             }],
             equal(10, 4, 4),

@@ -9,30 +9,21 @@ const IDENTITY: BuiltinIdentity =
 const DEMONS: usize = 4;
 
 pub fn demons_and_thieves() -> Arc<GameSpec> {
-    let in_suit = Link {
-        rank: RankStep::DescendingWrap,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let in_suit = Link::ANY
+        .step(RankStep::DescendingWrap)
+        .suits(SuitRule::Same);
     let mut spec = with_decks(canfield(), IDENTITY, 2, 9, 13);
-    for id in spec.zones_of(ZoneRole::Tableau).into_iter().skip(DEMONS) {
+    for id in spec.zones_of(Tableau).into_iter().skip(DEMONS) {
         let zone = &mut spec.zones[id.index()];
         zone.onto_override = Some(in_suit);
         zone.run_override = Some(in_suit);
     }
     for step in &mut spec.deal {
         if let DealStep::OneEach { role, .. } = *step {
-            *step = DealStep::Heights {
-                role,
-                heights: vec![1, 1, 1, 1, 8, 8, 8, 8, 8],
-                face_up_tail: 8,
-            };
+            *step = DealStep::open(role, vec![1, 1, 1, 1, 8, 8, 8, 8, 8]);
         }
     }
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(2),
-    });
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(2)));
     spec.refill = None;
     spec.finish()
 }

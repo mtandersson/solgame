@@ -6,17 +6,13 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("ace-of-hearts", "Ace of 
 
 pub fn ace_of_hearts() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::russian(), IDENTITY);
-    deal_rows(&mut spec, DealStep::OpenStaircase(ZoneRole::Tableau));
-    spec.zones.retain(|zone| zone.role != ZoneRole::Foundation);
-    spec.zones.push(
-        ZoneSpec::new("foundation1", ZoneRole::Foundation, Layout::Pile, (3, 0)).capacity(52),
-    );
+    deal_rows(&mut spec, DealStep::OpenStaircase(Tableau));
+    spec.zones.retain(|zone| zone.role != Foundation);
+    spec.zones
+        .push(ZoneSpec::new("foundation1", Foundation, Layout::Pile, (3, 0)).capacity(52));
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto = Link {
-                rank: RankStep::AscendingWrap,
-                ..Link::ANY
-            };
+        if rule.to == Foundation {
+            rule.onto = Link::ANY.step(RankStep::AscendingWrap);
             rule.empty = EmptyAccepts::Card(Card {
                 suit: Suit::Hearts,
                 rank: Rank::Ace,

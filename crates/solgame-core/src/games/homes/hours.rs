@@ -20,10 +20,7 @@ pub(super) fn hours(identity: BuiltinIdentity) -> GameSpec {
         .capacity(4)
         .empty_override(EmptyAccepts::Rank(rank))
     }));
-    let link = Link {
-        rank: RankStep::Equal,
-        ..Link::DOWN_ALTERNATING
-    };
+    let link = Link::DOWN_ALTERNATING.step(RankStep::Equal);
     GameSpec {
         zones,
         deal: vec![DealStep::REST],
@@ -35,10 +32,7 @@ pub(super) fn hours(identity: BuiltinIdentity) -> GameSpec {
             onto: link,
             empty: EmptyAccepts::None,
         }],
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(1),
-        }),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(1))),
         ..GameSpec::named(identity)
     }
 }

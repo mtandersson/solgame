@@ -63,12 +63,7 @@ fn over_reserves(
 
 /// An empty reserve gets a card from the stock at once.
 fn refilled(spec: &mut GameSpec) {
-    spec.refill = Some(RefillRule {
-        count: 1,
-        from: Stock,
-        to: Reserve,
-        fallback: None,
-    });
+    spec.refill = Some(RefillRule::one(Stock, Reserve));
 }
 
 /// Any single card goes to an empty reserve.
@@ -125,10 +120,7 @@ pub(super) fn grip(identity: BuiltinIdentity) -> Arc<GameSpec> {
     let mut spec = stock_game(identity, 2, 0);
     spec.zones.retain(|zone| zone.role != Foundation);
     spec.left_out = vec![Rank::Ace];
-    spec.stock = Some(StockPolicy {
-        draw: 3,
-        redeals: Redeals::Unlimited,
-    });
+    spec.stock = Some(StockPolicy::new(3, Redeals::Unlimited));
     let gallery = Gallery {
         builds_anywhere: true,
         trades: Trades::OneRight,

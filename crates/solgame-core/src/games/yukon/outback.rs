@@ -5,7 +5,6 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("outback", "Outback", None);
 
 pub fn outback() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Waste};
     let mut spec = renamed(australian_patience(), IDENTITY);
     spec.decks = 2;
     spec.zones = [(Stock, "stock"), (Waste, "waste")]

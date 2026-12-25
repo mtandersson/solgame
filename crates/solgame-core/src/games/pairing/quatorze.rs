@@ -13,7 +13,7 @@ pub fn quatorze() -> Arc<GameSpec> {
         SingleRemoval::Never,
     );
     spec.compaction = Some(CompactionRule {
-        to: ZoneRole::Tableau,
+        to: Tableau,
         trigger: CompactionTrigger::AfterRemoval,
         order: CompactionOrder::GapsFirst,
     });

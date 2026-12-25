@@ -7,7 +7,7 @@ const IDENTITY: BuiltinIdentity =
 pub fn four_leaf_clovers() -> Arc<GameSpec> {
     let mut spec = up_and_down(IDENTITY, vec![4; 13], EmptyAccepts::None);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
+        if rule.to == Foundation {
             rule.onto.rank = RankStep::AscendingWrap;
             rule.empty = EmptyAccepts::Rank(Rank::Ace);
         }

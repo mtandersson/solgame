@@ -4,10 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eights-down", "Eights Down", None);
 
 pub fn eights_down() -> Arc<GameSpec> {
-    let upward = Link {
-        rank: RankStep::Ascending,
-        ..SAME_SUIT
-    };
+    let upward = SAME_SUIT.step(RankStep::Ascending);
     let table = Table {
         opening: homes_first(Rank::Eight, 2, equal(6, 1, 1)),
         base: Rank::Eight,
@@ -24,11 +21,7 @@ pub fn eights_down() -> Arc<GameSpec> {
         )
     };
     let mut spec = table.spec(IDENTITY);
-    for rule in spec
-        .rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Foundation)
-    {
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Foundation) {
         rule.onto.rank = RankStep::DescendingWrap;
     }
     spec.finish()

@@ -7,7 +7,7 @@ pub fn mancunian() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(realm());
     spec.rename(IDENTITY);
     for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
+        if rule.to == Tableau {
             rule.onto.colour = ColourRule::Any;
         }
     }

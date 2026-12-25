@@ -7,7 +7,7 @@ pub fn athena() -> Arc<GameSpec> {
     Table {
         opening: [false, true, false, true]
             .map(|face_up| DealStep::OneEach {
-                role: ZoneRole::Tableau,
+                role: Tableau,
                 face_up,
             })
             .into(),

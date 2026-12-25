@@ -1174,6 +1174,19 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::two_ways_home::diavolo::DEFINITION,
     crate::games::two_ways_home::lady_cadogan::DEFINITION,
     crate::games::two_ways_home::forty_devils::DEFINITION,
+    crate::games::stock_rows::cone::DEFINITION,
+    crate::games::stock_rows::flamenco::DEFINITION,
+    crate::games::stock_rows::churchill::DEFINITION,
+    crate::games::stock_rows::pitt_the_younger::DEFINITION,
+    crate::games::stock_rows::leprechaun::DEFINITION,
+    crate::games::stock_rows::surprise::DEFINITION,
+    crate::games::stock_rows::trapdoor::DEFINITION,
+    crate::games::stock_rows::die_koenigsbergerin::DEFINITION,
+    crate::games::stock_rows::phantom_blockade::DEFINITION,
+    crate::games::yukon::bim_bom::DEFINITION,
+    crate::games::yukon::sanibel::DEFINITION,
+    crate::games::both_ways::cringle::DEFINITION,
+    crate::games::canfield::double_fives::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2413,6 +2426,19 @@ mod tests {
             crate::games::two_ways_home::diavolo::diavolo(),
             crate::games::two_ways_home::lady_cadogan::lady_cadogan(),
             crate::games::two_ways_home::forty_devils::forty_devils(),
+            crate::games::stock_rows::cone::cone(),
+            crate::games::stock_rows::flamenco::flamenco(),
+            crate::games::stock_rows::churchill::churchill(),
+            crate::games::stock_rows::pitt_the_younger::pitt_the_younger(),
+            crate::games::stock_rows::leprechaun::leprechaun(),
+            crate::games::stock_rows::surprise::surprise(),
+            crate::games::stock_rows::trapdoor::trapdoor(),
+            crate::games::stock_rows::die_koenigsbergerin::die_koenigsbergerin(),
+            crate::games::stock_rows::phantom_blockade::phantom_blockade(),
+            crate::games::yukon::bim_bom::bim_bom(),
+            crate::games::yukon::sanibel::sanibel(),
+            crate::games::both_ways::cringle::cringle(),
+            crate::games::canfield::double_fives::double_fives(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

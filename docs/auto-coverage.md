@@ -80,7 +80,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Vague, Anno Domini | You choose the card that starts a suit, or which suit starts where. |
 | Binary Star, Eliminator, Ants, Striptease, Uintah, Bobby | The homes go up and down, so each card is a choice. |
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
-| Castle’s End, Chessboard, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy | You choose the rank the homes start at. |
+| Castle’s End, Chessboard, Double Fives, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy | You choose the rank the homes start at. |
 | Carousel, Great Wheel, Greater Wheel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste is too short to fill the column again. |
 | Rouge et Noir, Rouge Forty, Diavolo, Lady Cadogan, Forty Devils | Half of the cards go home in whole runs, so you choose which cards those take. |
 | Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |
@@ -92,7 +92,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Rosamund's Bower | The only home takes any suit, so equal cards compete for it. |
 | Moojub | The player chooses which home is started or continued next. |
 | S Patience | Homes of any suit start at different ranks, so a card fits several of them. Only the last card of a rank goes. |
-| River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
+| Cone, River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Virginia Reel, Three Up, Blue Jacket | Only the Aces in the rows, while the stock holds cards: a gap there must be filled before the next deal. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |
 | Bisley, Gilbert, Box Kite and others where some homes go up and some down | Only a King or Queen that a lower card still out could be laid on. |

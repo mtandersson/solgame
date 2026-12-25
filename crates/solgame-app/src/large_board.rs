@@ -456,6 +456,8 @@ mod tests {
                         let opening = game.legal_actions()[0];
                         game.apply(opening).unwrap();
                     }
+                    let stock = own.spec().first_of(ZoneRole::Stock).unwrap();
+                    let draw = draw.min(game.zone(stock).len());
                     game.apply(Action::Draw).unwrap();
                     let board = GenericBoard::for_game(&game);
                     let waste = own.spec().first_of(ZoneRole::Waste).unwrap();

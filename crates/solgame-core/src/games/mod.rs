@@ -33,6 +33,7 @@ pub(crate) mod reserves;
 pub(crate) mod row;
 pub(crate) mod shapes;
 pub(crate) mod spider;
+pub(crate) mod stock_rows;
 pub(crate) mod streets_and_alleys;
 pub(crate) mod supply;
 pub(crate) mod terrace;

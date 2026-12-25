@@ -588,6 +588,7 @@ fn essence(spec: &GameSpec) -> GameSpec {
     if spec.zones.iter().all(|zone| {
         zone.blocked_by.is_empty()
             && zone.opens_after.is_none()
+            && zone.sleeps_until.is_none()
             && zone.refilled_by.is_empty()
             && zone.foundation_indicator.is_none()
     }) {

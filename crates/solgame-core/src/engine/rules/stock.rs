@@ -276,15 +276,13 @@ impl RuleGame {
     /// Whether the next stock row is instead a turn of the wastes: the stock is
     /// empty and a redeal is left.
     pub fn turns_wastes_next(&self) -> bool {
-        let empty = |role| {
-            let zones = self.spec.zones_of(role);
-            zones.into_iter().all(|zone| self.zone(zone).is_empty())
-        };
+        let empty = |role| self.cards_in(role) == 0;
+        let set_aside = self.follows_course(Course::SetsAside) && !empty(ZoneRole::Discard);
         self.spec
             .deal_row
             .is_some_and(|row| self.state.redeals_used < row.redeals)
             && empty(ZoneRole::Stock)
-            && !empty(ZoneRole::Waste)
+            && (set_aside || !empty(ZoneRole::Waste))
     }
 
     pub(super) fn check_deal_row(&self) -> Result<(), IllegalMove> {
@@ -292,6 +290,10 @@ impl RuleGame {
             return self.check_round();
         }
         let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
+        let sets_aside = self.follows_course(Course::SetsAside);
+        if sets_aside && self.cards_in(ZoneRole::Foundation) == 0 {
+            return Err(IllegalMove::NotPlayable);
+        }
         let first = self.spec.first_of(rule.to);
         let full = |zone: ZoneId| {
             let room = self.spec.zones[zone.index()].capacity;
@@ -309,8 +311,14 @@ impl RuleGame {
     /// Turn every waste over and put them on each other, the first one on top.
     fn turn_wastes(&mut self, events: &mut Events) {
         let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
-        for waste in self.spec.zones_of(ZoneRole::Waste).into_iter().rev() {
-            let cards = std::mem::take(&mut self.state.zones[waste.index()]);
+        self.set_aside(events);
+        let piles = if self.follows_course(Course::SetsAside) {
+            ZoneRole::Discard
+        } else {
+            ZoneRole::Waste
+        };
+        for pile in self.spec.zones_of(piles).into_iter().rev() {
+            let cards = std::mem::take(&mut self.state.zones[pile.index()]);
             let turned = cards.into_iter().rev();
             self.state.zones[stock.index()].extend(turned.map(|card| CardState {
                 face_up: false,
@@ -319,6 +327,26 @@ impl RuleGame {
         }
         self.state.redeals_used += 1;
         events.push(Event::StockRecycled);
+    }
+
+    /// Put the cards that are left on the wastes on the discards, in the first round.
+    fn set_aside(&mut self, events: &mut Events) {
+        if !self.follows_course(Course::SetsAside) || self.state.redeals_used > 0 {
+            return;
+        }
+        let to = self.spec.first_of(ZoneRole::Discard).expect("validated");
+        for from in self.spec.zones_of(ZoneRole::Waste) {
+            self.empty_onto(from, to, events);
+        }
+    }
+
+    fn empty_onto(&mut self, from: ZoneId, to: ZoneId, events: &mut Events) {
+        let cards = std::mem::take(&mut self.state.zones[from.index()]);
+        if !cards.is_empty() {
+            let count = cards.len() as u8;
+            events.push(Event::CardsMoved { from, to, count });
+            self.state.zones[to.index()].extend(cards);
+        }
     }
 
     /// Whether an open run that starts with a King reaches the end of this zone.
@@ -358,7 +386,8 @@ impl RuleGame {
         {
             targets.retain(|&zone| self.zone(zone).is_empty());
         }
-        if rule.width == DealRowWidth::FirstOnly {
+        let last_round = self.follows_course(Course::SetsAside) && self.state.redeals_used > 0;
+        if rule.width == DealRowWidth::FirstOnly || last_round {
             targets.truncate(1);
         }
         if rule.width == DealRowWidth::OneFewerEachPass {
@@ -446,10 +475,22 @@ impl RuleGame {
         if self.spec.most_draws.is_some() {
             self.state.draws_used += 1;
         }
+        self.set_aside(events);
+        let width = self.spec.deal_row.map(|row| row.width);
+        if let Some(DealRowWidth::DropsOnto(role)) = width {
+            let below = self.spec.zones_of(role);
+            for (&from, to) in targets.iter().zip(below) {
+                self.empty_onto(from, to, events);
+            }
+        }
         for to in targets {
-            let mut c = self.state.zones[stock.index()].pop().expect("checked");
-            let hidden = self.spec.deal_row.map(|row| row.width)
-                == Some(DealRowWidth::BetweenReserves)
+            if let Some(DealRowWidth::RankSentHome(rank)) = width {
+                self.send_home(stock, rank, events);
+            }
+            let Some(mut c) = self.state.zones[stock.index()].pop() else {
+                break;
+            };
+            let hidden = width == Some(DealRowWidth::BetweenReserves)
                 && self.role(to) == Some(ZoneRole::Reserve);
             c.face_up = !hidden;
             if self.spec.open_pack_row() {
@@ -470,6 +511,26 @@ impl RuleGame {
                     card.face_up = true;
                 }
             }
+        }
+    }
+
+    /// While the next card of the stock is of this rank, it starts a foundation.
+    fn send_home(&mut self, stock: ZoneId, rank: Rank, events: &mut Events) {
+        while self.zone(stock).last().is_some_and(|c| c.card.rank == rank) {
+            let homes = self.spec.zones_of(ZoneRole::Foundation).into_iter();
+            let Some(to) = homes.into_iter().find(|&home| self.zone(home).is_empty()) else {
+                return;
+            };
+            let card = self.state.zones[stock.index()].pop().expect("seen above");
+            self.state.zones[to.index()].push(CardState {
+                face_up: true,
+                ..card
+            });
+            events.push(Event::CardsMoved {
+                from: stock,
+                to,
+                count: 1,
+            });
         }
     }
 

@@ -2,7 +2,7 @@
 //! its existing hit targets; this module neither handles input nor makes moves.
 use crate::art::{rgb, text_width, words};
 use macroquad::prelude::{draw_rectangle, Rect, Vec2};
-use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
+use solgame_core::engine::{Course, RuleGame, ZoneId, ZoneRole};
 
 #[derive(Debug, Default)]
 pub struct PileHelp {
@@ -280,6 +280,8 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             count,
             if count == 0 {
                 "Empty.".to_owned()
+            } else if spec.sleeps_until.is_some() && face_up == 0 {
+                "Opens once the foundation with the same number has been started.".to_owned()
             } else {
                 "The top card can be played.".to_owned()
             },
@@ -314,6 +316,12 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             "set aside",
             count,
             "Open jokers can rest here. They do not come back.".to_owned(),
+        ),
+        ZoneRole::Discard if game.spec().course == Some(Course::SetsAside) => (
+            "Set aside",
+            "cards",
+            count,
+            "These cards come back when the stock is empty.".to_owned(),
         ),
         ZoneRole::Discard => (
             "Discard",

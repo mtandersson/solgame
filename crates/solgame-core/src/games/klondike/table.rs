@@ -375,6 +375,36 @@ pub(in crate::games) fn with_cells(spec: &mut GameSpec, count: u8, capacity: u8)
     }));
 }
 
+/// A place beside the columns that opens when the stock has run out. It takes and gives
+/// single cards, up to this many.
+pub(in crate::games) fn pocket(spec: &mut GameSpec, capacity: u8) {
+    let stock = spec.first_of(Stock).expect("a game with a stock");
+    let column = spec.zones_of(Tableau).len() as u8;
+    let pocket = ZoneSpec::new("pocket", Cell, Layout::FanDown, (column, 1));
+    spec.zones
+        .push(pocket.capacity(capacity).opens_after(stock));
+    let exits = spec.rules.iter().filter(|rule| rule.from == Tableau);
+    let exits: Vec<_> = exits
+        .map(|rule| MoveRule {
+            from: Cell,
+            max_run: MaxRun::One,
+            ..*rule
+        })
+        .collect();
+    spec.rules.extend(exits);
+    spec.rules.push(MoveRule {
+        from: Tableau,
+        to: Cell,
+        max_run: MaxRun::One,
+        run: SAME_SUIT,
+        onto: Link {
+            rank: RankStep::Any,
+            ..ANY_SUIT
+        },
+        empty: EmptyAccepts::Any,
+    });
+}
+
 /// One foundation of each suit goes up from the Ace and one down from the King.
 pub(in crate::games) fn half_go_down(spec: &mut GameSpec) {
     let homes = spec.zones.iter_mut().filter(|zone| zone.role == Foundation);

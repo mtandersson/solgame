@@ -276,12 +276,21 @@ impl StockAmounts {
             let recycles = (row.redeals > 0)
                 .then(|| StockAmount::Recycles(usize::from(row.redeals.saturating_sub(used))));
             use solgame_core::engine::DealRowWidth;
+            // What was set aside comes back one card at a time.
+            if spec.course == Some(Course::SetsAside) && used > 0 {
+                return Self {
+                    current: Some(StockAmount::Cards(cards)),
+                    recycles,
+                };
+            }
             let extra = match row.width {
                 DealRowWidth::Full => false,
                 DealRowWidth::OccupiedOnly
                 | DealRowWidth::FirstOnly
                 | DealRowWidth::OneFewerEachPass
                 | DealRowWidth::LastRowTo(_)
+                | DealRowWidth::DropsOnto(_)
+                | DealRowWidth::RankSentHome(_)
                 | DealRowWidth::NextAtRank(_)
                 | DealRowWidth::UnderItsRank
                 | DealRowWidth::EmptyFirst
@@ -463,6 +472,32 @@ mod tests {
             StockAmounts::for_game(&game).current,
             Some(StockAmount::Cards(44))
         );
+    }
+
+    #[test]
+    fn cards_that_were_set_aside_are_counted_one_by_one() {
+        let mut game = started("double-fives");
+        let opening = game.spec().zones_of(ZoneRole::Tableau)[0];
+        let to = game.spec().zones_of(ZoneRole::Foundation);
+        let home = to.into_iter().find(|&to| {
+            let action = Action::Move {
+                from: opening,
+                count: 1,
+                to,
+            };
+            game.apply(action).is_ok()
+        });
+        assert!(home.is_some());
+        let rows = StockAmounts::for_game(&game).current;
+        assert_eq!(rows, Some(StockAmount::Rows(11)));
+        while game.redeals_used() == 0 {
+            game.apply(Action::DealRow).unwrap();
+        }
+        for left in [52, 51] {
+            let cards = StockAmounts::for_game(&game).current;
+            assert_eq!(cards, Some(StockAmount::Cards(left)));
+            game.apply(Action::DealRow).unwrap();
+        }
     }
 
     #[test]

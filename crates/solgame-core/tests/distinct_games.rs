@@ -26,7 +26,11 @@ fn fingerprint(entry: &registry::Entry) -> String {
                 zone.empty_override,
                 zone.onto_override,
                 zone.starts_over.map(|over| over.in_suit),
-                (zone.refilled_by.len(), zone.runs_only)
+                (
+                    zone.refilled_by.len(),
+                    zone.runs_only,
+                    zone.sleeps_until.is_some()
+                )
             )
         })
         .collect();

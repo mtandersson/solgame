@@ -189,6 +189,21 @@ impl RuleGame {
         }
     }
 
+    /// Whether the hidden cards of this pile wait for a foundation.
+    pub(super) fn sleeps(&self, zone: ZoneId) -> bool {
+        let home = self.spec.zones[zone.index()].sleeps_until;
+        home.is_some_and(|home| self.zone(home).is_empty())
+    }
+
+    /// Turn up the piles whose foundation has been started.
+    pub(super) fn wake_sleepers(&mut self, events: &mut Events) {
+        for index in 0..self.spec.zones.len() {
+            if self.spec.zones[index].sleeps_until.is_some() {
+                self.flip_top(ZoneId(index as u16), events);
+            }
+        }
+    }
+
     /// Whether gaps stay open, also the one that this turn has made.
     pub(super) fn refills_no_more(&self, turn: &Events) -> bool {
         let is_home = |zone: ZoneId| self.role(zone) == Some(ZoneRole::Foundation);

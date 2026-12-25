@@ -29,6 +29,7 @@ pub(crate) mod other;
 pub(crate) mod pairing;
 pub(crate) mod prelude;
 pub(crate) mod removal;
+pub(crate) mod reserves;
 pub(crate) mod row;
 pub(crate) mod shapes;
 pub(crate) mod spider;

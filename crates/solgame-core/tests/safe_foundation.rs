@@ -313,7 +313,10 @@ fn may_hold_the_next_rank_down(game: &RuleGame, action: Action) -> bool {
         .is_some_and(|link| matches!(link.rank, RankStep::Descending | RankStep::DescendingWrap));
     let columns = spec.zones.iter().filter(|z| z.role == ZoneRole::Tableau);
     let own_links = columns.filter_map(|zone| zone.onto_override);
-    let to_columns = spec.rules.iter().filter(|r| r.to == ZoneRole::Tableau);
+    let to_columns = spec
+        .rules
+        .iter()
+        .filter(|rule| matches!(rule.to, ZoneRole::Tableau | ZoneRole::Waste));
     let builds_down = to_columns
         .map(|rule| rule.onto)
         .chain(own_links)

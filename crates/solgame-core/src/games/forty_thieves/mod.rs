@@ -1,5 +1,6 @@
 //! Shared stock-and-tableau recipes and the games declared with them.
 
+pub(crate) mod alexandria;
 pub(crate) mod ali_baba;
 pub(crate) mod alternations;
 pub(crate) mod amber_lock;

@@ -40,6 +40,13 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             }
         }
         Action::Draw => {
+            if let Some(cell) = game.open_card() {
+                let next = game.zone(cell).last().expect("open").card;
+                return format!(
+                    "{} goes on the waste, and the next card turns up.",
+                    the(next)
+                );
+            }
             let stock = spec.first_of(ZoneRole::Stock);
             if stock.is_some_and(|zone| game.zone(zone).is_empty()) {
                 return "The stock is empty, so the waste is turned over to be used again.".into();

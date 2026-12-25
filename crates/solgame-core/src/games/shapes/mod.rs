@@ -4,7 +4,7 @@ pub(crate) mod archway;
 pub(crate) mod backbone;
 pub(crate) mod big_braid;
 pub(crate) mod braid;
-mod builders;
+pub(crate) mod builders;
 pub(crate) mod carcassonne;
 pub(crate) mod casket;
 pub(crate) mod fort;

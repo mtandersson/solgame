@@ -327,6 +327,14 @@ impl<'a> Reach<'a> {
                 of_suit[card.suit as usize] |= 1 << card.rank.value();
             }
         }
+        if self.spec.course == Some(Course::BuildsOnCovered) {
+            // Cards go on the last card of a pile even while others lie across it.
+            for (zone, &(first, count)) in self.piles.iter().enumerate() {
+                if count > 0 && self.spec.zones[zone].role == ZoneRole::Tableau {
+                    self.open_kinds[zone] |= self.bit(first + count - 1);
+                }
+            }
+        }
         if self.tables.pair.is_some() {
             (self.at_hand, self.twice_at_hand) = (0, 0);
             for i in 0..self.nodes.len() {
@@ -532,6 +540,7 @@ impl<'a> Reach<'a> {
             | EmptyAccepts::RunWithMates(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase
+            | EmptyAccepts::AfterInitialBase
             | EmptyAccepts::BelowFoundationBase => true,
         }
     }

@@ -755,6 +755,7 @@ impl RuleGame {
             || self.waits_for_twenty(from_role, to_role)
             || self.waits_for_step(from_role, to_role)
             || (to_role == ZoneRole::Tableau
+                && !self.follows_course(Course::BuildsOnCovered)
                 && self.is_covered(to)
                 && !self.drops_onto(from, count.into(), to))
         {
@@ -1011,6 +1012,7 @@ impl RuleGame {
                         Some(self.shared_foundation_base().map_or(any, only))
                     }
                     EmptyAccepts::InitialFoundationBase => self.initial_foundation_base().map(only),
+                    EmptyAccepts::AfterInitialBase => self.after_initial_base().map(only),
                     EmptyAccepts::BelowFoundationBase => self.below_foundation_base().map(only),
                     EmptyAccepts::RankInNewColour(rank) | EmptyAccepts::RankInNewSuit(rank) => {
                         Some(only(rank))
@@ -1073,6 +1075,11 @@ impl RuleGame {
     fn below_foundation_base(&self) -> Option<Rank> {
         self.shared_foundation_base()
             .map(|base| Rank::ALL[(usize::from(base.value()) + 11) % 13])
+    }
+
+    fn after_initial_base(&self) -> Option<Rank> {
+        self.initial_foundation_base()
+            .map(|base| Rank::ALL[usize::from(base.value()) % 13])
     }
 
     /// Whether the game must be opened with another kind of move first.
@@ -1313,6 +1320,7 @@ impl RuleGame {
                 EmptyAccepts::InitialFoundationBase => {
                     self.initial_foundation_base() == Some(base.rank)
                 }
+                EmptyAccepts::AfterInitialBase => self.after_initial_base() == Some(base.rank),
                 EmptyAccepts::BelowFoundationBase => {
                     self.below_foundation_base() == Some(base.rank)
                 }
@@ -1503,6 +1511,7 @@ impl RuleGame {
                 1
             };
             let mut cards = source.split_off(source.len() - taken);
+            let was_open = cards.last().is_some_and(|card| card.face_up);
             for card in &mut cards {
                 card.face_up = true;
             }
@@ -1512,10 +1521,11 @@ impl RuleGame {
                 to: ZoneId(i as u16),
                 count: taken as u8,
             });
-            if in_column {
+            // A pile that lies face down stays that way.
+            if in_column || was_open {
                 self.flip_top(from, events);
-                left_column = true;
             }
+            left_column |= in_column;
         }
         left_column
     }
@@ -1642,7 +1652,7 @@ impl RuleGame {
             return card.rank == first;
         }
         let at = |index: usize| self.state.zones[index % slots].first().map(|c| c.card);
-        let next = |low: Card, high: Card| low.rank.value() + 1 == high.rank.value();
+        let next = |low: Card, high: Card| self.spec.follows(low.rank, high.rank);
         let left = at(to.index() + slots - 1).is_some_and(|left| match grid.fit {
             GapFit::After | GapFit::AfterOrBefore => {
                 left.suit == card.suit && next(left, card)
@@ -1683,13 +1693,12 @@ impl RuleGame {
         let at = |index: usize| self.state.zones[index % slots].first().map(|c| c.card);
         let run = |start: usize| {
             let suit = at(start).map(|card| card.suit);
-            let fits = |i: &usize| {
-                at(start + i).is_some_and(|card| {
-                    Some(card.suit) == suit
-                        && usize::from(card.rank.value()) == usize::from(first.value()) + i
+            let ranks = self.spec.row_ranks().zip(start..);
+            ranks
+                .take_while(|&(rank, i)| {
+                    at(i).is_some_and(|c| (Some(c.suit), c.rank) == (suit, rank))
                 })
-            };
-            (0..grid.length()).take_while(fits).count()
+                .count()
         };
         if grid.ring {
             let start = |suit| (0..slots).find(|&i| at(i) == Some(Card { rank: first, suit }));
@@ -1878,7 +1887,10 @@ impl RuleGame {
     pub fn is_won(&self) -> bool {
         match self.spec.win {
             WinRule::ZonesEmpty(_) => self.left_to_clear() == 0,
-            WinRule::SuitedGapRows(grid) => self.gap_runs().iter().all(|&run| run == grid.length()),
+            WinRule::SuitedGapRows(_) => {
+                let length = self.spec.row_ranks().count();
+                self.gap_runs().iter().all(|&run| run == length)
+            }
             WinRule::HandPoints(goal) => {
                 self.hands_are_full() && self.hand_points() >= u32::from(goal)
             }

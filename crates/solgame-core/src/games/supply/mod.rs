@@ -24,6 +24,7 @@ pub(crate) mod double_acquaintance;
 pub(crate) mod double_measure;
 pub(crate) mod eagle_wing;
 pub(crate) mod fanny;
+pub(crate) mod florentine_patience;
 pub(crate) mod fly;
 pub(crate) mod four_seasons;
 pub(crate) mod frog;

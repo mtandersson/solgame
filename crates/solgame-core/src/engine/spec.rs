@@ -504,6 +504,8 @@ pub enum EmptyAccepts {
     SharedFoundationBase,
     /// Keep the rank seeded into a home at the start, even if every home is later empty.
     InitialFoundationBase,
+    /// The rank after the one that was seeded into a home at the start.
+    AfterInitialBase,
     /// The rank just before the one the homes start on, going from Ace to King.
     /// Nothing while no home has been started.
     BelowFoundationBase,
@@ -1225,6 +1227,9 @@ pub enum Course {
     Totals,
     /// The first card of a column can go home just like the last one (Labyrinth).
     BothEnds,
+    /// Cards can be put on a covered column too, and on a covered place that is empty
+    /// (Princess Patience).
+    BuildsOnCovered,
     /// Diamonds go straight home. No column takes one, and no card is put on one
     /// (Diamond Mine).
     DiamondsHome,
@@ -1320,11 +1325,6 @@ pub enum GapFit {
 impl GapGrid {
     pub fn slots(&self) -> usize {
         usize::from(self.columns) * usize::from(self.rows)
-    }
-
-    /// How many cards each suit has on the grid.
-    pub fn length(&self) -> usize {
-        usize::from(self.ranks.1.value() - self.ranks.0.value()) + 1
     }
 }
 
@@ -1499,6 +1499,19 @@ impl GameSpec {
     pub fn ranks(&self) -> impl Iterator<Item = Rank> + '_ {
         let kept = |rank: &Rank| !self.left_out.contains(rank);
         Rank::ALL.into_iter().filter(kept)
+    }
+
+    /// Whether the deck has no rank between these two.
+    pub fn follows(&self, low: Rank, high: Rank) -> bool {
+        self.ranks().find(|&rank| rank > low) == Some(high)
+    }
+
+    /// The ranks that lie in order in a finished row of a gap grid.
+    pub(super) fn row_ranks(&self) -> impl Iterator<Item = Rank> + '_ {
+        let grid = self.gap_grid();
+        let within =
+            move |rank: &Rank| grid.is_some_and(|g| (g.ranks.0..=g.ranks.1).contains(rank));
+        self.ranks().filter(within)
     }
 
     pub fn deal_id(&self, seed: u64) -> DealId {
@@ -1747,7 +1760,6 @@ impl GameSpec {
         if !self.left_out.is_empty()
             && (self.collect.is_some()
                 || self.clock.is_some()
-                || self.gap_grid().is_some()
                 || self.zones.iter().any(|zone| zone.rank_groups.is_some())
                 || matches!(self.win, WinRule::SortedColumns(_)))
         {
@@ -2030,7 +2042,9 @@ impl GameSpec {
             }
             Some(Course::SetFirst) => !has(ZoneRole::Cell),
             Some(Course::Totals) => !has(ZoneRole::Discard),
-            Some(Course::BothEnds | Course::DiamondsHome) => !has(ZoneRole::Foundation),
+            Some(Course::BothEnds | Course::DiamondsHome | Course::BuildsOnCovered) => {
+                !has(ZoneRole::Foundation)
+            }
             Some(Course::BuysBack) => self.stock.is_none() || !has(ZoneRole::Reserve),
             Some(Course::Scatters) => self.flip_exposed || !has(ZoneRole::Stock),
             Some(Course::Replaces) => !has(ZoneRole::Stock),

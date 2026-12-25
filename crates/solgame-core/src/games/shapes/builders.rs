@@ -225,3 +225,46 @@ pub(super) fn tree(identity: BuiltinIdentity) -> Shape {
     shape.piles("column", Tableau, Layout::FanDown, columns);
     shape
 }
+
+/// Four rows of eight places under the foundations of a deck without Queens and Kings.
+/// Cards climb from row to row.
+pub(super) fn constitution(
+    identity: BuiltinIdentity,
+    link: Link,
+    empty: EmptyAccepts,
+) -> Arc<GameSpec> {
+    let mut shape = Shape::new(identity, 2);
+    shape.0.left_out = vec![Rank::Queen, Rank::King];
+    shape.waste(0, (0., 0.), (0., 1.25));
+    let (stock, waste) = (ZoneId(0), ZoneId(1));
+    let homes = shape.homes(Rank::Ace, RankStep::Ascending, 11, row(8, (1.5, 0.)));
+    shape.start_homes(&homes, Rank::Ace);
+    let rows = [1., 2., 3., 4.].into_iter().flat_map(|y| row(8, (1.5, y)));
+    let places = shape.piles("tableau", Tableau, Layout::Pile, rows);
+    // Each row is closed to all cards but those of the row below it.
+    let mut close = |pile: ZoneId, open: std::ops::Range<usize>| {
+        let mut closed: Vec<_> = places.clone();
+        closed.drain(open.clone());
+        if !open.is_empty() {
+            closed.push(waste);
+        }
+        shape.0.zones[pile.index()].closed_to = Some(ClosedTo {
+            piles: closed,
+            until: ClosedUntil::Never,
+        });
+    };
+    for &home in &homes {
+        close(home, 0..8);
+    }
+    for (i, &place) in places.iter().enumerate() {
+        let below = (i / 8 + 1) * 8;
+        close(place, below.min(24)..if i < 24 { below + 8 } else { 24 });
+    }
+    for &place in &places[24..] {
+        shape.refilled_by(place, vec![waste, stock]);
+    }
+    shape.deal(Tableau, vec![1; 32], 1);
+    shape.singles(&[Tableau, Waste], Tableau, link, empty);
+    shape.play_home(&[Tableau, Waste]);
+    shape.finish()
+}

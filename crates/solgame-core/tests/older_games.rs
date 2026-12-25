@@ -459,6 +459,8 @@ fn games() -> Vec<Rules> {
         Rules { supply: Supply::Waste(1, None), ..game("eight-x-eight", 2, "8*8", ALTERNATING, run, Any).wins(1) },
         game("four-seasons", 1, "1*5", down_round, One, Any).wins(4).homes(1, round_in_suit)
             .beside(Waste, "1").waste(1, 0),
+        game("florentine-patience", 1, "1*5", down_round, One, Any).wins(4).homes(1, round_in_suit)
+            .beside(Waste, "1").waste(1, 1),
         game("royal-east", 1, "1*5", down_round, One, Any).wins(4).homes(1, round_in_suit)
             .beside(Waste, "1").waste(1, 0),
         game("double-klondike", 2, "1 2/1 3/1 4/1 5/1 6/1 7/1 8/1 9/1", ALTERNATING, run, Kings).wins(10)

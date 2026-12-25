@@ -251,7 +251,11 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "double-montana",
             "double-blue-moon",
             "double-red-moon",
-            "paganini-ii"
+            "paganini-ii",
+            "red-moon",
+            "house-of-commons",
+            "pretzel",
+            "paganini"
         ]
     );
     assert_eq!(

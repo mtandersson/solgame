@@ -13,8 +13,8 @@ type Face = (u8, usize);
 /// A pile: what it is for and which one of its kind.
 type Place = (char, usize);
 
-/// A game and a deal of it that a search wins.
-const GAMES: [(&str, u64); 11] = [
+/// A game and a deal of it that a search wins, 0 where it found none.
+const GAMES: [(&str, u64); 13] = [
     ("der-kleine-napoleon", 1),
     ("napoleon", 3),
     ("master", 3),
@@ -26,6 +26,8 @@ const GAMES: [(&str, u64); 11] = [
     ("german-clock", 2),
     ("kings-audience", 2),
     ("fire-and-ice", 2),
+    ("bonaparte", 1),
+    ("boxing-the-compass", 0),
 ];
 
 fn piles(game: &RuleGame, role: ZoneRole) -> Vec<Vec<Face>> {
@@ -54,7 +56,7 @@ fn goes_home(id: &str, homes: &[Vec<Face>], at: usize, card: Face) -> bool {
     let (rank, suit) = card;
     let top = home.last().copied();
     match id {
-        "der-kleine-napoleon" | "napoleon" | "the-little-corporal" => {
+        "der-kleine-napoleon" | "napoleon" | "the-little-corporal" | "bonaparte" => {
             let up = homes.iter().find(|home| home.len() > 1);
             let up = up.map(|home| round(home[0].0, home[1].0));
             let (top, _) = top.unwrap();
@@ -62,7 +64,9 @@ fn goes_home(id: &str, homes: &[Vec<Face>], at: usize, card: Face) -> bool {
             let fits_down = round(rank, top) && up != Some(true);
             suit == at && home.len() < 13 && (fits_up || fits_down)
         }
-        "master" | "four-winds" => suit == at && usize::from(rank) == home.len() + 1,
+        "master" | "four-winds" | "boxing-the-compass" => {
+            suit == at % 4 && usize::from(rank) == home.len() + 1
+        }
         "ladies-battle" => suit == at && home.len() < 13 && round(top.unwrap().0, rank),
         // The first four go up and the others down.
         "hospital-patience" => {
@@ -93,8 +97,8 @@ fn goes_on_column(id: &str, column: &[Face], from: char, card: Face) -> bool {
         return true;
     };
     match id {
-        "the-little-corporal" if from == 'c' => false,
-        "der-kleine-napoleon" | "napoleon" | "master" | "the-little-corporal" => {
+        "the-little-corporal" | "bonaparte" if from == 'c' => false,
+        "der-kleine-napoleon" | "napoleon" | "master" | "the-little-corporal" | "bonaparte" => {
             top.1 == card.1 && (round(top.0, card.0) || round(card.0, top.0))
         }
         "ladies-battle" => is_red(top) != is_red(card) && round(card.0, top.0),
@@ -132,13 +136,13 @@ fn expected(id: &str, game: &RuleGame) -> BTreeSet<(Place, usize, Place)> {
             }
             if role == 't' || role == 'r' {
                 for (cell, held) in cells.iter().enumerate() {
-                    if held.is_empty() || id == "the-little-corporal" {
+                    if held.is_empty() || matches!(id, "the-little-corporal" | "bonaparte") {
                         moves.insert((from, 1, ('c', cell)));
                     }
                 }
             }
             // The four places of each suit.
-            if id == "four-winds" {
+            if matches!(id, "four-winds" | "boxing-the-compass") {
                 for (place, held) in sides.iter().enumerate() {
                     if held.is_empty() && place / 4 == card.1 {
                         moves.insert((from, 1, ('r', place)));
@@ -339,9 +343,8 @@ fn worth(id: &str, game: &RuleGame) -> i64 {
     let empty = columns.iter().filter(|column| column.is_empty()).count() as i64;
     let stock = piles(game, Stock).concat().len() as i64;
     match id {
-        "four-winds" | "hospital-patience" | "dial" | "german-clock" | "kings-audience" => {
-            20 * home + stock
-        }
+        "four-winds" | "boxing-the-compass" | "hospital-patience" | "dial" | "german-clock"
+        | "kings-audience" => 20 * home + stock,
         "ladies-battle" => 10 * home + stock,
         _ => 10 * home + 4 * linked.sum::<i64>() - 4 * side - 3 * held + 5 * empty,
     }
@@ -349,7 +352,7 @@ fn worth(id: &str, game: &RuleGame) -> i64 {
 
 #[test]
 fn games_can_be_won() {
-    for (id, seed) in GAMES {
+    for (id, seed) in GAMES.into_iter().filter(|game| game.1 > 0) {
         let won = first_win(start(id, seed), 250, 60, |game| worth(id, game));
         let game = won.unwrap_or_else(|| panic!("no win in {id}"));
         if id != "fire-and-ice" {

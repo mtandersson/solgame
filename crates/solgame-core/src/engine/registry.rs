@@ -1321,6 +1321,22 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::courses::the_last_monarch_ii::DEFINITION,
     crate::games::courses::ninety_one::DEFINITION,
     crate::games::courses::labyrinth::DEFINITION,
+    crate::games::gap_rows::red_moon::DEFINITION,
+    crate::games::gap_rows::house_of_commons::DEFINITION,
+    crate::games::gap_rows::pretzel::DEFINITION,
+    crate::games::gap_rows::paganini::DEFINITION,
+    crate::games::shapes::long_braid::DEFINITION,
+    crate::games::shapes::small_backbone::DEFINITION,
+    crate::games::shapes::catherine_the_great::DEFINITION,
+    crate::games::shapes::british_constitution::DEFINITION,
+    crate::games::shapes::new_british_constitution::DEFINITION,
+    crate::games::shapes::shady_lanes::DEFINITION,
+    crate::games::shapes::princess_patience::DEFINITION,
+    crate::games::shapes::grandmammas_patience::DEFINITION,
+    crate::games::homes::boxing_the_compass::DEFINITION,
+    crate::games::reserves::four_reserves::DEFINITION,
+    crate::games::supply::florentine_patience::DEFINITION,
+    crate::games::both_ways::bonaparte::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {

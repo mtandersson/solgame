@@ -10,20 +10,42 @@ use std::collections::BTreeSet;
 type Face = (u8, usize);
 
 /// A game, its columns, its lowest rank and how often it can be redealt.
-const GAMES: [(&str, usize, u8, usize); 6] = [
+const GAMES: [(&str, usize, u8, usize); 10] = [
     ("gaps", 13, 2, 2),
     ("free-parking", 13, 2, 2),
     ("galary", 14, 1, 2),
     ("jungle", 14, 1, 1),
     ("spaces-and-aces", 14, 1, 0),
     ("maze", 9, 1, 0),
+    ("red-moon", 14, 1, 2),
+    ("house-of-commons", 10, 2, 1),
+    ("pretzel", 5, 2, 0),
+    ("paganini", 10, 1, 1),
 ];
+
+/// The last rank of a row.
+fn last(id: &str) -> u8 {
+    match id {
+        "maze" => 12,
+        "house-of-commons" => 10,
+        "pretzel" => 5,
+        "paganini" => 9,
+        _ => 13,
+    }
+}
 
 fn board(game: &RuleGame) -> Vec<Option<Face>> {
     let zones = game.spec().zones_of(ZoneRole::Tableau).into_iter();
     let face = |zone| {
         let card = game.zone(zone).first()?.card;
-        Some((card.rank.value(), card.suit as usize))
+        let rank = card.rank.value();
+        // There the Six follows the Ace.
+        let skipped = if game.spec().id.as_str() == "paganini" && rank > 1 {
+            4
+        } else {
+            0
+        };
+        Some((rank - skipped, card.suit as usize))
     };
     zones.map(face).collect()
 }
@@ -142,12 +164,14 @@ fn the_deal_leaves_the_right_gaps() {
                     (54, 48, vec![None; 2])
                 ),
                 "spaces-and-aces" => assert_eq!((held, left), (52, vec![None; 4])),
+                "house-of-commons" => assert_eq!((board.len(), held), (40, 36)),
+                "pretzel" => assert_eq!((board.len(), held), (20, 16)),
                 _ => {
-                    assert_eq!(held, 52);
+                    assert_eq!(held, if id == "paganini" { 36 } else { 52 });
                     assert!(left.iter().all(|card| card.is_some_and(|c| c.0 == first)));
                 }
             }
-            if id == "galary" {
+            if matches!(id, "galary" | "red-moon") {
                 assert!((0..4).all(|row| board[row * columns + 1].is_none()));
             }
             let banned = match id {
@@ -162,7 +186,7 @@ fn the_deal_leaves_the_right_gaps() {
 #[test]
 fn games_can_be_won() {
     for (id, columns, first, _) in GAMES {
-        let last = if id == "maze" { 12 } else { 13 };
+        let last = last(id);
         let worth = |game: &RuleGame| {
             let board = board(game);
             let at = |i: usize| board[i % board.len()];
@@ -186,6 +210,9 @@ fn games_can_be_won() {
             "galary" => (34, 5),
             "jungle" => (10, 5),
             "maze" => (4, 5),
+            "red-moon" => (1, 5),
+            "house-of-commons" | "pretzel" => (2, 5),
+            "paganini" => (8, 5),
             _ => (5, 40),
         };
         let won = first_win(start(id, seed), 200, width, worth);
@@ -202,7 +229,7 @@ fn games_can_be_won() {
                 assert_eq!(ring[ace..ace + 12], run);
             }
         } else {
-            let length = usize::from(14 - first);
+            let length = usize::from(last + 1 - first);
             assert_eq!(in_order(columns, first, &board), [length; 4], "{id}");
         }
     }

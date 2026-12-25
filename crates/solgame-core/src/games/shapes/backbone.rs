@@ -4,18 +4,28 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("backbone", "Backbone", None);
 
 pub fn backbone() -> Arc<GameSpec> {
-    let mut shape = Shape::new(IDENTITY, 2);
+    with_bones(IDENTITY, 11)
+}
+
+/// Two rows of this many cards that one more card locks.
+pub(super) fn with_bones(identity: BuiltinIdentity, bones_each: u8) -> Arc<GameSpec> {
+    let mut shape = Shape::new(identity, 2);
     shape.waste(0, (4., 4.), (5., 4.));
     let homes = row(4, (0., 0.)).chain(row(4, (6., 0.)));
     shape.homes(Rank::Ace, RankStep::Ascending, 13, homes);
     let bones = shape.piles("backbone", Reserve, Layout::FanDown, row(2, (4., 0.)));
-    let last = shape.piles("last bone", Reserve, Layout::Pile, [(4.5, 2.75)])[0];
+    let last = shape.piles(
+        "last bone",
+        Reserve,
+        Layout::Pile,
+        [(4.5, f32::from(bones_each) / 4.)],
+    )[0];
     for bone in bones {
         shape.0.zones[bone.index()].blocked_by = vec![last];
     }
     let columns = row(4, (0., 1.)).chain(row(4, (6., 1.)));
     shape.piles("column", Tableau, Layout::FanDown, columns);
-    shape.deal(Reserve, vec![11, 11, 1], 11);
+    shape.deal(Reserve, vec![bones_each, bones_each, 1], bones_each);
     shape.deal(Tableau, vec![1; 8], 1);
     let down = in_suit(RankStep::Descending);
     shape.singles(&[Tableau, Waste, Reserve], Tableau, down, EmptyAccepts::Any);

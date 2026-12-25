@@ -8,7 +8,7 @@ use solgame_core::engine::{Action, RuleGame, ZoneRole};
 use std::collections::BTreeSet;
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
-const GAMES: [&str; 11] = [
+const GAMES: [&str; 12] = [
     "alhambra",
     "granada",
     "grants-reinforcement",
@@ -20,6 +20,7 @@ const GAMES: [&str; 11] = [
     "saxony",
     "twilight-zone",
     "gloria",
+    "reserves",
 ];
 
 const REDS: [usize; 2] = [1, 2];
@@ -45,7 +46,9 @@ fn takes_home(id: &str, at: usize, pile: &[Face], card: Face) -> bool {
         "big-alhambra" => card == (down, [1, 2, 0, 1, 2, 3][at - 6]),
         "gloria" => card == (if at < 8 { down } else { up }, at % 4),
         "algerian-patience" if at < 4 => card == (down, at),
-        "alhambra" | "granada" | "grants-reinforcement" if at >= 4 => card == (down, at % 4),
+        "alhambra" | "granada" | "grants-reinforcement" | "reserves" if at >= 4 => {
+            card == (down, at % 4)
+        }
         _ => card == (up, at % 4),
     }
 }
@@ -62,6 +65,7 @@ fn may_go(id: &str, from: &str, card: Face, to: Place, pile: &[Face]) -> bool {
         ("alhambra" | "big-alhambra", "reserve", "waste") => beside_in_suit(true),
         ("granada", _, "waste") => beside_in_suit(true),
         ("grants-reinforcement", "reserve", "waste") => beside_in_suit(false),
+        ("reserves", "reserve", "waste") => top.is_some_and(|top| is_next_to(card.0, top.0)),
         ("carthage" | "algiers", _, "column") => down_in_suit,
         ("algerian-patience" | "algerian-patience-three-decks", _, "column") => {
             beside_in_suit(true)
@@ -116,10 +120,11 @@ type Heights = (
     usize,
 );
 
-const HEIGHTS: [Heights; 11] = [
+const HEIGHTS: [Heights; 12] = [
     ("alhambra", 2, (0, 0), (8, 4), 0, 8),
     ("granada", 2, (0, 0), (8, 4), 0, 8),
     ("grants-reinforcement", 2, (0, 0), (4, 12), 0, 8),
+    ("reserves", 2, (0, 0), (4, 12), 0, 8),
     ("big-alhambra", 3, (0, 0), (10, 4), 0, 12),
     ("carthage", 2, (8, 1), (6, 6), 0, 0),
     ("algiers", 3, (12, 1), (9, 6), 0, 0),
@@ -187,7 +192,12 @@ fn the_stock_deals_in_its_own_way() {
         }
         let in_rows = !matches!(
             id,
-            "alhambra" | "big-alhambra" | "grants-reinforcement" | "twilight-zone" | "gloria"
+            "alhambra"
+                | "big-alhambra"
+                | "grants-reinforcement"
+                | "reserves"
+                | "twilight-zone"
+                | "gloria"
         );
         assert_eq!(deals > 0, in_rows, "{id}");
     }

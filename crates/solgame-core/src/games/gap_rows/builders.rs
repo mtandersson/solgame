@@ -61,14 +61,15 @@ pub(super) fn gap_rows(
     };
     let mut zones: Vec<_> = (0..slots).map(place).collect();
     let decks = if grid.rows == 8 { 2 } else { 1 };
+    // Short or many rows fill the height of the table.
+    let beside = grid.columns < 13 || decks > 1;
     if grid.redeals > 0 {
         // The button for the redeal, which never holds cards.
         zones.push(ZoneSpec::new(
             "redeal",
             ZoneRole::Stock,
             Layout::Pile,
-            // Eight rows leave no room below them.
-            if decks > 1 {
+            if beside {
                 (grid.columns, 0)
             } else {
                 (0, grid.rows)
@@ -77,9 +78,8 @@ pub(super) fn gap_rows(
     }
     if let Some(rank) = grid.aside {
         let name = if rank == Rank::Ace { "aces" } else { "kings" };
-        // Beside a grid that fills the height of the table, or else below it.
-        let at = if grid.ring || decks > 1 {
-            (grid.columns, decks - 1)
+        let at = if beside {
+            (grid.columns, u8::from(grid.redeals > 0))
         } else {
             (grid.columns - 1, grid.rows)
         };

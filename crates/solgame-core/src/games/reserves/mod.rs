@@ -7,6 +7,7 @@ pub(crate) mod alhambra;
 pub(crate) mod big_alhambra;
 mod builders;
 pub(crate) mod carthage;
+pub(crate) mod four_reserves;
 pub(crate) mod gloria;
 pub(crate) mod granada;
 pub(crate) mod grants_reinforcement;

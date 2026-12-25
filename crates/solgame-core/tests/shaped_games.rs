@@ -8,7 +8,7 @@ use solgame_core::engine::{Action, Game as _, RuleGame, ZoneRole};
 use std::collections::BTreeSet;
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
-const GAMES: [&str; 15] = [
+const GAMES: [&str; 17] = [
     "braid",
     "big-braid",
     "fort",
@@ -24,6 +24,8 @@ const GAMES: [&str; 15] = [
     "lady-of-the-manor",
     "archway",
     "heads-and-tails",
+    "long-braid",
+    "small-backbone",
 ];
 
 /// The rank `steps` further on, round the corner.
@@ -59,7 +61,7 @@ impl<'a> Table<'a> {
     /// Whether other cards lie across this pile of the reserve.
     fn is_locked(&self, at: usize) -> bool {
         match self.id {
-            "backbone" => at < 2 && !self.reserves[2].is_empty(),
+            "backbone" | "small-backbone" => at < 2 && !self.reserves[2].is_empty(),
             "napoleon-takes-moscow" | "napoleon-leaves-moscow" | "carcassonne" => {
                 // Rows of one and two in turn, each across the one before.
                 let row = |at: usize| at / 3 * 2 + usize::from(!at.is_multiple_of(3));
@@ -84,7 +86,7 @@ impl<'a> Table<'a> {
         let held = pile.len();
         let suited = |rank: u8, up: bool| card == (after(rank, held, up), at % 4);
         match self.id {
-            "braid" | "big-braid" => {
+            "braid" | "big-braid" | "long-braid" => {
                 let started = self.homes.iter().find(|pile| pile.len() > 1);
                 let ways = match started {
                     Some(pile) => vec![pile[1].0 == after(pile[0].0, 1, true)],
@@ -111,6 +113,7 @@ impl<'a> Table<'a> {
         let red = |card: Face| card.1 == 1 || card.1 == 2;
         match self.id {
             "backbone"
+            | "small-backbone"
             | "napoleon-takes-moscow"
             | "napoleon-leaves-moscow"
             | "casket"
@@ -126,11 +129,15 @@ impl<'a> Table<'a> {
 
     fn starts_column(&self, from: Place, at: usize, card: Face) -> bool {
         match self.id {
-            "braid" | "big-braid" | "fort" => from.0 == "waste" || from.0 == "cell",
+            "braid" | "big-braid" | "long-braid" | "fort" => from.0 == "waste" || from.0 == "cell",
             "napoleon-takes-moscow" | "napoleon-leaves-moscow" => card.0 == 13,
             "casket" => from.0 != "reserve",
             "well" => at < 4 || card.0 == 1,
-            "backbone" | "step-up" | "twelve-sleeping-maids" | "heads-and-tails" => true,
+            "backbone"
+            | "small-backbone"
+            | "step-up"
+            | "twelve-sleeping-maids"
+            | "heads-and-tails" => true,
             _ => false,
         }
     }
@@ -243,9 +250,11 @@ type Heights = (
 );
 
 /// No heights are given where the deal decides them.
-const HEIGHTS: [Heights; 15] = [
+const HEIGHTS: [Heights; 17] = [
     ("braid", &[20], &[1; 4], 8, 1),
     ("big-braid", &[20], &[1; 4], 8, 1),
+    ("long-braid", &[24], &[1; 4], 8, 1),
+    ("small-backbone", &[9, 9, 1], &[1; 8], 0, 0),
     ("fort", &[21], &[1; 4], 8, 8),
     ("backbone", &[11, 11, 1], &[1; 8], 0, 0),
     ("napoleon-takes-moscow", &[1; 16], &[4; 8], 0, 0),
@@ -307,7 +316,7 @@ fn each_table_is_dealt_in_its_shape() {
 /// Where the card comes from that fills this column, if any does.
 fn supplier(id: &str, at: usize, reserves: &[Vec<Face>]) -> Option<usize> {
     let mut sources = match id {
-        "braid" | "big-braid" | "fort" => vec![0],
+        "braid" | "big-braid" | "long-braid" | "fort" => vec![0],
         "well" if at < 4 => vec![at],
         "heads-and-tails" => (0..8).collect(),
         _ => vec![],
@@ -326,7 +335,14 @@ fn supplier(id: &str, at: usize, reserves: &[Vec<Face>]) -> Option<usize> {
 
 #[test]
 fn an_empty_place_is_filled_at_once() {
-    for id in ["braid", "big-braid", "fort", "well", "heads-and-tails"] {
+    for id in [
+        "braid",
+        "big-braid",
+        "long-braid",
+        "fort",
+        "well",
+        "heads-and-tails",
+    ] {
         let (mut filled, mut left_empty) = (0, 0);
         for seed in 1..=12 {
             walk(id, seed, 400, |before, action, after| {

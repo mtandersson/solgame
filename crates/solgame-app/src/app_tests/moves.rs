@@ -1077,3 +1077,123 @@ fn cards_in(table: &GenericTable, role: ZoneRole) -> usize {
     let zone = table.game.spec().first_of(role).unwrap();
     table.game.zone(zone).len()
 }
+
+/// Drag along the arrow of a hint. Nothing if the drag plays that hint.
+fn drag_along(table: &mut GenericTable, hint: EngineAction) -> Option<&'static str> {
+    let layout = generic_layout(table);
+    let spots = crate::ui::table::hint_rects(&table.game, layout, None, hint);
+    let (first, last) = (spots[0], spots[spots.len() - 1]);
+    let (from, index) = match hint {
+        EngineAction::Move { from, count, .. } | EngineAction::CompoundMove { from, count, .. } => {
+            (from, table.game.zone(from).len() - usize::from(count))
+        }
+        EngineAction::ExtractBuried { from, index, .. } => (from, index.into()),
+        _ => unreachable!("{hint:?} has no arrow"),
+    };
+    let points = [
+        first.center(),
+        first.point() + vec2(5., 5.),
+        vec2(first.center().x, first.y + 3.),
+        vec2(first.right() - 5., first.center().y),
+    ];
+    let on_card = |&p: &Vec2| {
+        generic_hit(table, p).filter(|spot| {
+            // Any card of a pile that moves as a whole will do.
+            let picked = table.lift(*spot).map_or(spot.index, |(_, first)| first);
+            spot.zone == from && picked == index
+        })
+    };
+    let Some((press, spot)) = points.iter().find_map(|p| Some((*p, on_card(p)?))) else {
+        return Some("the card cannot be pressed");
+    };
+    let mut held = generic_held(table, spot, press);
+    // The next card of Clock stays hidden, so it is not seen under the pointer.
+    if held.is_none() && table.game.spec().clock.is_none() {
+        return Some("the card cannot be lifted");
+    }
+    let end = last.center();
+    if let Some(held) = &mut held {
+        held.follow(end);
+    }
+    let drop = release(Some((spot, press)), end, held.as_ref(), |p| {
+        generic_drop(table, held.as_ref(), p)
+    });
+    let Some(Gesture::Transfer(from, to)) = drop else {
+        return Some("the drop finds no pile");
+    };
+    let mut expected = table.game.clone();
+    expected.apply(hint).unwrap();
+    table.transfer(from, to);
+    let zones = 0..expected.spec().zones.len();
+    let same = zones
+        .map(|zone| ZoneId(zone as u16))
+        .all(|zone| table.game.zone(zone) == expected.zone(zone));
+    (!same).then_some("the drop does not play the hint")
+}
+
+#[test]
+fn a_drag_in_clock_plays_only_on_the_right_pile() {
+    let mut table = GenericTable::new("clock", 5).unwrap();
+    let [EngineAction::Move { from, to, .. }] = table.game.legal_actions()[..] else {
+        panic!("one forced move")
+    };
+    let spot = |zone| GenericSpot { zone, index: 0 };
+    let zones = 0..table.game.spec().zones.len() as u16;
+    let wrong = zones.map(ZoneId).find(|&z| z != from && z != to).unwrap();
+    table.transfer(spot(from), spot(wrong));
+    table.transfer(spot(wrong), spot(to));
+    assert_eq!(table.game.move_count(), 0);
+    table.transfer(spot(from), spot(to));
+    assert_eq!(table.game.move_count(), 1);
+}
+
+#[test]
+fn a_click_that_slips_still_plays_where_one_click_is_the_whole_move() {
+    let at = vec2(100., 100.);
+    for (id, slip, click) in [
+        ("lincoln-greens", 10., true),
+        ("lincoln-greens", 40., false),
+        ("freecell", 10., false),
+    ] {
+        let table = GenericTable::new(id, 1).unwrap();
+        let end = at + vec2(slip, 0.);
+        assert_eq!(generic_release_is_click(&table, Some(at), end, true), click);
+    }
+}
+
+#[test]
+fn every_arrow_of_a_hint_can_be_followed_with_a_drag() {
+    use solgame_core::engine::{assist, registry};
+    let mut wrong = std::collections::BTreeMap::new();
+    let mut drags = 0;
+    for entry in registry::entries() {
+        let id = entry.id().as_str();
+        let mut table = GenericTable::new(id, 5).unwrap();
+        for _ in 0..40 {
+            let hints = assist::hints(&table.game);
+            for &hint in &hints {
+                let arrow = match hint {
+                    // A card that stays on its own pile is marked without one.
+                    EngineAction::Move { from, to, .. }
+                    | EngineAction::CompoundMove { from, to, .. }
+                    | EngineAction::ExtractBuried { from, to, .. } => from != to,
+                    _ => false,
+                };
+                if arrow {
+                    drags += 1;
+                    let moves = table.game.move_count();
+                    if let Some(why) = drag_along(&mut table, hint) {
+                        wrong.entry((id, why)).or_insert(hint);
+                    }
+                    while table.game.move_count() > moves {
+                        table.undo();
+                    }
+                }
+            }
+            let Some(&next) = hints.first() else { break };
+            table.execute(next).unwrap();
+        }
+    }
+    assert!(drags > 10_000, "{drags}");
+    assert!(wrong.is_empty(), "{} of {drags}: {wrong:#?}", wrong.len());
+}

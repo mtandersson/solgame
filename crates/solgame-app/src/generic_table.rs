@@ -557,17 +557,37 @@ impl GenericTable {
         }
     }
 
+    /// Whether nothing covers this card in a game where a press plays it.
+    fn is_open_card(&self, spot: Spot) -> bool {
+        match self.role(spot.zone) {
+            ZoneRole::Tableau | ZoneRole::Reserve => {
+                spot.index + 1 == self.game.zone(spot.zone).len()
+            }
+            ZoneRole::Pyramid => self.game.can_lift(spot.zone, 1),
+            _ => false,
+        }
+    }
+
+    /// The move that a press on `zone` makes, or a drag from there `onto` a pile,
+    /// and how many cards it takes.
+    fn press_play(&self, zone: ZoneId, onto: Option<ZoneId>) -> Option<(Action, usize)> {
+        let actions = self.game.legal_actions();
+        actions.into_iter().find_map(|action| match action {
+            Action::Move { from, count, to }
+                if from == zone && onto.is_none_or(|onto| onto == to) =>
+            {
+                Some((action, count.into()))
+            }
+            _ => None,
+        })
+    }
+
     /// One press plays a column's top card on the pile the rules allow. Meant for
     /// games with a single target pile and one-card moves (Golf).
     fn play_on_click(&mut self, spot: Spot) {
         self.selected = None;
         let zone = spot.zone;
-        let playable = match self.role(zone) {
-            ZoneRole::Tableau | ZoneRole::Reserve => spot.index + 1 == self.game.zone(zone).len(),
-            ZoneRole::Pyramid => self.game.can_lift(zone, 1),
-            _ => false,
-        };
-        if !playable {
+        if !self.is_open_card(spot) {
             crate::feedback::rejected();
             self.message = if self.game.spec().first_of(ZoneRole::Pyramid).is_some() {
                 "Only a card with nothing on it can be played."
@@ -576,12 +596,9 @@ impl GenericTable {
             };
             return;
         }
-        let action = self
-            .game
-            .legal_actions()
-            .into_iter()
-            .find(|action| matches!(action, Action::Move { from, .. } if *from == zone));
-        if action.is_some_and(|action| self.apply(action)) {
+        let play = self.press_play(zone, None);
+        if play.is_some_and(|(action, _)| self.apply(action)) {
+            self.refocus(spot);
             self.message = "Card moved.";
         } else {
             crate::feedback::rejected();
@@ -663,14 +680,39 @@ impl GenericTable {
         if self.uses_pair_gestures() {
             return self.pair_card(spot).then_some((spot.zone, spot.index));
         }
-        if matches!(
-            self.activation,
-            Activation::Forced | Activation::PlayOnClick
-        ) {
-            return None;
+        match self.activation {
+            // The card is face down until it is played.
+            Activation::Forced => return None,
+            Activation::PlayOnClick => {
+                let count = self
+                    .press_play(spot.zone, None)
+                    .map_or(1, |(_, count)| count);
+                let from = self.game.zone(spot.zone).len().checked_sub(count)?;
+                return self.is_open_card(spot).then_some((spot.zone, from));
+            }
+            _ => {}
+        }
+        if self.lifts_alone(spot) {
+            return Some((spot.zone, spot.index));
         }
         let (zone, count) = self.source(spot)?;
         Some((zone, self.game.zone(zone).len() - count))
+    }
+
+    /// Whether a drag takes this card out from under those that lie on it.
+    pub fn lifts_alone(&self, spot: Spot) -> bool {
+        // A raised card stays in its pile, so there is nowhere to drag it.
+        self.buried_draw_index(spot).is_some()
+            && !self.game.spec().raise_buried
+            && self.source(spot).is_none()
+    }
+
+    /// Whether a click makes the whole move.
+    pub fn plays_on_press(&self) -> bool {
+        matches!(
+            self.activation,
+            Activation::Forced | Activation::PlayOnClick
+        )
     }
 
     /// Whether a press on this card takes it off the table.
@@ -682,7 +724,10 @@ impl GenericTable {
 
     /// Keep mandatory click actions (including lone removals) in drag mode.
     pub fn needs_drag(&self, spot: Spot) -> bool {
-        if self.role(spot.zone) == ZoneRole::Stock {
+        if self.role(spot.zone) == ZoneRole::Stock
+            || self.plays_on_press()
+            || self.lifts_alone(spot)
+        {
             return false;
         }
         let alone = self.takes_alone(spot)
@@ -759,12 +804,27 @@ impl GenericTable {
             return;
         }
         // Only cards that can be lifted travel; the stock is never a target.
-        if self.lift(from).is_none() || self.role(to.zone) == ZoneRole::Stock {
+        // Clock's next card is hidden, so it moves without being lifted.
+        let travels = self.activation == Activation::Forced || self.lift(from).is_some();
+        if !travels || self.role(to.zone) == ZoneRole::Stock {
             crate::feedback::rejected();
             self.message = "Not a legal move.";
             return;
         }
         self.selected = None;
+        if self.plays_on_press() {
+            // A press alone would play the card, wherever it was dropped.
+            self.stop_finish();
+            let play = self.press_play(from.zone, Some(to.zone));
+            if play.is_some_and(|(action, _)| self.apply(action)) {
+                self.refocus(from);
+                self.message = "Card moved.";
+            } else {
+                crate::feedback::rejected();
+                self.message = "Not a legal move.";
+            }
+            return;
+        }
         self.activate(from);
         if self.selected == Some(from) {
             self.activate(to);
@@ -1275,10 +1335,8 @@ impl GenericTable {
     /// Pointer moves never inherit keyboard selection. Prefer a single
     /// foundation transfer over a tableau run when both are legal.
     pub fn quick_move_at(&mut self, spot: Spot, foundation: bool, tableau: bool) -> bool {
-        if matches!(
-            self.activation,
-            Activation::Forced | Activation::PlayOnClick
-        ) || self.uses_pair_gestures()
+        if self.plays_on_press()
+            || self.uses_pair_gestures()
             || matches!(self.role(spot.zone), ZoneRole::Foundation | ZoneRole::Stock)
         {
             return false;
@@ -1963,9 +2021,9 @@ mod tests {
         let column = playable(&t).expect("some column card can play on the first waste card");
         let before = t.game.zone(columns[column]).len();
         let spot = top(&t, column);
-        assert_eq!(t.lift(spot), None, "no dragging in Golf");
         t.activate(spot);
         assert_eq!(t.game.move_count(), 1);
+        assert!(!t.announcement().contains("empty"), "{}", t.announcement());
         assert_eq!(t.game.zone(columns[column]).len(), before - 1);
         assert!(t.selected.is_none());
         // A buried card does not play.
@@ -1983,6 +2041,103 @@ mod tests {
         t.undo();
         t.undo();
         assert_eq!(t.game.move_count(), 0);
+    }
+
+    #[test]
+    fn every_one_press_game_also_takes_a_card_dragged_to_its_target() {
+        use solgame_core::engine::registry;
+        let mut dragged = 0;
+        for entry in registry::entries() {
+            if entry.metadata().desktop.activation != Activation::PlayOnClick {
+                continue;
+            }
+            let id = entry.id().as_str();
+            let mut t = GenericTable::new(id, 3).unwrap();
+            let mut play = None;
+            for _ in 0..20 {
+                play = t.game.legal_actions().into_iter().find_map(|a| match a {
+                    Action::Move { from, to, .. } => Some((from, to)),
+                    _ => None,
+                });
+                if play.is_some() {
+                    break;
+                }
+                t.draw();
+            }
+            let (from, to) = play.unwrap_or_else(|| panic!("{id}: no card to play"));
+            let top = |t: &GenericTable, zone| Spot {
+                zone,
+                index: t.game.zone(zone).len().saturating_sub(1),
+            };
+            let (card, target) = (top(&t, from), top(&t, to));
+            assert_eq!(t.lift(card), Some((from, card.index)), "{id}");
+            assert!(!t.needs_drag(card), "{id}: a click still plays");
+            let moves = t.game.move_count();
+            // Dropped on a pile that takes no cards, it goes back.
+            let elsewhere = t
+                .game
+                .spec()
+                .zones_of(t.role(from))
+                .into_iter()
+                .find(|&zone| zone != from)
+                .unwrap();
+            t.transfer(card, top(&t, elsewhere));
+            assert_eq!(t.game.move_count(), moves, "{id}");
+            let face = t.game.zone(from)[card.index].card;
+            t.transfer(card, target);
+            assert_eq!(t.game.move_count(), moves + 1, "{id}");
+            assert_eq!(t.game.zone(to).last().unwrap().card, face, "{id}");
+            dragged += 1;
+        }
+        assert!(dragged >= 10, "{dragged}");
+    }
+
+    #[test]
+    fn a_row_of_several_cards_is_dragged_as_a_whole() {
+        // Two cards that follow each other on different columns make a row.
+        let (mut t, pair) = (0..50)
+            .find_map(|seed| {
+                let t = GenericTable::new("all-in-a-row-ii", seed).unwrap();
+                let columns = t.game.spec().zones_of(ZoneRole::Tableau);
+                let next = |a: ZoneId, b: ZoneId| {
+                    let rank = |zone| t.game.zone(zone).last().unwrap().card.rank as u8;
+                    rank(b) == rank(a) + 1
+                };
+                let pairs = columns
+                    .iter()
+                    .flat_map(|&a| columns.iter().map(move |&b| (a, b)));
+                let pair = pairs.into_iter().find(|&(a, b)| next(a, b));
+                pair.map(|pair| (t, pair))
+            })
+            .unwrap();
+        let row = t.game.spec().first_of(ZoneRole::Reserve).unwrap();
+        let home = t.game.spec().first_of(ZoneRole::Foundation).unwrap();
+        for from in [pair.0, pair.1] {
+            t.transfer(
+                Spot {
+                    zone: from,
+                    index: 3,
+                },
+                Spot {
+                    zone: row,
+                    index: 0,
+                },
+            );
+        }
+        assert_eq!(t.game.zone(row).len(), 2);
+        let top = Spot {
+            zone: row,
+            index: 1,
+        };
+        assert_eq!(t.lift(top), Some((row, 0)));
+        t.transfer(
+            top,
+            Spot {
+                zone: home,
+                index: 0,
+            },
+        );
+        assert_eq!(t.game.zone(home).len(), 2);
     }
 
     #[test]

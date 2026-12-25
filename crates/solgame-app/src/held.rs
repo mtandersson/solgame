@@ -50,6 +50,13 @@ impl Held {
         self.source
     }
 
+    /// The held card's place in `zone` (holding `len`), if cards lie on it that
+    /// stay on the board.
+    pub fn taken_from_under(&self, zone: ZoneId, len: usize) -> Option<usize> {
+        let Source::Zone(from, index) = self.source;
+        (from == zone && index + self.cards.len() < len).then_some(index)
+    }
+
     /// Where each held card is drawn now.
     pub fn rects(&self) -> Vec<(Card, Rect)> {
         let origin = self.pointer - self.grab;
@@ -94,11 +101,15 @@ pub fn current() -> Option<Held> {
     HELD.with(|h| h.borrow().clone())
 }
 
-/// How many cards of `zone` (holding `len`) stay on the board while some of
-/// them are held.
+/// How many cards of `zone` (holding `len`) stay on the board while the ones
+/// above them are held.
 pub fn zone_shown(zone: ZoneId, len: usize) -> usize {
-    HELD.with(|h| match h.borrow().as_ref().map(Held::source) {
-        Some(Source::Zone(z, from)) if z == zone => from.min(len),
+    HELD.with(|h| match h.borrow().as_ref() {
+        Some(held) if held.taken_from_under(zone, len).is_some() => len,
+        Some(Held {
+            source: Source::Zone(z, from),
+            ..
+        }) if *z == zone => (*from).min(len),
         _ => len,
     })
 }
@@ -149,6 +160,8 @@ mod tests {
         set(Some(stack()));
         assert_eq!(zone_shown(ZoneId(2), 5), 3);
         assert_eq!(zone_shown(ZoneId(1), 5), 5);
+        // With more cards on top of the held ones, those stay.
+        assert_eq!(zone_shown(ZoneId(2), 9), 9);
         set(None);
         assert_eq!(zone_shown(ZoneId(2), 5), 5);
     }

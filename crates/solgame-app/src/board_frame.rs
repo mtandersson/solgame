@@ -3,12 +3,12 @@
 //! A paint may itself advance visual effects; never run it for a consumed modal frame.
 use super::{
     animate_table, button_rect, card_flight, checkpoint_message, chrome, command, cycle_appearance,
-    drag_held, draw_flights, draw_foundation_motion, fit_cues, generic_held, generic_hit,
-    generic_layout, generic_release_is_click, held, klondike_family, motion_speed, redo_pressed,
-    release, render_generic, run_clear, save_win, shared_auto_key, shared_click, shared_keys,
-    shared_right_click, table_input, victory, Action, Appearance, DealMotion, FoundationMotion,
-    GenericOutcome, GenericSpot, GenericTable, Gesture, Hints, History, InputStyle, Win, BTNS,
-    RULES_BUTTON,
+    drag_held, draw_flights, draw_foundation_motion, fit_cues, generic_drop, generic_held,
+    generic_hit, generic_layout, generic_release_is_click, held, klondike_family, motion_speed,
+    redo_pressed, release, render_generic, run_clear, save_win, shared_auto_key, shared_click,
+    shared_keys, shared_right_click, table_input, victory, Action, Appearance, DealMotion,
+    FoundationMotion, GenericOutcome, GenericSpot, GenericTable, Gesture, Hints, History,
+    InputStyle, Win, BTNS, RULES_BUTTON,
 };
 use macroquad::prelude::{get_time, is_key_down, is_key_pressed, KeyCode, Vec2};
 use solgame_core::engine::Game as _;
@@ -187,11 +187,18 @@ impl BoardFrame<'_> {
                     input.mouse,
                     prev_held.is_some(),
                 );
+                // A flick ends before a frame has shown the cards in the air.
+                let dropped = prev_held.clone().or_else(|| {
+                    let (spot, press) = (*self.generic_down)?;
+                    drag_held(None, Some(press), input.mouse, |press| {
+                        generic_held(self.active, spot, press)
+                    })
+                });
                 match release(
                     self.generic_down.take(),
                     input.mouse,
                     prev_held.as_ref(),
-                    |p| generic_hit(self.active, p),
+                    |p| generic_drop(self.active, dropped.as_ref(), p),
                 ) {
                     // A drag given up over its own pile is not a click.
                     Some(Gesture::Activate(spot)) if click => {

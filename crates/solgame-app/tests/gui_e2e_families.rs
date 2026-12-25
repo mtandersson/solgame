@@ -277,6 +277,27 @@ fn golf() {
         g.apply(mv).unwrap();
         w.input("key d");
         g.apply(Action::Draw).unwrap();
+        let columns = g.spec().zones_of(ZoneRole::Tableau);
+        let (mv, from) = loop {
+            let play = g.legal_actions().into_iter().find_map(|a| match a {
+                Action::Move { from, .. } => Some((a, from)),
+                _ => None,
+            });
+            if let Some(play) = play {
+                break play;
+            }
+            w.input("key d");
+            g.apply(Action::Draw).unwrap();
+        };
+        let column = columns.iter().position(|&zone| zone == from).unwrap();
+        let waste = g.spec().first_of(ZoneRole::Waste).unwrap();
+        let waste = GenericBoard::new(g, BoardLayout::KLONDIKE)
+            .card_rects(g, waste)
+            .last()
+            .unwrap()
+            .center();
+        w.drag(top(g, BoardLayout::KLONDIKE, column), waste);
+        g.apply(mv).unwrap();
     })
 }
 

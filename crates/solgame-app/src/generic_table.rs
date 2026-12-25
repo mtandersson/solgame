@@ -405,7 +405,8 @@ impl GenericTable {
             ZoneRole::Cell
                 if self.game.spec().zones[spot.zone.index()]
                     .opens_after
-                    .is_some() =>
+                    .is_some()
+                    && self.game.spec().zones[spot.zone.index()].capacity.is_none() =>
             {
                 len
             }

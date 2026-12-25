@@ -115,7 +115,26 @@ pub struct ZoneSpec {
     pub starts_over: Option<StartsOver>,
     /// When it is empty, the pile takes a card at once from the first of these that
     /// has one.
+    ///
+    /// From a column it takes all open cards together.
     pub refilled_by: Vec<ZoneId>,
+    /// A foundation that takes finished runs and never single cards. In a game with
+    /// one of these, the others take no runs.
+    pub runs_only: bool,
+    /// The first card on this foundation has this colour.
+    pub first_colour: Option<CardColour>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardColour {
+    Red,
+    Black,
+}
+
+impl CardColour {
+    pub(crate) fn holds(self, card: Card) -> bool {
+        (self == Self::Red) == card.suit.is_red()
+    }
 }
 
 /// The column that a foundation belongs to.
@@ -180,6 +199,8 @@ impl ZoneSpec {
             closed_to: None,
             starts_over: None,
             refilled_by: Vec::new(),
+            runs_only: false,
+            first_colour: None,
         }
     }
     pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
@@ -452,6 +473,8 @@ pub enum EmptyAccepts {
     RunWithMates(u8),
     /// Any card, once all piles of this role are empty.
     AnyAfter(ZoneRole),
+    /// This rank, and once all piles of this role are empty any card.
+    RankUntil(Rank, ZoneRole),
     Any,
     None,
 }
@@ -464,6 +487,7 @@ pub struct Vacancy {
     /// A second rank that will do as well as `rank`.
     pub or: Option<Rank>,
     pub suit: Option<Suit>,
+    pub colour: Option<CardColour>,
     /// Ranks it does not take.
     pub not: &'static [Rank],
 }
@@ -472,6 +496,7 @@ impl Vacancy {
     pub fn accepts(self, card: Card) -> bool {
         (self.rank.is_none_or(|rank| rank == card.rank) || self.or == Some(card.rank))
             && self.suit.is_none_or(|suit| suit == card.suit)
+            && self.colour.is_none_or(|colour| colour.holds(card))
             && !self.not.contains(&card.rank)
     }
 }
@@ -997,6 +1022,9 @@ pub enum GatherFaces {
     Open,
     /// Only the last card of each column is dealt face up.
     LastOpen,
+    /// The last card of every whole row is face up, the row below it face down, and
+    /// so on in turn. So is what a last short row holds.
+    Alternating,
     /// Each column first gets this many of its cards face down, row by row, and
     /// then the others face up. A column that runs short turns up its last card.
     Under(Vec<u8>),
@@ -1635,6 +1663,11 @@ impl GameSpec {
                 )
             }) {
                 return err("only a cell or a foundation can open, and only after a stock");
+            }
+            if (z.runs_only || z.first_colour.is_some()) && z.role != ZoneRole::Foundation
+                || z.runs_only && self.collect.is_none()
+            {
+                return err("only a foundation waits for a run or for a colour");
             }
             if z.closed_to.as_ref().is_some_and(|closed| {
                 z.role != ZoneRole::Foundation

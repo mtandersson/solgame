@@ -1296,6 +1296,25 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
                     name(rank)
                 )
             }
+            EmptyAccepts::RankUntil(rank, Stock) => {
+                let one = with_article(rank);
+                let (first, then) = if any_order(between) {
+                    (
+                        format!("{one}, with all the cards on top of it,"),
+                        "any open card can, with all the cards on top of it",
+                    )
+                } else if several {
+                    (
+                        format!("{one}, or a run headed by {one},"),
+                        "any card or run can",
+                    )
+                } else {
+                    (one, "any card can")
+                };
+                format!(
+                    "only {first} can fill an empty column until the stock is empty. Then {then}."
+                )
+            }
             EmptyAccepts::EitherRank(rank, other) if !several => format!(
                 "only {} or {} can fill an empty column.",
                 with_article(rank),

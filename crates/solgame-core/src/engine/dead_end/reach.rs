@@ -508,6 +508,7 @@ impl<'a> Reach<'a> {
             | EmptyAccepts::LastRankOf(_)
             | EmptyAccepts::RankFirst(_)
             | EmptyAccepts::AnyAfter(_)
+            | EmptyAccepts::RankUntil(..)
             | EmptyAccepts::RunWithMates(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase
@@ -551,7 +552,7 @@ impl<'a> Reach<'a> {
         homes
             .filter(|(_, zone)| is_home(zone.role))
             .any(|(index, zone)| {
-                if zone.fixed_suit.is_some_and(|suit| suit != card.suit) {
+                if zone.runs_only || zone.fixed_suit.is_some_and(|suit| suit != card.suit) {
                     return false;
                 }
                 if zone.foundation_indicator.is_some() {

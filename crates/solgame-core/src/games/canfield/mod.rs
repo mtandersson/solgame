@@ -26,5 +26,6 @@ pub(crate) mod storehouse;
 pub(crate) mod superior_canfield;
 pub(crate) mod three_demons;
 pub(crate) mod triple_canfield;
+pub(crate) mod triple_minerva;
 pub(crate) mod two_demons;
 pub(crate) mod variegated_canfield;

@@ -68,7 +68,7 @@ pub(super) struct StartScreen<'a> {
     /// On the message line, or at the top of the game library.
     pub(super) notice: Option<String>,
     /// The deal that would replace a saved one, once the player was told.
-    pub(super) asked: Option<past_deals::Launch>,
+    pub(super) asked: Option<AskedDeal>,
 }
 
 impl StartScreen<'_> {
@@ -260,51 +260,39 @@ impl StartScreen<'_> {
         }
     }
 
-    /// Play a deal from the calendar or the past deals. Another saved deal of
-    /// that game is only replaced when the player chooses the deal twice.
+    /// Play a deal from the calendar or the past deals.
     fn deal(&mut self, deal: past_deals::Launch) -> Step {
-        let (game, seed, scoring) = deal;
-        let play = series_dialog::Play {
-            game,
-            seed,
-            given_up: false,
-        };
-        let next = self.table.next_scoring();
-        self.table.set_next_scoring(scoring.unwrap_or(next));
-        let step = if appearance::confirm_abandon()
-            && self.asked != Some(deal)
-            && loses_a_deal(self.table, play)
-        {
-            self.asked = Some(deal);
-            self.notice = Some(format!(
-                "{} has a saved deal. Choose the same deal again to replace it.",
-                game.title()
-            ));
-            Step::Close
-        } else {
-            self.open(play)
-        };
-        self.table.set_next_scoring(next);
-        step
+        let opened = open_chosen_deal(
+            self.table,
+            deal,
+            true,
+            &mut self.asked,
+            self.history,
+            false,
+            &|id| Store::for_game(id),
+        );
+        self.opened(opened)
     }
 
     fn series(&mut self, open: &mut PlayOverlay, play: series_dialog::Play) -> Step {
-        if loses_a_deal(self.table, play) && !open.confirm() {
+        if loses_a_deal(self.table, play, &|id| Store::for_game(id)) && !open.confirm() {
             return Step::Stay;
         }
-        self.open(play)
+        let opened = open_series_deal(self.table, play, self.history, false, &|id| {
+            Store::for_game(id)
+        });
+        self.opened(opened.map_err(|error| {
+            eprintln!("Series: {error}");
+            "Could not open that deal. Your saved deals are unchanged.".into()
+        }))
     }
 
-    fn open(&mut self, play: series_dialog::Play) -> Step {
-        match open_series_deal(self.table, play, self.history, false, &|id| {
-            Store::for_game(id)
-        }) {
+    fn opened(&mut self, opened: Result<Option<SwitchOutcome>, String>) -> Step {
+        match opened {
             Ok(Some(switched)) if switched.resumed => Step::Leave(Start::Resumed),
             Ok(_) => Step::Leave(Start::Fresh),
-            Err(error) => {
-                eprintln!("Could not open the deal: {error}");
-                self.notice =
-                    Some("Could not open that deal. Your saved deals are unchanged.".into());
+            Err(message) => {
+                self.notice = Some(message);
                 Step::Close
             }
         }

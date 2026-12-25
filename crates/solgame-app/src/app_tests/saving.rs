@@ -26,7 +26,7 @@ fn catalog_and_series_share_the_post_switch_reset() -> std::io::Result<()> {
         true,
     )
     .map_err(std::io::Error::other)?;
-    ui.finish_switch(switched, &mut table, &mut motion, true, false, 0.);
+    ui.finish_switch(switched, &mut table, &mut motion, &mut true, false, 0.);
     assert!(table.autoplay_enabled() && table.autoplay);
     assert_eq!(motion.active(), motion_speed::animated());
     assert!(ui.open_attempt.is_none() && ui.confirm.is_none() && !ui.history_save_failed);
@@ -41,12 +41,13 @@ fn catalog_and_series_share_the_post_switch_reset() -> std::io::Result<()> {
         game: SpecGame::DRAW_ONE,
         seed: 5,
         given_up: false,
+        scoring: None,
     };
     let switched = open_series_deal(&mut table, play, &history, false, &slot)
         .map_err(std::io::Error::other)?
         .expect("series should switch from FreeCell to the stored deal");
     assert!(switched.resumed && !switched.saved);
-    ui.finish_switch(switched, &mut table, &mut motion, true, false, 1.);
+    ui.finish_switch(switched, &mut table, &mut motion, &mut true, false, 1.);
     assert_eq!(table.game.seed(), 5);
     assert!(table.autoplay_enabled() && !table.autoplay && !motion.active());
     assert_eq!(ui.open_attempt, previous);
@@ -321,6 +322,99 @@ fn continuing_the_game_on_the_table_never_loses_a_deal() -> std::io::Result<()> 
         autosave::discard_attempt(&slot, game, other.attempt_state().0).unwrap();
         assert!(!slot.exists());
     }
+    std::fs::remove_dir_all(dir)
+}
+
+#[test]
+fn a_chosen_deal_replaces_a_saved_one_only_when_chosen_twice() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-chosen-deal-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let history = Ok(History::new(dir.join("history")));
+    let slot = |id: &str| Store::in_dir(&dir, id);
+    let mut golf = GenericTable::new("golf-non-wrapping", 6).unwrap();
+    golf.draw();
+    let saved = current_save(&golf).unwrap();
+    let golf_slot = slot("golf-non-wrapping")?;
+    golf_slot.save_generic(&saved)?;
+    let mut table = GenericTable::new("klondike-draw1", 5).unwrap();
+    table.draw();
+    let klondike = current_save(&table).unwrap();
+    let mut asked = None;
+    let mut choose = |table: &mut GenericTable, seed, confirmed| {
+        let deal = (spider_spec("golf-non-wrapping"), seed, None);
+        open_chosen_deal(table, deal, confirmed, &mut asked, &history, false, &slot)
+    };
+
+    // The question changes nothing, and each deal is asked about by itself.
+    for seed in [7, 8] {
+        assert!(choose(&mut table, seed, true).is_err());
+        assert_eq!(current_save(&table).unwrap().attempt, klondike.attempt);
+        assert_eq!(golf_slot.load()?.unwrap().attempt, saved.attempt);
+    }
+    // An old answer does not hold for a deal that was saved since.
+    let mut later = GenericTable::new("golf-non-wrapping", 9).unwrap();
+    later.draw();
+    golf_slot.save_generic(&current_save(&later).unwrap())?;
+    assert!(choose(&mut table, 8, true).is_err());
+    // Nor for one that was played on, or when a second deal is at risk.
+    later.draw();
+    golf_slot.save_generic(&current_save(&later).unwrap())?;
+    assert!(choose(&mut table, 8, true).is_err());
+    let mut both = GenericTable::new("golf-non-wrapping", 10).unwrap();
+    both.draw();
+    assert!(choose(&mut both, 8, false).unwrap_err().contains("both"));
+    assert!(choose(&mut table, 8, true).is_err());
+    let opened = choose(&mut table, 8, true).unwrap().unwrap();
+    assert!(opened.saved && !opened.resumed);
+    assert_eq!(table.game.seed(), 8);
+    assert!(!golf_slot.exists());
+    assert_eq!(
+        slot("klondike-draw1")?.load()?.unwrap().attempt,
+        klondike.attempt
+    );
+
+    // The saved deal itself goes on where it was.
+    golf_slot.save_generic(&saved)?;
+    assert!(choose(&mut table, 6, true).unwrap().unwrap().resumed);
+    assert_eq!(current_save(&table).unwrap().attempt, saved.attempt);
+
+    // Klondike with another kind of score is another deal.
+    let mut scored = GenericTable::classic(DrawProfile::One, 5, Mode::Standard).unwrap();
+    scored.draw();
+    use solgame_core::scoring::Mode;
+    let klondike_slot = slot("klondike-draw1")?;
+    klondike_slot.save_generic(&current_save(&scored).unwrap())?;
+    let mut other = GenericTable::new("golf-non-wrapping", 1).unwrap();
+    let mut asked = None;
+    for (scoring, resumes) in [(Mode::None, false), (Mode::Standard, true)] {
+        let deal = (SpecGame::DRAW_ONE, 5, Some(scoring));
+        let opened = open_chosen_deal(&mut other, deal, true, &mut asked, &history, false, &slot);
+        assert_eq!(opened.is_ok(), resumes);
+    }
+
+    // Without a scoring of its own, the choice goes on whatever the setting is.
+    klondike_slot.save_generic(&current_save(&scored).unwrap())?;
+    let mut other = GenericTable::new("golf-non-wrapping", 1).unwrap();
+    other.set_next_scoring(Mode::None);
+    let deal = (SpecGame::DRAW_ONE, 5, None);
+    let opened = open_chosen_deal(&mut other, deal, true, &mut asked, &history, false, &slot);
+    assert!(opened.unwrap().unwrap().resumed);
+
+    // A save that was won since is no obstacle.
+    golf_slot.save_generic(&saved)?;
+    let won = golf.progress();
+    history.as_ref().unwrap().record(won)?;
+    let deal = (won.deal.variant, 6, None);
+    let mut other = GenericTable::new("klondike-draw1", 1).unwrap();
+    let opened = open_chosen_deal(&mut other, deal, true, &mut asked, &history, false, &slot);
+    assert!(!opened.unwrap().unwrap().resumed);
+    assert_eq!((other.game.seed(), other.game.move_count()), (6, 0));
+
+    // On the table, the calendar goes on with it and a replay starts it again.
+    assert_eq!(choose(&mut table, 6, false), Ok(None));
+    assert_eq!(table.game.move_count(), 1);
+    assert!(choose(&mut table, 6, true).unwrap().is_some());
+    assert_eq!(table.game.move_count(), 0);
     std::fs::remove_dir_all(dir)
 }
 

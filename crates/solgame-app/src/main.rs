@@ -921,7 +921,7 @@ impl DealSwitchUi {
         switched: SwitchOutcome,
         table: &mut GenericTable,
         deal_motion: &mut DealMotion,
-        session_auto: bool,
+        session_auto: &mut bool,
         reduced_motion: bool,
         now: f64,
     ) {
@@ -932,7 +932,11 @@ impl DealSwitchUi {
         }
         // Keep the player's Auto setting, but never arm Auto or replay the
         // opening deal animation on a resumed board.
-        table.inherit_autoplay(session_auto, !switched.resumed);
+        table.inherit_autoplay(*session_auto, !switched.resumed);
+        if switched.saved && !switched.resumed {
+            // The ledger sees no replaced deal, so it would not ask the policy.
+            apply_auto_policy(table, session_auto);
+        }
         deal_motion.begin(reduced_motion || switched.resumed);
         card_flight::with(|f| f.reset());
         self.confirm = None;
@@ -999,23 +1003,127 @@ fn switch_game_with_autosave(
 }
 
 /// Whether starting `play` would throw away a deal that the player has begun.
-fn loses_a_deal(table: &GenericTable, play: series_dialog::Play) -> bool {
+fn loses_a_deal(table: &GenericTable, play: series_dialog::Play, store_for: StoreFor) -> bool {
+    begun_deal_lost(table, play)
+        .or_else(|| saved_deal_lost(table, play, store_for))
+        .is_some()
+}
+
+/// A deal that another one would replace for good. Its length is there because
+/// a question about it no longer holds once the player has played on.
+#[derive(Debug, PartialEq, Eq)]
+struct LostDeal {
+    attempt: Vec<u8>,
+    moves: usize,
+    game: SpecGame,
+}
+
+/// A choice that the player was asked about, and all that it would replace.
+type AskedDeal = (past_deals::Launch, Vec<LostDeal>);
+
+/// Whether `save` is the deal that `play` asks for. Klondike with and without a
+/// score share a slot.
+fn is_saved_deal(play: series_dialog::Play, save: &solgame_core::engine::save::SaveGame) -> bool {
+    let scored = |mode| mode == solgame_core::scoring::Mode::Standard;
+    save.deal.seed == play.seed
+        && play
+            .scoring
+            .is_none_or(|mode| save.standard_score == scored(mode))
+}
+
+/// The deal on the table, if starting `play` would throw it away.
+fn begun_deal_lost(table: &GenericTable, play: series_dialog::Play) -> Option<LostDeal> {
     let deal = table.progress().deal;
     let begun = table.game.outcome() == GenericOutcome::Playing && table.counts_as_played();
-    let wanted = play.game;
-    if begun && deal.variant == wanted && deal.seed == play.seed {
-        return false;
+    let same_game = deal.variant == play.game;
+    let kept = !same_game && view_options::current().autosave;
+    (begun && !play.given_up && !kept && !(same_game && deal.seed == play.seed)).then(|| LostDeal {
+        attempt: table.attempt_state().0.to_bytes().to_vec(),
+        moves: table.game.move_count(),
+        game: deal.variant,
+    })
+}
+
+/// Another deal in the slot of the game, if starting `play` would replace it.
+fn saved_deal_lost(
+    table: &GenericTable,
+    play: series_dialog::Play,
+    store_for: StoreFor,
+) -> Option<LostDeal> {
+    let deal = table.progress().deal;
+    let going_on = table.game.outcome() == GenericOutcome::Playing && table.counts_as_played();
+    if !view_options::current().autosave
+        || going_on && deal.variant == play.game && deal.seed == play.seed
+    {
+        return None;
     }
-    let autosave = view_options::current().autosave;
-    let replaced = begun && !play.given_up && (deal.variant == wanted || !autosave);
     let target = autosave::id(play.game, table.next_scoring());
-    let slot = Store::for_game(target).map_err(|error| error.to_string());
-    let saved = slot.and_then(|slot| autosave::read(&slot, target));
-    let other = |save: &solgame_core::engine::save::SaveGame| {
-        // The deal on the table may also lie in its slot since the last start.
-        save.deal.seed != play.seed && !autosave::holds(save, table.attempt_state().0)
+    let saved = autosave::read(&store_for(target).ok()?, target).ok()??;
+    // The deal on the table may also lie in its slot since the last start.
+    let other = !is_saved_deal(play, &saved) && !autosave::holds(&saved, table.attempt_state().0);
+    other.then_some(LostDeal {
+        moves: saved.actions.len(),
+        attempt: saved.attempt,
+        game: play.game,
+    })
+}
+
+/// Where the save of a game lies.
+type StoreFor<'a> = &'a dyn Fn(&str) -> std::io::Result<Store>;
+
+/// Put a deal from the past deals or the calendar on the table. An error is for
+/// the message line. The first choice only asks if another deal would be lost:
+/// `asked` holds the choice and that deal. `confirmed` says that the player has
+/// already agreed to replace the deal on the table.
+fn open_chosen_deal(
+    table: &mut GenericTable,
+    chosen: past_deals::Launch,
+    confirmed: bool,
+    asked: &mut Option<AskedDeal>,
+    history: &std::io::Result<History>,
+    unrecorded_win: bool,
+    store_for: StoreFor,
+) -> Result<Option<SwitchOutcome>, String> {
+    let (game, seed, scoring) = chosen;
+    let play = series_dialog::Play {
+        game,
+        seed,
+        given_up: false,
+        scoring,
     };
-    replaced || autosave && saved.is_ok_and(|save| save.as_ref().is_some_and(other))
+    let next = table.next_scoring();
+    table.set_next_scoring(scoring.unwrap_or(next));
+    let on_table = table.progress().deal;
+    let begun = begun_deal_lost(table, play).filter(|_| !confirmed);
+    let saved = saved_deal_lost(table, play, store_for);
+    let lost: Vec<_> = begun.into_iter().chain(saved).collect();
+    let again = confirmed || table.game.outcome() != GenericOutcome::Playing;
+    let agreed = asked
+        .take()
+        .is_some_and(|(deal, before)| deal == chosen && before == lost);
+    let result = if !lost.is_empty() && !agreed && appearance::confirm_abandon() {
+        let title = lost[0].game.title();
+        let deals = if lost.len() == 1 {
+            format!("your unfinished {title} deal")
+        } else {
+            format!("both your unfinished {title} deals")
+        };
+        *asked = Some((chosen, lost));
+        Err(format!(
+            "This replaces {deals}. Choose the new deal again to go on."
+        ))
+    } else if again && on_table.variant == game && on_table.seed == seed {
+        // From the start, not from where it is or was saved.
+        launch_deal(table, game, seed);
+        Ok(Some(SwitchOutcome::default()))
+    } else {
+        open_series_deal(table, play, history, unrecorded_win, store_for).map_err(|error| {
+            eprintln!("Could not open the deal: {error}");
+            "Could not open that deal. Your saved deals are unchanged.".into()
+        })
+    };
+    table.set_next_scoring(next);
+    result
 }
 
 /// Put a deal of a series on the table and keep the one that lies there, unless
@@ -1054,7 +1162,14 @@ fn open_series_deal(
             eprintln!("Unreadable save: {error}");
             None
         });
-        if waiting.is_some_and(|save| save.deal.seed == play.seed) {
+        let won = |save: &solgame_core::engine::save::SaveGame| {
+            let attempt = AttemptId::from_bytes(&save.attempt);
+            let history = history.as_ref().ok();
+            attempt
+                .zip(history)
+                .is_some_and(|(id, history)| matches!(history.get(id), Ok(Some(_))))
+        };
+        if waiting.is_some_and(|save| is_saved_deal(play, &save) && !won(&save)) {
             if let Some(saved) = autosave::take(&store, target, history, unrecorded_win)? {
                 saved.install(table);
                 outcome.resumed = true;
@@ -1075,15 +1190,6 @@ fn catalog_for_table(active: &GenericTable) -> SpecGame {
 
 fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) {
     *table = new_table(game, seed, table.next_scoring());
-}
-
-/// Deal again with the scoring that the deal had, but keep the player's own for
-/// the next one.
-fn launch_past_deal(table: &mut GenericTable, (game, seed, scoring): past_deals::Launch) {
-    let next = table.next_scoring();
-    table.set_next_scoring(scoring.unwrap_or(next));
-    launch_deal(table, game, seed);
-    table.set_next_scoring(next);
 }
 
 fn new_table(game: SpecGame, seed: u64, scoring: solgame_core::scoring::Mode) -> GenericTable {
@@ -1224,6 +1330,7 @@ async fn window() {
     }
     let mut generic_down = None::<(GenericSpot, Vec2)>;
     let mut switching = false;
+    let mut replaces_freecell = false;
     let mut dialog = None::<Dialog>;
     let mut reduced_motion = cli_reduced_motion;
     let mut deal_ui = DealSwitchUi::default();
@@ -1261,7 +1368,7 @@ async fn window() {
     }
     let mut clicks = table_input::Clicks::default();
     let mut overview = card_overview::Overview::default();
-    let mut daily_launch = None;
+    let mut asked_deal = None;
     let mut bookmark = menu_frame::Bookmark::default();
     let mut ledger = deal_ledger::Ledger::new(quiet_resume);
     let mut lost_warning = lost_warning::Watch::default();
@@ -1503,14 +1610,35 @@ async fn window() {
                 }
                 play_overlay::Outcome::Play(day) => {
                     let (variant, seed) = daily::challenge(day);
-                    daily_launch = Some((variant, seed, None));
-                    if daily_launch.is_some() {
-                        daily::note_attempt(day);
-                    }
                     dialog = None;
+                    match open_chosen_deal(
+                        &mut table,
+                        (variant, seed, None),
+                        false,
+                        &mut asked_deal,
+                        &history,
+                        unrecorded_win,
+                        &|id| Store::for_game(id),
+                    ) {
+                        Ok(switched) => {
+                            daily::note_attempt(day);
+                            if let Some(switched) = switched {
+                                deal_ui.finish_switch(
+                                    switched,
+                                    &mut table,
+                                    &mut deal_motion,
+                                    &mut session_auto,
+                                    reduced_motion,
+                                    get_time(),
+                                );
+                            }
+                        }
+                        Err(message) => checkpoint_status = Some(message),
+                    }
                 }
                 play_overlay::Outcome::Series(play) => {
-                    let sure = !loses_a_deal(&table, play) || open.confirm();
+                    let sure =
+                        !loses_a_deal(&table, play, &|id| Store::for_game(id)) || open.confirm();
                     if sure {
                         dialog = None;
                         match open_series_deal(&mut table, play, &history, unrecorded_win, &|id| {
@@ -1522,7 +1650,7 @@ async fn window() {
                                     switched,
                                     &mut table,
                                     &mut deal_motion,
-                                    session_auto,
+                                    &mut session_auto,
                                     reduced_motion,
                                     get_time(),
                                 );
@@ -2072,7 +2200,7 @@ async fn window() {
                         switched,
                         &mut table,
                         &mut deal_motion,
-                        session_auto,
+                        &mut session_auto,
                         reduced_motion,
                         get_time(),
                     );
@@ -2126,7 +2254,6 @@ async fn window() {
         );
         // Of the dialogs, only the deal picker and the past deals come this far.
         if deal_input
-            || daily_launch.is_some()
             || dialog.is_some()
             || (history_key
                 && !is_key_pressed(KeyCode::Escape)
@@ -2134,57 +2261,69 @@ async fn window() {
                 && (!victory_busy || is_key_pressed(chrome::Tool::History.code())))
         {
             generic_down = None;
-            // A daily deal chosen in the calendar starts below.
-            let mut launch = daily_launch.take();
-            if launch.is_none() {
-                match &mut dialog {
-                    Some(Dialog::Deal(picker)) => {
-                        table.stop_finish();
-                        match picker.input(left_pressed, appearance::confirm_abandon()) {
-                            deal_picker::Outcome::Cancel => dialog = None,
-                            deal_picker::Outcome::Waiting => {}
-                            deal_picker::Outcome::Start(seed) => {
-                                launch = Some((active_variant, seed, None));
-                            }
+            let mut switched = None;
+            match &mut dialog {
+                Some(Dialog::Deal(picker)) => {
+                    table.stop_finish();
+                    match picker.input(left_pressed, appearance::confirm_abandon()) {
+                        deal_picker::Outcome::Cancel => dialog = None,
+                        deal_picker::Outcome::Waiting => {}
+                        deal_picker::Outcome::Start(seed) => {
+                            launch_deal(&mut table, active_variant, seed);
+                            switched = Some(SwitchOutcome::default());
                         }
-                    }
-                    Some(Dialog::PastDeals(open)) => match open.input(left_pressed, &history) {
-                        past_deals::Outcome::Open => {}
-                        past_deals::Outcome::Close => {
-                            dialog = None;
-                            deal_ui.next_auto = get_time() + 0.22;
-                        }
-                        past_deals::Outcome::Replay(deal) => launch = Some(deal),
-                    },
-                    _ if open_picker => {
-                        table.stop_finish();
-                        crate::toolkit::keys::discard_typed();
-                        checkpoint_status = None;
-                        let picker = deal_picker::Picker::new(table.game.seed());
-                        dialog = Some(Dialog::Deal(picker));
-                    }
-                    _ if copy => {
-                        table.stop_finish();
-                        let (seed, mode) = (table.game.seed(), table.scoring_mode());
-                        let identity = deal_picker::current_identity(active_variant, seed, mode);
-                        checkpoint_status = Some(clipboard::Copied::Deal.copy(&identity));
-                    }
-                    _ => {
-                        let summary = menu.tool != Some(chrome::Tool::PastDeals);
-                        let open = PastDeals::open(active_variant, summary, &history);
-                        dialog = Some(Dialog::PastDeals(Box::new(open)));
                     }
                 }
+                Some(Dialog::PastDeals(open)) => match open.input(left_pressed, &history) {
+                    past_deals::Outcome::Open => {}
+                    past_deals::Outcome::Close => {
+                        dialog = None;
+                        deal_ui.next_auto = get_time() + 0.22;
+                    }
+                    past_deals::Outcome::Replay(deal) => {
+                        dialog = None;
+                        match open_chosen_deal(
+                            &mut table,
+                            deal,
+                            true,
+                            &mut asked_deal,
+                            &history,
+                            unrecorded_win,
+                            &|id| Store::for_game(id),
+                        ) {
+                            Ok(opened) => switched = opened,
+                            Err(message) => checkpoint_status = Some(message),
+                        }
+                    }
+                },
+                _ if open_picker => {
+                    table.stop_finish();
+                    crate::toolkit::keys::discard_typed();
+                    checkpoint_status = None;
+                    let picker = deal_picker::Picker::new(table.game.seed());
+                    dialog = Some(Dialog::Deal(picker));
+                }
+                _ if copy => {
+                    table.stop_finish();
+                    let (seed, mode) = (table.game.seed(), table.scoring_mode());
+                    let identity = deal_picker::current_identity(active_variant, seed, mode);
+                    checkpoint_status = Some(clipboard::Copied::Deal.copy(&identity));
+                }
+                _ => {
+                    let summary = menu.tool != Some(chrome::Tool::PastDeals);
+                    let open = PastDeals::open(active_variant, summary, &history);
+                    dialog = Some(Dialog::PastDeals(Box::new(open)));
+                }
             }
-            if let Some(deal) = launch {
-                launch_past_deal(&mut table, deal);
-                table.inherit_autoplay(session_auto, true);
-                deal_motion.begin(reduced_motion);
-                card_flight::with(|f| f.reset());
-                deal_ui.confirm = None;
-                deal_ui.cascade = victory::PileCascade::default();
-                deal_ui.history_save_failed = false;
-                deal_ui.next_auto = get_time() + 0.22;
+            if let Some(switched) = switched {
+                deal_ui.finish_switch(
+                    switched,
+                    &mut table,
+                    &mut deal_motion,
+                    &mut session_auto,
+                    reduced_motion,
+                    get_time(),
+                );
                 dialog = None;
             }
             render_generic(&table, keys, deal_ui.confirm, look, deal_motion);
@@ -2236,6 +2375,10 @@ async fn window() {
                 continue;
             }
             switching = true;
+            let freecell = SpecGame::from_id(solgame_core::engine::freecell::FREECELL);
+            replaces_freecell = freecell.is_some_and(|game| {
+                autosave::has_save(game, table.next_scoring()) && view_options::current().autosave
+            });
         }
         if switching {
             if is_key_pressed(KeyCode::Escape) {
@@ -2243,7 +2386,11 @@ async fn window() {
             }
             render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             if switching {
-                chrome::message("Start a new FreeCell deal? Press F9 again or Esc to cancel.");
+                chrome::message(if replaces_freecell {
+                    "This replaces your saved FreeCell deal. Press F9 again or Esc to cancel."
+                } else {
+                    "Start a new FreeCell deal? Press F9 again or Esc to cancel."
+                });
             }
             present().await;
             continue;

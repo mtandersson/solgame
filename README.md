@@ -290,7 +290,8 @@ Switching games through **F10** saves the current deal in its own local
 slot under `solgame/saves/`. The catalog marks saved games. Choose
 **Continue saved deal** (Enter) to move the save back onto the table or
 **New deal** (N) to replace it. Starting a new deal or winning clears that
-game's automatic slot. If a deal of that game is already on the table, the two change
+game's automatic slot. A past or daily deal that would replace another saved
+deal of its game asks first: choose it again to go on. If a deal of that game is already on the table, the two change
 places. Each game has one slot, so leaving the game keeps only the deal on the table. Closing and saving a game does not count as abandoning it.
 
 **F11** and **F12** still save and restore one separate manual checkpoint.

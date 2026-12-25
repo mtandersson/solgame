@@ -8,8 +8,9 @@ use crate::{
     screen_reader::scene,
 };
 
-/// Dims the table behind a modal dialog.
-pub const SCRIM: Color = Color::new(0.03, 0.06, 0.04, 0.83);
+/// Dims the table behind a modal dialog. A hint of a dark table's pattern must
+/// still show through (#1109).
+pub const SCRIM: Color = Color::new(0.03, 0.06, 0.04, 0.4);
 
 /// A bordered panel.
 pub fn panel(r: Rect) {

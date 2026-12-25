@@ -1103,6 +1103,16 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::terrace::admirals_patience::DEFINITION,
     crate::games::terrace::empress_of_italy::DEFINITION,
     crate::games::terrace::bastille_day::DEFINITION,
+    crate::games::column_heads::salic_law::DEFINITION,
+    crate::games::column_heads::faerie_queen::DEFINITION,
+    crate::games::column_heads::intrigue::DEFINITION,
+    crate::games::column_heads::laggard_lady::DEFINITION,
+    crate::games::column_heads::glencoe::DEFINITION,
+    crate::games::column_heads::kentish::DEFINITION,
+    crate::games::column_heads::xerxes::DEFINITION,
+    crate::games::column_heads::zingara::DEFINITION,
+    crate::games::foundation_routes::matriarchy::DEFINITION,
+    crate::games::courses::laras_game::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2274,6 +2284,16 @@ mod tests {
             crate::games::terrace::admirals_patience::admirals_patience(),
             crate::games::terrace::empress_of_italy::empress_of_italy(),
             crate::games::terrace::bastille_day::bastille_day(),
+            crate::games::column_heads::salic_law::salic_law(),
+            crate::games::column_heads::faerie_queen::faerie_queen(),
+            crate::games::column_heads::intrigue::intrigue(),
+            crate::games::column_heads::laggard_lady::laggard_lady(),
+            crate::games::column_heads::glencoe::glencoe(),
+            crate::games::column_heads::kentish::kentish(),
+            crate::games::column_heads::xerxes::xerxes(),
+            crate::games::column_heads::zingara::zingara(),
+            crate::games::foundation_routes::matriarchy::matriarchy(),
+            crate::games::courses::laras_game::laras_game(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use super::super::spec::{Course, DealRowWidth, Link};
+use super::super::spec::{Course, DealRowWidth, EmptyAccepts, Link, Redeals, StockPolicy};
 use super::{CardState, Event, Events, IllegalMove, RuleGame, Snapshot, ZoneId, ZoneRole};
 use crate::Rank;
 
@@ -12,6 +12,44 @@ impl RuleGame {
         self.spec
             .stock
             .map_or(1, |policy| policy.draw_after(self.state.redeals_used))
+    }
+
+    /// How often the waste can be turned over in all, as the foundations stand now.
+    pub fn redeal_limit(&self) -> Option<u8> {
+        let policy = self.spec.stock?;
+        let limit = policy.redeal_limit()?;
+        if policy.redeals != Redeals::OneMoreEachPass {
+            return Some(limit);
+        }
+        let homes = self.spec.zones_of(ZoneRole::Foundation);
+        let full_suits: u8 = crate::Suit::ALL
+            .into_iter()
+            .map(|suit| {
+                let heights = |starts: Rank| {
+                    let of_kind = |home: &&ZoneId| {
+                        let spec = &self.spec.zones[home.index()];
+                        spec.fixed_suit == Some(suit)
+                            && spec.empty_override == Some(EmptyAccepts::Rank(starts))
+                    };
+                    let heights = homes
+                        .iter()
+                        .filter(of_kind)
+                        .map(|&home| self.zone(home).len());
+                    let heights: Vec<_> = heights.collect();
+                    (
+                        heights.iter().sum::<usize>(),
+                        heights.into_iter().max().unwrap_or(0),
+                    )
+                };
+                let (up, down) = (heights(Rank::King), heights(Rank::Queen));
+                if up.0 + down.0 == 26 {
+                    2
+                } else {
+                    u8::from(up.1 + down.1 >= 13)
+                }
+            })
+            .sum();
+        Some((limit + full_suits).min(StockPolicy::MOST_EARNED))
     }
 
     /// How many waste cards are shown fanned: the cards of the newest stock draw
@@ -38,9 +76,9 @@ impl RuleGame {
     /// Keep `waste_batches` equal to what the waste's history says: a draw adds a
     /// batch, a played card shrinks the top one, a recycle empties them.
     pub(super) fn track_waste_batches(&mut self, before: &Snapshot) {
-        if self.spec.stock.is_none_or(|p| p.draw <= 1) {
+        let Some(policy) = self.spec.stock.filter(|policy| policy.draw > 1) else {
             return;
-        }
+        };
         let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
             return;
         };
@@ -49,6 +87,12 @@ impl RuleGame {
             self.state.zones[waste.index()].len(),
         );
         let batches = &mut self.state.waste_batches;
+        if now > 0 && before.redeals_used != self.state.redeals_used {
+            // The draw went on after the waste was turned over.
+            let drawn = policy.draw_after(before.redeals_used);
+            *batches = vec![drawn.min(now as u8)];
+            return;
+        }
         match now.cmp(&was) {
             Ordering::Greater => {
                 // A draw, or anything else that put cards on the waste, is one batch.
@@ -78,7 +122,7 @@ impl RuleGame {
     }
 
     pub(super) fn check_draw(&self) -> Result<(), IllegalMove> {
-        let policy = self.spec.stock.ok_or(IllegalMove::NoStock)?;
+        self.spec.stock.ok_or(IllegalMove::NoStock)?;
         if self.waits_for_opening(ZoneRole::Stock, ZoneRole::Waste) {
             return Err(IllegalMove::NotPlayable);
         }
@@ -109,7 +153,7 @@ impl RuleGame {
         if self.zone(waste).is_empty() {
             return Err(IllegalMove::Empty);
         }
-        match policy.redeal_limit() {
+        match self.redeal_limit() {
             _ if self.called_in_vain() => Err(IllegalMove::NoRedeals),
             Some(limit) if self.state.redeals_used >= limit => Err(IllegalMove::NoRedeals),
             _ => Ok(()),
@@ -142,6 +186,9 @@ impl RuleGame {
             }
             return;
         }
+        if self.spec.stock.map(|policy| policy.redeals) == Some(Redeals::OneMoreEachPass) {
+            return self.draw_past_the_turn(stock, waste, draw, events);
+        }
         let zones = &mut self.state.zones;
         if zones[stock.index()].is_empty() {
             let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
@@ -168,6 +215,48 @@ impl RuleGame {
                 count: n as u8,
             });
         }
+    }
+
+    /// Draw so many cards. If the stock runs out, the waste becomes the new stock and
+    /// the draw goes on with it, as long as a redeal is left.
+    fn draw_past_the_turn(
+        &mut self,
+        stock: ZoneId,
+        waste: ZoneId,
+        draw: usize,
+        events: &mut Events,
+    ) {
+        let first = self.zone(stock).len().min(draw);
+        self.turn_to_waste(stock, waste, first, events);
+        if first == draw || !self.redeal_is_left() {
+            return;
+        }
+        let turned = std::mem::take(&mut self.state.zones[waste.index()]);
+        self.state.zones[stock.index()].extend(turned.into_iter().rev().map(|card| CardState {
+            face_up: false,
+            ..card
+        }));
+        self.state.redeals_used += 1;
+        events.push(Event::StockRecycled);
+        let rest = self.zone(stock).len().min(draw - first);
+        self.turn_to_waste(stock, waste, rest, events);
+    }
+
+    fn turn_to_waste(&mut self, stock: ZoneId, waste: ZoneId, count: usize, events: &mut Events) {
+        if count == 0 {
+            return;
+        }
+        let kept = self.zone(stock).len() - count;
+        let cards = self.state.zones[stock.index()].split_off(kept);
+        self.state.zones[waste.index()].extend(cards.into_iter().rev().map(|card| CardState {
+            face_up: true,
+            ..card
+        }));
+        events.push(Event::CardsMoved {
+            from: stock,
+            to: waste,
+            count: count as u8,
+        });
     }
 
     /// Whether the next stock row is instead a turn of the wastes: the stock is
@@ -258,6 +347,19 @@ impl RuleGame {
         if rule.width == DealRowWidth::FirstOnly {
             targets.truncate(1);
         }
+        if let DealRowWidth::NextAtRank(rank) = rule.width {
+            let in_use = self
+                .piles_of(rule.to)
+                .filter(|pile| !pile.is_empty())
+                .count();
+            let starts = self.zone(stock).last().map(|next| next.card.rank) == Some(rank);
+            let at = if starts { in_use } else { in_use.max(1) - 1 };
+            targets = targets.get(at).copied().into_iter().collect();
+        }
+        if rule.width == DealRowWidth::UnderItsRank {
+            let next = self.zone(stock).last().expect("not empty").card.rank;
+            targets = vec![targets[usize::from(next.value()) - 1]];
+        }
         if let DealRowWidth::GapsThenRow(length) = rule.width {
             let in_use = self.zones_in_use(rule.to);
             let next = targets.split_off(in_use.len());
@@ -326,7 +428,12 @@ impl RuleGame {
                 == Some(DealRowWidth::BetweenReserves)
                 && self.role(to) == Some(ZoneRole::Reserve);
             c.face_up = !hidden;
-            self.state.zones[to.index()].push(c);
+            if self.spec.open_pack_row() {
+                self.state.zones[to.index()].insert(0, c);
+                self.state.active = Some(to);
+            } else {
+                self.state.zones[to.index()].push(c);
+            }
             events.push(Event::CardsMoved {
                 from: stock,
                 to,
@@ -343,7 +450,10 @@ impl RuleGame {
     }
 
     fn redeal_is_left(&self) -> bool {
-        let limit = self.spec.manual_redeal_limit();
+        let limit = match self.spec.stock {
+            Some(_) => self.redeal_limit(),
+            None => self.spec.manual_redeal_limit(),
+        };
         limit.is_none_or(|limit| self.state.redeals_used < limit)
     }
 

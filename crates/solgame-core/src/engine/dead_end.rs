@@ -243,6 +243,8 @@ impl Table {
         let order_matters = spec.gather.is_some()
             || spec.course.is_some()
             || spec.rotations.is_some()
+            || spec.heads.is_some()
+            || spec.open_pack_row()
             || spec.has_manual_redeal()
             || spec.gap_grid().is_some()
             || matches!(spec.win, WinRule::ColoursApart(_))
@@ -320,7 +322,8 @@ impl Table {
         });
         key.push(game.remaining_buried_draw().into());
         key.extend(game.flags());
-        key.push(game.last_side_played().map_or(0, |zone| zone.0 as u8 + 1));
+        let last = game.last_side_played().or(game.open_pack());
+        key.push(last.map_or(0, |zone| zone.0 as u8 + 1));
         for group in &self.alike {
             let mut piles: Vec<Vec<u8>> = group
                 .iter()

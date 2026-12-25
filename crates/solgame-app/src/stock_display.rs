@@ -151,6 +151,8 @@ pub enum StockAmount {
     Recycles(usize),
     /// Drawn cards that still have to go to the piles.
     ToPlace(usize),
+    /// The pack whose cards can all be played.
+    Open(Rank),
     /// The rank called for the turned card.
     Called(Rank),
 }
@@ -167,13 +169,16 @@ impl StockAmount {
             | Self::Turns(n)
             | Self::Recycles(n)
             | Self::ToPlace(n) => n,
-            Self::Called(rank) => rank.value() as usize,
+            Self::Called(rank) | Self::Open(rank) => rank.value() as usize,
         }
     }
 
     pub fn caption(self) -> String {
         if let Self::Called(rank) = self {
             return format!("Call: {}", rank_name(rank));
+        }
+        if let Self::Open(rank) = self {
+            return format!("Open: {}", rank_name(rank));
         }
         let n = self.count();
         let (singular, end) = match self {
@@ -186,7 +191,7 @@ impl StockAmount {
             Self::Turns(_) => ("turn", " left"),
             Self::Recycles(_) => ("recycle", " left"),
             Self::ToPlace(_) => return format!("{n} to place"),
-            Self::Called(_) => unreachable!("has its own text"),
+            Self::Called(_) | Self::Open(_) => unreachable!("has its own text"),
         };
         let plural = if n == 1 { "" } else { "s" };
         format!("{n} {singular}{plural}{end}")
@@ -206,6 +211,16 @@ impl StockAmounts {
             };
         }
         let cards = game.zone(stock).len();
+        if spec.open_pack_row() {
+            let packs = spec.zones_of(ZoneRole::Tableau);
+            let open = packs
+                .iter()
+                .position(|&pack| game.open_pack() == Some(pack));
+            return Self {
+                current: Some(StockAmount::Cards(cards)),
+                recycles: open.map(|at| StockAmount::Open(Rank::ALL[at])),
+            };
+        }
         if let Some(rank) = game.called_rank() {
             return Self {
                 current: Some(StockAmount::Called(rank)),
@@ -260,6 +275,8 @@ impl StockAmounts {
                 DealRowWidth::Full => false,
                 DealRowWidth::OccupiedOnly
                 | DealRowWidth::FirstOnly
+                | DealRowWidth::NextAtRank(_)
+                | DealRowWidth::UnderItsRank
                 | DealRowWidth::EmptyFirst
                 | DealRowWidth::GapsThenRow(_)
                 | DealRowWidth::BetweenReserves
@@ -284,8 +301,8 @@ impl StockAmounts {
         if spec.has_manual_fill() {
             return Self::default();
         }
-        if let Some(policy) = spec.stock {
-            if let Some(limit) = policy.redeal_limit() {
+        if spec.stock.is_some() {
+            if let Some(limit) = game.redeal_limit() {
                 let draw = usize::from(game.cards_per_draw());
                 if draw == 0 {
                     return Self::default();

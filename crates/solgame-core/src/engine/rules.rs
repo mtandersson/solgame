@@ -274,6 +274,9 @@ impl RuleGame {
         {
             return false;
         }
+        if self.is_head(from, count) {
+            return false;
+        }
         if role == ZoneRole::Reserve {
             if let Some(home) = self.spec.indicator_home(from) {
                 return count == 1 && self.check_move(from, 1, home).is_ok();
@@ -698,7 +701,8 @@ impl RuleGame {
                 None => Err(IllegalMove::UnknownZone),
             };
         }
-        if self.is_covered(from) || self.is_settled(from) {
+        if self.is_covered(from) || self.is_settled(from) || self.is_head(from, usize::from(count))
+        {
             return Err(IllegalMove::NotPlayable);
         }
         if self.shares_side_with_last(from) {
@@ -851,13 +855,16 @@ impl RuleGame {
             .then(|| Rank::ALL[usize::from(card.card.rank.value()) % Rank::ALL.len()])
     }
 
-    /// Whether `zone` takes cards already, or still waits for the stock to run out.
+    /// Whether `zone` takes cards already, or still waits for the stock to run out or
+    /// for its column to begin.
     pub fn is_open(&self, zone: ZoneId) -> bool {
-        self.spec
-            .zones
-            .get(zone.index())
-            .and_then(|zone| zone.opens_after)
+        let Some(spec) = self.spec.zones.get(zone.index()) else {
+            return true;
+        };
+        let under = spec.starts_over.map(|over| over.column);
+        spec.opens_after
             .is_none_or(|stock| self.zone(stock).is_empty())
+            && under.is_none_or(|column| !self.zone(column).is_empty())
     }
 
     /// What a move may put on `zone` when it holds no card. `None` when no move can
@@ -866,7 +873,7 @@ impl RuleGame {
         let home = self.spec.zones.get(zone.index()).filter(|home| {
             self.is_open(zone) && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
         })?;
-        let mut left_suit = None;
+        let mut left_suit = self.suit_to_start(zone);
         // The first rank may be settled, or still missing, by the other homes.
         let settled = match self
             .spec
@@ -1126,6 +1133,10 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
+        if self.zone(to).is_empty() && self.suit_to_start(to).is_some_and(|suit| base.suit != suit)
+        {
+            return Err(IllegalMove::DoesNotFit);
+        }
         if !self.is_open(to) || self.is_closed_to(to, from) {
             return Err(IllegalMove::NotPlayable);
         }
@@ -1174,6 +1185,7 @@ impl RuleGame {
             };
         }
         let fits = match self.zone(to).last() {
+            Some(_) if dest_spec.role == ZoneRole::Tableau && self.is_head(to, 1) => true,
             None if dest_spec.foundation_indicator.is_some() => {
                 self.indicator_start_rank(to) == Some(base.rank)
             }
@@ -1262,7 +1274,9 @@ impl RuleGame {
     /// Whether a still-available draw can pick this specific buried card.
     pub fn can_extract_buried(&self, from: ZoneId, index: u16) -> bool {
         let may_leave = match self.role(from) {
-            Some(ZoneRole::Tableau) => self.remaining_buried_draw(),
+            Some(ZoneRole::Tableau) => {
+                self.remaining_buried_draw() || self.open_pack() == Some(from)
+            }
             Some(ZoneRole::Reserve) => self.spec.loose_reserves,
             _ => false,
         };
@@ -1273,6 +1287,27 @@ impl RuleGame {
                 .all(|&blocker| self.zone(blocker).is_empty())
             && usize::from(index) + 1 < self.zone(from).len()
             && self.zone(from)[usize::from(index)].face_up
+    }
+
+    /// The pile that lies open since the last card was dealt under it.
+    pub fn open_pack(&self) -> Option<ZoneId> {
+        self.state.active.filter(|_| self.spec.open_pack_row())
+    }
+
+    /// Whether the last `count` cards of a column include the first one, which stays.
+    fn is_head(&self, zone: ZoneId, count: usize) -> bool {
+        let pile = self.zone(zone);
+        self.role(zone) == Some(ZoneRole::Tableau)
+            && count == pile.len()
+            && self.spec.heads.is_some()
+            && self.spec.heads == pile.first().map(|first| first.card.rank)
+    }
+
+    /// The suit that the first card of this foundation must have, by its column.
+    fn suit_to_start(&self, home: ZoneId) -> Option<Suit> {
+        let over = self.spec.zones[home.index()].starts_over?;
+        let head = self.zone(over.column).first().filter(|_| over.in_suit)?;
+        Some(head.card.suit)
     }
 
     pub fn remaining_buried_draw(&self) -> bool {
@@ -1780,7 +1815,7 @@ impl Game for RuleGame {
             out.push(Action::Redeal);
         }
         // The optional privilege is not an ordinary move and never blocks a redeal.
-        if self.remaining_buried_draw() || self.spec.loose_reserves {
+        if self.remaining_buried_draw() || self.spec.loose_reserves || self.open_pack().is_some() {
             let fans = if self.spec.loose_reserves {
                 self.spec.zones_of(ZoneRole::Reserve)
             } else {

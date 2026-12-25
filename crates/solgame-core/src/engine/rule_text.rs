@@ -912,6 +912,7 @@ fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
         || spec.reach.is_some()
         || spec.zones.iter().any(|zone| zone.manual_last_reveal)
         || spec.compaction.is_some()
+        || spec.heads.is_some()
         || spec.clock.is_some()
         || (spec.allows_buried_draw() && !spec.raise_buried)
     {
@@ -1806,6 +1807,7 @@ fn stock(spec: &GameSpec) -> Option<String> {
                         .join(", then ")
                 );
             }
+            Redeals::OneMoreEachPass => return None,
             Redeals::Unlimited => text.push_str("Turn the waste over whenever the stock runs out."),
             Redeals::Limited(0) => text.push_str("There is no redeal."),
             Redeals::Limited(1) => text.push_str("The waste can be turned over once."),
@@ -1866,6 +1868,8 @@ fn stock(spec: &GameSpec) -> Option<String> {
             DealRowWidth::DivertFinalPartial { .. }
             | DealRowWidth::OccupiedOnly
             | DealRowWidth::FirstOnly
+            | DealRowWidth::NextAtRank(_)
+            | DealRowWidth::UnderItsRank
             | DealRowWidth::EmptyFirst
             | DealRowWidth::GapsThenRow(_)
             | DealRowWidth::BetweenReserves

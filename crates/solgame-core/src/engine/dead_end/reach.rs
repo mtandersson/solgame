@@ -7,8 +7,8 @@
 
 use super::super::rules::Seen;
 use super::super::{
-    Course, EmptyAccepts, GameSpec, Link, MaxRun, PairMatch, RuleGame, SingleRemoval, SuitRule,
-    WinRule, ZoneId, ZoneRole, ZoneSpec,
+    Course, DealRowWidth, EmptyAccepts, GameSpec, Link, MaxRun, PairMatch, RuleGame, SingleRemoval,
+    SuitRule, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -134,6 +134,10 @@ fn is_beyond(game: &RuleGame) -> bool {
     redeals
         || game.remaining_buried_draw()
         || spec.loose_reserves
+        || spec.heads.is_some()
+        || spec
+            .deal_row
+            .is_some_and(|row| row.width == DealRowWidth::UnderItsRank)
         || spec.jokers > 0
         || spec.reach.is_some()
         || spec.clock.is_some()
@@ -210,7 +214,7 @@ impl<'a> Reach<'a> {
         let redeal_left = |limit: Option<u8>| limit.is_none_or(|most| game.redeals_used() < most);
         let waste_open = spec
             .stock
-            .is_some_and(|policy| redeal_left(policy.redeal_limit()))
+            .is_some_and(|policy| redeal_left(policy.highest_redeal_limit()))
             || spec
                 .deal_row
                 .is_some_and(|row| redeal_left(Some(row.redeals)));

@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use super::super::model::{CardInstanceId, CardState};
-use super::super::spec::{DealStep, GameSpec, SpecError, ZoneRole};
+use super::super::spec::{DealStep, GameSpec, SpecError, ZoneId, ZoneRole};
 use crate::{Card, DealRng, Rank, Suit};
 
 /// Deal open columns as in Nestor; all repair choices follow zone/card order.
@@ -554,6 +554,60 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
             DealStep::StableRankFirst { role, rank } => {
                 for id in spec.zones_of(*role) {
                     zones[id.index()].sort_by_key(|card| card.card.rank != *rank);
+                }
+            }
+            DealStep::PilesByRank { role, rank, homes } => {
+                let piles = spec.zones_of(*role);
+                let to_homes = spec.zones_of(ZoneRole::Foundation);
+                let of_rank = |state: &CardState| state.card.rank == *rank;
+                if let Some(index) = deck.iter().position(of_rank) {
+                    let card = deck.remove(index);
+                    deck.insert(if homes.is_some() { deck.len() } else { 0 }, card);
+                }
+                let mut begun = 0;
+                while let Some(card) = deck.pop() {
+                    let open = CardState {
+                        face_up: true,
+                        ..card
+                    };
+                    let (to, ends) = match homes {
+                        None => (piles[begun], of_rank(&card)),
+                        Some(_) if of_rank(&card) => {
+                            begun += 1;
+                            (to_homes[begun - 1], false)
+                        }
+                        Some(most) => {
+                            let fits = |home: &&ZoneId| {
+                                let top = zones[home.index()].last();
+                                card.card.rank <= *most
+                                    && top.is_some_and(|top| {
+                                        top.card.rank.value() + 1 == card.card.rank.value()
+                                    })
+                            };
+                            let home = to_homes.iter().find(fits);
+                            (home.copied().unwrap_or(piles[begun - 1]), false)
+                        }
+                    };
+                    zones[to.index()].push(open);
+                    begun += usize::from(ends);
+                }
+            }
+            DealStep::PacksByRank { role } => {
+                let packs = spec.zones_of(*role);
+                let stock = spec.first_of(ZoneRole::Stock).expect("validated").index();
+                for at in (0..packs.len()).cycle() {
+                    let Some(card) = deck.pop() else { break };
+                    zones[packs[at].index()].push(CardState {
+                        face_up: true,
+                        ..card
+                    });
+                    let rank = usize::from(card.card.rank.value());
+                    let more = usize::from(rank == at + 1)
+                        + 2 * usize::from(rank == 1)
+                        + usize::from(rank > 10)
+                        + 2 * usize::from(at + 1 == packs.len());
+                    let kept = deck.len() - more.min(deck.len());
+                    zones[stock].extend(deck.drain(kept..).rev());
                 }
             }
             DealStep::Rest { role, face_up } => {

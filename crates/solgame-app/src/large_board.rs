@@ -305,6 +305,12 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             piles.floors[zone] = top + height - ROW_GAP;
         }
     }
+    // A foundation that waits for its column stands right over it.
+    for home in &homes {
+        if let Some(over) = spec.zones[home.index()].starts_over {
+            piles.slots[over.column.index()].x = piles.slots[home.index()].x;
+        }
+    }
     let beside_columns = rows.iter().map(Vec::len).max().unwrap_or(0) as f32;
     for (i, home) in spread.iter().enumerate() {
         piles.slots[home.index()] = columns.at(first + beside_columns + apart + i as f32, y);
@@ -350,6 +356,7 @@ mod tests {
     use crate::board::{at_nominal_size, set_extra_height, set_visible_span};
     use crate::generic_board::GenericBoard;
     use solgame_core::engine::registry::{entries, BoardProfile, Entry, Grid};
+    use solgame_core::engine::DealStep;
 
     fn large() -> impl Iterator<Item = &'static Entry> {
         entries()
@@ -539,11 +546,18 @@ mod tests {
             for entry in large() {
                 let game = entry.start(3).unwrap();
                 let board = GenericBoard::for_game(&game);
+                // Where a rank ends each column, chance makes one of them very long.
+                let by_rank = |step: &DealStep| matches!(step, DealStep::PilesByRank { .. });
+                let least = if entry.spec().deal.iter().any(by_rank) {
+                    12.
+                } else {
+                    16.
+                };
                 for zone in entry.spec().zones_of(ZoneRole::Tableau) {
                     let faces = game.zone(zone).iter().map(|card| card.face_up);
                     for (pair, up) in board.card_rects(&game, zone).windows(2).zip(faces) {
                         let step = pair[1].y - pair[0].y;
-                        assert!(!up || step >= 16., "{}: {step}", entry.id());
+                        assert!(!up || step >= least, "{}: {step}", entry.id());
                     }
                 }
             }

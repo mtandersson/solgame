@@ -26,6 +26,8 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             let card = game.zone(from)[usize::from(index)].card;
             let text = if spec.loose_reserves {
                 format!("Every open card of a reserve may be played: {}", the(card))
+            } else if spec.open_pack_row() {
+                format!("Every card of the open pack may be played: {}", the(card))
             } else {
                 format!(
                     "Once in the game, a covered card may be played: {}",

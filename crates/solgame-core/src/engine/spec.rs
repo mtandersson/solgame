@@ -110,6 +110,16 @@ pub struct ZoneSpec {
     pub opens_after: Option<ZoneId>,
     /// A foundation that has been started takes no cards from some piles at first.
     pub closed_to: Option<ClosedTo>,
+    /// A foundation that can only be started once a column has been.
+    pub starts_over: Option<StartsOver>,
+}
+
+/// The column that a foundation belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StartsOver {
+    pub column: ZoneId,
+    /// The first card must have the suit of the first card in the column.
+    pub in_suit: bool,
 }
 
 /// Piles that may not play to a foundation yet.
@@ -164,6 +174,7 @@ impl ZoneSpec {
             leaves_after: None,
             opens_after: None,
             closed_to: None,
+            starts_over: None,
         }
     }
     pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
@@ -506,6 +517,11 @@ pub enum Redeals {
     /// Every pass turns one card fewer at a time than the pass before, and the
     /// pass that turns single cards is the last.
     OneFewerEachPass,
+    /// Every pass turns one card more at a time than the pass before, up to twelve,
+    /// and then one fewer. A turn that empties the stock goes on with the next pass.
+    /// There are ten redeals, and one more for each full suit on the foundations,
+    /// up to seventeen (Matriarchy).
+    OneMoreEachPass,
 }
 
 /// Stock-to-waste policy. Drawing from an empty stock recycles the waste.
@@ -517,12 +533,24 @@ pub struct StockPolicy {
 }
 
 impl StockPolicy {
-    /// How often the waste can be turned over; `None` when there is no limit.
+    pub(super) const MOST_EARNED: u8 = 17;
+
+    /// How often the waste can be turned over; `None` when there is no limit. A game
+    /// can earn more: see [`RuleGame::redeal_limit`](super::RuleGame::redeal_limit).
     pub fn redeal_limit(&self) -> Option<u8> {
         match self.redeals {
             Redeals::Unlimited => None,
             Redeals::Limited(limit) => Some(limit),
             Redeals::OneFewerEachPass => Some(self.draw.saturating_sub(1)),
+            Redeals::OneMoreEachPass => Some(10),
+        }
+    }
+
+    /// The limit with every redeal that can still be earned.
+    pub fn highest_redeal_limit(&self) -> Option<u8> {
+        match self.redeals {
+            Redeals::OneMoreEachPass => Some(Self::MOST_EARNED),
+            _ => self.redeal_limit(),
         }
     }
 
@@ -530,6 +558,7 @@ impl StockPolicy {
     pub fn draw_after(&self, redeals: u8) -> u8 {
         match self.redeals {
             Redeals::OneFewerEachPass => self.draw.saturating_sub(redeals).max(1),
+            Redeals::OneMoreEachPass => 12 - redeals.abs_diff(12 - self.draw).min(11),
             _ => self.draw,
         }
     }
@@ -655,6 +684,19 @@ pub enum DealStep {
         size: u8,
         rank: Rank,
     },
+    /// The whole deck in open cards, pile by pile. Each card of `rank` ends its pile,
+    /// or with `homes` goes to the next empty foundation and the next pile begins
+    /// under it. Then a card up to `homes` that fits a foundation goes there too. A
+    /// card of `rank` is brought to the end of the deal, or with `homes` to its start.
+    PilesByRank {
+        role: ZoneRole,
+        rank: Rank,
+        homes: Option<Rank>,
+    },
+    /// Open cards to the thirteen zones of the role in turn, until the deck is empty.
+    /// A card dealt to the zone of its rank, a Jack, a Queen and a King each put one
+    /// more card in the first stock, an Ace and a full round two.
+    PacksByRank { role: ZoneRole },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
 }
@@ -684,6 +726,12 @@ pub enum DealRowWidth {
     /// row and one to the last reserve after it. They are turned up when the stock
     /// runs out.
     BetweenReserves,
+    /// Deal one card to the last target zone in use, or to the next one if it is of
+    /// this rank.
+    NextAtRank(Rank),
+    /// Deal one card, under the target zone of its rank. Every card of that zone can
+    /// be played until the next one is dealt.
+    UnderItsRank,
 }
 
 impl DealRowWidth {
@@ -1189,6 +1237,9 @@ pub struct GameSpec {
     /// The game starts with a card from a pile of this role to a foundation. Nothing
     /// else may be done before.
     pub opens_from: Option<ZoneRole>,
+    /// A card of this rank at the bottom of a column stays there. A column that holds
+    /// nothing else takes any card.
+    pub heads: Option<Rank>,
     /// Gaps are refilled only after the first card has gone to a foundation.
     pub refills_once: bool,
     /// A pile that is all that lies on another one may go down onto that pile as a
@@ -1271,6 +1322,7 @@ impl GameSpec {
             longest_run: None,
             opens_from: None,
             refills_once: false,
+            heads: None,
             drops_down: false,
             removes_when_full: false,
             most_draws: None,
@@ -1343,6 +1395,17 @@ impl GameSpec {
             DealStep::ShuffledFans { batch, redeals, .. } => Some((batch, redeals)),
             _ => None,
         })
+    }
+
+    /// Whether covered cards of some piles can be played as often as the player likes.
+    pub fn plays_buried_freely(&self) -> bool {
+        self.loose_reserves || self.open_pack_row()
+    }
+
+    /// Whether each card of the stock opens the pile that it is dealt under.
+    pub fn open_pack_row(&self) -> bool {
+        self.deal_row
+            .is_some_and(|row| row.width == DealRowWidth::UnderItsRank)
     }
 
     pub fn allows_buried_draw(&self) -> bool {
@@ -1532,6 +1595,13 @@ impl GameSpec {
             if self.zones[..i].iter().any(|o| o.name == z.name) {
                 return err("duplicate zone name");
             }
+            let begins = |over: StartsOver| {
+                let column = self.zones.get(over.column.index());
+                column.is_some_and(|column| column.role == ZoneRole::Tableau)
+            };
+            if z.starts_over.is_some_and(|over| !begins(over)) {
+                return err("a foundation can only stand over a column");
+            }
             if z.opens_after.is_some_and(|stock| {
                 let supply = self.zones.get(stock.index()).map(|zone| zone.role);
                 !matches!(
@@ -1691,6 +1761,8 @@ impl GameSpec {
                         DealRowWidth::OccupiedOnly
                             | DealRowWidth::EmptyFirst
                             | DealRowWidth::FirstOnly
+                            | DealRowWidth::NextAtRank(_)
+                            | DealRowWidth::UnderItsRank
                             | DealRowWidth::SkipKingRuns(_)
                             | DealRowWidth::DivertFinalPartial { .. }
                     ))
@@ -2098,6 +2170,8 @@ impl GameSpec {
                 | DealStep::RowsSendingHome { role: r, .. }
                 | DealStep::PilesWithoutRank { role: r, .. }
                 | DealStep::RankOverOthers { role: r, .. }
+                | DealStep::PilesByRank { role: r, .. }
+                | DealStep::PacksByRank { role: r }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             let other = match step {

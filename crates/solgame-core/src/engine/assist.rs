@@ -479,6 +479,8 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
             DealRowWidth::DivertFinalPartial { to } => to == role,
             DealRowWidth::Full
             | DealRowWidth::FirstOnly
+            | DealRowWidth::NextAtRank(_)
+            | DealRowWidth::UnderItsRank
             | DealRowWidth::EmptyFirst
             | DealRowWidth::AllowFinalPartial
             | DealRowWidth::GapsThenRow(_)
@@ -573,7 +575,7 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     }) || unlike_starts_compete(game);
     let turns_over = spec.stock.is_some_and(|stock| {
         stock.draw > 1
-            && stock
+            && game
                 .redeal_limit()
                 .is_none_or(|limit| game.redeals_used() < limit)
     });
@@ -1316,7 +1318,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                     1
                 }
             }
-            Action::ExtractBuried { .. } if spec.loose_reserves => 88,
+            Action::ExtractBuried { .. } if spec.plays_buried_freely() => 88,
             Action::ExtractBuried { .. } => 12,
             Action::Pair(..) | Action::RemoveGroup(_) => 95,
             Action::Remove(_) => 90,

@@ -193,7 +193,11 @@ impl HouseRules {
     /// The current value of every setting the player may change in this game.
     pub fn of(spec: &GameSpec) -> Self {
         // Turns of their own count on the stock and the table as they are.
-        if spec.course.is_some() {
+        if spec.course.is_some()
+            || spec
+                .stock
+                .is_some_and(|stock| stock.redeals == Redeals::OneMoreEachPass)
+        {
             return Self::default();
         }
         let stock = spec.stock.filter(|_| spec.gather.is_none());
@@ -355,7 +359,7 @@ impl HouseRules {
                 || match redeals {
                     Redeals::Unlimited => false,
                     Redeals::Limited(limit) => limit > MAX_REDEALS,
-                    Redeals::OneFewerEachPass => true,
+                    Redeals::OneFewerEachPass | Redeals::OneMoreEachPass => true,
                 }
             {
                 return Err(HouseRuleError::Redeals);
@@ -391,7 +395,7 @@ impl HouseRules {
             Some(Redeals::Unlimited) => parts.push("ru".into()),
             Some(Redeals::Limited(limit)) => parts.push(format!("r{limit}")),
             // Never a change, only the rule of the game itself; see `check`.
-            Some(Redeals::OneFewerEachPass) | None => (),
+            Some(Redeals::OneFewerEachPass | Redeals::OneMoreEachPass) | None => (),
         }
         match self.empty {
             Some(EmptyColumns::Any) => parts.push("ea".into()),
@@ -478,7 +482,7 @@ impl HouseRules {
             Some(Redeals::Limited(0)) => add("no redeals"),
             Some(Redeals::Limited(1)) => add("1 redeal"),
             Some(Redeals::Limited(limit)) => add(&format!("{limit} redeals")),
-            Some(Redeals::OneFewerEachPass) | None => (),
+            Some(Redeals::OneFewerEachPass | Redeals::OneMoreEachPass) | None => (),
         }
         match self.empty {
             Some(EmptyColumns::Any) => add("any card in empty columns"),
@@ -794,6 +798,9 @@ fn rules_text(
                 }
                 Redeals::OneFewerEachPass => {
                     text.push_str("Each pass turns one card fewer at a time, down to one.")
+                }
+                Redeals::OneMoreEachPass => {
+                    text.push_str("Each pass turns another number of cards at a time.")
                 }
                 Redeals::Limited(0) => text.push_str("The waste cannot be recycled."),
                 Redeals::Limited(1) => text.push_str("The waste can be recycled once."),

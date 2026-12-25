@@ -380,7 +380,7 @@ impl Editor {
                 Some(Redeals::Limited(limit)) => limit.to_string(),
                 Some(Redeals::Unlimited) => "Unlimited".into(),
                 Some(Redeals::OneFewerEachPass) => "One card fewer each time".into(),
-                None => String::new(),
+                Some(Redeals::OneMoreEachPass) | None => String::new(),
             },
             Row::Empty => match self.rules.empty {
                 Some(EmptyColumns::Any) => "Any card",

@@ -1095,6 +1095,14 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::foundation_routes::three_up::DEFINITION,
     crate::games::foundation_routes::blue_jacket::DEFINITION,
     crate::games::foundation_routes::devils_grip::DEFINITION,
+    crate::games::terrace::classic::DEFINITION,
+    crate::games::terrace::queen_of_italy::DEFINITION,
+    crate::games::terrace::generals_patience::DEFINITION,
+    crate::games::terrace::madame::DEFINITION,
+    crate::games::terrace::big_terrace::DEFINITION,
+    crate::games::terrace::admirals_patience::DEFINITION,
+    crate::games::terrace::empress_of_italy::DEFINITION,
+    crate::games::terrace::bastille_day::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2258,6 +2266,14 @@ mod tests {
             crate::games::foundation_routes::three_up::three_up(),
             crate::games::foundation_routes::blue_jacket::blue_jacket(),
             crate::games::foundation_routes::devils_grip::devils_grip(),
+            crate::games::terrace::classic::terrace(),
+            crate::games::terrace::queen_of_italy::queen_of_italy(),
+            crate::games::terrace::generals_patience::generals_patience(),
+            crate::games::terrace::madame::madame(),
+            crate::games::terrace::big_terrace::big_terrace(),
+            crate::games::terrace::admirals_patience::admirals_patience(),
+            crate::games::terrace::empress_of_italy::empress_of_italy(),
+            crate::games::terrace::bastille_day::bastille_day(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

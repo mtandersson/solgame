@@ -1,9 +1,17 @@
+pub(crate) mod admirals_patience;
 pub(crate) mod balcony;
+pub(crate) mod bastille_day;
+pub(crate) mod big_terrace;
 pub(crate) mod blondes_and_brunettes;
 mod builders;
+pub(crate) mod classic;
 pub(crate) mod colonel;
 pub(crate) mod double_signora;
+pub(crate) mod empress_of_italy;
 pub(crate) mod falling_star;
+pub(crate) mod generals_patience;
+pub(crate) mod madame;
+pub(crate) mod queen_of_italy;
 pub(crate) mod roman;
 pub(crate) mod signora;
 pub(crate) mod wood;

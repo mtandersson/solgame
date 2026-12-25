@@ -122,9 +122,13 @@ impl RuleGame {
         (from, to) == (ZoneRole::Tableau, ZoneRole::Foundation) && self.still_to_place().is_some()
     }
 
-    /// Whether gaps stay open from now on.
-    pub(super) fn refills_no_more(&self) -> bool {
-        self.state.placed.is_some()
+    /// Whether gaps stay open, also the one that this turn has made.
+    pub(super) fn refills_no_more(&self, turn: &Events) -> bool {
+        let is_home = |zone: ZoneId| self.role(zone) == Some(ZoneRole::Foundation);
+        let goes_home =
+            |event: &Event| matches!(*event, Event::CardsMoved { to, .. } if is_home(to));
+        let opens = || self.cards_in(ZoneRole::Foundation) == 1 && turn.iter().any(goes_home);
+        self.state.placed.is_some() || self.spec.refills_once && !opens()
     }
 
     pub(super) fn check_forced_card(&self) -> Result<(), IllegalMove> {

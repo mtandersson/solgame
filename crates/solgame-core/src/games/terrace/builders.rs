@@ -19,6 +19,9 @@ pub(super) struct Terrace {
     pub(super) homes_build: Link,
     pub(super) max_run: MaxRun,
     pub(super) redeals: u8,
+    /// Only so many columns get a card at first, and one of these cards has to start
+    /// the foundations. After that the gaps are filled.
+    pub(super) first: Option<u8>,
     /// The deal picks the rank the foundations start on, not the player.
     pub(super) dealt_base: bool,
 }
@@ -32,6 +35,7 @@ impl Terrace {
         homes_build: ALTERNATING,
         max_run: MaxRun::One,
         redeals: 0,
+        first: None,
         dealt_base: false,
     };
 
@@ -59,9 +63,13 @@ impl Terrace {
                 face_up_tail: 1,
             });
         }
-        opening.push(DealStep::OneEach {
+        let first = usize::from(self.first.unwrap_or(self.columns));
+        opening.push(DealStep::Heights {
             role: Tableau,
-            face_up: true,
+            heights: (0..self.columns.into())
+                .map(|column| u8::from(column < first))
+                .collect(),
+            face_up_tail: 1,
         });
         let mut spec = Table {
             opening,
@@ -93,6 +101,9 @@ impl Terrace {
             for zone in &mut spec.zones {
                 zone.fixed_suit = None;
             }
+        }
+        if self.first.is_some() {
+            spec.opens_from = Some(Tableau);
         }
         spec
     }

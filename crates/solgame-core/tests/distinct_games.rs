@@ -51,7 +51,7 @@ fn fingerprint(entry: &registry::Entry) -> String {
             &spec.left_out,
             spec.home_order,
             (spec.course, spec.builds_last),
-            spec.opens_from,
+            (spec.opens_from, spec.refills_once),
             &spec.reach,
         ),
         spec.stock,

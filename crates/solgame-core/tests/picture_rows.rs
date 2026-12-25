@@ -350,8 +350,13 @@ const WINS: [(&str, u64, usize); 12] = [
 
 #[test]
 fn games_can_be_won() {
-    for (id, seed, width) in WINS {
-        let won = first_win(start(id, seed), 400, width, worth);
-        assert!(won.is_some(), "no win in {id}");
-    }
+    // Several at a time, since the large games take some seconds each.
+    std::thread::scope(|scope| {
+        for (id, seed, width) in WINS {
+            scope.spawn(move || {
+                let won = first_win(start(id, seed), 400, width, worth);
+                assert!(won.is_some(), "no win in {id}");
+            });
+        }
+    });
 }

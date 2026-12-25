@@ -80,7 +80,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Vague, Anno Domini | You choose the card that starts a suit, or which suit starts where. |
 | Binary Star, Eliminator, Ants, Striptease, Uintah, Bobby | The homes go up and down, so each card is a choice. |
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
-| Castle’s End, Chessboard, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman | You choose the rank the homes start at. |
+| Castle’s End, Chessboard, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy | You choose the rank the homes start at. |
 | Carousel, Great Wheel, Greater Wheel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste is too short to fill the column again. |
 | Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |
 | Osmium, Open Osmium, Genesis, Genesis Plus | You choose the order of the ranks, so Auto only plays ranks that another home already has at that place. |

@@ -229,9 +229,13 @@ impl RuleGame {
         if let Some(home) = self.spec.zones[zone.index()].leaves_after {
             return self.cards_in(ZoneRole::Foundation) < usize::from(home);
         }
-        let covers = &self.spec.zones[zone.index()].blocked_by;
+        let spec = &self.spec.zones[zone.index()];
+        if spec.stays_open && spec.capacity != Some(self.zone(zone).len() as u8) {
+            return false;
+        }
+        let covers = &spec.blocked_by;
         let holds = |cover: &ZoneId| !self.zone(*cover).is_empty();
-        if self.spec.zones[zone.index()].freed_by_any {
+        if spec.freed_by_any {
             covers.iter().all(holds)
         } else {
             covers.iter().any(holds)
@@ -1325,7 +1329,7 @@ impl RuleGame {
 
     /// Fill each empty target zone from the first nonempty source zone.
     fn refill(&mut self, events: &mut Events) {
-        let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more()) else {
+        let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more(events)) else {
             return;
         };
         for to in self.zones_in_use(rule.to) {

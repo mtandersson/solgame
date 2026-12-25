@@ -871,6 +871,26 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
 /// One sentence or two for each kind of move, always in this order: building the
 /// columns, moving several cards, empty columns, other piles, the foundations.
 fn moves(spec: &GameSpec) -> Option<Vec<String>> {
+    let mut lines = moves_once_open(spec)?;
+    if let Some(role) = spec.opens_from {
+        let first = match role {
+            Tableau => "a column",
+            Reserve => "a reserve",
+            _ => return None,
+        };
+        lines.insert(
+            0,
+            format!(
+                "Start by playing the top card of {first} to a foundation. Nothing else can be \
+                 done before that."
+            ),
+        );
+    }
+    Some(lines)
+}
+
+/// The moves of a game, without the one that some games have to start with.
+fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
     if let Some(pair) = &spec.pair {
         return removing_pairs(spec, pair);
     }
@@ -1314,6 +1334,13 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
     }
     if refill.to != Tableau {
         return None;
+    }
+    if spec.refills_once {
+        // Nothing is on the waste yet when the game opens.
+        return Some(format!(
+            "After the first card on a foundation, the stock fills all empty columns. Later on, \
+             {rule}"
+        ));
     }
     refilled_singly(spec, refill, Some(&rule))
 }
@@ -2239,6 +2266,16 @@ mod tests {
         assert!(rules("tournament").moves[1].contains("the next four cards"));
         // The hand-written text tells how the columns are gathered.
         assert!(rules("seven-by-seven").stock.contains("deal them again"));
+    }
+
+    #[test]
+    fn games_with_a_chosen_first_card_say_how_to_start() {
+        let moves = |id: &str| registry::lookup_str(id).unwrap().metadata().rules.moves;
+        // Built in suit instead of in alternating colours.
+        let queen = moves("queen-of-italy--bs");
+        assert!(queen[1].starts_with("Start by playing the top card of a column"));
+        assert!(queen.iter().any(|line| line.contains("Later on, any card")));
+        assert!(moves("terrace--bs")[1].starts_with("Start by playing"));
     }
 
     #[test]

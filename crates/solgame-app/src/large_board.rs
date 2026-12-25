@@ -444,6 +444,11 @@ mod tests {
                     };
                     tried += 1;
                     let mut game = own.start(3).unwrap();
+                    if !game.can_apply(Action::Draw) {
+                        // Some games open with a card to a foundation.
+                        let opening = game.legal_actions()[0];
+                        game.apply(opening).unwrap();
+                    }
                     game.apply(Action::Draw).unwrap();
                     let board = GenericBoard::for_game(&game);
                     let waste = own.spec().first_of(ZoneRole::Waste).unwrap();

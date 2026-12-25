@@ -313,6 +313,25 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     }
                 }
             }
+            DealStep::RankOverOthers { role, rank, others } => {
+                let mut pile = Vec::new();
+                for of_rank in [false, true] {
+                    let most = if of_rank {
+                        deck.len()
+                    } else {
+                        usize::from(*others)
+                    };
+                    for _ in 0..most {
+                        let wanted = |state: &CardState| (state.card.rank == *rank) == of_rank;
+                        let Some(index) = deck.iter().rposition(wanted) else {
+                            break;
+                        };
+                        pile.push(deck.remove(index));
+                    }
+                }
+                let zone = spec.zones_of(*role).pop().expect("validated");
+                zones[zone.index()] = pile;
+            }
             DealStep::PilesWithoutRank { role, size, rank } => {
                 let homes = spec.zones_of(ZoneRole::Foundation);
                 for column in spec.zones_of(*role) {

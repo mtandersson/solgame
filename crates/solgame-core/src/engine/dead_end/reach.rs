@@ -359,6 +359,9 @@ impl<'a> Reach<'a> {
 
     /// Whether the pile can be used: nothing lies across it any more.
     fn is_uncovered(&self, zone: usize) -> bool {
+        if self.spec.zones[zone].stays_open && !self.game.is_covered(ZoneId(zone as u16)) {
+            return true;
+        }
         let covers = self.spec.zones[zone].blocked_by.iter();
         let all = covers.len();
         let stays = covers.filter(|blocker| !self.can_empty[blocker.index()]);

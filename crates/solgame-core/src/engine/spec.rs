@@ -101,6 +101,8 @@ pub struct ZoneSpec {
     pub blocked_by: Vec<ZoneId>,
     /// One empty zone among `blocked_by` is enough to free this one.
     pub freed_by_any: bool,
+    /// Once a card has left this full zone, `blocked_by` no longer matters.
+    pub stays_open: bool,
     /// Its cards are locked until this many cards are on the foundations.
     pub leaves_after: Option<u8>,
     /// A pocket: a cell that takes cards only once this stock has run out. Or a
@@ -158,6 +160,7 @@ impl ZoneSpec {
             capacity: None,
             blocked_by: Vec::new(),
             freed_by_any: false,
+            stays_open: false,
             leaves_after: None,
             opens_after: None,
             closed_to: None,
@@ -599,6 +602,13 @@ pub enum DealStep {
     /// One matching open card of each listed rank to successive zones of the role, from the first.
     /// The rest of the shuffled deck keeps its order.
     RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
+    /// So many cards of other ranks to the last zone of the role, and all cards of
+    /// `rank` on top of them, face down.
+    RankOverOthers {
+        role: ZoneRole,
+        rank: Rank,
+        others: u8,
+    },
     /// Put this card on top of the deck or under it, so that it is dealt first or last.
     CardToDeckEnd { card: Card, first: bool },
     /// Deal one card of this rank to each fixed-suit zone of the role.
@@ -1179,6 +1189,8 @@ pub struct GameSpec {
     /// The game starts with a card from a pile of this role to a foundation. Nothing
     /// else may be done before.
     pub opens_from: Option<ZoneRole>,
+    /// Gaps are refilled only after the first card has gone to a foundation.
+    pub refills_once: bool,
     /// A pile that is all that lies on another one may go down onto that pile as a
     /// whole, if it fits there.
     pub drops_down: bool,
@@ -1258,6 +1270,7 @@ impl GameSpec {
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
+            refills_once: false,
             drops_down: false,
             removes_when_full: false,
             most_draws: None,
@@ -2084,6 +2097,7 @@ impl GameSpec {
                 | DealStep::SwapMiddleOfRank { role: r, .. }
                 | DealStep::RowsSendingHome { role: r, .. }
                 | DealStep::PilesWithoutRank { role: r, .. }
+                | DealStep::RankOverOthers { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             let other = match step {

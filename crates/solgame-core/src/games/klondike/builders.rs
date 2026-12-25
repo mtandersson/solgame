@@ -119,6 +119,7 @@ pub(crate) fn build(
         sides: Vec::new(),
         longest_run: None,
         opens_from: None,
+        refills_once: false,
         drops_down: false,
         removes_when_full: false,
         most_draws: None,

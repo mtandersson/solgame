@@ -123,10 +123,26 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 84] = [
+const WAITS: [(&str, &str); 88] = [
     (
         "bebop",
         "the last open card of a column scatters the hidden ones",
+    ),
+    (
+        "union-square",
+        "cards that go both ways may be wanted on a column",
+    ),
+    (
+        "solid-square",
+        "cards that go both ways may be wanted on a column",
+    ),
+    (
+        "boomerang",
+        "cards that go both ways may be wanted on a column",
+    ),
+    (
+        "frames",
+        "cards that go both ways may be wanted on a column",
     ),
     ("rouge-et-noir", "a card may be wanted for a whole run"),
     ("rouge-forty", "a card may be wanted for a whole run"),

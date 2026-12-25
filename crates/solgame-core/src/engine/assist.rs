@@ -169,7 +169,10 @@ impl<'a> Homes<'a> {
         let mut base = None;
         for &home in &zones {
             let zone = &spec.zones[home.index()];
-            if zone.rank_groups.is_some() || zone.foundation_indicator.is_some() {
+            if zone.rank_groups.is_some()
+                || zone.ranks.is_some()
+                || zone.foundation_indicator.is_some()
+            {
                 return None;
             }
             length = length.min(zone.capacity.map_or(13, usize::from));
@@ -372,6 +375,9 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
         }
         if zone.rank_groups.is_some() {
             return Some(Some(1));
+        }
+        if zone.ranks.is_some() {
+            return Some(None);
         }
         let rank = zone.onto_override.map_or(shared, |link| Some(link.rank))?;
         let base = start_of(game, home)?;

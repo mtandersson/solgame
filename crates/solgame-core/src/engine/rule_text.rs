@@ -226,7 +226,8 @@ fn mixed_homes(spec: &GameSpec) -> Option<String> {
     let mut kinds: Vec<(Link, Rank, usize, Vec<Option<Suit>>)> = Vec::new();
     for id in spec.zones_of(Foundation) {
         let home = &spec.zones[id.index()];
-        if home.rank_groups.is_some() || home.foundation_indicator.is_some() {
+        if home.rank_groups.is_some() || home.ranks.is_some() || home.foundation_indicator.is_some()
+        {
             return None;
         }
         let onto = home.onto_override?;
@@ -351,6 +352,7 @@ fn both_ways(spec: &GameSpec) -> Option<String> {
         if ways.any(|way| way != Some(first))
             || home.capacity != Some(13)
             || home.rank_groups.is_some()
+            || home.ranks.is_some()
             || home.foundation_indicator.is_some()
         {
             return None;
@@ -383,6 +385,7 @@ fn from_any_card(spec: &GameSpec) -> Option<String> {
                 && zone.onto_override.is_none()
                 && zone.fixed_suit.is_none()
                 && zone.rank_groups.is_none()
+                && zone.ranks.is_none()
                 && zone.foundation_indicator.is_none()
         });
     if !alike
@@ -461,6 +464,7 @@ fn foundations(spec: &GameSpec) -> Option<String> {
         zone.empty_override.is_some()
             || zone.onto_override.is_some()
             || zone.rank_groups.is_some()
+            || zone.ranks.is_some()
             || zone.foundation_indicator.is_some()
             || zone.capacity.is_some_and(|most| most != 13)
     });
@@ -907,6 +911,7 @@ fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
                 || zone.capacity != capacity
                 || zone.fixed_suit.is_some()
                 || !zone.refilled_by.is_empty()
+                || zone.closed_to.is_some()
                 || !zone.blocked_by.is_empty())
     });
     if special_columns
@@ -1000,6 +1005,13 @@ fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
         RankStep::Never => "Nothing can be built on the columns.".into(),
         _ => building(build.onto, with_one_suit(spec).is_some())?,
     }];
+    if spec.zones.iter().any(|zone| zone.one_way) {
+        lines.push(
+            "A column that goes up keeps going up, and one that goes down keeps going down. With \
+             one card left it can go either way."
+                .into(),
+        );
+    }
     lines.push(match between {
         Some(rule) if rule.onto.rank == RankStep::Never => {
             "Cards in the columns can only go to a foundation or to an empty column.".into()

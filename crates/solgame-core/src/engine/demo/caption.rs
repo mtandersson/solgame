@@ -234,7 +234,8 @@ fn placed(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> String {
                     .find(|rule| (rule.from, rule.to) == (role(from), place))
                     .map(|rule| rule.onto)
             });
-            let grouped = spec.zones[to.index()].rank_groups.is_some();
+            let home = &spec.zones[to.index()];
+            let grouped = home.rank_groups.is_some() || home.ranks.is_some();
             let how = link.filter(|_| !grouped).and_then(building);
             let how = how.map_or_else(String::new, |how| {
                 let verb = if place == ZoneRole::Waste {

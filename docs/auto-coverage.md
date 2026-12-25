@@ -82,6 +82,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
 | Castle’s End, Chessboard, Double Fives, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy | You choose the rank the homes start at. |
 | Carousel, Great Wheel, Greater Wheel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste is too short to fill the column again. |
+| Union Square, Solid Square, Boomerang and Frames | Every card: a foundation goes up and down again, and each card may hold others on a column until it is needed. |
 | Bebop | Only the last open card of a column: taking it deals the hidden cards below to the other columns. |
 | Rouge et Noir, Rouge Forty, Diavolo, Lady Cadogan, Forty Devils | Half of the cards go home in whole runs, so you choose which cards those take. |
 | Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |

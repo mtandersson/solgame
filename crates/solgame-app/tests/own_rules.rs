@@ -67,7 +67,7 @@ fn the_shared_board_has_a_place_for_every_pile() {
     for entry in registry::entries() {
         let own = HouseRules::of(entry.spec());
         let changes = HouseRules {
-            draw: own.draw.map(|draw| if draw == 2 { 4 } else { 2 }),
+            draw: own.draw.map(|draw| if draw == 2 { 1 } else { 2 }),
             redeals: None,
             empty: own.empty.map(|empty| match empty {
                 EmptyColumns::Nothing => EmptyColumns::Any,

@@ -92,6 +92,10 @@ pub struct ZoneSpec {
     pub run_override: Option<Link>,
     /// A foundation takes this many copies of each rank, starting at Ace.
     pub rank_groups: Option<std::num::NonZeroU8>,
+    /// The rank of every card that this foundation takes, in order and all in suit.
+    pub ranks: Option<&'static [Rank]>,
+    /// A column built up or down goes on the same way for as long as two of its cards lie.
+    pub one_way: bool,
     pub foundation_indicator: Option<FoundationIndicator>,
     /// The player turns up a face-down card: the last one of a reserve, or any that
     /// comes to the end of a column. Until then every card may lie on that one.
@@ -111,7 +115,8 @@ pub struct ZoneSpec {
     pub opens_after: Option<ZoneId>,
     /// Its hidden cards stay down until this foundation has been started.
     pub sleeps_until: Option<ZoneId>,
-    /// A foundation that has been started takes no cards from some piles at first.
+    /// A foundation that has been started takes no cards from some piles at first. Or a
+    /// column never takes any from them.
     pub closed_to: Option<ClosedTo>,
     /// A foundation that can only be started once a column has been.
     pub starts_over: Option<StartsOver>,
@@ -139,7 +144,7 @@ impl CardColour {
     }
 }
 
-/// The column that a foundation belongs to.
+/// The column that a foundation belongs to, or the foundation it waits for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StartsOver {
     pub column: ZoneId,
@@ -147,7 +152,7 @@ pub struct StartsOver {
     pub in_suit: bool,
 }
 
-/// Piles that may not play to a foundation yet.
+/// Piles that may not play to a foundation yet, or not to a column.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClosedTo {
     pub piles: Vec<ZoneId>,
@@ -160,6 +165,8 @@ pub enum ClosedUntil {
     Redeal,
     /// In every round, while the stock holds cards.
     NoStock,
+    /// Always. A column can only be closed in this way, also while it is empty.
+    Never,
 }
 
 impl ZoneSpec {
@@ -190,6 +197,8 @@ impl ZoneSpec {
             onto_override: None,
             run_override: None,
             rank_groups: None,
+            ranks: None,
+            one_way: false,
             foundation_indicator: None,
             manual_last_reveal: false,
             capacity: None,
@@ -231,6 +240,14 @@ impl ZoneSpec {
     pub fn rank_groups(mut self, copies: std::num::NonZeroU8) -> Self {
         self.rank_groups = Some(copies);
         self
+    }
+    /// A foundation in suit that takes just these ranks, in this order.
+    pub(crate) fn in_order(self, ranks: &'static [Rank]) -> Self {
+        let mut home = self
+            .capacity(ranks.len() as u8)
+            .empty_override(EmptyAccepts::Rank(ranks[0]));
+        home.ranks = Some(ranks);
+        home
     }
     pub fn onto_override(mut self, link: Link) -> Self {
         self.onto_override = Some(link);
@@ -1702,10 +1719,12 @@ impl GameSpec {
             }
             let begins = |over: StartsOver| {
                 let column = self.zones.get(over.column.index());
-                column.is_some_and(|column| column.role == ZoneRole::Tableau)
+                column.is_some_and(|column| {
+                    matches!(column.role, ZoneRole::Tableau | ZoneRole::Foundation)
+                })
             };
             if z.starts_over.is_some_and(|over| !begins(over)) {
-                return err("a foundation can only stand over a column");
+                return err("a foundation can only stand over a column or another foundation");
             }
             if z.opens_after.is_some_and(|stock| {
                 let supply = self.zones.get(stock.index()).map(|zone| zone.role);
@@ -1728,7 +1747,11 @@ impl GameSpec {
                 return err("only a foundation waits for a run or for a colour");
             }
             if z.closed_to.as_ref().is_some_and(|closed| {
-                z.role != ZoneRole::Foundation
+                let fits = match closed.until {
+                    ClosedUntil::Never => z.role == ZoneRole::Tableau,
+                    _ => z.role == ZoneRole::Foundation,
+                };
+                !fits
                     || closed.until == ClosedUntil::Redeal && self.gather.is_none()
                     || closed.until == ClosedUntil::NoStock
                         && self.first_of(ZoneRole::Stock).is_none()
@@ -1738,8 +1761,21 @@ impl GameSpec {
                         .any(|pile| pile.index() >= self.zones.len())
             }) {
                 return err(
-                    "only a foundation can be closed to other piles, and it must open again",
+                    "a foundation that is closed to other piles must open again, and a column never does",
                 );
+            }
+            if z.ranks.is_some_and(|ranks| {
+                z.role != ZoneRole::Foundation
+                    || z.fixed_suit.is_none()
+                    || z.onto_override.is_some()
+                    || z.capacity.map(usize::from) != Some(ranks.len())
+            }) {
+                return err(
+                    "a foundation with its own order of ranks needs a suit and one place for each",
+                );
+            }
+            if z.one_way && z.role != ZoneRole::Tableau {
+                return err("only a column keeps to one way");
             }
             if let Some(copies) = z.rank_groups {
                 if z.role != ZoneRole::Foundation

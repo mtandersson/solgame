@@ -583,6 +583,11 @@ impl<'a> Reach<'a> {
                         let same_rank = EVERY_SUIT << (card.rank.value() - 1);
                         let lower: Kinds = if ace { 0 } else { same_rank >> 1 };
                         (ace, same_rank | lower)
+                    } else if let Some(ranks) = zone.ranks {
+                        let before = ranks.windows(2).filter(|two| two[1] == card.rank);
+                        let suit = card.suit;
+                        let before = before.map(|two| 1 << kind(Card { rank: two[0], suit }));
+                        (card.rank == ranks[0], before.fold(0, |all, one| all | one))
                     } else {
                         let accepts = zone.empty_override.unwrap_or(rule.empty);
                         let onto = self.tables.onto[number][index];

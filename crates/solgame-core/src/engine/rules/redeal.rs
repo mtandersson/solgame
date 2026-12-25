@@ -112,6 +112,9 @@ impl RuleGame {
         if rule.order == GatherOrder::UnderStock {
             return self.redeal_under_stock();
         }
+        if rule.order == GatherOrder::OneColumn {
+            return self.redeal_one_column();
+        }
         self.state.draws_used = 0;
         let columns = self.spec.zones_of(ZoneRole::Tableau);
         let cells = if rule.cells {
@@ -121,10 +124,16 @@ impl RuleGame {
         };
         let mut gathered = Vec::new();
         let mut picked = columns.clone();
-        if rule.order == GatherOrder::RowsFromRight {
+        if matches!(
+            rule.order,
+            GatherOrder::RowsFromRight | GatherOrder::RowsFromTop
+        ) {
             picked.reverse();
         }
         for &pile in cells.iter().chain(&picked) {
+            if rule.order == GatherOrder::RowsFromTop {
+                self.state.zones[pile.index()].reverse();
+            }
             gathered.append(&mut self.state.zones[pile.index()]);
         }
         let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
@@ -138,7 +147,7 @@ impl RuleGame {
         }
         let mut targets = Vec::new();
         match rule.order {
-            GatherOrder::Rows | GatherOrder::RowsFromRight => {
+            GatherOrder::Rows | GatherOrder::RowsFromRight | GatherOrder::RowsFromTop => {
                 let mut rows = |heights: &[u8]| {
                     for row in 0..heights.iter().copied().max().unwrap_or(0) {
                         let reached = columns.iter().zip(heights);
@@ -153,7 +162,7 @@ impl RuleGame {
                     rows(&rule.heights);
                 }
             }
-            GatherOrder::UnderStock => unreachable!("redealt above"),
+            GatherOrder::UnderStock | GatherOrder::OneColumn => unreachable!("redealt above"),
             GatherOrder::Columns => {
                 for (&column, &height) in columns.iter().zip(&rule.heights) {
                     targets.extend(std::iter::repeat_n(column, height.into()));
@@ -186,6 +195,18 @@ impl RuleGame {
             face_up: false,
             ..card
         }));
+    }
+
+    /// Deal one column out over the others, from its own place on.
+    fn redeal_one_column(&mut self) {
+        let columns = self.spec.zones_of(ZoneRole::Tableau);
+        let turn = usize::from(self.state.redeals_used) % columns.len();
+        self.state.redeals_used = self.state.redeals_used.saturating_add(1);
+        let own = columns.len() - 1 - turn;
+        let cards = std::mem::take(&mut self.state.zones[columns[own].index()]);
+        for (card, to) in cards.into_iter().zip(columns.iter().cycle().skip(own)) {
+            self.state.zones[to.index()].push(card);
+        }
     }
 
     /// Move the bottom card of every column to its top, in place.

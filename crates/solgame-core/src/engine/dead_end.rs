@@ -312,14 +312,14 @@ impl Table {
                     .iter()
                     .any(|&stock| !game.zone(stock).is_empty())
         });
-        let mut key = Vec::with_capacity(seen.len() + spec.zones.len() + 2);
+        let mut key = Vec::with_capacity(seen.len() + spec.zones.len() + 5);
         key.push(if self.counts_redeals {
             game.redeals_used()
         } else {
             0
         });
         key.push(game.remaining_buried_draw().into());
-        key.push(game.flags());
+        key.extend(game.flags());
         key.push(game.last_side_played().map_or(0, |zone| zone.0 as u8 + 1));
         for group in &self.alike {
             let mut piles: Vec<Vec<u8>> = group

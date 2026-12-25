@@ -55,7 +55,7 @@ impl StockDisplay {
                     Ok(()) => Self::Blocked("Redeal (D)"),
                     Err(_) => Self::Blocked("No redeals"),
                 }
-            } else if spec.course == Some(Course::ForcedCard)
+            } else if matches!(spec.course, Some(Course::ForcedCard | Course::Twenties))
                 && game.check(Action::Draw) == Err(IllegalMove::DoesNotFit)
             {
                 Self::Blocked("Play card")
@@ -149,6 +149,8 @@ pub enum StockAmount {
     Redeals(usize),
     Turns(usize),
     Recycles(usize),
+    /// Drawn cards that still have to go to the piles.
+    ToPlace(usize),
     /// The rank called for the turned card.
     Called(Rank),
 }
@@ -163,7 +165,8 @@ impl StockAmount {
             | Self::Rounds(n)
             | Self::Redeals(n)
             | Self::Turns(n)
-            | Self::Recycles(n) => n,
+            | Self::Recycles(n)
+            | Self::ToPlace(n) => n,
             Self::Called(rank) => rank.value() as usize,
         }
     }
@@ -182,6 +185,7 @@ impl StockAmount {
             Self::Redeals(_) => ("redeal", " left"),
             Self::Turns(_) => ("turn", " left"),
             Self::Recycles(_) => ("recycle", " left"),
+            Self::ToPlace(_) => return format!("{n} to place"),
             Self::Called(_) => unreachable!("has its own text"),
         };
         let plural = if n == 1 { "" } else { "s" };
@@ -206,6 +210,12 @@ impl StockAmounts {
             return Self {
                 current: Some(StockAmount::Called(rank)),
                 recycles: None,
+            };
+        }
+        if let Some(left) = game.still_to_place() {
+            return Self {
+                current: Some(StockAmount::Cards(cards)),
+                recycles: Some(StockAmount::ToPlace(left.into())),
             };
         }
         if let Some(left) = game.draws_left() {
@@ -599,6 +609,21 @@ mod tests {
         assert_eq!(label(&game), StockDisplay::Cards);
         game.apply(Action::Draw).unwrap();
         assert_eq!(label(&game), StockDisplay::Blocked("Play card"));
+
+        let mut game = started("sly-fox");
+        game.apply(Action::Draw).unwrap();
+        assert_eq!(label(&game), StockDisplay::Blocked("Play card"));
+        let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+        let actions = game.legal_actions().into_iter();
+        let mut places = actions.filter(|action| match action {
+            Action::Move { from, to, .. } => {
+                *from == waste && game.spec().zones[to.index()].role == ZoneRole::Tableau
+            }
+            _ => false,
+        });
+        game.apply(places.next().unwrap()).unwrap();
+        let captions: Vec<_> = StockAmounts::for_game(&game).captions().collect();
+        assert_eq!(captions[1], "19 to place");
 
         let game = started("valentine");
         assert_eq!(label(&game), StockDisplay::Blocked("Redeal (D)"));

@@ -194,6 +194,21 @@ pub(super) fn columns(spec: &mut GameSpec, count: u8, per_row: u8, cards: u8, op
     spec.flip_exposed |= open < cards;
 }
 
+/// Piles at these places, each dealt `cards` open cards.
+pub(super) fn piles_at(spec: &mut GameSpec, places: impl IntoIterator<Item = (u8, u8)>, cards: u8) {
+    let first = spec.zones.len();
+    let pile = |(at, place)| {
+        let name = format!("tableau{}", at + 1);
+        ZoneSpec::new(name, Tableau, Layout::Pile, place)
+    };
+    spec.zones.extend(places.into_iter().enumerate().map(pile));
+    spec.deal.push(DealStep::Heights {
+        role: Tableau,
+        heights: vec![cards; spec.zones.len() - first],
+        face_up_tail: cards,
+    });
+}
+
 /// Reserves of `cards` cards each. Nothing ever goes there.
 pub(super) fn reserves(spec: &mut GameSpec, count: u8, cards: u8, open: u8) {
     spec.zones.extend((0..count).map(|i| {

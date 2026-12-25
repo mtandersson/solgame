@@ -24,9 +24,9 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, CollectRule, CompactionOrder, Course, DealId, EmptyAccepts, GameSpec, GapFit,
-    HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule, RankStep, Redeals, SpecError, Vacancy,
-    WinRule, ZoneId, ZoneRole,
+    ClockRule, ClosedUntil, CollectRule, CompactionOrder, Course, DealId, EmptyAccepts, GameSpec,
+    GapFit, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule, RankStep, Redeals, SpecError,
+    Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -50,6 +50,8 @@ struct Snapshot {
     answered: bool,
     /// Rounds of the stock begun since a card last matched its call.
     vain_rounds: u8,
+    /// Drawn cards on the columns, where they are counted by twenties. `None` before the first.
+    placed: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,6 +166,7 @@ impl RuleGame {
                 called: 0,
                 answered: false,
                 vain_rounds: 1,
+                placed: None,
             },
             history: crate::History::new(),
         };
@@ -695,6 +698,8 @@ impl RuleGame {
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
         // A covered foundation still takes cards, but nothing goes on a covered column.
         if self.waits_for_opening(from_role, to_role)
+            || self.waits_for_stock(from_role, to_role)
+            || self.waits_for_twenty(from_role, to_role)
             || (to_role == ZoneRole::Tableau
                 && self.is_covered(to)
                 && !self.drops_onto(from, count.into(), to))
@@ -864,6 +869,14 @@ impl RuleGame {
                 }
                 None
             }
+            Some(HomeOrder::LeftToRight) => {
+                let homes = self.spec.zones_of(ZoneRole::Foundation);
+                let at = homes.iter().position(|&home| home == zone)?;
+                if at > 0 && self.zone(homes[at - 1]).is_empty() {
+                    return None;
+                }
+                None
+            }
             Some(HomeOrder::AllAlike) => self.shared_foundation_base(),
             Some(HomeOrder::ColumnByColumn) => {
                 let homes = self.spec.zones_of(ZoneRole::Foundation);
@@ -983,6 +996,25 @@ impl RuleGame {
         })
     }
 
+    /// Whether building on the columns has to wait until the stock is empty.
+    fn waits_for_stock(&self, from: ZoneRole, to: ZoneRole) -> bool {
+        self.spec.builds_last
+            && (from, to) == (ZoneRole::Tableau, ZoneRole::Tableau)
+            && self.cards_in(ZoneRole::Stock) > 0
+    }
+
+    /// Whether the foundation `to` takes no cards from `from` yet.
+    fn is_closed_to(&self, to: ZoneId, from: ZoneId) -> bool {
+        let closed = self.spec.zones[to.index()].closed_to.as_ref();
+        closed.is_some_and(|closed| {
+            let lasts = match closed.until {
+                ClosedUntil::Redeal => self.state.redeals_used == 0,
+                ClosedUntil::NoStock => self.cards_in(ZoneRole::Stock) > 0,
+            };
+            lasts && closed.piles.contains(&from) && !self.zone(to).is_empty()
+        })
+    }
+
     /// Whether every card of this rank is the first of a pile of this role.
     fn all_first(&self, rank: Rank, role: ZoneRole) -> bool {
         let first = |pile: &&Vec<CardState>| pile.first().is_some_and(|c| c.card.rank == rank);
@@ -1003,6 +1035,12 @@ impl RuleGame {
                     .iter()
                     .any(|other| other.card.rank == card.rank),
             },
+            HomeOrder::LeftToRight => {
+                let at = homes.iter().position(|&home| home == to);
+                let before = at.and_then(|at| at.checked_sub(1));
+                !self.zone(to).is_empty()
+                    || before.is_none_or(|before| !self.zone(homes[before]).is_empty())
+            }
             HomeOrder::AllAlike => {
                 let next = self.zone(to).len();
                 homes
@@ -1075,7 +1113,7 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
-        if !self.is_open(to) {
+        if !self.is_open(to) || self.is_closed_to(to, from) {
             return Err(IllegalMove::NotPlayable);
         }
         if let Some(marker) = dest_spec.foundation_indicator {
@@ -1260,7 +1298,7 @@ impl RuleGame {
 
     /// Fill each empty target zone from the first nonempty source zone.
     fn refill(&mut self, events: &mut Events) {
-        let Some(rule) = self.spec.refill else {
+        let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more()) else {
             return;
         };
         for to in self.spec.zones_of(rule.to) {
@@ -1528,10 +1566,13 @@ impl RuleGame {
             .all(|(zone, rank)| zone.empty_override == Some(EmptyAccepts::Rank(rank)))
     }
 
-    /// What else decides how play can go on: the draws used and whether cards may be
-    /// removed now.
-    pub(super) fn flags(&self) -> u8 {
-        self.state.draws_used << 1 | u8::from(self.state.clearing)
+    /// What else decides how play can go on: the draws used, whether cards may be
+    /// removed now, and how many drawn cards were placed.
+    pub(super) fn flags(&self) -> [u8; 2] {
+        [
+            self.state.draws_used << 1 | u8::from(self.state.clearing),
+            self.state.placed.map_or(0, |placed| placed + 1),
+        ]
     }
 
     /// What must still go in games won by clearing something away.
@@ -1794,7 +1835,7 @@ impl Game for RuleGame {
                 if swaps {
                     self.finish_swap(from, to, &mut events);
                 }
-                self.after_move(from, &mut events);
+                self.after_move(from, to, &mut events);
                 if !self.spec.sides.is_empty() {
                     self.state.active = Some(from);
                 }

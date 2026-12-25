@@ -24,6 +24,8 @@ pub struct Play {
     pub seed: u64,
     /// The deal on the table was given up, so it need not be kept.
     pub given_up: bool,
+    /// The scoring that belongs to the deal, if it was played before.
+    pub scoring: Option<ScoringMode>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -348,6 +350,7 @@ impl Dialog {
                         game: leg.game,
                         seed: leg.seed,
                         given_up: self.given_up,
+                        scoring: None,
                     });
                 }
             }

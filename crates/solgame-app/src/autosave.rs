@@ -342,6 +342,12 @@ pub fn keep(store: &Store, save: &SaveGame) -> Result<(), String> {
     store.save_generic(save).map_err(|e| e.to_string())
 }
 
+/// Whether a deal of `game` waits in its slot.
+pub fn has_save(game: SpecGame, scoring: Mode) -> bool {
+    let id = id(game, scoring);
+    Store::for_game(id).is_ok_and(|store| read(&store, id).is_ok_and(|save| save.is_some()))
+}
+
 pub fn take(
     store: &Store,
     game: &str,

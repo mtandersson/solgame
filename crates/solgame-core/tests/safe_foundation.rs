@@ -123,7 +123,17 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 88] = [
+const WAITS: [(&str, &str); 92] = [
+    (
+        "imaginary-thirteen",
+        "a card fits homes that count in different steps",
+    ),
+    (
+        "senior-wrangler",
+        "a card fits homes that count in different steps",
+    ),
+    ("dutch-solitaire", "the homes go up and down"),
+    ("double-measure", "equal cards compete for the only home"),
     (
         "bebop",
         "the last open card of a column scatters the hidden ones",

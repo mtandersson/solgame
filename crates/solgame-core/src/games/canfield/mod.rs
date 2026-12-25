@@ -25,6 +25,7 @@ pub(crate) mod quadruple_canfield;
 pub(crate) mod rainbow;
 pub(crate) mod storehouse;
 pub(crate) mod superior_canfield;
+pub(crate) mod the_plot;
 pub(crate) mod three_demons;
 pub(crate) mod triple_canfield;
 pub(crate) mod triple_minerva;

@@ -522,6 +522,7 @@ impl<'a> Reach<'a> {
             | EmptyAccepts::RankFirst(_)
             | EmptyAccepts::AnyAfter(_)
             | EmptyAccepts::RankUntil(..)
+            | EmptyAccepts::BaseUntilFull
             | EmptyAccepts::RunWithMates(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase

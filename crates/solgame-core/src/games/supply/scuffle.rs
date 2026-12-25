@@ -4,7 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("scuffle", "Scuffle", None);
 
 pub fn scuffle() -> Arc<GameSpec> {
-    let mut spec = rows(IDENTITY, 4, true);
+    let mut spec = rows(IDENTITY, 1, 4, true);
     // Only the last card of each pile shows.
     for zone in &mut spec.zones {
         zone.layout = Layout::Pile;

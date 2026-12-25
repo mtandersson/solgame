@@ -16,6 +16,7 @@ pub(crate) mod cascade;
 pub(crate) mod chinese_klondike;
 pub(crate) mod darwin;
 pub(crate) mod doorway;
+pub(crate) mod double_gold_mine;
 pub(crate) mod double_jane;
 pub(crate) mod double_kingsley;
 pub(crate) mod dumfries;

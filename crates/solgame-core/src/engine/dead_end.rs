@@ -279,7 +279,17 @@ impl Table {
                     .iter()
                     .any(|source| source.index() == index)
             };
+            let named = |other: &super::ZoneSpec| {
+                let is_this = |zone: super::ZoneId| zone.index() == index;
+                other.opens_after.is_some_and(is_this)
+                    || other.starts_over.is_some_and(|over| is_this(over.column))
+                    || other
+                        .closed_to
+                        .as_ref()
+                        .is_some_and(|closed| closed.piles.iter().copied().any(is_this))
+            };
             let own_place = order_matters
+                || spec.zones.iter().any(named)
                 || first_home_leads
                 || refilled
                 || !zone.refilled_by.is_empty()

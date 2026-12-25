@@ -111,7 +111,8 @@ pub struct ZoneSpec {
     /// Its cards are locked until this many cards are on the foundations.
     pub leaves_after: Option<u8>,
     /// A pocket: a cell that takes cards only once this stock has run out. Or a
-    /// foundation that waits until this stock or waste is empty.
+    /// foundation that waits until this stock or waste is empty, or this other
+    /// foundation full.
     pub opens_after: Option<ZoneId>,
     /// Its hidden cards stay down until this foundation has been started.
     pub sleeps_until: Option<ZoneId>,
@@ -165,7 +166,7 @@ pub enum ClosedUntil {
     Redeal,
     /// In every round, while the stock holds cards.
     NoStock,
-    /// Always. A column can only be closed in this way, also while it is empty.
+    /// Always, also while it is empty. A column can only be closed in this way.
     Never,
 }
 
@@ -273,6 +274,10 @@ pub enum RankAdvance {
     Two,
     Three,
     Four,
+    Five,
+    Six,
+    Seven,
+    Eight,
 }
 
 impl RankAdvance {
@@ -282,6 +287,10 @@ impl RankAdvance {
             Self::Two => 2,
             Self::Three => 3,
             Self::Four => 4,
+            Self::Five => 5,
+            Self::Six => 6,
+            Self::Seven => 7,
+            Self::Eight => 8,
         }
     }
 }
@@ -473,7 +482,7 @@ impl Link {
     /// The rank at the bottom of a whole suit in this order.
     pub fn first_of_run(self) -> Rank {
         match self.rank {
-            RankStep::Ascending => Rank::Ace,
+            RankStep::Ascending | RankStep::AscendingWrap => Rank::Ace,
             _ => Rank::King,
         }
     }
@@ -515,6 +524,8 @@ pub enum EmptyAccepts {
     AnyAfter(ZoneRole),
     /// This rank, and once all piles of this role are empty any card.
     RankUntil(Rank, ZoneRole),
+    /// The rank that the first foundation starts on, and any card once that one is full.
+    BaseUntilFull,
     Any,
     None,
 }
@@ -1123,6 +1134,8 @@ pub enum GatherOrder {
     /// next time, and so on. Its cards are dealt from the bottom up, one to each column,
     /// starting at its own place and going on from the first column after the last.
     OneColumn,
+    /// As `OneColumn`, beginning with the first column.
+    OneColumnFromLeft,
     /// The columns go under what is left of the stock. Then the card on the waste and
     /// the next ones are dealt, one to each column, and one more to the waste.
     UnderStock,
@@ -1179,6 +1192,8 @@ pub enum Course {
     /// three draws in a row with an empty cell, every cell has to be filled before the
     /// next one (Step-Up).
     StepsUp,
+    /// The reserves are filled only when all of them are empty (Amphibian).
+    HandByHand,
     /// The next card of the stock lies open in the cell. Only that one can be played,
     /// and a draw puts it on the waste (Twilight Zone).
     OpenCard,
@@ -1210,10 +1225,12 @@ pub enum WinRule {
     /// Every red card is in the first half of the zones of this role, and every black
     /// one in the second half.
     ColoursApart(ZoneRole),
-    /// Exactly this many zones of the role hold cards (all of them).
+    /// Exactly this many zones of the role hold cards (all of them), with none left in
+    /// the stock or on the waste.
     PilesLeft { role: ZoneRole, count: u8 },
     /// Every tableau zone is empty or holds one run of thirteen, from King down to
-    /// Ace or for an ascending link from Ace up to King, linked like this, and nothing lies anywhere else.
+    /// Ace or for an ascending link from Ace up to King, linked like this, and nothing
+    /// lies anywhere else. If the Ace follows the King, a run holds two such rounds.
     SortedColumns(Link),
     /// Every tableau zone is empty or holds the four cards of one rank.
     FoursInColumns,
@@ -1731,10 +1748,13 @@ impl GameSpec {
                 !matches!(
                     (z.role, supply),
                     (ZoneRole::Cell | ZoneRole::Foundation, Some(ZoneRole::Stock))
-                        | (ZoneRole::Foundation, Some(ZoneRole::Waste))
+                        | (
+                            ZoneRole::Foundation,
+                            Some(ZoneRole::Waste | ZoneRole::Foundation)
+                        )
                 )
             }) {
-                return err("only a cell or a foundation can open, and only after a stock");
+                return err("a cell opens after a stock, and a foundation after a stock, a waste or another one");
             }
             if z.sleeps_until.is_some_and(|home| {
                 self.zones.get(home.index()).map(|zone| zone.role) != Some(ZoneRole::Foundation)
@@ -1748,7 +1768,9 @@ impl GameSpec {
             }
             if z.closed_to.as_ref().is_some_and(|closed| {
                 let fits = match closed.until {
-                    ClosedUntil::Never => z.role == ZoneRole::Tableau,
+                    ClosedUntil::Never => {
+                        matches!(z.role, ZoneRole::Tableau | ZoneRole::Foundation)
+                    }
                     _ => z.role == ZoneRole::Foundation,
                 };
                 !fits
@@ -1761,7 +1783,7 @@ impl GameSpec {
                         .any(|pile| pile.index() >= self.zones.len())
             }) {
                 return err(
-                    "a foundation that is closed to other piles must open again, and a column never does",
+                    "only a foundation or a column can be closed to other piles, a column for good",
                 );
             }
             if z.ranks.is_some_and(|ranks| {
@@ -1982,6 +2004,9 @@ impl GameSpec {
             }
             Some(Course::Scatters) => self.flip_exposed || !has(ZoneRole::Stock),
             Some(Course::Replaces) => !has(ZoneRole::Stock),
+            Some(Course::HandByHand) => self
+                .refill
+                .is_none_or(|refill| refill.to != ZoneRole::Reserve),
             Some(Course::StepsUp | Course::OpenCard) => {
                 self.stock.is_none() || !has(ZoneRole::Cell)
             }
@@ -2246,14 +2271,15 @@ impl GameSpec {
             }
             if let DealStep::RankToUnsuitedPiles { role, .. } = step {
                 let targets = self.zones_of(*role);
-                if self.decks != 1
-                    || self.run_suits.is_some()
-                    || targets.len() != Suit::ALL.len()
+                if self.run_suits.is_some()
+                    || targets.len() != Suit::ALL.len() * usize::from(self.decks)
                     || targets
                         .iter()
                         .any(|id| self.zones[id.index()].fixed_suit.is_some())
                 {
-                    return err("unsuited rank opening needs four unsuited targets and one deck");
+                    return err(
+                        "unsuited rank opening needs an unsuited target for each card of the rank",
+                    );
                 }
             }
             if let DealStep::OpenTails { role, columns } = step {
@@ -2279,10 +2305,8 @@ impl GameSpec {
                 }
             }
             if let DealStep::RowsSendingHome { role, rows, .. } = step {
-                let sorts = |link: Link| {
-                    matches!(link.rank, RankStep::Ascending | RankStep::Descending)
-                        && link.suit == SuitRule::Same
-                };
+                let sorts =
+                    |link: Link| matches!(link.rank, RankStep::Ascending | RankStep::Descending);
                 let mut to_homes = self
                     .rules
                     .iter()
@@ -2297,7 +2321,7 @@ impl GameSpec {
                     });
                 if *rows == 0 || !matches!(role, ZoneRole::Tableau | ZoneRole::Reserve) || !sorted {
                     return err(
-                        "a deal that sends cards home needs rows and foundations built in suit",
+                        "a deal that sends cards home needs rows and foundations built card by card",
                     );
                 }
             }

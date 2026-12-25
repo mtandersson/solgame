@@ -1303,3 +1303,32 @@ fn auto_gathers_the_last_cards_of_a_rank() {
     let plan = crate::engine::assist::collection_finish_plan(&game).unwrap();
     assert_eq!(plan.len(), 2);
 }
+
+/// Four Packs with both decks of each suit in a row, two of them still in halves.
+#[test]
+fn auto_joins_the_last_halves_of_four_packs() {
+    let entry = crate::engine::registry::lookup_str("four-packs").unwrap();
+    let mut game = entry.start(0).unwrap();
+    let mut deck: Vec<_> = game
+        .state
+        .zones
+        .iter_mut()
+        .flat_map(|pile| pile.drain(..))
+        .collect();
+    let columns = game.spec.zones_of(ZoneRole::Tableau);
+    for (suit, column) in Suit::ALL.into_iter().zip(&columns) {
+        let pile = &mut game.state.zones[column.index()];
+        for rank in Rank::ALL.into_iter().chain(Rank::ALL) {
+            let is_next = |card: &CardState| card.card == Card { suit, rank };
+            let mut card = deck.swap_remove(deck.iter().position(is_next).unwrap());
+            card.face_up = true;
+            pile.push(card);
+        }
+    }
+    for (suit, half) in [(0, 13), (1, 5)] {
+        let rest = game.state.zones[columns[suit].index()].split_off(half);
+        game.state.zones[columns[suit + 6].index()] = rest;
+    }
+    let plan = crate::engine::assist::collection_finish_plan(&game).unwrap();
+    assert_eq!(plan.len(), 2);
+}

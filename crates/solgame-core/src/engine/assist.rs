@@ -1027,6 +1027,8 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     let spec = game.spec();
     // A sweep must take whole suits, or all cards of a rank, home and leave nothing else to do there.
     let (link, len) = match (&spec.win, &spec.collect) {
+        // Where an Ace follows a King, a column holds both decks of a suit.
+        (WinRule::SortedColumns(link), None) if link.rank == RankStep::AscendingWrap => (link, 26),
         (WinRule::SortedColumns(link), None) => (link, 13),
         (WinRule::AllCardsIn(Foundation), Some(collect))
             if collect.from == Tableau
@@ -1048,7 +1050,8 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
             (
                 13,
                 RankStep::Descending | RankStep::DescendingWrap | RankStep::Ascending
-            ) | (4, RankStep::Equal)
+            ) | (26, RankStep::AscendingWrap)
+                | (4, RankStep::Equal)
         )
         || spec
             .rules

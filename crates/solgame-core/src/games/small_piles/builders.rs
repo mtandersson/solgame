@@ -58,3 +58,32 @@ pub(super) fn in_rows(spec: &mut GameSpec, wide: u8) {
     let places = row(wide, (left, 1.25)).chain(row(wide, (left, 3.25)));
     lay_out(spec, Tableau, places);
 }
+
+/// Two decks to be sorted into packs: open columns that build up by `onto`, a waste, and
+/// no foundations.
+pub(super) fn packs(
+    identity: BuiltinIdentity,
+    columns: u8,
+    redeals: u8,
+    onto: Link,
+    max_run: MaxRun,
+    win: WinRule,
+) -> GameSpec {
+    let feed = Feed::Waste {
+        draw: 1,
+        redeals: Redeals::Limited(redeals),
+    };
+    let mut spec = Table {
+        opening: equal(columns, 1, 1),
+        onto,
+        run: onto,
+        max_run,
+        empty: EmptyAccepts::Any,
+        ..Table::new(2, columns, feed)
+    }
+    .spec(identity);
+    spec.zones.retain(|zone| zone.role != Foundation);
+    spec.rules.retain(|rule| rule.to != Foundation);
+    spec.win = win;
+    spec
+}

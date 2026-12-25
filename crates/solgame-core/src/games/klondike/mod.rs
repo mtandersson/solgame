@@ -17,6 +17,7 @@ pub(crate) mod chinese_klondike;
 pub(crate) mod darwin;
 pub(crate) mod doorway;
 pub(crate) mod double_jane;
+pub(crate) mod double_kingsley;
 pub(crate) mod dumfries;
 pub(crate) mod eight_by_eight;
 pub(crate) mod galloway;

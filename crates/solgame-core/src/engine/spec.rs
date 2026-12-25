@@ -755,6 +755,15 @@ pub enum DealStep {
         rank: Rank,
         homes: Option<Rank>,
     },
+    /// The whole deck in open cards, pile by pile. Each card of `rank` begins the next
+    /// pile, and each of `home` goes to an empty foundation of its suit. With `first` a card
+    /// of `rank` is brought to the start of the deal.
+    PilesFromRank {
+        role: ZoneRole,
+        rank: Rank,
+        home: Option<Rank>,
+        first: bool,
+    },
     /// Open cards to the thirteen zones of the role in turn, until the deck is empty.
     /// A card dealt to the zone of its rank, a Jack, a Queen and a King each put one
     /// more card in the first stock, an Ace and a full round two.
@@ -2288,6 +2297,7 @@ impl GameSpec {
                 | DealStep::RowsWithoutRank { role: r, .. }
                 | DealStep::RankOverOthers { role: r, .. }
                 | DealStep::PilesByRank { role: r, .. }
+                | DealStep::PilesFromRank { role: r, .. }
                 | DealStep::PacksByRank { role: r }
                 | DealStep::RestByRank { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,

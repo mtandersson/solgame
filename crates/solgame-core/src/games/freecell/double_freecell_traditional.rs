@@ -53,4 +53,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open information", "eight cells"],
     navigation: Navigation::Piles,
-});
+})
+.also_called(&["Big FreeCell"]);

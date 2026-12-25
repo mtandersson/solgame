@@ -80,6 +80,10 @@ impl Size {
 /// into words.
 fn plain(spec: &GameSpec) -> bool {
     let columns: Vec<_> = spec.zones.iter().filter(|z| z.role == Tableau).collect();
+    // A table with a place for every pile counts in smaller steps.
+    let side_by_side = columns
+        .windows(2)
+        .all(|two| two[1].grid.0 == two[0].grid.0 + 1);
     let same_columns = columns.iter().all(|zone| {
         zone.layout == Layout::FanDown
             && zone.capacity.is_none()
@@ -90,6 +94,7 @@ fn plain(spec: &GameSpec) -> bool {
         .is_none_or(|row| row.to != Tableau || row.width == DealRowWidth::AllowFinalPartial);
     // Reserves stand beside the columns, and the cards must stay readable.
     same_columns
+        && side_by_side
         && rows
         && spec.zones_of(Reserve).len() <= 4
         && between(spec).is_some()

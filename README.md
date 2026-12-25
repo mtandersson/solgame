@@ -394,9 +394,10 @@ Nothing moves when a long right press is released.
 **Play safe cards for me** enables safe autoplay for the Klondike
 and FreeCell families. F7 overrides it for the session. Undo pauses it.
 Spider automatically collects completed runs. **Show where a card fits**
-marks valid destinations while dragging in these three families. Golf and
-Pyramid use direct play and selection. Turning off abandonment confirmation
-skips the replacement prompt, while overwriting a manual save still asks.
+marks valid destinations while dragging. In Golf and TriPeaks a click plays a
+card at once, and it can also be dragged to its pile. Turning off abandonment
+confirmation skips the replacement prompt, while overwriting a manual save
+still asks.
 
 ### Copper Gate
 

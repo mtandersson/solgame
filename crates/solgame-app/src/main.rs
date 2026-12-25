@@ -136,6 +136,16 @@ fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
     })
 }
 
+/// The pile a drag that ends at `p` drops the cards on.
+fn generic_drop(table: &GenericTable, held: Option<&held::Held>, p: Vec2) -> Option<GenericSpot> {
+    generic_hit(table, p).or_else(|| {
+        let board = GenericBoard::new(&table.game, generic_layout(table));
+        let zone = drop_targets::shared_at(table, &board, held?, p)?;
+        let index = table.game.zone(zone).len().saturating_sub(1);
+        Some(GenericSpot { zone, index })
+    })
+}
+
 /// A right click sends the card under the pointer on its way, where allowed.
 fn shared_right_click(active: &mut GenericTable, mouse: Vec2, look: Appearance) -> bool {
     generic_hit(active, mouse).is_some_and(|spot| {
@@ -188,6 +198,11 @@ fn generic_release_is_click(
     mouse: Vec2,
     was_held: bool,
 ) -> bool {
+    let slipped = |point: Vec2| point.distance(mouse) <= 3. * table_input::DRAG_DISTANCE;
+    // Where a click makes the whole move, one that slips a little still counts.
+    if was_held && table.plays_on_press() {
+        return origin.is_some_and(slipped);
+    }
     !was_held
         && (table.game.spec().pair.is_none()
             || origin.is_some_and(|point| point.distance(mouse) <= table_input::DRAG_DISTANCE))
@@ -196,10 +211,16 @@ fn generic_release_is_click(
 /// The cards a drag from `spot` carries, at their resting places.
 fn generic_held(table: &GenericTable, spot: GenericSpot, press: Vec2) -> Option<held::Held> {
     let (zone, from) = table.lift(spot)?;
+    let count = if table.lifts_alone(spot) {
+        1
+    } else {
+        usize::MAX
+    };
     let rects = GenericBoard::new(&table.game, generic_layout(table)).card_rects(&table.game, zone);
     let lifted: Vec<_> = table.game.zone(zone)[from..]
         .iter()
         .zip(rects.get(from..)?)
+        .take(count)
         .map(|(state, &rect)| (state.card, rect))
         .collect();
     held::Held::lift(held::Source::Zone(zone, from), press, &lifted)

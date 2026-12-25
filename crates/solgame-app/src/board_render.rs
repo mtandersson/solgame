@@ -332,7 +332,8 @@ fn lay_out(
     spread: &dyn Fn(ZoneId, usize) -> Option<Rect>,
     mut flights: Option<&mut Flights>,
 ) -> Vec<Laid> {
-    let held = held::current().map_or_else(Vec::new, |held| held.rects());
+    let lifted = held::current();
+    let held = lifted.as_ref().map_or_else(Vec::new, |held| held.rects());
     let view = BoardView { game, board };
     view.piles()
         .map(|mut pile| {
@@ -358,6 +359,9 @@ fn lay_out(
                     .iter()
                     .zip(&held)
                     .all(|(c, (card, _))| c.card == *card);
+            let from_under = lifted
+                .as_ref()
+                .and_then(|held| held.taken_from_under(pile.zone, cards.len()));
             let shows = cards
                 .iter()
                 .zip(&pile.rects)
@@ -375,8 +379,13 @@ fn lay_out(
                         visible: index < count
                             && (pile.fanned || index + 1 == count || apart[index]),
                     };
-                    if index >= count && dragged {
-                        let rect = held[index - count].1;
+                    let under_pointer = if from_under == Some(index) {
+                        Some(0)
+                    } else {
+                        index.checked_sub(count).filter(|_| dragged)
+                    };
+                    if let Some(nth) = under_pointer {
+                        let rect = held[nth].1;
                         let held = Place {
                             rect,
                             angle: 0.,

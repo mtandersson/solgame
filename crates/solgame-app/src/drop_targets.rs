@@ -1,10 +1,13 @@
 //! Only mark destinations the live controller can accept for the held suffix.
 use crate::{
     frame,
-    held::{self, Source},
+    held::{self, Held, Source},
 };
 use macroquad::prelude::*;
-use solgame_app::{generic_board::GenericBoard, generic_table::GenericTable};
+use solgame_app::{
+    generic_board::GenericBoard,
+    generic_table::{GenericTable, Spot},
+};
 use solgame_core::engine::{Action, Game as _, ZoneId};
 
 pub fn mark(r: Rect) {
@@ -31,29 +34,56 @@ pub fn shared_targets(active: &GenericTable, from: ZoneId, index: usize) -> Vec<
         return Vec::new();
     };
     let compound = game.can_lift_compound(from, count.into());
+    let alone = active.lifts_alone(Spot { zone: from, index });
     (0..game.spec().zones.len())
         .map(|zone| ZoneId(zone as u16))
         .filter(|&to| {
+            if alone {
+                let index = index as u16;
+                return game.can_apply(Action::ExtractBuried { from, index, to });
+            }
             game.can_apply(Action::Move { from, count, to })
                 || (compound && game.can_apply(Action::CompoundMove { from, count, to }))
         })
         .collect()
 }
 
+/// The same piles with the place where the cards land.
+fn shared_landings(
+    active: &GenericTable,
+    board: &GenericBoard,
+    held: &Held,
+) -> Vec<(ZoneId, Rect)> {
+    let Source::Zone(from, index) = held.source();
+    shared_targets(active, from, index)
+        .into_iter()
+        .filter_map(|zone| {
+            // A pile the board only counts has nowhere to be marked.
+            let cards = board.card_rects(&active.game, zone);
+            let rect = cards.last().copied().or_else(|| board.slot(zone))?;
+            Some((zone, rect))
+        })
+        .collect()
+}
+
+/// A pile at `point` that takes the held cards. Finds also those that a press
+/// passes by, such as the waste in Golf.
+pub fn shared_at(
+    active: &GenericTable,
+    board: &GenericBoard,
+    held: &Held,
+    point: Vec2,
+) -> Option<ZoneId> {
+    let mut landings = shared_landings(active, board, held).into_iter();
+    landings.find_map(|(zone, rect)| rect.contains(point).then_some(zone))
+}
+
 pub fn shared(active: &GenericTable, board: &GenericBoard) {
-    let Some(Source::Zone(from, index)) = held::current().map(|h| h.source()) else {
+    let Some(held) = held::current() else {
         return;
     };
-    for zone in shared_targets(active, from, index) {
-        // A pile the board only counts has nowhere to be marked.
-        if let Some(rect) = board
-            .card_rects(&active.game, zone)
-            .last()
-            .copied()
-            .or_else(|| board.slot(zone))
-        {
-            landing(rect);
-        }
+    for (_, rect) in shared_landings(active, board, &held) {
+        landing(rect);
     }
 }
 

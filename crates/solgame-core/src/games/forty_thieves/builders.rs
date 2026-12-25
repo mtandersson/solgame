@@ -215,6 +215,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
         longest_run: None,
         opens_from: None,
         refills_once: false,
+        wakes_reserves: false,
         heads: None,
         drops_down: false,
         removes_when_full: false,

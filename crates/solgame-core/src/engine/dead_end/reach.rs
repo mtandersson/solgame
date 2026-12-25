@@ -446,7 +446,12 @@ impl<'a> Reach<'a> {
         let supplies = self
             .spec
             .refill
-            .is_some_and(|rule| rule.from == role || rule.fallback == Some(role));
+            .is_some_and(|rule| rule.from == role || rule.fallback == Some(role))
+            || node.zone.is_some_and(|zone| {
+                let source =
+                    |other: &ZoneSpec| other.refilled_by.iter().any(|from| from.index() == zone);
+                self.spec.zones.iter().any(source)
+            });
         self.home[i]
             || (role == ZoneRole::Waste && self.waste_open)
             || (supplies && self.is_open(i))

@@ -145,6 +145,9 @@ pub enum Grid {
     Crescent,
     /// Three rows of small piles over a row of reserves, with the stock at the right.
     Gallery,
+    /// Every pile has a place of its own: [`ZoneSpec::grid`](super::ZoneSpec::grid)
+    /// counts half cards across and quarters of a card down.
+    Placed,
     /// Pyramids of any size, also upside down or side by side.
     Pyramids,
 }
@@ -1113,6 +1116,21 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::column_heads::zingara::DEFINITION,
     crate::games::foundation_routes::matriarchy::DEFINITION,
     crate::games::courses::laras_game::DEFINITION,
+    crate::games::shapes::braid::DEFINITION,
+    crate::games::shapes::big_braid::DEFINITION,
+    crate::games::shapes::fort::DEFINITION,
+    crate::games::shapes::backbone::DEFINITION,
+    crate::games::shapes::napoleon_takes_moscow::DEFINITION,
+    crate::games::shapes::napoleon_leaves_moscow::DEFINITION,
+    crate::games::shapes::carcassonne::DEFINITION,
+    crate::games::shapes::casket::DEFINITION,
+    crate::games::shapes::sultan::DEFINITION,
+    crate::games::shapes::well::DEFINITION,
+    crate::games::shapes::step_up::DEFINITION,
+    crate::games::shapes::twelve_sleeping_maids::DEFINITION,
+    crate::games::shapes::lady_of_the_manor::DEFINITION,
+    crate::games::shapes::archway::DEFINITION,
+    crate::games::shapes::heads_and_tails::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2294,6 +2312,21 @@ mod tests {
             crate::games::column_heads::zingara::zingara(),
             crate::games::foundation_routes::matriarchy::matriarchy(),
             crate::games::courses::laras_game::laras_game(),
+            crate::games::shapes::braid::braid(),
+            crate::games::shapes::big_braid::big_braid(),
+            crate::games::shapes::fort::fort(),
+            crate::games::shapes::backbone::backbone(),
+            crate::games::shapes::napoleon_takes_moscow::napoleon_takes_moscow(),
+            crate::games::shapes::napoleon_leaves_moscow::napoleon_leaves_moscow(),
+            crate::games::shapes::carcassonne::carcassonne(),
+            crate::games::shapes::casket::casket(),
+            crate::games::shapes::sultan::sultan(),
+            crate::games::shapes::well::well(),
+            crate::games::shapes::step_up::step_up(),
+            crate::games::shapes::twelve_sleeping_maids::twelve_sleeping_maids(),
+            crate::games::shapes::lady_of_the_manor::lady_of_the_manor(),
+            crate::games::shapes::archway::archway(),
+            crate::games::shapes::heads_and_tails::heads_and_tails(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

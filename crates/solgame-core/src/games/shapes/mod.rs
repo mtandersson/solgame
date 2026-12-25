@@ -1,0 +1,18 @@
+//! Tables where every pile has a place of its own: a braid, a casket, a well.
+
+pub(crate) mod archway;
+pub(crate) mod backbone;
+pub(crate) mod big_braid;
+pub(crate) mod braid;
+mod builders;
+pub(crate) mod carcassonne;
+pub(crate) mod casket;
+pub(crate) mod fort;
+pub(crate) mod heads_and_tails;
+pub(crate) mod lady_of_the_manor;
+pub(crate) mod napoleon_leaves_moscow;
+pub(crate) mod napoleon_takes_moscow;
+pub(crate) mod step_up;
+pub(crate) mod sultan;
+pub(crate) mod twelve_sleeping_maids;
+pub(crate) mod well;

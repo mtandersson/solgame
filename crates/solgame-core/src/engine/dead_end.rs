@@ -244,6 +244,7 @@ impl Table {
             || spec.course.is_some()
             || spec.rotations.is_some()
             || spec.heads.is_some()
+            || spec.wakes_reserves
             || spec.open_pack_row()
             || spec.has_manual_redeal()
             || spec.gap_grid().is_some()
@@ -272,9 +273,17 @@ impl Table {
             let refilled = spec.refill.is_some_and(|rule| {
                 [Some(rule.to), Some(rule.from), rule.fallback].contains(&Some(zone.role))
             });
+            let feeds = |other: &super::ZoneSpec| {
+                other
+                    .refilled_by
+                    .iter()
+                    .any(|source| source.index() == index)
+            };
             let own_place = order_matters
                 || first_home_leads
                 || refilled
+                || !zone.refilled_by.is_empty()
+                || spec.zones.iter().any(feeds)
                 || !zone.blocked_by.is_empty()
                 || zone.foundation_indicator.is_some()
                 || spec.zones.iter().any(covers)

@@ -906,6 +906,7 @@ fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
                 || zone.onto_override.is_some()
                 || zone.capacity != capacity
                 || zone.fixed_suit.is_some()
+                || !zone.refilled_by.is_empty()
                 || !zone.blocked_by.is_empty())
     });
     if special_columns
@@ -913,6 +914,7 @@ fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
         || spec.zones.iter().any(|zone| zone.manual_last_reveal)
         || spec.compaction.is_some()
         || spec.heads.is_some()
+        || spec.wakes_reserves
         || spec.clock.is_some()
         || (spec.allows_buried_draw() && !spec.raise_buried)
     {
@@ -1868,6 +1870,7 @@ fn stock(spec: &GameSpec) -> Option<String> {
             DealRowWidth::DivertFinalPartial { .. }
             | DealRowWidth::OccupiedOnly
             | DealRowWidth::FirstOnly
+            | DealRowWidth::OneFewerEachPass
             | DealRowWidth::NextAtRank(_)
             | DealRowWidth::UnderItsRank
             | DealRowWidth::EmptyFirst

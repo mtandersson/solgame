@@ -100,7 +100,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
     let spec = game.spec();
     if matches!(
         grid,
-        Grid::Large | Grid::Crescent | Grid::ClockFace | Grid::Gallery
+        Grid::Large | Grid::Crescent | Grid::ClockFace | Grid::Gallery | Grid::Placed
     ) {
         let (x, width) = crate::board::visible_span();
         let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
@@ -109,6 +109,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             Grid::Crescent => crescent::arrange(spec, area),
             Grid::ClockFace => clock_board::arrange(spec, area),
             Grid::Gallery => crate::gallery_board::arrange(spec, area),
+            Grid::Placed => crate::placed_board::arrange(spec, area),
             _ => large_board::arrange(spec, area),
         };
         return Some(Free {
@@ -166,6 +167,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         | Grid::Crescent
         | Grid::ClockFace
         | Grid::Gallery
+        | Grid::Placed
         | Grid::Pyramids
         | Grid::Even => {
             unreachable!("arranged above")

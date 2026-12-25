@@ -55,8 +55,10 @@ impl StockDisplay {
                     Ok(()) => Self::Blocked("Redeal (D)"),
                     Err(_) => Self::Blocked("No redeals"),
                 }
-            } else if matches!(spec.course, Some(Course::ForcedCard | Course::Twenties))
-                && game.check(Action::Draw) == Err(IllegalMove::DoesNotFit)
+            } else if matches!(
+                spec.course,
+                Some(Course::ForcedCard | Course::Twenties | Course::StepsUp)
+            ) && game.check(Action::Draw) == Err(IllegalMove::DoesNotFit)
             {
                 Self::Blocked("Play card")
             } else {
@@ -275,6 +277,7 @@ impl StockAmounts {
                 DealRowWidth::Full => false,
                 DealRowWidth::OccupiedOnly
                 | DealRowWidth::FirstOnly
+                | DealRowWidth::OneFewerEachPass
                 | DealRowWidth::NextAtRank(_)
                 | DealRowWidth::UnderItsRank
                 | DealRowWidth::EmptyFirst

@@ -472,13 +472,17 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
         |role| holds_cards(role) || (role == ZoneRole::Waste && holds_cards(ZoneRole::Stock));
     let refills = spec.refill.as_ref().is_some_and(|refill| {
         refill.to == role && (feeds(refill.from) || refill.fallback.is_some_and(feeds))
-    });
+    }) || spec.zones[from.index()]
+        .refilled_by
+        .iter()
+        .any(|&source| !game.zone(source).is_empty());
     let steers_row = spec.deal_row.is_some_and(|row| {
         let by_vacancy = match row.width {
             DealRowWidth::OccupiedOnly => row.to == role,
             DealRowWidth::DivertFinalPartial { to } => to == role,
             DealRowWidth::Full
             | DealRowWidth::FirstOnly
+            | DealRowWidth::OneFewerEachPass
             | DealRowWidth::NextAtRank(_)
             | DealRowWidth::UnderItsRank
             | DealRowWidth::EmptyFirst

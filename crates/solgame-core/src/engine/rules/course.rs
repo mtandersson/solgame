@@ -113,6 +113,9 @@ impl RuleGame {
 
     /// How many more drawn cards have to go to the columns before these may play again.
     pub fn still_to_place(&self) -> Option<u8> {
+        if !self.follows_course(Course::Twenties) {
+            return None;
+        }
         let placed = self.state.placed.filter(|&placed| placed > 0)?;
         let left = self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste);
         (left > 0).then_some(20 - placed)
@@ -120,6 +123,52 @@ impl RuleGame {
 
     pub(super) fn waits_for_twenty(&self, from: ZoneRole, to: ZoneRole) -> bool {
         (from, to) == (ZoneRole::Tableau, ZoneRole::Foundation) && self.still_to_place().is_some()
+    }
+
+    fn has_empty_cell(&self) -> bool {
+        self.piles_of(ZoneRole::Cell).any(|cell| cell.is_empty())
+    }
+
+    /// Whether a card of the columns has to go over a cell, and none is empty.
+    pub(super) fn waits_for_step(&self, from: ZoneRole, to: ZoneRole) -> bool {
+        self.follows_course(Course::StepsUp)
+            && (from, to) == (ZoneRole::Tableau, ZoneRole::Foundation)
+            && !self.has_empty_cell()
+    }
+
+    /// Whether the cells have to be filled before the next draw.
+    pub(super) fn cells_come_first(&self) -> bool {
+        self.follows_course(Course::StepsUp)
+            && self.has_empty_cell()
+            && self.state.placed.unwrap_or(0) >= 3
+    }
+
+    /// Count the draws in a row that were made with an empty cell.
+    pub(super) fn count_open_draw(&mut self) {
+        if self.follows_course(Course::StepsUp) {
+            let gap = self.has_empty_cell();
+            self.state.placed = gap.then(|| self.state.placed.unwrap_or(0) + 1);
+        }
+    }
+
+    /// Turn up the top card of the first reserve while a column is empty.
+    pub(super) fn wake_reserve(&mut self, events: &mut Events) {
+        if !self.spec.wakes_reserves || self.piles_of(ZoneRole::Tableau).all(|p| !p.is_empty()) {
+            return;
+        }
+        let reserves = self.spec.zones_of(ZoneRole::Reserve).into_iter();
+        let mut reserves = reserves.filter(|&reserve| !self.zone(reserve).is_empty());
+        let Some(zone) = reserves.next() else { return };
+        let pile = &mut self.state.zones[zone.index()];
+        let index = pile.len() - 1;
+        if !pile[index].face_up {
+            pile[index].face_up = true;
+            events.push(Event::CardFlipped {
+                zone,
+                index: index as u16,
+                face_up: true,
+            });
+        }
     }
 
     /// Whether gaps stay open, also the one that this turn has made.

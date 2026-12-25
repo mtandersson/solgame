@@ -112,6 +112,9 @@ pub struct ZoneSpec {
     pub closed_to: Option<ClosedTo>,
     /// A foundation that can only be started once a column has been.
     pub starts_over: Option<StartsOver>,
+    /// When it is empty, the pile takes a card at once from the first of these that
+    /// has one.
+    pub refilled_by: Vec<ZoneId>,
 }
 
 /// The column that a foundation belongs to.
@@ -175,6 +178,7 @@ impl ZoneSpec {
             opens_after: None,
             closed_to: None,
             starts_over: None,
+            refilled_by: Vec::new(),
         }
     }
     pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
@@ -669,13 +673,11 @@ pub enum DealStep {
         with: ZoneRole,
     },
     /// `rows` open cards to each zone of the role, one row at a time. A card that
-    /// fits a foundation goes there instead: while it is dealt, which leaves its
-    /// column short, or with `refill` after its row, when the next card of the
-    /// deck takes its place until no card at the end of a column fits.
+    /// fits a foundation goes there instead.
     RowsSendingHome {
         role: ZoneRole,
         rows: u8,
-        refill: bool,
+        sent: SentHome,
     },
     /// The whole deck in open piles of `size` cards, one pile after the other. A card
     /// of `rank` goes to a foundation instead, which leaves its pile short.
@@ -684,6 +686,8 @@ pub enum DealStep {
         size: u8,
         rank: Rank,
     },
+    /// The remaining cards, open, to the zones of the role by rank, from `first` on.
+    RestByRank { role: ZoneRole, first: Rank },
     /// The whole deck in open cards, pile by pile. Each card of `rank` ends its pile,
     /// or with `homes` goes to the next empty foundation and the next pile begins
     /// under it. Then a card up to `homes` that fits a foundation goes there too. A
@@ -729,6 +733,8 @@ pub enum DealRowWidth {
     /// Deal one card to the last target zone in use, or to the next one if it is of
     /// this rank.
     NextAtRank(Rank),
+    /// Deal to every target zone, but to one fewer after each redeal.
+    OneFewerEachPass,
     /// Deal one card, under the target zone of its rank. Every card of that zone can
     /// be played until the next one is dealt.
     UnderItsRank,
@@ -1074,6 +1080,10 @@ pub enum Course {
     /// The stock first brings every column up to three cards. Only when none is
     /// shorter does it turn a card for the waste (Big Ben).
     TopsUp,
+    /// A card leaves the columns for a foundation only while a cell is empty. After
+    /// three draws in a row with an empty cell, every cell has to be filled before the
+    /// next one (Step-Up).
+    StepsUp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1240,6 +1250,9 @@ pub struct GameSpec {
     /// A card of this rank at the bottom of a column stays there. A column that holds
     /// nothing else takes any card.
     pub heads: Option<Rank>,
+    /// While a column is empty, the first reserve with cards turns up its top card.
+    /// It stays hidden until then.
+    pub wakes_reserves: bool,
     /// Gaps are refilled only after the first card has gone to a foundation.
     pub refills_once: bool,
     /// A pile that is all that lies on another one may go down onto that pile as a
@@ -1322,6 +1335,7 @@ impl GameSpec {
             longest_run: None,
             opens_from: None,
             refills_once: false,
+            wakes_reserves: false,
             heads: None,
             drops_down: false,
             removes_when_full: false,
@@ -1761,6 +1775,7 @@ impl GameSpec {
                         DealRowWidth::OccupiedOnly
                             | DealRowWidth::EmptyFirst
                             | DealRowWidth::FirstOnly
+                            | DealRowWidth::OneFewerEachPass
                             | DealRowWidth::NextAtRank(_)
                             | DealRowWidth::UnderItsRank
                             | DealRowWidth::SkipKingRuns(_)
@@ -1823,6 +1838,7 @@ impl GameSpec {
                 self.stock.is_none() || !has(ZoneRole::Cell) || !has(ZoneRole::Discard)
             }
             Some(Course::Replaces) => !has(ZoneRole::Stock),
+            Some(Course::StepsUp) => self.stock.is_none() || !has(ZoneRole::Cell),
             Some(Course::Twenties | Course::TopsUp) => {
                 self.stock.is_none() || !has(ZoneRole::Waste)
             }
@@ -2052,13 +2068,11 @@ impl GameSpec {
                 step
             {
                 let targets = self.zones_of(*role);
-                if targets.len() != Suit::ALL.len()
-                    || Suit::ALL.iter().any(|&suit| {
-                        !targets
-                            .iter()
-                            .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
-                    })
-                {
+                if Suit::ALL.iter().any(|&suit| {
+                    !targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
+                }) {
                     return err("single suited card opening needs one target for each suit");
                 }
             }
@@ -2119,25 +2133,26 @@ impl GameSpec {
                 }
             }
             if let DealStep::RowsSendingHome { role, rows, .. } = step {
-                let suited_from_ace = |rule: &MoveRule| {
-                    (rule.onto.rank, rule.onto.suit) == (RankStep::Ascending, SuitRule::Same)
-                        && rule.empty == EmptyAccepts::Rank(Rank::Ace)
+                let sorts = |link: Link| {
+                    matches!(link.rank, RankStep::Ascending | RankStep::Descending)
+                        && link.suit == SuitRule::Same
                 };
                 let mut to_homes = self
                     .rules
                     .iter()
                     .filter(|rule| rule.to == ZoneRole::Foundation)
                     .peekable();
-                if *rows == 0
-                    || *role != ZoneRole::Tableau
-                    || to_homes.peek().is_none()
-                    || !to_homes.all(suited_from_ace)
-                    || self.zones.iter().any(|zone| {
-                        zone.role == ZoneRole::Foundation
-                            && (zone.onto_override.is_some() || zone.empty_override.is_some())
-                    })
-                {
-                    return err("a deal that sends cards home needs rows and suited foundations that start with Aces");
+                let sorted = to_homes.peek().is_some()
+                    && self.zones_of(ZoneRole::Foundation).iter().all(|home| {
+                        let home = &self.zones[home.index()];
+                        to_homes
+                            .clone()
+                            .all(|rule| sorts(home.onto_override.unwrap_or(rule.onto)))
+                    });
+                if *rows == 0 || !matches!(role, ZoneRole::Tableau | ZoneRole::Reserve) || !sorted {
+                    return err(
+                        "a deal that sends cards home needs rows and foundations built in suit",
+                    );
                 }
             }
             let role = match step {
@@ -2172,6 +2187,7 @@ impl GameSpec {
                 | DealStep::RankOverOthers { role: r, .. }
                 | DealStep::PilesByRank { role: r, .. }
                 | DealStep::PacksByRank { role: r }
+                | DealStep::RestByRank { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             let other = match step {
@@ -2187,6 +2203,17 @@ impl GameSpec {
         }
         Ok(())
     }
+}
+
+/// When the cards of a dealt row that fit a foundation go there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SentHome {
+    /// While they are dealt, which leaves their column short.
+    WhileDealt,
+    /// After the row, until no card at the end of a column fits.
+    AfterRow,
+    /// As `AfterRow`, with the next card of the deck in the place of each.
+    AfterRowRefilled,
 }
 
 impl DealStep {

@@ -8,7 +8,7 @@ pub fn dieppe() -> Arc<GameSpec> {
         opening: vec![DealStep::RowsSendingHome {
             role: ZoneRole::Tableau,
             rows: 3,
-            refill: true,
+            sent: SentHome::AfterRowRefilled,
         }],
         onto: ANY_SUIT,
         run: ANY_SUIT,

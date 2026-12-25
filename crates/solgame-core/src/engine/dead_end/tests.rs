@@ -123,6 +123,19 @@ fn columns_on_two_sides_are_not_alike() {
     assert!(alike.len() == 10 && alike.iter().all(|group| group.len() == 1));
 }
 
+/// Each pile fills its own column, or the first pile wakes before the others.
+#[test]
+fn reserves_that_supply_the_columns_in_turn_are_not_alike() {
+    for id in ["well", "heads-and-tails", "twelve-sleeping-maids"] {
+        let game = registry::lookup_str(id).unwrap();
+        let reserves = game.spec().zones_of(ZoneRole::Reserve);
+        let alike = Table::new(game.spec()).alike;
+        for reserve in reserves {
+            assert!(alike.contains(&vec![reserve.index()]), "{id}");
+        }
+    }
+}
+
 /// The warning must not give away where the hidden cards are.
 #[test]
 fn hidden_cards_never_change_the_verdict() {

@@ -6,16 +6,21 @@ const UP: Link = SAME_SUIT.step(RankStep::Ascending);
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("the-spark", "The Spark", None);
 
 pub fn the_spark() -> Arc<GameSpec> {
+    sparks(IDENTITY, 2, 12)
+}
+
+/// Columns go up and foundations down, with two wastes.
+pub(super) fn sparks(identity: BuiltinIdentity, decks: u8, columns: u8) -> Arc<GameSpec> {
     let mut spec = Table {
-        opening: equal(12, 1, 1),
+        opening: equal(columns, 1, 1),
         onto: UP,
         run: UP,
         max_run: MaxRun::One,
         empty: EmptyAccepts::Any,
         base: Rank::King,
-        ..Table::new(2, 12, Feed::Wastes(2))
+        ..Table::new(decks, columns, Feed::Wastes(2))
     }
-    .spec(IDENTITY);
+    .spec(identity);
     for rule in &mut spec.rules {
         if rule.to == Foundation {
             rule.onto.rank = RankStep::Descending;

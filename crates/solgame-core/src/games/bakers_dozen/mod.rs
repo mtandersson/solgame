@@ -1,5 +1,6 @@
 //! Traditional Baker's Dozen on the shared rules engine.
 
+pub(crate) mod bakers_dozen_two_decks;
 pub(crate) mod bisley;
 pub(crate) mod classic;
 pub(crate) mod good_measure;

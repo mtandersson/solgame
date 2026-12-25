@@ -280,8 +280,9 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             count,
             if count == 0 {
                 "Empty.".to_owned()
-            } else if spec.sleeps_until.is_some() && face_up == 0 {
-                "Opens once the foundation with the same number has been started.".to_owned()
+            } else if let Some((_, cards)) = spec.sleeps_until.filter(|_| face_up == 0) {
+                let done = if cards == 1 { "started" } else { "filled" };
+                format!("Opens once the foundation with the same number has been {done}.")
             } else {
                 "The top card can be played.".to_owned()
             },

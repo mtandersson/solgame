@@ -114,8 +114,8 @@ pub struct ZoneSpec {
     /// foundation that waits until this stock or waste is empty, or this other
     /// foundation full.
     pub opens_after: Option<ZoneId>,
-    /// Its hidden cards stay down until this foundation has been started.
-    pub sleeps_until: Option<ZoneId>,
+    /// Its hidden cards stay down until this foundation holds so many cards.
+    pub sleeps_until: Option<(ZoneId, u8)>,
     /// A foundation that has been started takes no cards from some piles at first. Or a
     /// column never takes any from them.
     pub closed_to: Option<ClosedTo>,
@@ -1771,10 +1771,10 @@ impl GameSpec {
             }) {
                 return err("a cell opens after a stock, and a foundation after a stock, a waste or another one");
             }
-            if z.sleeps_until.is_some_and(|home| {
+            if z.sleeps_until.is_some_and(|(home, _)| {
                 self.zones.get(home.index()).map(|zone| zone.role) != Some(ZoneRole::Foundation)
             }) {
-                return err("a pile can only sleep until a foundation has been started");
+                return err("a pile can only sleep until a foundation has enough cards");
             }
             if (z.runs_only || z.first_colour.is_some()) && z.role != ZoneRole::Foundation
                 || z.runs_only && self.collect.is_none()

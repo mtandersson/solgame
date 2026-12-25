@@ -17,7 +17,7 @@ pub fn leprechaun() -> Arc<GameSpec> {
         spec.zones[home.index()].fixed_suit = Some(Suit::ALL[i / 2]);
         let name = format!("reserve{}", i + 1);
         let mut pot = ZoneSpec::new(name, Reserve, Layout::Pile, (i as u8, 2));
-        pot.sleeps_until = Some(home);
+        pot.sleeps_until = Some((home, 1));
         spec.zones.push(pot);
     }
     spec.deal.insert(

@@ -1286,6 +1286,23 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::gap_rows::double_red_moon::DEFINITION,
     crate::games::gap_rows::paganini_ii::DEFINITION,
     crate::games::gap_rows::pas_de_deux::DEFINITION,
+    crate::games::klondike::boost::DEFINITION,
+    crate::games::klondike::half_klondike::DEFINITION,
+    crate::games::klondike::taking_silk::DEFINITION,
+    crate::games::klondike::willow::DEFINITION,
+    crate::games::klondike::single_left::DEFINITION,
+    crate::games::klondike::double_gold_rush::DEFINITION,
+    crate::games::klondike::quizzie::DEFINITION,
+    crate::games::klondike::open_gargantua::DEFINITION,
+    crate::games::stock_rows::locked_cards::DEFINITION,
+    crate::games::stock_rows::topsy_turvy_queens::DEFINITION,
+    crate::games::stock_rows::kings_secrets::DEFINITION,
+    crate::games::klondike::thirty::DEFINITION,
+    crate::games::forty_thieves::final_battle::DEFINITION,
+    crate::games::forty_thieves::single_spark::DEFINITION,
+    crate::games::bakers_dozen::bakers_dozen_two_decks::DEFINITION,
+    crate::games::streets_and_alleys::fortress_of_mercy::DEFINITION,
+    crate::games::flower_garden::artic_garden::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {

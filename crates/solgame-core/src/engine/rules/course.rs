@@ -289,10 +289,10 @@ impl RuleGame {
     /// Whether the hidden cards of this pile wait for a foundation.
     pub(super) fn sleeps(&self, zone: ZoneId) -> bool {
         let home = self.spec.zones[zone.index()].sleeps_until;
-        home.is_some_and(|home| self.zone(home).is_empty())
+        home.is_some_and(|(home, cards)| self.zone(home).len() < usize::from(cards))
     }
 
-    /// Turn up the piles whose foundation has been started.
+    /// Turn up the piles whose foundation has enough cards.
     pub(super) fn wake_sleepers(&mut self, events: &mut Events) {
         for index in 0..self.spec.zones.len() {
             if self.spec.zones[index].sleeps_until.is_some() {

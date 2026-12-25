@@ -3,7 +3,7 @@
 
 mod shared;
 
-use shared::table::{count, legal, piles, place, stock, walk, Face, Place};
+use shared::table::{count, legal, piles, place, single_moves, stock, walk, Face, Place};
 use shared::{first_win, start};
 use solgame_core::engine::{Action, Game as _, RuleGame, ZoneRole};
 use std::collections::BTreeSet;
@@ -39,10 +39,20 @@ fn round(top: Face, card: Face) -> bool {
     card.0 % 13 + 1 == top.0 && red(top) != red(card)
 }
 
-/// Alternating in a deck without Twos to Sixes.
-fn short(top: Face, card: Face) -> bool {
+/// One rank down in a deck without Twos to Sixes.
+fn short_down(top: Face, card: Face) -> bool {
     let place = |card: Face| if card.0 == 1 { 6 } else { card.0 };
-    place(card) + 1 == place(top) && red(top) != red(card)
+    place(card) + 1 == place(top)
+}
+
+/// Alternating in such a deck.
+fn short(top: Face, card: Face) -> bool {
+    short_down(top, card) && red(top) != red(card)
+}
+
+/// In suit, and a King goes on an Ace.
+fn suited_round(top: Face, card: Face) -> bool {
+    card.0 % 13 + 1 == top.0 && top.1 == card.1
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -96,7 +106,7 @@ const ROUND: Written = Written {
     ..PLAIN
 };
 
-const WRITTEN: [Written; 27] = [
+const WRITTEN: [Written; 39] = [
     Written {
         id: "arabella",
         ..LADY
@@ -234,6 +244,77 @@ const WRITTEN: [Written; 27] = [
         back: false,
         ..LADY
     },
+    Written {
+        id: "boost",
+        ..PLAIN
+    },
+    Written {
+        id: "half-klondike",
+        ..PLAIN
+    },
+    Written {
+        id: "taking-silk",
+        builds: down,
+        carries: Some(down),
+        any_fills: true,
+        back: false,
+        ..PLAIN
+    },
+    Written {
+        id: "final-battle",
+        builds: down,
+        carries: Some(down),
+        any_fills: true,
+        back: false,
+        ..PLAIN
+    },
+    Written {
+        id: "double-gold-rush",
+        ..PLAIN
+    },
+    Written {
+        id: "quizzie",
+        any_fills: true,
+        ..IN_SUIT
+    },
+    Written {
+        id: "open-gargantua",
+        ..PLAIN
+    },
+    Written {
+        id: "artic-garden",
+        back: false,
+        ..PLAIN
+    },
+    Written {
+        id: "thirty",
+        builds: short_down,
+        carries: Some(|top, card| short_down(top, card) && top.1 == card.1),
+        any_fills: true,
+        back: false,
+        ..PLAIN
+    },
+    Written {
+        id: "locked-cards",
+        any_fills: true,
+        back: false,
+        ..PLAIN
+    },
+    Written {
+        id: "topsy-turvy-queens",
+        builds: suited_round,
+        carries: Some(suited_round),
+        any_fills: true,
+        back: false,
+        ..PLAIN
+    },
+    Written {
+        id: "kings-secrets",
+        builds: suited_round,
+        carries: Some(suited_round),
+        back: false,
+        ..PLAIN
+    },
 ];
 
 /// The other one is written like this too, but for the open table.
@@ -250,14 +331,17 @@ fn first_rank(game: &RuleGame, written: &Written) -> u8 {
     if written.dealt_base {
         let homes = piles(game, Foundation);
         homes.iter().find_map(|home| home.first()).unwrap().0
+    } else if ["topsy-turvy-queens", "kings-secrets"].contains(&written.id) {
+        13
     } else {
         1
     }
 }
 
-fn goes_home(written: &Written, base: u8, at: usize, home: &[Face], card: Face) -> bool {
+fn goes_home(written: &Written, base: u8, at: usize, homes: &[Vec<Face>], card: Face) -> bool {
+    let home = &homes[at];
     let next = |top: Face| match (written.id, top.0) {
-        ("bad-seven", 1) => 7,
+        ("bad-seven" | "thirty", 1) => 7,
         (_, rank) => rank % 13 + 1,
     };
     let follows = home
@@ -268,7 +352,7 @@ fn goes_home(written: &Written, base: u8, at: usize, home: &[Face], card: Face) 
         _ => top.1 == card.1,
     });
     let own = match written.homes {
-        Homes::Suits if base != 1 || written.id == "barrier" || written.id == "trigon-left" => {
+        Homes::Suits if written.dealt_base || written.id == "barrier" || homes.len() == 4 => {
             at % 4 == card.1
         }
         Homes::Suits => true,
@@ -331,8 +415,8 @@ fn expected(game: &RuleGame, written: &Written, base: u8) -> BTreeSet<(Place, us
                     }
                 }
                 if size == 1 && role != Foundation {
-                    for (spot, home) in homes.iter().enumerate() {
-                        if goes_home(written, base, spot, home, card) {
+                    for spot in 0..homes.len() {
+                        if goes_home(written, base, spot, &homes, card) {
                             moves.insert((from, 1, ("home", spot)));
                         }
                     }
@@ -410,6 +494,21 @@ fn games_open_as_written() {
         ("diavolo", stairs(9), 1, 59, 0, vec![]),
         ("lady-cadogan", stairs(10), 1, 49, 0, vec![]),
         ("forty-devils", forty(), 4, 64, 0, vec![]),
+        ("boost", stairs(4), 1, 42, 0, vec![]),
+        ("half-klondike", stairs(4), 1, 16, 0, vec![]),
+        ("taking-silk", vec![4; 6], 4, 80, 0, vec![]),
+        ("final-battle", vec![1; 6], 1, 98, 0, vec![]),
+        ("single-left", stairs(7), 1, 24, 0, vec![]),
+        ("double-gold-rush", stairs(10), 1, 49, 0, vec![]),
+        ("quizzie", stairs(10), 10, 49, 0, vec![]),
+        ("open-gargantua", stairs(9), 9, 59, 0, vec![]),
+        ("artic-garden", stairs(8), 8, 0, 0, vec![1; 16]),
+        ("willow", stairs(7), 7, 0, 0, vec![6; 4]),
+        ("thirty", vec![5; 6], 5, 0, 0, vec![1; 2]),
+        ("locked-cards", vec![5; 8], 5, 57, 0, vec![1; 7]),
+        ("topsy-turvy-queens", vec![4; 8], 4, 65, 0, vec![1; 7]),
+        ("kings-secrets", vec![5; 8], 5, 57, 0, vec![1; 7]),
+        ("bakers-dozen-two-decks", vec![4; 26], 4, 0, 0, vec![]),
     ] {
         let game = start(id, 3);
         let heights = |role| -> Vec<_> { piles(&game, role).iter().map(Vec::len).collect() };
@@ -454,7 +553,13 @@ fn moved_cards(game: &RuleGame, action: Action) -> Option<(Place, usize, Place)>
 #[test]
 fn empty_columns_take_the_open_cards_on_their_right() {
     let (mut one, mut more, mut on) = (0, 0, 0);
-    for id in ["moving-left", "souter", "triple-left", "trigon-left"] {
+    for id in [
+        "moving-left",
+        "souter",
+        "triple-left",
+        "trigon-left",
+        "single-left",
+    ] {
         for seed in 1..=30 {
             walk(id, seed, 300, |before, action, after| {
                 let Some((from, size, to)) = moved_cards(before, action) else {
@@ -658,6 +763,124 @@ fn a_smaller_darwin_can_move_single_cards() {
         moves.iter().any(|line| line.starts_with(kings)),
         "{moves:?}"
     );
+}
+
+/// Cards of one rank wait on the fans of Willow, one at a time.
+#[test]
+fn a_fan_takes_a_card_of_its_rank() {
+    let written = Written {
+        any_fills: true,
+        back: false,
+        ..PLAIN
+    };
+    for seed in 1..=4 {
+        walk("willow", seed, 150, |before, _, _| {
+            let mut expected = expected(before, &written, 1);
+            let fans = piles(before, Reserve);
+            for (name, role) in [("column", Tableau), ("reserve", Reserve)] {
+                for (at, pile) in piles(before, role).iter().enumerate() {
+                    for (spot, fan) in fans.iter().enumerate() {
+                        let ranks = pile.last().zip(fan.last());
+                        let equal = ranks.is_some_and(|(card, top)| card.0 == top.0);
+                        if equal && (name, at) != ("reserve", spot) {
+                            expected.insert(((name, at), 1, ("reserve", spot)));
+                        }
+                    }
+                }
+            }
+            assert_eq!(legal(before), expected, "{seed}");
+        });
+    }
+}
+
+/// A locked card turns up with the last card of its foundation, and not before.
+#[test]
+fn a_full_foundation_unlocks_a_card() {
+    let holds: Builds = suited_round;
+    let opened = std::cell::Cell::new(0);
+    for seed in 1..=3 {
+        let first = start("topsy-turvy-queens", seed);
+        let home = |game: &RuleGame| count(game, Foundation) as i64 * 20;
+        first_win(first, 400, 12, |game| {
+            let locks = game.spec().zones_of(Reserve).into_iter();
+            for (lock, home) in locks.zip(piles(game, Foundation)) {
+                if let [card] = game.zone(lock) {
+                    assert_eq!(card.face_up, home.len() == 13);
+                    opened.set(opened.get() + usize::from(card.face_up));
+                }
+            }
+            promise(game, holds) + home(game)
+        });
+    }
+    assert!(opened.get() > 0);
+}
+
+/// Baker's Dozen with 26 columns: single cards, and nothing in an empty column.
+#[test]
+fn kings_lie_at_the_bottom_of_26_columns() {
+    let game = start("bakers-dozen-two-decks", 5);
+    for column in piles(&game, Tableau) {
+        let kings = column.iter().filter(|card| card.0 == 13).count();
+        assert!(column[..kings].iter().all(|card| card.0 == 13));
+    }
+    walk("bakers-dozen-two-decks", 5, 80, |before, _, _| {
+        let moves = single_moves(
+            before,
+            &[("column", Tableau)],
+            &[("column", Tableau), ("home", Foundation)],
+            |_, card, to, pile| match (to.0, pile.last()) {
+                ("column", Some(&top)) => down(top, card),
+                ("home", Some(&top)) => suited(card, top),
+                (place, _) => place == "home" && card.0 == 1 && to.1 % 4 == card.1,
+            },
+        );
+        assert_eq!(legal(before), moves);
+    });
+}
+
+/// Single Spark: columns go up in suit, foundations down from the King, and three
+/// cards go to each of two wastes.
+#[test]
+fn sparks_go_up_and_home_from_king_to_ace() {
+    let mut game = start("single-spark", 2);
+    game.apply(Action::DealRow).unwrap();
+    let wastes: Vec<_> = piles(&game, Waste).iter().map(Vec::len).collect();
+    assert_eq!(wastes, [3, 3]);
+    walk("single-spark", 2, 120, |before, _, _| {
+        let moves = single_moves(
+            before,
+            &[("column", Tableau), ("waste", Waste)],
+            &[("column", Tableau), ("home", Foundation)],
+            |_, card, to, pile| match (to.0, pile.last()) {
+                ("column", Some(&top)) => suited(card, top),
+                ("home", Some(&top)) => suited(top, card),
+                (place, _) => place == "column" || card.0 == 13 && to.1 == card.1,
+            },
+        );
+        assert_eq!(legal(before), moves);
+    });
+}
+
+/// One covered card comes to the top of its column, once in the whole game.
+#[test]
+fn fortress_of_mercy_raises_one_card() {
+    let mut game = start("fortress-of-mercy", 1);
+    let raises = |game: &RuleGame| {
+        let actions = game.legal_actions().into_iter();
+        actions
+            .filter(|action| matches!(action, Action::ExtractBuried { .. }))
+            .collect::<Vec<_>>()
+    };
+    let all = raises(&game);
+    let covered = |column: &Vec<Face>| column.len() - 1;
+    assert_eq!(all.len(), piles(&game, Tableau).iter().map(covered).sum());
+    let Action::ExtractBuried { from, index, to } = all[7] else {
+        unreachable!()
+    };
+    let card = game.zone(from)[usize::from(index)].card;
+    game.apply(all[7]).unwrap();
+    assert_eq!((from, game.zone(from).last().unwrap().card), (to, card));
+    assert!(raises(&game).is_empty());
 }
 
 #[test]

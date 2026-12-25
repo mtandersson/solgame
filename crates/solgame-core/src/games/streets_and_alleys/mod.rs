@@ -16,6 +16,7 @@ pub(crate) mod citadel;
 pub(crate) mod classic;
 pub(crate) mod exiled_kings;
 pub(crate) mod fortress;
+pub(crate) mod fortress_of_mercy;
 pub(crate) mod lasker;
 pub(crate) mod morphy;
 pub(crate) mod penelopes_web;

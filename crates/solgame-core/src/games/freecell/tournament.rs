@@ -47,4 +47,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, to
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock", "no building", "eight cells", "two redeals"],
     navigation: Navigation::Piles,
-}).also_called(&["Maréchal Saxe"]);
+}).also_called(&["La Nivernaise", "Maréchal Saxe"]);

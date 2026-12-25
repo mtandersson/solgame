@@ -141,7 +141,10 @@ fn is_beyond(game: &RuleGame) -> bool {
         || spec.jokers > 0
         || spec.reach.is_some()
         || spec.clock.is_some()
-        || matches!(spec.course, Some(Course::Captures | Course::TopsUp))
+        || matches!(
+            spec.course,
+            Some(Course::Captures | Course::TopsUp | Course::OpenCard)
+        )
         || spec
             .rules
             .iter()

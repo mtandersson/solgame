@@ -1131,6 +1131,18 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::shapes::lady_of_the_manor::DEFINITION,
     crate::games::shapes::archway::DEFINITION,
     crate::games::shapes::heads_and_tails::DEFINITION,
+    crate::games::reserves::alhambra::DEFINITION,
+    crate::games::reserves::granada::DEFINITION,
+    crate::games::reserves::grants_reinforcement::DEFINITION,
+    crate::games::reserves::big_alhambra::DEFINITION,
+    crate::games::reserves::carthage::DEFINITION,
+    crate::games::reserves::algiers::DEFINITION,
+    crate::games::reserves::algerian_patience::DEFINITION,
+    crate::games::reserves::algerian_patience_three_decks::DEFINITION,
+    crate::games::reserves::saxony::DEFINITION,
+    crate::games::reserves::twilight_zone::DEFINITION,
+    crate::games::reserves::gloria::DEFINITION,
+    crate::games::forty_thieves::alexandria::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2327,6 +2339,18 @@ mod tests {
             crate::games::shapes::lady_of_the_manor::lady_of_the_manor(),
             crate::games::shapes::archway::archway(),
             crate::games::shapes::heads_and_tails::heads_and_tails(),
+            crate::games::reserves::alhambra::alhambra(),
+            crate::games::reserves::granada::granada(),
+            crate::games::reserves::grants_reinforcement::grants_reinforcement(),
+            crate::games::reserves::big_alhambra::big_alhambra(),
+            crate::games::reserves::carthage::carthage(),
+            crate::games::reserves::algiers::algiers(),
+            crate::games::reserves::algerian_patience::algerian_patience(),
+            crate::games::reserves::algerian_patience_three_decks::algerian_patience_three_decks(),
+            crate::games::reserves::saxony::saxony(),
+            crate::games::reserves::twilight_zone::twilight_zone(),
+            crate::games::reserves::gloria::gloria(),
+            crate::games::forty_thieves::alexandria::alexandria(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -114,6 +114,7 @@ impl StockDisplay {
         }
         if spec.stock.is_some() {
             return Some(match game.check(Action::Draw) {
+                Ok(()) if game.open_card().is_some() => Self::Ready("Put aside"),
                 Ok(()) => Self::Ready("Recycle"),
                 Err(_)
                     if matches!(
@@ -278,6 +279,7 @@ impl StockAmounts {
                 DealRowWidth::OccupiedOnly
                 | DealRowWidth::FirstOnly
                 | DealRowWidth::OneFewerEachPass
+                | DealRowWidth::LastRowTo(_)
                 | DealRowWidth::NextAtRank(_)
                 | DealRowWidth::UnderItsRank
                 | DealRowWidth::EmptyFirst

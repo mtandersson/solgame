@@ -735,6 +735,9 @@ pub enum DealRowWidth {
     NextAtRank(Rank),
     /// Deal to every target zone, but to one fewer after each redeal.
     OneFewerEachPass,
+    /// Once the stock holds only one card for each zone of this role, deal it to
+    /// those instead (Algerian Patience).
+    LastRowTo(ZoneRole),
     /// Deal one card, under the target zone of its rank. Every card of that zone can
     /// be played until the next one is dealt.
     UnderItsRank,
@@ -1084,6 +1087,9 @@ pub enum Course {
     /// three draws in a row with an empty cell, every cell has to be filled before the
     /// next one (Step-Up).
     StepsUp,
+    /// The next card of the stock lies open in the cell. Only that one can be played,
+    /// and a draw puts it on the waste (Twilight Zone).
+    OpenCard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1838,7 +1844,9 @@ impl GameSpec {
                 self.stock.is_none() || !has(ZoneRole::Cell) || !has(ZoneRole::Discard)
             }
             Some(Course::Replaces) => !has(ZoneRole::Stock),
-            Some(Course::StepsUp) => self.stock.is_none() || !has(ZoneRole::Cell),
+            Some(Course::StepsUp | Course::OpenCard) => {
+                self.stock.is_none() || !has(ZoneRole::Cell)
+            }
             Some(Course::Twenties | Course::TopsUp) => {
                 self.stock.is_none() || !has(ZoneRole::Waste)
             }

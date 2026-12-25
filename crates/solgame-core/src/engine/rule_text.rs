@@ -1871,6 +1871,7 @@ fn stock(spec: &GameSpec) -> Option<String> {
             | DealRowWidth::OccupiedOnly
             | DealRowWidth::FirstOnly
             | DealRowWidth::OneFewerEachPass
+            | DealRowWidth::LastRowTo(_)
             | DealRowWidth::NextAtRank(_)
             | DealRowWidth::UnderItsRank
             | DealRowWidth::EmptyFirst

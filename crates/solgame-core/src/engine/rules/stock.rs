@@ -129,6 +129,9 @@ impl RuleGame {
         if self.follows_course(Course::ForcedCard) {
             return self.check_forced_card();
         }
+        if self.open_card().is_some() {
+            return Ok(());
+        }
         let stock = self
             .spec
             .first_of(ZoneRole::Stock)
@@ -175,6 +178,9 @@ impl RuleGame {
         }
         if self.follows_course(Course::ForcedCard) {
             return self.draw_forced_card(events);
+        }
+        if let Some(cell) = self.open_card() {
+            return self.put_aside(cell, events);
         }
         self.count_open_draw();
         let draw = usize::from(self.cards_per_draw());
@@ -354,6 +360,12 @@ impl RuleGame {
         if rule.width == DealRowWidth::OneFewerEachPass {
             let left = targets.len().saturating_sub(self.state.redeals_used.into());
             targets.truncate(left.max(1));
+        }
+        if let DealRowWidth::LastRowTo(role) = rule.width {
+            let last = self.spec.zones_of(role);
+            if remaining == last.len() {
+                return Ok((stock, last));
+            }
         }
         if let DealRowWidth::NextAtRank(rank) = rule.width {
             let in_use = self

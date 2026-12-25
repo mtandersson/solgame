@@ -2,12 +2,12 @@ use crate::games::prelude::*;
 
 use ZoneRole::{Foundation, Stock, Tableau, Waste};
 
-pub(super) const NEVER: Link = Link {
+pub(crate) const NEVER: Link = Link {
     rank: RankStep::Never,
     ..Link::ANY
 };
 
-pub(super) const fn in_suit(rank: RankStep) -> Link {
+pub(crate) const fn in_suit(rank: RankStep) -> Link {
     Link {
         rank,
         suit: SuitRule::Same,
@@ -16,23 +16,23 @@ pub(super) const fn in_suit(rank: RankStep) -> Link {
 }
 
 /// A place on the table, counted in cards from the top left corner.
-pub(super) type At = (f32, f32);
+pub(crate) type At = (f32, f32);
 
 /// Whole cards across from `x`, all at the same height.
-pub(super) fn row(count: u8, (x, y): At) -> impl Iterator<Item = At> {
+pub(crate) fn row(count: u8, (x, y): At) -> impl Iterator<Item = At> {
     (0..count).map(move |i| (x + f32::from(i), y))
 }
 
 /// As [`row`], but down.
-pub(super) fn column(count: u8, (x, y): At) -> impl Iterator<Item = At> {
+pub(crate) fn column(count: u8, (x, y): At) -> impl Iterator<Item = At> {
     (0..count).map(move |i| (x, y + f32::from(i)))
 }
 
 /// A table that is put together pile by pile.
-pub(super) struct Shape(pub(super) GameSpec);
+pub(crate) struct Shape(pub(crate) GameSpec);
 
 impl Shape {
-    pub(super) fn new(identity: BuiltinIdentity, decks: u8) -> Self {
+    pub(crate) fn new(identity: BuiltinIdentity, decks: u8) -> Self {
         Self(GameSpec {
             decks,
             flip_exposed: true,
@@ -41,7 +41,7 @@ impl Shape {
     }
 
     /// Turn single cards, and the waste over this often.
-    pub(super) fn waste(&mut self, redeals: u8, stock: At, waste: At) {
+    pub(crate) fn waste(&mut self, redeals: u8, stock: At, waste: At) {
         self.piles("stock", Stock, Layout::Pile, [stock]);
         self.piles("waste", Waste, Layout::Pile, [waste]);
         self.0.stock = Some(StockPolicy {
@@ -50,7 +50,7 @@ impl Shape {
         });
     }
 
-    pub(super) fn piles(
+    pub(crate) fn piles(
         &mut self,
         name: &str,
         role: ZoneRole,
@@ -70,7 +70,7 @@ impl Shape {
     }
 
     /// One foundation of each suit in turn.
-    pub(super) fn homes(
+    pub(crate) fn homes(
         &mut self,
         first: Rank,
         step: RankStep,
@@ -95,7 +95,7 @@ impl Shape {
     }
 
     /// Put a card of this rank on each foundation that starts with it.
-    pub(super) fn start_homes(&mut self, homes: &[ZoneId], rank: Rank) {
+    pub(crate) fn start_homes(&mut self, homes: &[ZoneId], rank: Rank) {
         for home in homes {
             let suit = self.0.zones[home.index()].fixed_suit.expect("suited");
             self.0.deal.push(DealStep::SpecificCard {
@@ -106,7 +106,7 @@ impl Shape {
         }
     }
 
-    pub(super) fn deal(&mut self, role: ZoneRole, heights: Vec<u8>, open: u8) {
+    pub(crate) fn deal(&mut self, role: ZoneRole, heights: Vec<u8>, open: u8) {
         self.0.deal.push(DealStep::Heights {
             role,
             heights,
@@ -115,7 +115,7 @@ impl Shape {
     }
 
     /// Single cards from these piles to one kind of pile.
-    pub(super) fn singles(
+    pub(crate) fn singles(
         &mut self,
         from: &[ZoneRole],
         to: ZoneRole,
@@ -133,12 +133,12 @@ impl Shape {
     }
 
     /// Each foundation has its own first card and direction.
-    pub(super) fn play_home(&mut self, from: &[ZoneRole]) {
+    pub(crate) fn play_home(&mut self, from: &[ZoneRole]) {
         let up = in_suit(RankStep::Ascending);
         self.singles(from, Foundation, up, EmptyAccepts::Rank(Rank::Ace));
     }
 
-    pub(super) fn runs_between_columns(&mut self) {
+    pub(crate) fn runs_between_columns(&mut self) {
         for rule in &mut self.0.rules {
             if (rule.from, rule.to) == (Tableau, Tableau) {
                 rule.max_run = MaxRun::Unlimited;
@@ -146,11 +146,11 @@ impl Shape {
         }
     }
 
-    pub(super) fn refilled_by(&mut self, pile: ZoneId, sources: Vec<ZoneId>) {
+    pub(crate) fn refilled_by(&mut self, pile: ZoneId, sources: Vec<ZoneId>) {
         self.0.zones[pile.index()].refilled_by = sources;
     }
 
-    pub(super) fn finish(mut self) -> Arc<GameSpec> {
+    pub(crate) fn finish(mut self) -> Arc<GameSpec> {
         if self.0.first_of(Stock).is_some() {
             self.0.deal.push(DealStep::REST);
         }

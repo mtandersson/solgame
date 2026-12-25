@@ -125,6 +125,24 @@ impl RuleGame {
         (from, to) == (ZoneRole::Tableau, ZoneRole::Foundation) && self.still_to_place().is_some()
     }
 
+    /// The cell with the next card of the stock, where only that one can be played.
+    pub fn open_card(&self) -> Option<ZoneId> {
+        let cell = self.spec.first_of(ZoneRole::Cell)?;
+        let open = self.follows_course(Course::OpenCard) && !self.zone(cell).is_empty();
+        open.then_some(cell)
+    }
+
+    pub(super) fn put_aside(&mut self, cell: ZoneId, events: &mut Events) {
+        let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
+        let card = self.state.zones[cell.index()].pop().expect("checked");
+        self.state.zones[waste.index()].push(card);
+        events.push(Event::CardsMoved {
+            from: cell,
+            to: waste,
+            count: 1,
+        });
+    }
+
     fn has_empty_cell(&self) -> bool {
         self.piles_of(ZoneRole::Cell).any(|cell| cell.is_empty())
     }

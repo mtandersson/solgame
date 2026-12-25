@@ -1074,23 +1074,25 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     };
     let sorted = matches!(spec.win, WinRule::SortedColumns(_));
     let joined = |state: &RuleGame| -> usize {
-        // A finished column stands on the first card of its run, so putting one there counts too.
-        let starts = tableau
+        // A finished column stands on the first card of its run, so putting one there counts
+        // too. Where a column holds both decks, only one of the two first cards ends below.
+        let mut starts: Vec<_> = tableau
             .iter()
-            .filter(|&&zone| {
-                sorted
-                    && state
-                        .zone(zone)
-                        .first()
-                        .is_some_and(|state| state.card.rank == link.first_of_run())
-            })
-            .count();
+            .filter(|_| sorted)
+            .filter_map(|&zone| state.zone(zone).first())
+            .map(|state| state.card)
+            .filter(|card| card.rank == link.first_of_run())
+            .collect();
+        if len == 26 {
+            starts.sort_unstable_by_key(|card| card.suit as u8);
+            starts.dedup();
+        }
         let within: usize = tableau
             .iter()
             .flat_map(|&zone| state.zone(zone).windows(2))
             .filter(|pair| link.holds(pair[1].card, pair[0].card))
             .count();
-        within + starts + done(state) * usize::from(len - 1)
+        within + starts.len() + done(state) * usize::from(len - 1)
     };
 
     let mut sim = game.clone();

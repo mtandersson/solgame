@@ -76,10 +76,25 @@ the feature, nothing of this is built.
 The window title is `Solgame`. On Linux the window also sets its X11 `WM_CLASS`
 (instance and class) and Wayland `app_id` to `Solgame`, so panels, docks and task
 switchers show and group it under that name instead of Miniquad's default
-`miniquad-application`. A desktop entry for a packaged build should use
-`StartupWMClass=Solgame`. Checked on X11 (Xvfb, reading `WM_CLASS`); not yet checked on
+`miniquad-application`. The desktop entry uses `StartupWMClass=Solgame`. Checked on X11 (Xvfb, reading `WM_CLASS`); not yet checked on
 a real Wayland session, GNOME, KDE, macOS or Windows, where the app name still comes from
 the executable or bundle (`solgame`) and is unchanged.
+
+### Icon and desktop entry
+
+All icons come from `artwork/icon/solgame.svg`. The game paints its window icon from
+it, and the browser version uses it as it is. On Wayland the icon comes from an
+installed desktop entry instead. The Nix package installs both that and the icon:
+
+```sh
+nix profile install .
+```
+
+Outside NixOS, a Nix program does not find the graphics driver of the system by itself;
+start it through a wrapper such as nixGL there.
+
+Other packages can install `linux/Solgame.desktop` in `share/applications` and the
+drawing as `share/icons/hicolor/scalable/apps/solgame.svg`.
 
 ## Structure
 

@@ -2,7 +2,37 @@
   description = "Development tools for Solgame on Linux";
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
-  outputs = { nixpkgs, ... }: {
+  outputs = { self, nixpkgs, ... }: {
+    packages = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+      system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+        # Opened when the game starts, so the build does not find them.
+        libraries = with pkgs; [
+          libglvnd libx11 libxi libxcursor libxkbcommon wayland alsa-lib
+        ];
+      in
+      {
+        default = pkgs.rustPackages_1_100.rustPlatform.buildRustPackage {
+          pname = "solgame";
+          version = "0.1.0";
+          src = self;
+          cargoLock.lockFile = ./Cargo.lock;
+          cargoBuildFlags = [ "-p" "solgame-app" ];
+          # The tests take minutes; see Development checks in the README.
+          doCheck = false;
+          nativeBuildInputs = with pkgs; [ pkg-config makeWrapper ];
+          buildInputs = with pkgs; [ cairo pango ];
+          postInstall = ''
+            install -Dm644 linux/Solgame.desktop -t $out/share/applications
+            install -Dm644 artwork/icon/solgame.svg -t $out/share/icons/hicolor/scalable/apps
+            wrapProgram $out/bin/solgame \
+              --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath libraries} \
+              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.alsa-utils ]}
+          '';
+        };
+      }
+    );
     devShells = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
       system:
       let

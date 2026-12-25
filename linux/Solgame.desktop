@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Solgame
+GenericName=Solitaire
+Comment=Play solitaire card games
+Exec=solgame
+Icon=solgame
+Categories=Game;CardGame;
+Keywords=solitaire;patience;cards;klondike;freecell;spider;
+StartupWMClass=Solgame

@@ -634,6 +634,40 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     begun += usize::from(ends);
                 }
             }
+            DealStep::PilesFromRank {
+                role,
+                rank,
+                home,
+                first,
+            } => {
+                if let Some(index) = deck.iter().rposition(|c| *first && c.card.rank == *rank) {
+                    let card = deck.remove(index);
+                    deck.push(card);
+                }
+                let mut piles = spec.zones_of(*role).into_iter().peekable();
+                let to_homes = spec.zones_of(ZoneRole::Foundation);
+                while let Some(card) = deck.pop() {
+                    let pile = *piles.peek().expect("a pile for every card of the rank");
+                    let to = if *home == Some(card.card.rank) {
+                        let suit = card.card.suit;
+                        let takes = |&&home: &&ZoneId| {
+                            let fixed = spec.zones[home.index()].fixed_suit;
+                            zones[home.index()].is_empty() && fixed.is_none_or(|own| own == suit)
+                        };
+                        let free = to_homes.iter().find(takes);
+                        *free.expect("a foundation for every such card")
+                    } else if card.card.rank == *rank && !zones[pile.index()].is_empty() {
+                        piles.next();
+                        *piles.peek().expect("a pile for every card of the rank")
+                    } else {
+                        pile
+                    };
+                    zones[to.index()].push(CardState {
+                        face_up: true,
+                        ..card
+                    });
+                }
+            }
             DealStep::PacksByRank { role } => {
                 let packs = spec.zones_of(*role);
                 let stock = spec.first_of(ZoneRole::Stock).expect("validated").index();

@@ -83,12 +83,17 @@ impl RuleGame {
     }
 
     /// What follows a move by the player.
-    pub(super) fn after_move(&mut self, from: ZoneId, events: &mut Events) {
+    pub(super) fn after_move(&mut self, from: ZoneId, to: ZoneId, events: &mut Events) {
         let role = self.role(from);
         match self.spec.course {
             Some(Course::Calls) => {
                 self.state.vain_rounds = 0;
                 self.state.answered = true;
+            }
+            Some(Course::Twenties)
+                if (role, self.role(to)) == (Some(ZoneRole::Waste), Some(ZoneRole::Tableau)) =>
+            {
+                self.state.placed = Some((self.state.placed.unwrap_or(0) + 1) % 20);
             }
             Some(Course::Replaces) if role == Some(ZoneRole::Tableau) => {
                 if self.cards_in(ZoneRole::Stock) > 0 {
@@ -104,6 +109,22 @@ impl RuleGame {
             }
             _ => {}
         }
+    }
+
+    /// How many more drawn cards have to go to the columns before these may play again.
+    pub fn still_to_place(&self) -> Option<u8> {
+        let placed = self.state.placed.filter(|&placed| placed > 0)?;
+        let left = self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste);
+        (left > 0).then_some(20 - placed)
+    }
+
+    pub(super) fn waits_for_twenty(&self, from: ZoneRole, to: ZoneRole) -> bool {
+        (from, to) == (ZoneRole::Tableau, ZoneRole::Foundation) && self.still_to_place().is_some()
+    }
+
+    /// Whether gaps stay open from now on.
+    pub(super) fn refills_no_more(&self) -> bool {
+        self.state.placed.is_some()
     }
 
     pub(super) fn check_forced_card(&self) -> Result<(), IllegalMove> {

@@ -640,7 +640,7 @@ fn follows_set_order(game: &RuleGame, to: ZoneId) -> bool {
             homes.iter().any(|&home| game.zone(home).len() > 1)
         }
         // A new home needs a card that no other home waits for, so each card counts.
-        Some(HomeOrder::ColumnByColumn) | None => false,
+        Some(HomeOrder::ColumnByColumn | HomeOrder::LeftToRight) | None => false,
     }
 }
 

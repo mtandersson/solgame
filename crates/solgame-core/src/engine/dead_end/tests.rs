@@ -241,3 +241,19 @@ fn a_shuffle_makes_the_player_lose_track_of_the_cards() {
     let mut cards = (0..game.spec().zones.len()).flat_map(|i| game.zone(ZoneId(i as u16)));
     assert!(cards.all(|card| card.face_up || !seen[card.instance.0]));
 }
+
+/// The same cards may lie on the table while the piles of Sly Fox are locked or free.
+#[test]
+fn drawn_cards_on_the_piles_are_part_of_the_position() {
+    let mut game = registry::lookup_str("sly-fox").unwrap().start(1).unwrap();
+    let mut met = vec![game.flags()];
+    for _ in 0..20 {
+        game.apply(Action::Draw).unwrap();
+        let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+        let to = game.spec().first_of(ZoneRole::Tableau).unwrap();
+        let (from, count) = (waste, 1);
+        game.apply(Action::Move { from, count, to }).unwrap();
+        assert!(!met.contains(&game.flags()));
+        met.push(game.flags());
+    }
+}

@@ -1,5 +1,7 @@
 //! What the tests of several families have in common.
 #![allow(dead_code)] // Each test file is a program of its own and uses a part.
+pub mod table;
+
 use solgame_core::engine::{registry, Action, Game as _, RuleGame, ZoneId};
 use std::{
     cmp::Reverse,

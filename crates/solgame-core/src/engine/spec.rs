@@ -106,6 +106,23 @@ pub struct ZoneSpec {
     /// A pocket: a cell that takes cards only once this stock has run out. Or a
     /// foundation that waits until this stock or waste is empty.
     pub opens_after: Option<ZoneId>,
+    /// A foundation that has been started takes no cards from some piles at first.
+    pub closed_to: Option<ClosedTo>,
+}
+
+/// Piles that may not play to a foundation yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClosedTo {
+    pub piles: Vec<ZoneId>,
+    pub until: ClosedUntil,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClosedUntil {
+    /// For the whole first round.
+    Redeal,
+    /// In every round, while the stock holds cards.
+    NoStock,
 }
 
 impl ZoneSpec {
@@ -143,6 +160,7 @@ impl ZoneSpec {
             freed_by_any: false,
             leaves_after: None,
             opens_after: None,
+            closed_to: None,
         }
     }
     pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
@@ -927,8 +945,14 @@ pub enum GatherOrder {
     Rows,
     /// As `Rows`, with the columns picked up from right to left.
     RowsFromRight,
+    /// As `RowsFromRight`, with each column picked up from its top card down.
+    RowsFromTop,
     /// One whole column after the other.
     Columns,
+    /// Only one column is picked up: the last one the first time, the one before it the
+    /// next time, and so on. Its cards are dealt from the bottom up, one to each column,
+    /// starting at its own place and going on from the first column after the last.
+    OneColumn,
     /// The columns go under what is left of the stock. Then the card on the waste and
     /// the next ones are dealt, one to each column, and one more to the waste.
     UnderStock,
@@ -954,6 +978,8 @@ pub enum HomeOrder {
     /// foundation to the left (new, in the first column), no open reserve card of its
     /// suit is lower, and no foundation waits for it (Moojub).
     ColumnByColumn,
+    /// Each foundation is started after the one before it.
+    LeftToRight,
 }
 
 /// Turns that go their own way.
@@ -972,6 +998,10 @@ pub enum Course {
     ForcedCard,
     /// A card from the stock takes the place of each card played from a column.
     Replaces,
+    /// Gaps are filled at once, until the player puts a drawn card on a column. From
+    /// then on twenty drawn cards at a time have to go to the columns before the
+    /// columns may play again, unless the stock runs out (Sly Fox).
+    Twenties,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1102,6 +1132,8 @@ pub struct GameSpec {
     /// How the cards in the other foundations decide what one of them takes.
     pub home_order: Option<HomeOrder>,
     pub course: Option<Course>,
+    /// Cards move from column to column only while the stock is empty.
+    pub builds_last: bool,
     /// Sides of the table, which may share zones at the corners. No card may be
     /// played from a side that the last played card also came from.
     pub sides: Vec<Vec<ZoneId>>,
@@ -1184,6 +1216,7 @@ impl GameSpec {
             raise_buried: false,
             home_order: None,
             course: None,
+            builds_last: false,
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
@@ -1415,7 +1448,10 @@ impl GameSpec {
             Some(HomeOrder::SuitsAlike) => (RankStep::Equal, SuitRule::Any),
             _ => (RankStep::Any, SuitRule::Same),
         };
-        let in_order = |rule: &MoveRule| (rule.onto.rank, rule.onto.suit) == wanted;
+        let in_order = |rule: &MoveRule| {
+            self.home_order == Some(HomeOrder::LeftToRight)
+                || (rule.onto.rank, rule.onto.suit) == wanted
+        };
         if self.home_order.is_some()
             && !self.rules.iter().all(|rule| {
                 let home = rule.to == ZoneRole::Foundation;
@@ -1447,6 +1483,20 @@ impl GameSpec {
                 )
             }) {
                 return err("only a cell or a foundation can open, and only after a stock");
+            }
+            if z.closed_to.as_ref().is_some_and(|closed| {
+                z.role != ZoneRole::Foundation
+                    || closed.until == ClosedUntil::Redeal && self.gather.is_none()
+                    || closed.until == ClosedUntil::NoStock
+                        && self.first_of(ZoneRole::Stock).is_none()
+                    || closed
+                        .piles
+                        .iter()
+                        .any(|pile| pile.index() >= self.zones.len())
+            }) {
+                return err(
+                    "only a foundation can be closed to other piles, and it must open again",
+                );
             }
             if let Some(copies) = z.rank_groups {
                 if z.role != ZoneRole::Foundation
@@ -1643,6 +1693,7 @@ impl GameSpec {
                 self.stock.is_none() || !has(ZoneRole::Cell) || !has(ZoneRole::Discard)
             }
             Some(Course::Replaces) => !has(ZoneRole::Stock),
+            Some(Course::Twenties) => self.stock.is_none() || !has(ZoneRole::Waste),
         } {
             return err("this course of the game needs other piles");
         }

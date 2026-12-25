@@ -1070,6 +1070,12 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::courses::valentine::DEFINITION,
     crate::games::courses::moojub::DEFINITION,
     crate::games::courses::rosamunds_bower::DEFINITION,
+    crate::games::foundation_routes::st_helena::DEFINITION,
+    crate::games::foundation_routes::les_quatre_coins::DEFINITION,
+    crate::games::foundation_routes::regal_family::DEFINITION,
+    crate::games::foundation_routes::precedence::DEFINITION,
+    crate::games::foundation_routes::sly_fox::DEFINITION,
+    crate::games::foundation_routes::matrimony::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2210,6 +2216,12 @@ mod tests {
             crate::games::courses::valentine::valentine(),
             crate::games::courses::moojub::moojub(),
             crate::games::courses::rosamunds_bower::rosamunds_bower(),
+            crate::games::foundation_routes::st_helena::st_helena(),
+            crate::games::foundation_routes::les_quatre_coins::les_quatre_coins(),
+            crate::games::foundation_routes::regal_family::regal_family(),
+            crate::games::foundation_routes::precedence::precedence(),
+            crate::games::foundation_routes::sly_fox::sly_fox(),
+            crate::games::foundation_routes::matrimony::matrimony(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

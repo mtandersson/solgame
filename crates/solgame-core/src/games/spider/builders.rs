@@ -120,6 +120,7 @@ pub(super) fn build(
         raise_buried: false,
         home_order: None,
         course: None,
+        builds_last: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.finish()

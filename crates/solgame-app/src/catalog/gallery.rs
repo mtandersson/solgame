@@ -7,6 +7,7 @@ use crate::art::{plate, rgb, shortened, strong, text_width, turned, words};
 use crate::dialog_style;
 use crate::help_map::Map;
 use crate::palette::palette;
+use crate::screen_reader::scene;
 use macroquad::prelude::*;
 use solgame_app::card_spacing;
 use solgame_core::engine::{registry::Family, ZoneRole};
@@ -321,7 +322,18 @@ fn found_title(game: SpecGame, query: &str) -> String {
 fn label(t: &str, x: f32, y: f32, size: f32, max: f32, ink: u32) {
     words(&shortened(t, size, max), x, y, size, rgb(ink));
 }
+/// A game in the list. Its title can be cut short on the screen.
+fn note_game(c: &Catalog, id: usize, r: Rect) {
+    let v = c.games[id];
+    scene::named(r, id == c.selected && c.focus == Focus::Gallery, || {
+        let saved = if c.saved[id] { ", saved deal" } else { "" };
+        let favorite = if c.favorites[id] { ", favorite" } else { "" };
+        let family = family_name(v.metadata().family);
+        format!("{}, {family}{saved}{favorite}", v.title())
+    });
+}
 fn button_surface(r: Rect, active: bool, focused: bool) {
+    scene::button(r, focused);
     plate(
         r,
         5.,
@@ -714,6 +726,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
         let r = l.row(i);
         let v = c.games[id];
         let sel = id == c.selected;
+        note_game(c, id, r);
         plate(
             r,
             5.,
@@ -909,6 +922,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         let v = c.games[id];
         let r = l.row(i);
         let sel = id == c.selected;
+        note_game(c, id, r);
         plate(
             r,
             6.,

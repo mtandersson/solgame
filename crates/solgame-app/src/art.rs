@@ -1,4 +1,5 @@
 //! Original geometric playing-card artwork, drawn with the desktop renderer.
+use crate::screen_reader::scene;
 use macroquad::prelude::*;
 use solgame_core::{Card, Suit};
 
@@ -159,6 +160,7 @@ pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
 
 /// Draw regular text; `y` is the baseline.
 pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    scene::text(text, x, y, size);
     if letters::draw(text, vec2(x, y), size, color, false) {
         return;
     }
@@ -167,6 +169,7 @@ pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
 
 /// Draw bold text for headings and buttons.
 pub fn strong(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    scene::text(text, x, y, size);
     if letters::draw(text, vec2(x, y), size, color, true) {
         return;
     }

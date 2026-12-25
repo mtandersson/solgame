@@ -6,6 +6,7 @@
 //! Attempts are one line per started day in `daily.conf`; a win is read back
 //! from the normal local history (the same patience and deal number, however
 //! it was started), so nothing else is stored.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
@@ -389,6 +390,11 @@ impl Daily {
             if day == self.today {
                 draw_rectangle_lines(r.x, r.y, r.w, r.h, 2., rgb(p.accent));
             }
+            scene::named(r, day == self.selected, || {
+                let name = WEEKDAYS[weekday(day)];
+                let month = MONTHS[m as usize - 1];
+                format!("{name} {d} {month}, {}", self.record.status(day).label())
+            });
             let ink = if future { p.muted } else { p.ink };
             words(&d.to_string(), r.x + 7., r.y + 17., 16., rgb(ink));
             match self.record.status(day) {

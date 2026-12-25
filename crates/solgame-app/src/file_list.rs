@@ -1,4 +1,5 @@
 //! A list of folders and files to choose from, for pictures and sets of cards.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     art::{plate, rgb, shortened, words},
@@ -198,6 +199,7 @@ impl FileList {
         for (at, (index, entry)) in shown.enumerate() {
             let r = self.row(at);
             let selected = index == self.selected;
+            scene::row(r, selected);
             if selected || r.contains(mouse) {
                 plate(r, 4., rgb(if selected { p.button } else { p.selected }));
             }

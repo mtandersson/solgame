@@ -4,6 +4,7 @@
 //! more in multi-deck games) and, when focused, the board outlines them and a
 //! line says which piles they are in. Face-down and stock cards appear only as
 //! one aggregate count: this never says where an unseen card is, or what it is.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     art::{centered, pip, plate, rgb, words},
@@ -270,6 +271,7 @@ impl Overview {
                 } else {
                     rgb(palette().bar)
                 };
+                scene::named(r, focused, || describe(game, &census, rank, suit));
                 plate(Rect::new(r.x + 1., r.y + 1., r.w - 2., r.h - 2.), 3., fill);
                 if here > 0 {
                     centered(

@@ -1,4 +1,5 @@
 //! Choose, make, follow and replay a series of games (#890).
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     art::{plate, rgb, shortened, text_end, words},
@@ -520,6 +521,7 @@ fn paint_list(selected: usize, mouse: Vec2) {
 }
 
 fn paint_row(r: Rect, selected: bool, mouse: Vec2) {
+    scene::row(r, selected);
     if selected || r.contains(mouse) {
         let color = if selected {
             palette().selected

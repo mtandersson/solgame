@@ -6,6 +6,7 @@
 use crate::card_flight::{Flights, Place, Show};
 use crate::empty_pile;
 use crate::held;
+use crate::screen_reader::scene;
 use crate::ui::table::board::{draw_dealing, empty};
 use crate::{
     art, card_back_themed, card_flight, card_turning, covered_face, face_themed, focus_frame,
@@ -452,6 +453,15 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         if fanned {
             start = 0;
         }
+        // Only the cards that are turned up. The stock is told of by its count.
+        let seen = rects.iter().zip(cards).skip(start).filter(|(_, card)| {
+            card.face_up && game.spec().zones[zone.index()].role != ZoneRole::Stock
+        });
+        scene::pile(
+            slot,
+            || solgame_app::announcer::pile_phrase(game, zone),
+            seen.map(|(&rect, card)| (card.card, rect)),
+        );
         // During an opening, even cards that will be covered on a
         // stacked destination need a flight of their own.
         if paint.motion.active() && !fanned {

@@ -1,5 +1,6 @@
 //! The library's dialog for the player's own rules, and the file that keeps them.
 use super::SpecGame;
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
@@ -560,6 +561,9 @@ impl Editor {
             let r = row(index);
             let baseline = r.y + 23.;
             words(setting.label(), 210., baseline, 17., ink);
+            scene::named(r, index == self.focus, || {
+                format!("{}: {}", setting.label(), self.value(setting))
+            });
             if index == self.focus {
                 dialog_style::focus_ring(r);
             }

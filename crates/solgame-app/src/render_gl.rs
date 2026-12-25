@@ -26,6 +26,21 @@ pub(super) fn transformed(matrix: Mat4, draw: impl FnOnce()) {
     unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
 }
 
+/// Where a part of the current drawing lands, in pixels of the window.
+#[expect(unsafe_code)]
+pub(super) fn in_window(r: Rect) -> Rect {
+    // SAFETY: on the render thread, the matrix is copied out and the exclusive
+    // context reference ends with the statement.
+    let matrix = unsafe { get_internal_gl() }.quad_gl.get_projection_matrix();
+    let size = vec2(screen_width(), screen_height()) * screen_dpi_scale();
+    let at = |p: Vec2| {
+        let p = matrix.project_point3(p.extend(0.));
+        vec2((1. + p.x) / 2., (1. - p.y) / 2.) * size
+    };
+    let (a, b) = (at(r.point()), at(r.point() + r.size()));
+    Rect::new(a.x, a.y, b.x - a.x, b.y - a.y)
+}
+
 #[expect(unsafe_code)]
 pub(super) fn enable_mipmaps(texture: &Texture2D) {
     let id = texture.raw_miniquad_id();

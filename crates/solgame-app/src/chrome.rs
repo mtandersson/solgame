@@ -2,6 +2,7 @@
 //! Every button is a fixed slot, so hit testing is the same for every game.
 use crate::art::{centered, fitted, rgb, words};
 use crate::palette::palette;
+use crate::screen_reader::scene;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
@@ -99,6 +100,7 @@ pub fn header() {
         if open == Some(i) {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.24, 0.47, 0.82, 0.22));
         }
+        scene::button(r, false);
         words(name, r.x + 10., r.y + 17., 14., rgb(palette().ink));
         draw_line(
             r.x + 10.,
@@ -179,6 +181,13 @@ pub fn note_shown(tool: Tool) {
 /// Run `tool` as if it had been chosen in the menu bar, on the next frame.
 pub fn invoke(tool: Tool) {
     MENU.with(|m| m.borrow_mut().pending = Some(tool));
+}
+
+/// Run a command that a screen reader pressed. Like a click, it closes the menu.
+#[cfg(all(screen_reader, target_os = "linux"))]
+pub fn press(tool: Tool) {
+    MENU.with_borrow_mut(|m| m.open = None);
+    invoke(tool);
 }
 
 /// Whether the menu bar currently offers `tool` (it is listed and enabled).
@@ -438,12 +447,22 @@ fn menu_input_with(
     })
 }
 
+/// The menu or box that lies over everything else, for a screen reader.
+#[cfg(screen_reader)]
+pub fn open_title() -> Option<&'static str> {
+    MENU.with_borrow(|m| match (m.about, m.open) {
+        (true, _) => Some("About Solgame"),
+        (_, open) => open.map(|i| MENUS[i].0),
+    })
+}
+
 /// Draw the open drop-down above everything else.
 pub fn draw_menu(mouse: Vec2) {
     MENU.with(|m| {
         let m = m.borrow();
         if m.about {
             let r = Rect::new(222., 190., 556., 258.);
+            scene::cover();
             crate::art::plate(r, 10., rgb(palette().surface));
             for (i, text) in [
                 concat!("Solgame ", env!("CARGO_PKG_VERSION")),
@@ -491,6 +510,7 @@ pub fn draw_menu(mouse: Vec2) {
             return;
         };
         let d = dropdown_rect(open);
+        scene::cover();
         draw_rectangle(d.x + 2., d.y + 2., d.w, d.h, Color::new(0., 0., 0., 0.25));
         draw_rectangle(d.x, d.y, d.w, d.h, rgb(palette().surface));
         draw_rectangle_lines(d.x, d.y, d.w, d.h, 1., rgb(palette().border));
@@ -525,6 +545,7 @@ pub fn draw_menu(mouse: Vec2) {
             } else {
                 rgb(palette().muted)
             };
+            scene::command(Some(tool), "", r, hot, enabled);
             if state.checked == Some(true) {
                 draw_circle(r.x + 6., r.center().y, 2.5, ink);
             }
@@ -560,14 +581,10 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
         );
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1., Color::new(0.24, 0.47, 0.82, 0.55));
     }
+    let label = label.unwrap_or(tool.label());
+    scene::command(Some(tool), label, r, false, true);
     glyph(tool, r.center().x, r.y + 13., rgb(palette().accent));
-    centered(
-        label.unwrap_or(tool.label()),
-        r.x + r.w / 2.,
-        r.y + 35.,
-        14.,
-        rgb(palette().ink),
-    );
+    centered(label, r.x + r.w / 2., r.y + 35., 14., rgb(palette().ink));
 }
 
 pub fn disabled(tool: Tool) {
@@ -576,6 +593,7 @@ pub fn disabled(tool: Tool) {
     }
     let r = tool.rect();
     let ink = rgb(palette().muted);
+    scene::command(Some(tool), tool.label(), r, false, false);
     glyph(tool, r.center().x, r.y + 13., ink);
     centered(tool.label(), r.center().x, r.y + 35., 14., ink);
 }
@@ -742,8 +760,9 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
         rgb(palette().surface),
     );
     if offers_exits(text) {
-        for (i, (_, label)) in EXITS.iter().enumerate() {
+        for (i, &(tool, label)) in EXITS.iter().enumerate() {
             let r = exit_rect(i);
+            scene::command(Some(tool), label, r, false, true);
             draw_rectangle(r.x, r.y, r.w, r.h, rgb(palette().bar));
             centered(label, r.center().x, r.y + 16., 15., rgb(palette().ink));
         }

@@ -5,7 +5,7 @@
 //! (a live region, or speech) would take its words from later. Concealed cards
 //! are never named, so announcing a pile cannot leak a face-down rank.
 use solgame_core::engine::{
-    CardColour, CardState, Event, Game as _, RuleGame, Vacancy, ZoneId, ZoneRole,
+    Action, CardColour, CardState, Event, Game as _, Layout, RuleGame, Vacancy, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank, Suit};
 
@@ -132,12 +132,61 @@ fn vacancy_phrase(vacancy: Vacancy) -> Option<String> {
     }
 }
 
+/// A pile as a whole, for looking around the table: its place and its cards.
+/// The cards that are turned down are only counted.
+pub fn pile_phrase(game: &RuleGame, zone: ZoneId) -> String {
+    let cards = game.zone(zone);
+    let stock = game.spec().zones[zone.index()].role == ZoneRole::Stock;
+    let text = focus_phrase(game, zone, cards.len(), false);
+    if cards.is_empty() || stock {
+        return text;
+    }
+    let place = text.trim_end_matches(", empty");
+    let count = plural(cards.len(), "card", "cards");
+    match cards.iter().filter(|card| !card.face_up).count() {
+        0 => format!("{place}, {count}"),
+        down => format!("{place}, {count}, {down} face down"),
+    }
+}
+
+/// Which cards a hint points at. The arrow on the screen shows the same, and
+/// neither tells what lies face down.
+pub fn hint_phrase(game: &RuleGame, hint: Action) -> Option<String> {
+    let card = |zone: ZoneId, count: u8| {
+        let cards = game.zone(zone);
+        let at = cards.len().checked_sub(count.into())?;
+        let card = cards.get(at).filter(|card| card.face_up)?;
+        let place = zone_phrase(game, zone);
+        Some(format!("{} from {place}", card_name(card.card)))
+    };
+    let what = match hint {
+        Action::Move { from, count, to } | Action::CompoundMove { from, count, to } => {
+            format!("{} to {}", card(from, count)?, zone_phrase(game, to))
+        }
+        Action::Pair(a, b) => format!("{} and {}", card(a, 1)?, card(b, 1)?),
+        Action::Remove(zone) => card(zone, 1)?,
+        _ => return None,
+    };
+    Some(format!("Hint: {what}."))
+}
+
 /// What a player hears on landing at `index` (bottom is 0) of `zone`.
 /// A face-down card is described by place only.
 pub fn focus_phrase(game: &RuleGame, zone: ZoneId, index: usize, selected: bool) -> String {
     let place = zone_phrase(game, zone);
     let cards = game.zone(zone);
-    let role = game.spec().zones.get(zone.index()).map(|z| z.role);
+    let spec = game.spec().zones.get(zone.index());
+    let role = spec.map(|z| z.role);
+    // Only the top card of a stacked foundation can be seen. In a fanned one the
+    // focus moves from card to card.
+    let stacked = spec.is_some_and(|z| {
+        z.role == ZoneRole::Foundation && !matches!(z.layout, Layout::FanDown | Layout::FanRight)
+    });
+    let index = if stacked && index < cards.len() {
+        cards.len() - 1
+    } else {
+        index
+    };
     let mut text = match (role, cards.get(index)) {
         (Some(ZoneRole::Stock), _) => {
             if cards.is_empty() {
@@ -590,6 +639,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn piles_and_hints_tell_of_open_cards_only() {
+        let mut g = game();
+        let zone = |role, n: usize| g.spec().zones_of(role)[n];
+        let [first, third, fourth] = [0, 2, 3].map(|n| zone(ZoneRole::Tableau, n));
+        let hearts = zone_id(&g, crate::board::Zone::Foundation(Suit::Hearts)).unwrap();
+        assert_eq!(pile_phrase(&g, first), "Column 1, 1 card");
+        assert_eq!(pile_phrase(&g, third), "Column 3, 3 cards, 2 face down");
+        assert!(pile_phrase(&g, hearts).starts_with("Hearts foundation, empty"));
+        let home = |from| Action::Move {
+            from,
+            count: 1,
+            to: hearts,
+        };
+        assert_eq!(
+            hint_phrase(&g, home(third)).as_deref(),
+            Some("Hint: Ace of hearts from column 3 to hearts foundation.")
+        );
+        // The second card of column 3 lies face down.
+        let hidden = Action::Move {
+            from: third,
+            count: 2,
+            to: first,
+        };
+        assert_eq!(hint_phrase(&g, hidden), None);
+        assert_eq!(hint_phrase(&g, Action::Draw), None);
+        g.apply(home(third)).unwrap();
+        g.apply(home(fourth)).unwrap();
+        // The focus stood on the ace.
+        let here = focus_phrase(&g, hearts, 0, false);
+        assert_eq!(here, "Two of hearts, hearts foundation, face up");
     }
 
     #[test]

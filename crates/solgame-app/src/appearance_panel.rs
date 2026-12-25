@@ -1,4 +1,5 @@
 use crate::palette::{self, palette};
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     appearance::{Appearance, InputStyle},
@@ -646,6 +647,7 @@ fn paint_pages(page: Page, focus: usize, mouse: Vec2) {
         if on && focus == PAGES {
             dialog_style::focus_ring(r);
         }
+        scene::button(r, false);
         if on || r.contains(mouse) {
             let fill = if on {
                 palette().button
@@ -664,6 +666,13 @@ fn paint_setting(row: Rect, setting: &Setting, focused: bool, mouse: Vec2) {
         words(heading, row.x, row.y - 8., 17., rgb(palette().accent));
         dialog_style::rule(row.x, row.y - 1., row.w);
     }
+    scene::named(row, focused, || {
+        let (choice, says) = (
+            setting.choices[setting.selected],
+            setting.says[setting.selected],
+        );
+        format!("{}: {choice}. {says}", setting.title)
+    });
     let choices = choices(row, setting);
     let room = choices[0].x - row.x - 14.;
     let lines = [
@@ -682,7 +691,8 @@ fn paint_setting(row: Rect, setting: &Setting, focused: bool, mouse: Vec2) {
     for (i, (r, label)) in choices.into_iter().zip(setting.choices).enumerate() {
         let on = i == setting.selected;
         if focused && on {
-            dialog_style::focus_ring(r);
+            // The whole setting has the focus for a screen reader.
+            dialog_style::outline(r);
         }
         // Under the pointer it must not look like the choice in use.
         let fill = match (on, r.contains(mouse)) {
@@ -710,6 +720,7 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
     .enumerate()
     {
         let r = choice_rect(index);
+        scene::row(r, choice_focus(index) == focus);
         if choice_focus(index) == focus {
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),

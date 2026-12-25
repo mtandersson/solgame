@@ -2,6 +2,7 @@
 
 use crate::art::{plate, rgb, words};
 use crate::palette::palette;
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{art, dialog_style, history_replay, shortcut_button, statistics, viewport};
 use solgame_app::history::{Outcome, RecordedScore, Summary, Win};
@@ -116,6 +117,7 @@ pub(crate) fn history_body(
                     .take(history_replay::PAGE)
                 {
                     let rect = history_replay::row(index - start);
+                    scene::row(rect, replay.index() == index);
                     if replay.index() == index || rect.contains(mouse) {
                         plate(
                             rect,

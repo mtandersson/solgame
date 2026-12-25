@@ -1,6 +1,7 @@
 //! The list of themes, tables, faces or backs opened from Options. Moving
 //! through it shows the choice on sample cards; only Enter or the button
 //! hands it back to Options, which saves on OK.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     appearance::Appearance,
@@ -321,6 +322,7 @@ impl LookPicker {
     }
 
     fn paint(self, look: Appearance, mouse: Vec2) {
+        scene::cover();
         plate(PANEL, 7., rgb(palette().surface));
         words(self.kind.title(), 170., 116., 28., rgb(palette().ink));
         let (text, ink) = if self.failed {
@@ -370,6 +372,7 @@ impl LookPicker {
     fn paint_slot(self, index: usize, look: &Appearance, mouse: Vec2) {
         let r = slot(index, self.kind.len());
         let selected = index == self.selected;
+        scene::row(r, selected);
         plate(
             r,
             5.,

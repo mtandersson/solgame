@@ -3,6 +3,7 @@
 use super::gallery::text_size;
 use super::*;
 use crate::art::text_width;
+use crate::screen_reader::scene;
 use crate::{plate, words};
 
 /// Seconds a key is held before it repeats, and between repeats.
@@ -167,6 +168,7 @@ impl Catalog {
         let p = palette();
         let focused = self.focus == Focus::Search;
         let size = text_size(self.layout);
+        scene::named(field, focused, || format!("Search: {}", self.query));
         plate(field, 5., rgb(p.bar));
         let (line, ink) = if focused {
             (2., p.accent)

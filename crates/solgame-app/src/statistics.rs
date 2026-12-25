@@ -1,6 +1,7 @@
 mod charts;
 
 use crate::palette::palette;
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     art::{fitted, plate, rgb, words},
@@ -529,6 +530,7 @@ impl Statistics {
         }
         for (i, &game) in self.shown.iter().skip(self.start()).take(ROWS).enumerate() {
             let r = row(i);
+            scene::row(r, self.selected == self.start() + i);
             if self.selected == self.start() + i {
                 plate(r, 4., rgb(palette().selected));
             }

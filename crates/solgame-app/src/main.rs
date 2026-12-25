@@ -58,7 +58,6 @@ mod recent_games;
 mod render_gl;
 mod rules_help;
 mod run_clear;
-#[cfg(screen_reader)]
 mod screen_reader;
 mod series;
 mod series_dialog;
@@ -435,6 +434,9 @@ struct Hints {
     position: Option<RuleGame>,
     actions: Vec<EngineAction>,
     index: usize,
+    /// Asked for by the last command, so a screen reader says it.
+    #[cfg(screen_reader)]
+    fresh: bool,
 }
 impl Hints {
     fn clear(&mut self) {
@@ -461,6 +463,10 @@ impl Hints {
         waste: Option<Rect>,
     ) {
         self.update(request, game);
+        #[cfg(screen_reader)]
+        {
+            self.fresh |= request;
+        }
         if self.position.is_none() {
             return;
         }
@@ -468,6 +474,17 @@ impl Hints {
             draw_hint(game, layout, waste, hint);
         }
         chrome::message(self.message(game));
+    }
+
+    /// The hint in words, until the next command.
+    #[cfg(screen_reader)]
+    fn spoken(&self, game: &RuleGame) -> Option<String> {
+        if !self.fresh || self.position.as_ref() != Some(game) {
+            return None;
+        }
+        let hint = self.actions.get(self.index);
+        hint.and_then(|&hint| solgame_app::announcer::hint_phrase(game, hint))
+            .or_else(|| Some(self.message(game).into()))
     }
 
     /// How to play the hint shown, or why there is none.
@@ -1368,14 +1385,26 @@ async fn window() {
             || deal_ui.confirm.is_some()
             || switching;
         #[cfg(screen_reader)]
-        reader.update(window.focused, table.take_command(), || {
+        let command = table.take_command();
+        #[cfg(screen_reader)]
+        {
+            hints.fresh &= !command;
+        }
+        #[cfg(screen_reader)]
+        reader.update(window.focused, command, || {
             use screen_reader::View;
             let title = if let Some(open) = &dialog {
                 open.title()
             } else if deal_ui.confirm.is_some() {
-                Some("Repeat the command to confirm or Esc to cancel.")
+                // It stands on the message line, and the toolbar still answers.
+                table.clear_feedback();
+                return View::Board("Repeat the command to confirm or Esc to cancel.".into());
+            } else if win_dialog::is_open() {
+                Some("You won!")
             } else {
-                pending_checkpoint.map(|command| command.prompt())
+                pending_checkpoint
+                    .map(|command| command.prompt())
+                    .or_else(chrome::open_title)
             };
             let Some(title) = title else {
                 let text = table.announcement();
@@ -1384,6 +1413,10 @@ async fn window() {
                         format!("You won! {text}")
                     } else if lost_warning::showing() {
                         said(lost_warning::TEXT, text)
+                    } else if let Some(status) = &checkpoint_status {
+                        status.clone()
+                    } else if let Some(hint) = hints.spoken(&table.game) {
+                        hint
                     } else {
                         said(table.message, text)
                     },

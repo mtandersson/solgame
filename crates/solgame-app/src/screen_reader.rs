@@ -1,24 +1,29 @@
 //! One result per command across AT-SPI, VoiceOver and the browser.
-#[cfg(target_os = "linux")]
+pub mod scene;
+
+#[cfg(all(screen_reader, target_os = "linux"))]
 mod linux;
-#[cfg(target_os = "linux")]
+#[cfg(all(screen_reader, target_os = "linux"))]
 pub use linux::Reader;
 
-#[cfg(target_os = "macos")]
+#[cfg(all(screen_reader, target_os = "macos"))]
 mod macos;
 
+#[cfg(screen_reader)]
 #[derive(PartialEq, Eq)]
 pub enum View {
     Board(String),
     Dialog(&'static str),
 }
 
+#[cfg(screen_reader)]
 #[derive(Default)]
 struct Output {
     previous: Option<View>,
     suffix: bool,
 }
 
+#[cfg(screen_reader)]
 impl Output {
     fn changed(&mut self, current: View, repeat: bool) -> Option<(&View, bool)> {
         if self.previous.as_ref() == Some(&current) {
@@ -34,10 +39,10 @@ impl Output {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(screen_reader, not(target_os = "linux")))]
 pub struct Reader(Output);
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(screen_reader, not(target_os = "linux")))]
 impl Reader {
     pub fn new() -> Self {
         Self(Output::default())

@@ -1,6 +1,7 @@
 //! Choosing the player's own picture for the table or the card back (#893),
 //! opened from the lists of tables and backs. A desktop shows the picture
 //! folder here; a browser asks for the file itself.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     appearance::Appearance,
@@ -237,6 +238,7 @@ impl Dialog {
 
     fn paint(&self, look: Appearance, mouse: Vec2) {
         let p = palette();
+        scene::cover();
         plate(PANEL, 7., rgb(p.surface));
         let title = match self.place {
             Place::Table => "Your picture on the table",

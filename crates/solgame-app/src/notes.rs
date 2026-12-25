@@ -4,6 +4,7 @@
 //! every deal of a patience, `notes/<game>@<deal>.txt` for one deal). Nothing
 //! else reads them, except a backup the player makes (#892): they never change a
 //! deal, and no save file or history record includes them.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
@@ -294,6 +295,7 @@ impl Notes {
                     p.bar
                 }),
             );
+            scene::button(rect, false);
             let ink = if on { WHITE } else { rgb(p.ink) };
             words(label, rect.x + 10., rect.y + 21., 15., ink);
         }
@@ -312,6 +314,7 @@ impl Notes {
                 rgb(p.ink),
             );
         }
+        scene::named(TEXT, true, || "Note".into());
         if self.text.is_empty() {
             words(
                 "Type a note. It stays on this computer.",

@@ -1,5 +1,6 @@
 //! Game > Back up and restore (#892): save everything the player keeps to one
 //! file, and add such a file to what is here. See `solgame_app::backup`.
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     art::{fitted, rgb, shortened, words},
@@ -444,6 +445,7 @@ impl Dialog {
                 }
                 Item::Close => dialog_style::button(r, "Close", 18., false, focused, mouse),
                 Item::File(at) => {
+                    scene::row(r, focused);
                     if focused || r.contains(mouse) {
                         let color = if focused { p.selected } else { p.bar };
                         crate::art::plate(r, 4., rgb(color));

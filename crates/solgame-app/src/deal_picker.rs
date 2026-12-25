@@ -1,4 +1,5 @@
 use crate::palette::palette;
+use crate::screen_reader::scene;
 use crate::toolkit::*;
 use crate::{
     art::{fitted, plate, rgb, words},
@@ -173,6 +174,9 @@ impl Picker {
                 palette().bar
             }),
         );
+        scene::named(Rect::new(240., 259., 520., 47.), true, || {
+            format!("Deal number {}", self.text)
+        });
         let visible: String = self
             .text
             .chars()

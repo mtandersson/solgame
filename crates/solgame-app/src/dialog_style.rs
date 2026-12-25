@@ -5,6 +5,7 @@ use crate::toolkit::*;
 use crate::{
     art::{centered, plate, rgb},
     palette::{palette, Palette},
+    screen_reader::scene,
 };
 
 /// Dims the table behind a modal dialog.
@@ -12,6 +13,7 @@ pub const SCRIM: Color = Color::new(0.03, 0.06, 0.04, 0.83);
 
 /// A bordered panel.
 pub fn panel(r: Rect) {
+    scene::cover();
     plate(r, 6., rgb(palette().border));
     plate(
         Rect::new(r.x + 1., r.y + 1., r.w - 2., r.h - 2.),
@@ -27,6 +29,12 @@ pub fn rule(x: f32, y: f32, w: f32) {
 
 /// Which control the keyboard acts on, drawn just outside it.
 pub fn focus_ring(r: Rect) {
+    scene::button(r, true);
+    outline(r);
+}
+
+/// The ring by itself, where a larger part has the focus.
+pub fn outline(r: Rect) {
     draw_rectangle_lines(
         r.x - 3.,
         r.y - 3.,
@@ -43,6 +51,7 @@ pub fn button(r: Rect, label: &str, size: f32, primary: bool, focused: bool, mou
     if focused {
         focus_ring(r);
     }
+    scene::button(r, false);
     let filled = primary || hover;
     plate(
         r,

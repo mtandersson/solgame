@@ -405,6 +405,7 @@ fn games() -> Vec<Rules> {
             .beside(Cell, "0*5").way(Tableau, Cell, Takes::One),
         game("double-freecell-traditional", 2, "11*4 10*6", ALTERNATING, ByCells, Any).wins(1).cells("0*8"),
         game("clink", 1, "6*8", ALTERNATING, run, Any).wins(1).homes(2, twice_alternating).cells("1*2"),
+        game("bucket", 1, "7*4 6*4", ALTERNATING, One, Any).wins(27889),
         // Yukon and its like.
         game("alaska", 1, "1 6/5 7/5 8/5 9/5 10/5 11/5",
             |a, b| next_to(a, b) && a.suit == b.suit, Tail, Kings).wins(0),
@@ -426,6 +427,11 @@ fn games() -> Vec<Rules> {
         Rules { supply: Supply::FullRows, ..game("will-o-the-wisp", 1, "3/1*7", ANY_SUIT, suited, Any) }
             .sweeps(IN_SUIT),
         game("simple-simon", 1, "8*3 7 6 5 4 3 2 1", ANY_SUIT, suited, Any).sweeps(IN_SUIT),
+        game("simple-simon-ii", 1, "8*3 7 6 5 4 3 2 1", down_round, round, Any)
+            .sweeps(|a, b| down_round(a, b) && a.suit == b.suit),
+        game("open-spider", 2, "6*4 5*6", ANY_SUIT, suited, Any).rows().sweeps(IN_SUIT),
+        game("astrocyte", 2, "8/1*8", ANY_SUIT, suited, Any).rows().sweeps(IN_SUIT)
+            .beside(Cell, "0*4").way(Tableau, Cell, Takes::One),
         game("relaxed-spider", 2, "6/1*4 5/1*6", ANY_SUIT, suited, Any).rows().sweeps(IN_SUIT),
         Rules { supply: Supply::OccupiedRows, ..game("grounds-for-a-divorce", 2, "5*10", down_round, round, Any) }
             .sweeps(|a, b| down_round(a, b) && a.suit == b.suit),
@@ -439,6 +445,8 @@ fn games() -> Vec<Rules> {
             .homes(0, up_any).kings_low().beside(Waste, "0*3"),
         game("interregnum", 2, "1*8", NEVER, One, Nothing).wins(2).homes(0, under_its_indicator)
             .beside(Reserve, "1*8").rows(),
+        game("block", 2, "2*12", IN_SUIT, One, Any).wins(21).rows().refill(Tableau, &[Stock]),
+        game("castile", 1, "3*8", ANY_SUIT, One, Kings).wins(29).beside(Reserve, "7*4"),
         // A stock and a waste.
         game("batsford", 2, "1 2/1 3/1 4/1 5/1 6/1 7/1 8/1 9/1 10/1", ALTERNATING, run, Kings)
             .back(BACK).waste(1, 0).beside(Reserve, "0")

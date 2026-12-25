@@ -31,6 +31,7 @@ pub(crate) mod sticko;
 pub(crate) mod striptease;
 mod table;
 pub(crate) mod take_away_8;
+pub(crate) mod thieves;
 pub(crate) mod three_fir_trees;
 pub(crate) mod tripeaks;
 pub(crate) mod uintah;

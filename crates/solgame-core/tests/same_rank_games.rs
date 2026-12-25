@@ -12,12 +12,13 @@ use solgame_core::{Card, Rank};
 
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
-const IDS: [&str; 10] = [
+const IDS: [&str; 11] = [
     "pile-on",
     "quads",
     "quads-plus",
     "troika",
     "roaming-proils",
+    "open-proils",
     "school",
     "simplex",
     "perpetual-motion",
@@ -60,7 +61,11 @@ fn legal(game: &RuleGame, id: &str, from: ZoneId, to: ZoneId, count: usize) -> b
     let same = on.is_some_and(|on| on.rank == card.rank);
     let run = count <= alike(game, from);
     match (id, role(from), role(to)) {
-        ("quads" | "quads-plus" | "troika" | "roaming-proils" | "school", _, Foundation) => {
+        (
+            "quads" | "quads-plus" | "troika" | "roaming-proils" | "open-proils" | "school",
+            _,
+            Foundation,
+        ) => {
             let next = on.map_or(card.rank == Rank::Ace, |on| {
                 on.suit == card.suit && on.rank.value() + 1 == card.rank.value()
             });
@@ -73,8 +78,12 @@ fn legal(game: &RuleGame, id: &str, from: ZoneId, to: ZoneId, count: usize) -> b
             count == 1 && there < 4 && (same || there == 0)
         }
         ("troika", Tableau, Tableau) => count == 1 && there < 3 && same,
-        ("roaming-proils", Tableau | Reserve, Tableau) => count == 1 && same && alike(game, to) < 3,
-        ("roaming-proils", Tableau, Reserve) => count == 1 && there == 0 && card.rank == Rank::King,
+        ("roaming-proils" | "open-proils", Tableau | Reserve, Tableau) => {
+            count == 1 && same && alike(game, to) < 3
+        }
+        ("roaming-proils" | "open-proils", Tableau, Reserve) => {
+            count == 1 && there == 0 && card.rank == Rank::King
+        }
         ("school", Tableau, Tableau) => count == 1 && same,
         ("simplex", Tableau, Tableau) => run && (same || there == 0),
         ("simplex", Waste, Tableau) => count == 1 && (same || there == 0),
@@ -173,6 +182,7 @@ fn openings_are_laid_out_as_written() {
             ("pile-on", [vec![4; 13], vec![0; 2]].concat(), 0),
             ("quads-plus", [vec![4; 12], vec![0]].concat(), 0),
             ("roaming-proils", vec![3; 17], 0),
+            ("open-proils", vec![3; 17], 0),
             ("school", vec![3; 16], 0),
             ("simplex", vec![1; 9], 43),
             ("perpetual-motion", vec![1; 4], 48),
@@ -320,6 +330,7 @@ fn every_same_rank_game_can_be_won() {
         ("quads-plus", 0, 10),
         ("troika", 24, 10),
         ("roaming-proils", 9, 10),
+        ("open-proils", 9, 10),
         ("school", 0, 10),
         ("simplex", 19, 100),
         ("perpetual-motion", 0, 10),

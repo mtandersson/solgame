@@ -218,7 +218,11 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "four-packs",
             "the-lucky-number",
             "triple-alliance-two-decks",
-            "maine-coon"
+            "maine-coon",
+            "open-spider",
+            "simple-simon-ii",
+            "autumn-leaves",
+            "astrocyte"
         ]
     );
     for id in [

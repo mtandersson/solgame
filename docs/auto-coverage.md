@@ -91,6 +91,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Braid, Big Braid, Long Braid, Napoleon, Der kleine Napoleon, The Little Corporal, Bonaparte | Only the card that decides whether the homes go up or down. |
 | Dial | You choose which colour comes first at each hour. |
 | German Clock | You choose the order of the suits. Auto plays a suit only where another hour already has it at that place. |
+| Choice | A card home decides which suit comes next on all eight homes. Auto plays a suit only where another home already has it at that place. |
 | Rosamund's Bower | The only home takes any suit, so equal cards compete for it. |
 | Moojub | The player chooses which home is started or continued next. |
 | S Patience | Homes of any suit start at different ranks, so a card fits several of them. Only the last card of a rank goes. |

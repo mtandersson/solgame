@@ -109,6 +109,7 @@ fn plain(spec: &GameSpec) -> bool {
                 && zone.opens_after.is_none()
                 && zone.refilled_by.is_empty()
                 && !zone.runs_only
+                && !zone.vanishes
         })
         && opening(spec).is_some()
         && rule_text::complete(RuleText::FROM_SPEC, spec, super::registry::Family::Klondike)

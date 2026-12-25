@@ -331,10 +331,11 @@ impl GenericTable {
             ZoneRole::Discard => true,
             _ => {
                 let top = self.game.zone(spot.zone).len().saturating_sub(1);
+                let takes_a_card = || self.game.vacancy(spot.zone).is_some();
                 self.pair_card(Spot {
                     zone: spot.zone,
                     index: top,
-                })
+                }) || self.game.zone(spot.zone).is_empty() && takes_a_card()
             }
         }
     }
@@ -464,9 +465,10 @@ impl GenericTable {
             && cards.last().is_some_and(|card| card.face_up)
     }
 
-    fn play_pair(&mut self, from: Spot, to: Spot) -> bool {
-        if Self::same_pile(from, to) || !self.pair_card(from) || !self.pair_card(to) {
-            return false;
+    /// The pair that these cards make, or the move of the first one to the other pile.
+    fn pair_play(&self, from: Spot, to: Spot) -> Option<Action> {
+        if Self::same_pile(from, to) || !self.pair_card(from) {
+            return None;
         }
         // Match engine enumeration: reversing the input gesture doesn't
         // change discard order or the action written into the replay.
@@ -475,12 +477,29 @@ impl GenericTable {
         } else {
             (to.zone, from.zone)
         };
-        if !self.apply(Action::Pair(a, b)) {
+        let pair = self.pair_card(to).then_some(Action::Pair(a, b));
+        let step = Action::Move {
+            from: from.zone,
+            count: 1,
+            to: to.zone,
+        };
+        let mut plays = pair.into_iter().chain([step]);
+        plays.find(|&play| self.game.can_apply(play))
+    }
+
+    fn play_pair(&mut self, from: Spot, to: Spot) -> bool {
+        let Some(play) = self.pair_play(from, to) else {
+            return false;
+        };
+        if !self.apply(play) {
             return false;
         }
         self.selected = None;
         self.refocus(to);
-        self.message = "Pair removed.";
+        self.message = match play {
+            Action::Pair(..) => "Pair removed.",
+            _ => "Card moved.",
+        };
         true
     }
 
@@ -513,6 +532,9 @@ impl GenericTable {
             return;
         }
         if !self.pair_card(spot) {
+            if let Some(first) = self.selected {
+                self.play_pair(first, spot);
+            }
             return;
         }
         self.stop_finish();
@@ -756,12 +778,7 @@ impl GenericTable {
                 return false;
             }
             if self.uses_pair_gestures() {
-                let pair = if from.index() < to.index() {
-                    Action::Pair(from, to)
-                } else {
-                    Action::Pair(to, from)
-                };
-                return self.pair_card(target) && self.game.can_apply(pair);
+                return self.pair_play(picked, target).is_some();
             }
             if self.is_discard_target(target) {
                 return self.game.can_apply(Action::Remove(from));

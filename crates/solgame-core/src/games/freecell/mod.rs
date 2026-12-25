@@ -1,5 +1,6 @@
 //! Games using reserve cells and their shared construction helpers.
 
+pub(crate) mod antares;
 pub(crate) mod bakers;
 pub(crate) mod bakers_two_deck;
 pub(crate) mod bath;
@@ -20,6 +21,7 @@ pub(crate) mod double_freecell_traditional;
 pub(crate) mod double_sea_towers;
 pub(crate) mod eight_off;
 pub(crate) mod eight_on;
+pub(crate) mod ephemeral_freecell;
 pub(crate) mod flipper;
 pub(crate) mod footling;
 pub(crate) mod forecell;
@@ -35,7 +37,9 @@ pub(crate) mod inverted_freecell;
 pub(crate) mod joker_freecell;
 pub(crate) mod king_cell;
 pub(crate) mod king_only_bakers;
+pub(crate) mod kings;
 pub(crate) mod limpopo;
+pub(crate) mod obstruction;
 pub(crate) mod opus;
 pub(crate) mod penguin;
 pub(crate) mod petal;

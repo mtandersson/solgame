@@ -5,6 +5,7 @@ pub(crate) mod bastion;
 pub(crate) mod beleaguered_castle;
 pub(crate) mod beleaguered_fortress;
 pub(crate) mod british_canister;
+pub(crate) mod bucket;
 mod builders;
 pub(crate) mod canister;
 pub(crate) mod castle_mount;

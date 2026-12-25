@@ -498,6 +498,7 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
             | DealRowWidth::AllowFinalPartial
             | DealRowWidth::GapsThenRow(_)
             | DealRowWidth::BetweenReserves
+            | DealRowWidth::LastOneOpen
             | DealRowWidth::SkipKingRuns(_) => false,
         };
         (by_vacancy || (row.require_no_empty && row.to == role)) && holds_cards(ZoneRole::Stock)

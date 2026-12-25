@@ -12,6 +12,7 @@ pub(crate) mod demons_and_thieves;
 pub(crate) mod double_canfield;
 pub(crate) mod double_fives;
 pub(crate) mod double_minerva;
+pub(crate) mod double_storehouse;
 pub(crate) mod duke;
 pub(crate) mod dutchess;
 pub(crate) mod gate;

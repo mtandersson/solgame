@@ -177,6 +177,7 @@ impl RuleGame {
             }
         }
         targets.extend(cells);
+        let whole_rows = gathered.len() / columns.len();
         let mut cards = gathered.into_iter();
         for (target, mut card) in targets.into_iter().zip(cards.by_ref()) {
             card.face_up = true;
@@ -191,10 +192,16 @@ impl RuleGame {
             let hidden = match &rule.faces {
                 GatherFaces::Open => 0,
                 GatherFaces::LastOpen => above,
+                GatherFaces::Alternating => 0,
                 GatherFaces::Under(hidden) => above.min(hidden[i].into()),
             };
             for card in &mut pile[..hidden] {
                 card.face_up = false;
+            }
+            if rule.faces == GatherFaces::Alternating {
+                for (row, card) in pile.iter_mut().enumerate() {
+                    card.face_up = row >= whole_rows || (whole_rows - row) % 2 == 1;
+                }
             }
         }
         // The next card dealt from a stock is its last one.

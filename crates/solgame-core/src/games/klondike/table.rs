@@ -275,6 +275,10 @@ pub(in crate::games) fn homes_first(
 /// which all go on from King to Ace.
 pub(in crate::games) fn dealt_base(spec: &mut GameSpec) {
     let role = Foundation;
+    let homes = spec.zones.iter_mut().filter(|zone| zone.role == role);
+    for (i, home) in homes.enumerate() {
+        home.fixed_suit = Some(Suit::ALL[i % 4]);
+    }
     spec.deal.insert(0, DealStep::FirstCardToSuitPile { role });
     homes_from(spec, EmptyAccepts::InitialFoundationBase);
 }
@@ -383,5 +387,13 @@ pub(in crate::games) fn half_go_down(spec: &mut GameSpec) {
         };
         home.onto_override = Some(Link { rank, ..SAME_SUIT });
         home.empty_override = Some(EmptyAccepts::Rank(first));
+    }
+}
+
+/// Each empty column takes the open cards of the column on its right.
+pub(in crate::games) fn moves_left(spec: &mut GameSpec) {
+    let columns = spec.zones_of(Tableau);
+    for next in columns.windows(2) {
+        spec.zones[next[0].index()].refilled_by = vec![next[1]];
     }
 }

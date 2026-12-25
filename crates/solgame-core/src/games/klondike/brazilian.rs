@@ -23,4 +23,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "no redeal"],
     navigation: Navigation::Piles,
-});
+})
+.also_called(&["Hypotenuse"]);

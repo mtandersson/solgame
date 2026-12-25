@@ -4,7 +4,9 @@
 //! It feeds the status bar today and is the one place a screen reader bridge
 //! (a live region, or speech) would take its words from later. Concealed cards
 //! are never named, so announcing a pile cannot leak a face-down rank.
-use solgame_core::engine::{Event, Game as _, RuleGame, Vacancy, ZoneId, ZoneRole};
+use solgame_core::engine::{
+    CardColour, CardState, Event, Game as _, RuleGame, Vacancy, ZoneId, ZoneRole,
+};
 use solgame_core::{Card, Rank, Suit};
 
 pub fn rank_name(rank: Rank) -> &'static str {
@@ -120,7 +122,11 @@ fn vacancy_phrase(vacancy: Vacancy) -> Option<String> {
             let other = vacancy.or.map(rank)?;
             Some(format!("any {} or {other}", rank(r)))
         }
-        (Some(r), None) => Some(format!("any {}", rank(r))),
+        (Some(r), None) => Some(match vacancy.colour {
+            Some(CardColour::Red) => format!("any red {}", rank(r)),
+            Some(CardColour::Black) => format!("any black {}", rank(r)),
+            None => format!("any {}", rank(r)),
+        }),
         (None, Some(suit)) => Some(format!("any of the {}", suit_name(suit))),
         (None, None) => None,
     }
@@ -166,6 +172,33 @@ pub fn focus_phrase(game: &RuleGame, zone: ZoneId, index: usize, selected: bool)
         .map_or(text.clone(), |c| c.to_uppercase().chain(chars).collect())
 }
 
+/// The card that was `depth` cards from the top of `pile` before these events. A later
+/// move of the same action can cover it (the other half of a pair) or take it on (a
+/// finished run, or an empty column that the next one fills).
+fn follow(
+    game: &RuleGame,
+    events: &[Event],
+    mut pile: ZoneId,
+    mut depth: usize,
+) -> Option<CardState> {
+    for event in events {
+        let Event::CardsMoved { from, to, count } = *event else {
+            continue;
+        };
+        let count = usize::from(count);
+        if from == pile && count >= depth {
+            pile = to;
+        } else if from == pile {
+            depth -= count;
+        } else if to == pile {
+            depth += count;
+        }
+    }
+    let cards = game.zone(pile);
+    let card = cards.len().checked_sub(depth).and_then(|i| cards.get(i))?;
+    card.face_up.then_some(*card)
+}
+
 /// A sentence for what a move just did, from the engine's events.
 pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
     let role = |z: ZoneId| game.spec().zones.get(z.index()).map(|z| z.role);
@@ -197,9 +230,6 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
                 {
                     continue;
                 }
-                // The moved run ends at the top of `to`, unless a sweep took it
-                // away or a later move of the same action (the other half of a
-                // pair) landed on it.
                 let later: usize = events[nth + 1..]
                     .iter()
                     .filter_map(|e| match *e {
@@ -215,11 +245,7 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
                     continue; // Only the card that ends on top is worth a word.
                 }
                 let cards = game.zone(to);
-                let moved = cards
-                    .len()
-                    .checked_sub(usize::from(count) + later)
-                    .and_then(|i| cards.get(i))
-                    .filter(|c| c.face_up);
+                let moved = follow(game, &events[nth + 1..], to, count.into());
                 let text = if drawn {
                     match cards.last().filter(|c| c.face_up) {
                         Some(c) => format!("Drew {}", card_name(c.card)),
@@ -599,6 +625,11 @@ mod tests {
             ),
             ("forty-thieves", 2, "Foundation 3, empty, takes any ace"),
             (
+                "rouge-et-noir",
+                2,
+                "Foundation 3, empty, takes any black ace",
+            ),
+            (
                 "chessboard",
                 0,
                 "Clubs foundation, empty, takes any of the clubs",
@@ -607,6 +638,37 @@ mod tests {
         ] {
             assert_eq!(said(id, home), text);
         }
+    }
+
+    #[test]
+    fn a_card_is_named_even_if_its_column_moves_on() {
+        let mut named = 0;
+        for seed in 1..=40 {
+            let entry = solgame_core::engine::registry::lookup_str("moving-left").unwrap();
+            let mut game = entry.start(seed).unwrap();
+            for step in 0..60 {
+                let actions = game.legal_actions();
+                let Some(&action) = actions.get(step * 7 % actions.len().max(1)) else {
+                    break;
+                };
+                let before = game.clone();
+                let events = game.apply(action).unwrap();
+                let Action::Move { from, count: 1, to } = action else {
+                    continue;
+                };
+                let card = card_name(before.zone(from).last().unwrap().card);
+                let said = move_phrase(&game, &events).unwrap();
+                let place = zone_phrase(&game, to);
+                assert!(
+                    said.starts_with(&format!("Moved {card} to {place}")),
+                    "{said}"
+                );
+                let leaves =
+                    |event: &Event| matches!(event, Event::CardsMoved { from, .. } if *from == to);
+                named += usize::from(events.iter().any(leaves));
+            }
+        }
+        assert!(named > 3, "{named}");
     }
 
     #[test]

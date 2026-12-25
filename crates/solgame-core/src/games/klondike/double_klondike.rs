@@ -23,4 +23,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colors", "draw one", "one redeal"],
     navigation: Navigation::Piles,
-});
+})
+.also_called(&["Gargantua"]);

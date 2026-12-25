@@ -21,12 +21,12 @@ fn fingerprint(entry: &registry::Entry) -> String {
             // Full suits fit every home, so its limit tells nothing.
             let room = zone.capacity.filter(|&most| most != 13);
             format!(
-                "{:?} {room:?} {:?} {:?} {faces:?} {start:?} {:?} {}",
+                "{:?} {room:?} {:?} {:?} {faces:?} {start:?} {:?} {:?}",
                 pile.role,
                 zone.empty_override,
                 zone.onto_override,
                 zone.starts_over.map(|over| over.in_suit),
-                zone.refilled_by.len()
+                (zone.refilled_by.len(), zone.runs_only)
             )
         })
         .collect();

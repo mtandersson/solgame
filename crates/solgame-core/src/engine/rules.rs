@@ -27,7 +27,7 @@ use super::spec::SuitRule;
 use super::spec::{
     ClockRule, ClosedUntil, CollectRule, CompactionOrder, Course, DealId, DealRowWidth,
     EmptyAccepts, GameSpec, GapFit, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule,
-    RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
+    RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -78,6 +78,11 @@ fn fit_one_run(ranks: &[Rank], len: u8) -> bool {
             let after = |rank: &Rank| (rank.value() + 13 - first.value()) % 13;
             ranks.iter().all(|rank| after(rank) < len)
         })
+}
+
+/// Whether a foundation can begin with this card, as far as its colour goes.
+fn starts_in_colour(home: &ZoneSpec, first: Card) -> bool {
+    home.first_colour.is_none_or(|colour| colour.holds(first))
 }
 
 impl RuleGame {
@@ -503,7 +508,7 @@ impl RuleGame {
                 {
                     break;
                 }
-                let Some(to) = self.home_with_room(rule) else {
+                let Some(to) = self.home_with_room(rule, run[0].card) else {
                     break;
                 };
                 let run: Vec<_> = self.state.zones[from.index()].drain(start..).collect();
@@ -523,15 +528,23 @@ impl RuleGame {
         }
     }
 
-    /// Where the next finished run goes.
-    fn home_with_room(&self, rule: CollectRule) -> Option<ZoneId> {
-        self.spec.zones_of(rule.to).into_iter().find(|&to| {
+    /// Where a finished run that begins with `first` goes.
+    fn home_with_room(&self, rule: CollectRule, first: Card) -> Option<ZoneId> {
+        let homes = self.spec.zones_of(rule.to).into_iter();
+        let mut homes = homes.map(|id| (id, &self.spec.zones[id.index()]));
+        let kept_apart = homes.clone().any(|(_, home)| home.runs_only);
+        let found = homes.find(|&(to, home)| {
             let held = self.zone(to).len();
-            held == 0
-                || self.spec.zones[to.index()]
-                    .capacity
+            let room = || {
+                home.capacity
                     .is_some_and(|most| held + usize::from(rule.len) <= usize::from(most))
-        })
+            };
+            home.runs_only == kept_apart
+                && home.fixed_suit.is_none_or(|suit| suit == first.suit)
+                && starts_in_colour(home, first)
+                && (held == 0 || room())
+        });
+        found.map(|(to, _)| to)
     }
 
     /// Collect the cards on top of all piles once they fit each other.
@@ -545,7 +558,10 @@ impl RuleGame {
             .collect();
         let whole = tops.len() == usize::from(rule.len)
             && tops.windows(2).all(|two| rule.link.holds(two[1], two[0]));
-        let Some(to) = self.home_with_room(rule).filter(|_| whole) else {
+        let home = tops
+            .first()
+            .and_then(|&first| self.home_with_room(rule, first));
+        let Some(to) = home.filter(|_| whole) else {
             return;
         };
         for from in piles {
@@ -881,7 +897,9 @@ impl RuleGame {
     /// land there: piles filled only by a deal, a refill or a completed run.
     pub fn vacancy(&self, zone: ZoneId) -> Option<Vacancy> {
         let home = self.spec.zones.get(zone.index()).filter(|home| {
-            self.is_open(zone) && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
+            !home.runs_only
+                && self.is_open(zone)
+                && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
         })?;
         let mut left_suit = self.suit_to_start(zone);
         // The first rank may be settled, or still missing, by the other homes.
@@ -925,6 +943,7 @@ impl RuleGame {
             rank: settled,
             or: None,
             suit: home.fixed_suit.or(left_suit),
+            colour: home.first_colour,
             not: &[],
         };
         let only = |rank| Vacancy {
@@ -972,6 +991,8 @@ impl RuleGame {
                     EmptyAccepts::AllBut(not) => Some(Vacancy { not, ..any }),
                     EmptyAccepts::RunWithMates(_) => Some(any),
                     EmptyAccepts::AnyAfter(role) => (self.cards_in(role) == 0).then_some(any),
+                    EmptyAccepts::RankUntil(_, role) if self.cards_in(role) == 0 => Some(any),
+                    EmptyAccepts::RankUntil(rank, _) => Some(only(rank)),
                     EmptyAccepts::Any => Some(any),
                     EmptyAccepts::None => None,
                 }
@@ -997,6 +1018,7 @@ impl RuleGame {
                 rank: Some(if royal { Rank::King } else { Rank::Jack }),
                 or: None,
                 suit: home.fixed_suit,
+                colour: home.first_colour,
                 not: &[],
             });
         }
@@ -1143,6 +1165,9 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
+        if dest_spec.runs_only || (self.zone(to).is_empty() && !starts_in_colour(dest_spec, base)) {
+            return Err(IllegalMove::DoesNotFit);
+        }
         if self.zone(to).is_empty() && self.suit_to_start(to).is_some_and(|suit| base.suit != suit)
         {
             return Err(IllegalMove::DoesNotFit);
@@ -1246,6 +1271,9 @@ impl RuleGame {
                     fit_one_run(&ranks.collect::<Vec<_>>(), len)
                 }
                 EmptyAccepts::AnyAfter(role) => self.cards_in(role) == 0,
+                EmptyAccepts::RankUntil(rank, role) => {
+                    base.rank == rank || self.cards_in(role) == 0
+                }
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
@@ -1373,25 +1401,44 @@ impl RuleGame {
         zones
     }
 
-    /// Fill each empty target zone from the first nonempty source zone.
-    fn refill(&mut self, events: &mut Events) {
-        for (i, spec) in self.spec.zones.iter().enumerate() {
+    /// Fill the piles that name their own sources. Says whether cards left a column,
+    /// which can let another empty column take them on.
+    fn refill_from_own_sources(&mut self, events: &mut Events) -> bool {
+        let mut left_column = false;
+        for i in 0..self.spec.zones.len() {
             let holds = |&&from: &&ZoneId| !self.state.zones[from.index()].is_empty();
-            let source = spec.refilled_by.iter().find(holds);
+            let source = self.spec.zones[i].refilled_by.iter().find(holds);
             let Some(&from) = source.filter(|_| self.state.zones[i].is_empty()) else {
                 continue;
             };
-            let card = self.state.zones[from.index()].pop().expect("not empty");
-            self.state.zones[i].push(CardState {
-                face_up: true,
-                ..card
-            });
+            let source = &mut self.state.zones[from.index()];
+            let in_column = self.spec.zones[from.index()].role == ZoneRole::Tableau;
+            let taken = if in_column {
+                source.iter().rev().take_while(|card| card.face_up).count()
+            } else {
+                1
+            };
+            let mut cards = source.split_off(source.len() - taken);
+            for card in &mut cards {
+                card.face_up = true;
+            }
+            self.state.zones[i].append(&mut cards);
             events.push(Event::CardsMoved {
                 from,
                 to: ZoneId(i as u16),
-                count: 1,
+                count: taken as u8,
             });
+            if in_column {
+                self.flip_top(from, events);
+                left_column = true;
+            }
         }
+        left_column
+    }
+
+    /// Fill each empty target zone from the first nonempty source zone.
+    fn refill(&mut self, events: &mut Events) {
+        while self.refill_from_own_sources(events) {}
         let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more(events)) else {
             return;
         };

@@ -259,6 +259,7 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             "cards",
             count,
             match spec.fixed_suit {
+                _ if spec.runs_only => "Finished runs from King to Ace go here.".to_owned(),
                 Some(suit) => format!("Collects {} only.", format!("{suit:?}").to_lowercase()),
                 None => "Cards are collected here.".to_owned(),
             },
@@ -289,6 +290,8 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             count,
             if !game.is_open(zone) {
                 "Opens when the stock has run out."
+            } else if spec.capacity.is_some() {
+                "Takes one card at a time. The top card can be played."
             } else if count == 0 {
                 "Holds one card or one run."
             } else {

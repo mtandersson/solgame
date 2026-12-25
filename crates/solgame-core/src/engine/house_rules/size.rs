@@ -99,10 +99,12 @@ fn plain(spec: &GameSpec) -> bool {
         && spec.run_suits.is_none()
         && spec.left_out.is_empty()
         && spec.home_order.is_none()
-        && spec
-            .zones
-            .iter()
-            .all(|zone| zone.blocked_by.is_empty() && zone.opens_after.is_none())
+        && spec.zones.iter().all(|zone| {
+            zone.blocked_by.is_empty()
+                && zone.opens_after.is_none()
+                && zone.refilled_by.is_empty()
+                && !zone.runs_only
+        })
         && opening(spec).is_some()
         && rule_text::complete(RuleText::FROM_SPEC, spec, super::registry::Family::Klondike)
             .is_some()

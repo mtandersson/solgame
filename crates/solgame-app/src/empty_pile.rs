@@ -7,7 +7,10 @@ use crate::{
     view_options,
 };
 use macroquad::prelude::{Color, Rect, WHITE};
-use solgame_core::{engine::Vacancy, Rank, Suit};
+use solgame_core::{
+    engine::{CardColour, Vacancy},
+    Rank, Suit,
+};
 
 /// Whether there is anything to picture; a pile open to any card stays plain.
 pub fn is_specific(vacancy: Vacancy) -> bool {
@@ -44,7 +47,20 @@ pub fn draw(slot: Rect, vacancy: Vacancy) {
             }
             pip(suit, cx, cy, 22. * u, ink);
         }
-        None => any_suit(cx, cy, u, ink),
+        None => match vacancy.colour {
+            Some(colour) => either_suit(colour, cx, cy, u, ink),
+            None => any_suit(cx, cy, u, ink),
+        },
+    }
+}
+
+fn either_suit(colour: CardColour, cx: f32, cy: f32, u: f32, ink: Color) {
+    let suits = match colour {
+        CardColour::Red => [Suit::Hearts, Suit::Diamonds],
+        CardColour::Black => [Suit::Spades, Suit::Clubs],
+    };
+    for (suit, x) in suits.into_iter().zip([-19., 19.]) {
+        pip(suit, cx + x * u, cy, 15. * u, ink);
     }
 }
 

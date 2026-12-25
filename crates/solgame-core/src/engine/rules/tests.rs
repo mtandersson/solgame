@@ -1152,6 +1152,7 @@ fn vacancy_names_the_suit_and_rank_a_home_takes() {
             rank,
             or: None,
             suit,
+            colour: None,
             not: &[],
         })
     };
@@ -1209,6 +1210,10 @@ fn auto_finishes_every_game_that_collects_runs() {
     let mut finished = 0;
     for entry in crate::engine::registry::entries() {
         let mut game = entry.start(0).unwrap();
+        // Where single cards go home too, Auto finishes as in Klondike.
+        if game.spec.zones.iter().any(|zone| zone.runs_only) {
+            continue;
+        }
         let Some(collect) = game.spec.collect.filter(|collect| collect.len == 13) else {
             continue;
         };

@@ -36,6 +36,7 @@ pub(crate) mod spider;
 pub(crate) mod streets_and_alleys;
 pub(crate) mod supply;
 pub(crate) mod terrace;
+pub(crate) mod two_ways_home;
 pub(crate) mod yukon;
 
 /// How runs move between columns. Where a run is of one suit but columns also take

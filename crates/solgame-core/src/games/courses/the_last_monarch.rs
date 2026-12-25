@@ -5,6 +5,11 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("the-last-monarch", "The Last Monarch", None);
 
 pub fn the_last_monarch() -> Arc<GameSpec> {
+    monarch(IDENTITY, 1).finish()
+}
+
+/// Four rows of thirteen cards, and two decks' worth of homes if there are two.
+pub(super) fn monarch(identity: BuiltinIdentity, decks: u8) -> GameSpec {
     let row = |role, name: &str, count: u8, x: u8, y: u8| -> Vec<ZoneSpec> {
         let zone = |i| {
             let name = format!("{name}{}", i + 1);
@@ -17,11 +22,12 @@ pub fn the_last_monarch() -> Arc<GameSpec> {
     for zone in &mut zones {
         zone.capacity = Some(1);
     }
-    let homes = row(Foundation, "foundation", 4, 8, 0);
-    let homes = homes.into_iter().zip(Suit::ALL);
+    let homes = row(Foundation, "foundation", 4 * decks, 11 - 3 * decks, 0);
+    let homes = homes.into_iter().zip(Suit::ALL.into_iter().cycle());
     zones.extend(homes.map(|(home, suit)| home.fixed_suit(suit).capacity(13)));
     let up = Link::ANY.step(RankStep::Ascending).suits(SuitRule::Same);
-    let spec = GameSpec {
+    GameSpec {
+        decks,
         zones,
         deal: vec![DealStep::one_each(Tableau)],
         rules: vec![
@@ -39,11 +45,10 @@ pub fn the_last_monarch() -> Arc<GameSpec> {
         course: Some(Course::Captures),
         win: WinRule::CountIn {
             role: Foundation,
-            count: 51,
+            count: 52 * u16::from(decks) - 1,
         },
-        ..GameSpec::named(IDENTITY)
-    };
-    spec.finish()
+        ..GameSpec::named(identity)
+    }
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, the_last_monarch, CatalogDetails {

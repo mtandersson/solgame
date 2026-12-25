@@ -1220,6 +1220,14 @@ pub enum Course {
     /// The first round goes to the first waste. In the last one the stock keeps every
     /// waste filled instead (Octave).
     OpensWastes,
+    /// Once every column holds a card and their top cards add up to 91, those all leave
+    /// (Ninety-One).
+    Totals,
+    /// The first card of a column can go home just like the last one (Labyrinth).
+    BothEnds,
+    /// Diamonds go straight home. No column takes one, and no card is put on one
+    /// (Diamond Mine).
+    DiamondsHome,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1553,7 +1561,7 @@ impl GameSpec {
 
     /// Whether covered cards of some piles can be played as often as the player likes.
     pub fn plays_buried_freely(&self) -> bool {
-        self.loose_reserves || self.open_pack_row()
+        self.loose_reserves || self.open_pack_row() || self.course == Some(Course::BothEnds)
     }
 
     /// Whether each card of the stock opens the pile that it is dealt under.
@@ -2021,6 +2029,8 @@ impl GameSpec {
                 self.stock.is_none() || !has(ZoneRole::Waste) || self.win != WinRule::InPlace
             }
             Some(Course::SetFirst) => !has(ZoneRole::Cell),
+            Some(Course::Totals) => !has(ZoneRole::Discard),
+            Some(Course::BothEnds | Course::DiamondsHome) => !has(ZoneRole::Foundation),
             Some(Course::BuysBack) => self.stock.is_none() || !has(ZoneRole::Reserve),
             Some(Course::Scatters) => self.flip_exposed || !has(ZoneRole::Stock),
             Some(Course::Replaces) => !has(ZoneRole::Stock),

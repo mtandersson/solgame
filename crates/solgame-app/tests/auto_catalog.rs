@@ -217,7 +217,8 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "eight-packs",
             "four-packs",
             "the-lucky-number",
-            "triple-alliance-two-decks"
+            "triple-alliance-two-decks",
+            "maine-coon"
         ]
     );
     for id in [
@@ -272,7 +273,14 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "bavarian-patience",
             "kings-way",
             "eiffel-tower",
-            "pas-de-deux"
+            "pas-de-deux",
+            "knotty-nines",
+            "sweet-sixteen",
+            "up-and-up",
+            "bunker",
+            "circle-eight",
+            "relaxed-pile-on",
+            "ninety-one"
         ]
     );
     for (route, ids) in &groups {

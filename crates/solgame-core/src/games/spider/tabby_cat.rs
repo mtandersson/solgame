@@ -4,15 +4,20 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tabby-cat", "Tabby Cat", None);
 
 pub fn tabby_cat() -> Arc<GameSpec> {
+    cat(IDENTITY, 1)
+}
+
+/// Four columns and a tail beside them that takes a whole run.
+pub(super) fn cat(identity: BuiltinIdentity, decks: u8) -> Arc<GameSpec> {
     let mut spec = Table {
         onto: ROUND,
         run: ROUND,
         finish: Finish::Runs(ANY_SUIT),
         cells: 1,
         rows: Some(ROWS),
-        ..Table::spider(1, vec![(1, 1); 4])
+        ..Table::spider(decks, vec![(1, 1); 4])
     }
-    .spec(IDENTITY);
+    .spec(identity);
     let cell = spec.first_of(Cell).expect("the cat has a tail");
     let zone = &mut spec.zones[cell.index()];
     zone.grid = (4, 1);

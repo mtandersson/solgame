@@ -115,6 +115,32 @@ impl RuleGame {
         }
     }
 
+    /// Take the top cards off all columns for as long as they add up to 91.
+    pub(super) fn take_totals(&mut self, events: &mut Events) {
+        while self.total() == Some(91)
+            && self
+                .piles_of(ZoneRole::Tableau)
+                .all(|pile| !pile.is_empty())
+        {
+            let to = self.spec.first_of(ZoneRole::Discard).expect("validated");
+            for from in self.spec.zones_of(ZoneRole::Tableau) {
+                let card = self.state.zones[from.index()].pop().expect("not empty");
+                self.state.zones[to.index()].push(card);
+                events.push(Event::CardsMoved { from, to, count: 1 });
+            }
+        }
+    }
+
+    /// What the top cards of all columns add up to, where that matters.
+    pub fn total(&self) -> Option<u32> {
+        self.follows_course(Course::Totals).then(|| {
+            let tops = self
+                .piles_of(ZoneRole::Tableau)
+                .filter_map(|pile| pile.last());
+            tops.map(|top| u32::from(top.card.rank.value())).sum()
+        })
+    }
+
     /// The card on the table that may change places now.
     pub(super) fn check_exchange(
         &self,

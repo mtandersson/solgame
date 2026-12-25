@@ -1,7 +1,7 @@
 //! Says which rule a move of the demo uses.
 use crate::{
     engine::{
-        Action, ColourRule, EmptyAccepts, GapFit, Link, PairMatch, RankStep, RuleGame,
+        Action, ColourRule, Course, EmptyAccepts, GapFit, Link, PairMatch, RankStep, RuleGame,
         SingleRemoval, SuitRule, WinRule, ZoneId, ZoneRole,
     },
     Card, Suit,
@@ -26,6 +26,11 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             let card = game.zone(from)[usize::from(index)].card;
             let text = if spec.loose_reserves {
                 format!("Every open card of a reserve may be played: {}", the(card))
+            } else if spec.course == Some(Course::BothEnds) {
+                format!(
+                    "The first card of a column may be played too: {}",
+                    the(card)
+                )
             } else if spec.open_pack_row() {
                 format!("Every card of the open pack may be played: {}", the(card))
             } else {

@@ -75,12 +75,12 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Black Hole, Robert, Wasatch, All in a Row, Flake (one or two decks), Sticko | The only home goes up and down, so each card is a choice. |
 | All in a Row II | You choose when a row is complete. |
 | Ace of Hearts | The four Twos compete for the only home. |
-| Measure, Double Measure, Circle Nine, Dolphin, Double Dolphin, Four Leaf Clovers, Napoleon’s Tomb | Cards of one rank compete for the only home, or for the one in the middle. |
+| Measure, Double Measure, Circle Nine, Beacon, Dolphin, Double Dolphin, Four Leaf Clovers, Napoleon’s Tomb | Cards of one rank compete for the only home, or for the one in the middle. |
 | Dimensions | A card fits several homes. |
 | Vague, Anno Domini | You choose the card that starts a suit, or which suit starts where. |
-| Binary Star, Eliminator, Ants, Striptease, Uintah, Double Uintah, Bobby, Dutch Solitaire | The homes go up and down, so each card is a choice. |
+| Binary Star, Eliminator, Take Away 8, Ants, Striptease, Uintah, Double Uintah, Bobby, Dutch Solitaire | The homes go up and down, so each card is a choice. |
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous, Imaginary Thirteen, Senior Wrangler | The homes count in different steps, and a card fits several. |
-| Castle’s End, Chessboard, Double Fives, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy | You choose the rank the homes start at. |
+| Castle’s End, Chessboard, Double Fives, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy, Diamond Mine | You choose the rank the homes start at. |
 | Carousel, Great Wheel, Greater Wheel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste is too short to fill the column again. |
 | Union Square, Solid Square, Boomerang and Frames | Every card: a foundation goes up and down again, and each card may hold others on a column until it is needed. |
 | Bebop | Only the last open card of a column: taking it deals the hidden cards below to the other columns. |

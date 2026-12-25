@@ -4,7 +4,11 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pile-on", "PileOn", None);
 
 pub fn pile_on() -> Arc<GameSpec> {
-    let mut spec = GameSpec::named(IDENTITY);
+    pile(IDENTITY).finish()
+}
+
+pub(super) fn pile(identity: BuiltinIdentity) -> GameSpec {
+    let mut spec = GameSpec::named(identity);
     spec.zones = (0..15)
         .map(|i| {
             ZoneSpec::new(
@@ -23,7 +27,7 @@ pub fn pile_on() -> Arc<GameSpec> {
     }];
     spec.rules = vec![same_rank(Tableau, MaxRun::Unlimited, EmptyAccepts::Any)];
     spec.win = WinRule::FoursInColumns;
-    spec.finish()
+    spec
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pile_on, CatalogDetails {

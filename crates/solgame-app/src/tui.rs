@@ -479,6 +479,7 @@ impl App {
             time % 60,
             match game.cards_home() {
                 _ if game.spec().hands.is_some() => format!("Points {}   ", game.hand_points()),
+                _ if game.total().is_some() => format!("Total {}   ", game.total().unwrap_or(0)),
                 0 => String::new(),
                 home => format!("Home {home}   "),
             },

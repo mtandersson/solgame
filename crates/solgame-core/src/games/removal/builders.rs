@@ -38,8 +38,9 @@ pub(in crate::games) fn add_rows(zones: &mut Vec<ZoneSpec>, name: &str, rows: u8
     }
 }
 
-/// A pyramid that stands on its tip, so that the single last card covers two.
-pub(super) fn add_triangle(zones: &mut Vec<ZoneSpec>, rows: u8) {
+/// A pyramid that stands on its tip, so that the single last card covers two. `at` is
+/// its left edge in half cards, and its first row.
+pub(super) fn add_triangle(zones: &mut Vec<ZoneSpec>, rows: u8, at: (u8, u8)) {
     for row in 0..rows {
         let (across, first) = (rows - row, zones.len() as u16);
         for col in 0..across {
@@ -50,7 +51,7 @@ pub(super) fn add_triangle(zones: &mut Vec<ZoneSpec>, rows: u8) {
                     format!("triangle{}-{}", row + 1, col + 1),
                     ZoneRole::Pyramid,
                     Layout::Pile,
-                    (row + 2 * col, row + 1),
+                    (at.0 + row + 2 * col, at.1 + row),
                 )
                 .capacity(1)
                 .blocked_by(

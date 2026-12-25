@@ -12,7 +12,7 @@ pub fn triangle() -> Arc<GameSpec> {
             count: 2,
             redeals: 0,
         },
-        |zones| add_triangle(zones, 7),
+        |zones| add_triangle(zones, 7, (0, 1)),
     )
     .finish()
 }

@@ -3,12 +3,17 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("aces-up", "Aces Up", Non
 pub const ACES_UP: &str = IDENTITY.key;
 
 pub fn aces_up() -> Arc<GameSpec> {
+    aces(IDENTITY, 4).finish()
+}
+
+/// Aces Up on this many columns.
+pub(super) fn aces(identity: BuiltinIdentity, columns: u8) -> GameSpec {
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("discard", Discard, Layout::Pile, (1, 0)),
     ];
-    zones.extend(ZoneSpec::columns(4));
-    let spec = GameSpec {
+    zones.extend(ZoneSpec::columns(columns));
+    GameSpec {
         zones,
         deal: vec![DealStep::one_each(Tableau), DealStep::REST],
         rules: vec![MoveRule::single(
@@ -35,9 +40,8 @@ pub fn aces_up() -> Arc<GameSpec> {
             role: Discard,
             count: 48,
         },
-        ..GameSpec::named(IDENTITY)
-    };
-    spec.finish()
+        ..GameSpec::named(identity)
+    }
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aces_up, CatalogDetails {

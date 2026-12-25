@@ -155,6 +155,9 @@ fn is_beyond(game: &RuleGame) -> bool {
                     | Course::OpenCard
                     | Course::Exchanges
                     | Course::SetFirst
+                    | Course::Totals
+                    | Course::BothEnds
+                    | Course::DiamondsHome
             )
         )
         || spec

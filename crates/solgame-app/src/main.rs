@@ -10,7 +10,8 @@ compile_error!("turn on the feature `window`, `tui` or both");
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
 use solgame_core::engine::{
-    Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
+    Action as EngineAction, Course, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId,
+    ZoneRole,
 };
 mod app_icon;
 #[cfg(test)]
@@ -545,6 +546,10 @@ impl Hints {
             "Hint: once in the game, bring the marked card to the top of its fan."
         } else if matches!(hint, EngineAction::ExtractBuried { .. }) && game.spec().loose_reserves {
             "Hint: select the marked card in the reserve, then its foundation."
+        } else if matches!(hint, EngineAction::ExtractBuried { .. })
+            && game.spec().course == Some(Course::BothEnds)
+        {
+            "Hint: select the first card of the marked column, then its foundation."
         } else if matches!(hint, EngineAction::ExtractBuried { .. }) && game.spec().open_pack_row()
         {
             "Hint: select the marked card in the open pack, then its foundation."

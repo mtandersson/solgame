@@ -1,0 +1,40 @@
+use super::table::{Table, Target};
+use crate::games::prelude::*;
+use crate::games::removal::builders::add_rows;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("escalator", "Escalator", None);
+
+pub fn escalator() -> Arc<GameSpec> {
+    let mut spec = Table {
+        decks: 1,
+        columns: 0,
+        height: 0,
+        target: Target::Waste,
+        wraps: true,
+    }
+    .spec(IDENTITY);
+    add_rows(&mut spec.zones, "pyramid", 7, (0, 1));
+    spec.deal[0] = DealStep::one_each(Pyramid);
+    for rule in &mut spec.rules {
+        rule.from = Pyramid;
+    }
+    spec.win = WinRule::ZonesEmpty(Pyramid);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, escalator, CatalogDetails {
+    desktop: DesktopProfile {
+        board: BoardProfile::Grid(Grid::Pyramids),
+        activation: Activation::PlayOnClick,
+        ..DesktopProfile::DEFAULT
+    },
+    family: Family::Golf,
+    rules: RuleText {
+        summary: "Take a pyramid apart by the rules of Golf.",
+        layout: "Twenty-eight open cards form a pyramid of seven rows. One card starts the waste and the other 23 are the stock.",
+        tip: "Work on both ends of the bottom row. The middle opens by itself.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["pyramid", "wrapping", "single pass"],
+}).exposed_cards();

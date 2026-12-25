@@ -1,0 +1,31 @@
+use super::russian::russian;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alaska", "Alaska", None);
+pub const ALASKA: &str = IDENTITY.key;
+
+/// Alaska uses the Yukon opening with bidirectional same-suit building.
+pub fn alaska() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(russian());
+    spec.rename(IDENTITY);
+    spec.rules.retain(|rule| rule.from != Foundation);
+    for rule in &mut spec.rules {
+        if rule.to == Tableau {
+            rule.onto.rank = RankStep::Adjacent;
+        }
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alaska, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Build one rank higher or lower in the same suit.",
+        layout: "The first column holds one open card. The next six hold one through six hidden cards, with five open cards on each.",
+        tip: "Look in both directions for a move that uncovers a hidden card.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["foundations", "unordered groups", "same suit", "both directions", "no stock"],
+});

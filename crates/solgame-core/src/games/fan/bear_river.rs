@@ -1,0 +1,40 @@
+use super::builders::{build_fan, FanHomes, FanOpening, FanRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bear-river", "Bear River", None);
+pub const BEAR_RIVER: &str = IDENTITY.key;
+
+pub fn bear_river() -> Arc<GameSpec> {
+    build_fan(
+        IDENTITY,
+        FanRules {
+            rank: RankStep::AdjacentWrap,
+            suit: SuitRule::Same,
+            empty: EmptyAccepts::None,
+            capacity: Some(3),
+            opening_bottom: None,
+            redeal: None,
+            opening: FanOpening::DealtHomeBase,
+            homes: FanHomes::SuitedWrapping,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bear_river, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
+    family: Family::Fans,
+    rules: RuleText {
+        summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
+        layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",
+        tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
+        moves: &[
+            "A fan holds at most three cards. An ordinary move takes one top card up or down by one in its suit; King and Ace are neighbours.",
+            "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",
+            "Drag a linked stack if each top card can park in its own empty short fan and the destination has room.",
+            "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
+        ],
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["fans", "three-card capacity", "dealt base"],
+});

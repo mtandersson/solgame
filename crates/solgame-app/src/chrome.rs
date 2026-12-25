@@ -1,10 +1,12 @@
 //! Window chrome: a toolbar of icon buttons across the top and a status bar at the bottom.
 //! Every button is a fixed slot, so hit testing is the same for every game.
-use crate::art::{centered, rgb, words};
+use crate::art::{centered, fitted, rgb, words};
 use crate::palette::palette;
+use crate::screen_reader::scene;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
+use solgame_app::history::RecordedScore;
 pub use solgame_app::host::{Command as Tool, HEIGHT};
 use solgame_app::host::{Commands, MENUS};
 /// Header band height; game boards start below it.
@@ -35,7 +37,7 @@ pub fn menu_y(view: crate::view_options::View) -> f32 {
     }
 }
 
-/// Paint the header band behind the toolbar.
+/// The header over a game, whose commands it offers in the menus.
 pub fn header() {
     for tool in [
         Tool::Toolbar,
@@ -52,18 +54,26 @@ pub fn header() {
         Tool::ZoomIn,
         Tool::ZoomOut,
         Tool::ZoomReset,
+        Tool::ZoomPerGame,
+        Tool::Reveal,
+        Tool::WinStyle,
         Tool::Exit,
     ] {
         note_shown(tool);
     }
-    let y = menu_y(crate::view_options::current());
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
+    note_shown(Tool::CopyState);
     note_shown(Tool::Pause);
     note_shown(Tool::Overview);
     note_shown(Tool::Practice);
+    note_shown(Tool::Demo);
     note_shown(Tool::Daily);
+    note_shown(Tool::Series);
+    note_shown(Tool::OwnGame);
     note_shown(Tool::Notes);
+    note_shown(Tool::PastDeals);
+    note_shown(Tool::Backup);
     let (can_mark, can_return) = BOOKMARK.get();
     if can_mark {
         note_shown(Tool::Mark);
@@ -72,8 +82,14 @@ pub fn header() {
         note_shown(Tool::ReturnToMark);
     }
     note_shown(Tool::Piles);
+    header_bar();
+}
+
+/// The header band and the names of the menus.
+pub fn header_bar() {
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
+    let y = menu_y(crate::view_options::current());
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
     draw_line(
         v.x,
@@ -89,6 +105,7 @@ pub fn header() {
         if open == Some(i) {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.24, 0.47, 0.82, 0.22));
         }
+        scene::button(r, false);
         words(name, r.x + 10., r.y + 17., 14., rgb(palette().ink));
         draw_line(
             r.x + 10.,
@@ -161,12 +178,21 @@ pub fn set_bookmark(can_mark: bool, can_return: bool) {
 
 /// Note that the toolbar drew `tool` this frame.
 pub fn note_shown(tool: Tool) {
-    MENU.with(|m| m.borrow_mut().drawn.push(tool));
+    if tool.available() {
+        MENU.with(|m| m.borrow_mut().drawn.push(tool));
+    }
 }
 
 /// Run `tool` as if it had been chosen in the menu bar, on the next frame.
 pub fn invoke(tool: Tool) {
     MENU.with(|m| m.borrow_mut().pending = Some(tool));
+}
+
+/// Run a command that a screen reader pressed. Like a click, it closes the menu.
+#[cfg(all(screen_reader, target_os = "linux"))]
+pub fn press(tool: Tool) {
+    MENU.with_borrow_mut(|m| m.open = None);
+    invoke(tool);
 }
 
 /// Whether the menu bar currently offers `tool` (it is listed and enabled).
@@ -192,6 +218,10 @@ fn item_label(tool: Tool) -> &'static str {
             200 => "Reset zoom (200%)",
             _ => "Reset zoom (100%)",
         },
+        Tool::ZoomPerGame if crate::view_options::current().zoom_per_game => "Zoom per game: On",
+        Tool::Reveal if crate::view_options::current().reveal => "Show hidden cards: On",
+        Tool::WinStyle => crate::view_options::current().win.label(),
+        Tool::Reveal => "Show hidden cards: Off",
         Tool::Sound => crate::sound::label(false),
         Tool::Autosave => {
             if crate::view_options::current().autosave {
@@ -223,6 +253,23 @@ pub struct MenuInput {
     pub consumed: bool,
     pub tool: Option<Tool>,
     pub pauses_auto: bool,
+}
+
+/// The Vegas points of every finished deal, shown next to a Vegas score.
+/// It comes with whether this deal had help, which cannot earn money.
+pub fn set_vegas_total(others: Option<(i64, bool)>) {
+    VEGAS_TOTAL.set(others);
+}
+
+/// In Vegas the running total over all deals follows the deal's own score.
+fn score_text(score: RecordedScore, others: Option<(i64, bool)>) -> String {
+    match (score, others) {
+        (RecordedScore::Vegas(points), Some((others, helped))) => {
+            let counted = if helped { points.min(0) } else { points };
+            format!("{} · Total {}", score.label(), others + counted)
+        }
+        _ => score.label(),
+    }
 }
 
 pub fn set_auto(on: bool) {
@@ -273,7 +320,7 @@ impl MenuState {
             }
             return true;
         }
-        if ctrl {
+        if ctrl || matches!(key, Key0 | L | T) {
             let commands = Commands {
                 enabled: &self.shown,
                 toggles: &[],
@@ -405,20 +452,42 @@ fn menu_input_with(
     })
 }
 
+/// The menu or box that lies over everything else, for a screen reader.
+#[cfg(screen_reader)]
+pub fn open_title() -> Option<&'static str> {
+    MENU.with_borrow(|m| match (m.about, m.open) {
+        (true, _) => Some("About Solgame"),
+        (_, open) => open.map(|i| MENUS[i].0),
+    })
+}
+
 /// Draw the open drop-down above everything else.
 pub fn draw_menu(mouse: Vec2) {
     MENU.with(|m| {
         let m = m.borrow();
         if m.about {
             let r = Rect::new(222., 190., 556., 258.);
+            scene::cover();
             crate::art::plate(r, 10., rgb(palette().surface));
             for (i, text) in [
                 concat!("Solgame ", env!("CARGO_PKG_VERSION")),
-                "Application source: no licence declared",
-                "Card art credits and licences: assets/cards/README.md",
+                "Free software: GNU General Public License, version 3 only",
                 "Illustrated cards: Adrian Kennard (CC0), CardMeister (Unlicense)",
-                "DejaVu Sans: assets/fonts/LICENSE-DejaVu.txt",
-                "Paths are relative to crates/solgame-app in the source tree.",
+                if cfg!(target_arch = "wasm32") {
+                    "Full texts: add licenses/ to the address of this page"
+                } else {
+                    "Full text: LICENSE in the source tree"
+                },
+                if cfg!(target_arch = "wasm32") {
+                    "They cover Solgame, card art, fonts and libraries."
+                } else {
+                    "Card art: crates/solgame-app/assets/cards/README.md"
+                },
+                if cfg!(target_arch = "wasm32") {
+                    ""
+                } else {
+                    "Fonts: crates/solgame-app/assets/fonts/LICENSE-DejaVu.txt"
+                },
                 "Enter, Esc or click to close",
             ]
             .iter()
@@ -446,6 +515,7 @@ pub fn draw_menu(mouse: Vec2) {
             return;
         };
         let d = dropdown_rect(open);
+        scene::cover();
         draw_rectangle(d.x + 2., d.y + 2., d.w, d.h, Color::new(0., 0., 0., 0.25));
         draw_rectangle(d.x, d.y, d.w, d.h, rgb(palette().surface));
         draw_rectangle_lines(d.x, d.y, d.w, d.h, 1., rgb(palette().border));
@@ -457,6 +527,8 @@ pub fn draw_menu(mouse: Vec2) {
                 (Tool::Status, view.status),
                 (Tool::Fullscreen, view.fullscreen),
                 (Tool::Contrast, view.contrast),
+                (Tool::ZoomPerGame, view.zoom_per_game),
+                (Tool::Reveal, view.reveal),
                 (Tool::Autosave, view.autosave),
                 (Tool::Auto, m.auto),
                 (Tool::Sound, crate::sound::enabled()),
@@ -478,6 +550,7 @@ pub fn draw_menu(mouse: Vec2) {
             } else {
                 rgb(palette().muted)
             };
+            scene::command(Some(tool), "", r, hot, enabled);
             if state.checked == Some(true) {
                 draw_circle(r.x + 6., r.center().y, 2.5, ink);
             }
@@ -513,14 +586,10 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
         );
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1., Color::new(0.24, 0.47, 0.82, 0.55));
     }
+    let label = label.unwrap_or(tool.label());
+    scene::command(Some(tool), label, r, false, true);
     glyph(tool, r.center().x, r.y + 13., rgb(palette().accent));
-    centered(
-        label.unwrap_or(tool.label()),
-        r.x + r.w / 2.,
-        r.y + 35.,
-        14.,
-        rgb(palette().ink),
-    );
+    centered(label, r.x + r.w / 2., r.y + 35., 14., rgb(palette().ink));
 }
 
 pub fn disabled(tool: Tool) {
@@ -529,6 +598,7 @@ pub fn disabled(tool: Tool) {
     }
     let r = tool.rect();
     let ink = rgb(palette().muted);
+    scene::command(Some(tool), tool.label(), r, false, false);
     glyph(tool, r.center().x, r.y + 13., ink);
     centered(tool.label(), r.center().x, r.y + 35., 14., ink);
 }
@@ -610,6 +680,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         Tool::PileHelp
         | Tool::SelectDeal
         | Tool::CopyDeal
+        | Tool::CopyState
         | Tool::Toolbar
         | Tool::Status
         | Tool::Fullscreen
@@ -620,18 +691,26 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ZoomIn
         | Tool::ZoomOut
         | Tool::ZoomReset
+        | Tool::ZoomPerGame
+        | Tool::Reveal
+        | Tool::WinStyle
         | Tool::About
         | Tool::Pause
         | Tool::Speed
         | Tool::Spacing
         | Tool::AutoStart
         | Tool::Notes
+        | Tool::PastDeals
+        | Tool::Backup
         | Tool::Mark
         | Tool::ReturnToMark
         | Tool::Piles
         | Tool::Overview
         | Tool::Practice
+        | Tool::Demo
         | Tool::Daily
+        | Tool::Series
+        | Tool::OwnGame
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
@@ -641,6 +720,10 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
 }
 
 pub const STUCK: &str = "No more useful moves.";
+/// Whether the message stands beside the ways out of a deal that is over.
+fn offers_exits(text: &str) -> bool {
+    [STUCK, crate::lost_warning::TEXT].contains(&text)
+}
 const EXITS: [(Tool, &str); 3] = [
     (Tool::Undo, "Undo (U)"),
     (Tool::Replay, "Replay deal (R)"),
@@ -656,6 +739,17 @@ pub fn stuck_tool(mouse: Vec2) -> Option<Tool> {
         .find(|(i, _)| exit_rect(*i).contains(mouse))
         .map(|(_, entry)| entry.0)
 }
+/// The start of a long title, up to a whole word.
+fn brief(title: &str) -> std::borrow::Cow<'_, str> {
+    const MOST: usize = 34;
+    let Some((cut, _)) = title.char_indices().nth(MOST) else {
+        return title.into();
+    };
+    let start = &title[..cut];
+    let words = start.rfind(' ').map_or(start, |space| &start[..space]);
+    format!("{}…", words.trim_end_matches([',', ':'])).into()
+}
+
 /// Live game feedback shares a slim band, separate from the deal identity.
 pub fn message(text: &str) {
     message_with_supply(text, None);
@@ -670,9 +764,10 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
         STATUS_TOP - MESSAGE_TOP,
         rgb(palette().surface),
     );
-    if text == STUCK {
-        for (i, (_, label)) in EXITS.iter().enumerate() {
+    if offers_exits(text) {
+        for (i, &(tool, label)) in EXITS.iter().enumerate() {
             let r = exit_rect(i);
+            scene::command(Some(tool), label, r, false, true);
             draw_rectangle(r.x, r.y, r.w, r.h, rgb(palette().bar));
             centered(label, r.center().x, r.y + 16., 15., rgb(palette().ink));
         }
@@ -681,7 +776,7 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
     if let Some(supply) = supply {
         // Keep the exhausted-game action buttons and use the feedback area
         // even when the optional deal/status footer is turned off.
-        let end = if text == STUCK {
+        let end = if offers_exits(text) {
             exit_rect(0).x
         } else {
             v.right()
@@ -689,17 +784,18 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
         let room = end - v.x - 28.;
         let supply_w = crate::art::text_width(supply, 14.).min(room * 0.6);
         let x = end - supply_w - 14.;
-        let fit = |label: &str, size: f32, width: f32| {
-            (size * (width / crate::art::text_width(label, size).max(1.)).min(1.))
-                .floor()
-                .max(1.)
-        };
-        words(supply, x, y, fit(supply, 14., supply_w), rgb(palette().ink));
+        words(
+            supply,
+            x,
+            y,
+            fitted(supply, 14., supply_w),
+            rgb(palette().ink),
+        );
         words(
             text,
             v.x + 14.,
             y,
-            fit(text, 17., (x - v.x - 26.).max(1.)),
+            fitted(text, 17., x - v.x - 26.),
             rgb(palette().accent),
         );
     } else {
@@ -707,7 +803,7 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
     }
 }
 
-fn clock(ms: u64) -> String {
+pub fn clock(ms: u64) -> String {
     let seconds = ms / 1000;
     let minutes = seconds / 60;
     if minutes < 60 {
@@ -717,6 +813,29 @@ fn clock(ms: u64) -> String {
     }
 }
 
+thread_local! {
+    /// Where `status` last drew the game and deal; empty while the bar is hidden.
+    static VEGAS_TOTAL: std::cell::Cell<Option<(i64, bool)>> = const { std::cell::Cell::new(None) };
+    static IDENTITY: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether `mouse` is on the game and deal at the bottom left, which copies the
+/// game state when clicked (#798).
+pub fn identity_hit(mouse: Vec2) -> bool {
+    IDENTITY.get().is_some_and(|rect| rect.contains(mouse))
+}
+
+/// The empty bar at the bottom.
+pub fn status_bar() {
+    if !crate::view_options::current().status {
+        return;
+    }
+    let v = crate::viewport::visible();
+    let top = status_top();
+    draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
+    draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
+}
+
 /// Fixed proportions in virtual coordinates, with each label fitted to its cell.
 pub fn status(
     title: &str,
@@ -724,18 +843,30 @@ pub fn status(
     remaining: Option<(&str, usize)>,
     show_timer: bool,
 ) {
+    IDENTITY.set(None);
     if !crate::view_options::current().status {
         return;
     }
-    let score = progress.score;
+    let score = progress
+        .score
+        .map(|score| score_text(score, VEGAS_TOTAL.get()));
+    let vegas = matches!(progress.score, Some(RecordedScore::Vegas(_)));
     let v = crate::viewport::visible();
     let top = status_top();
-    draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
-    draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
+    status_bar();
+    // The names of own rules can be long; the deal number must stay readable.
+    let title = brief(title);
     let cells = [
         (
-            if score.is_some() { 0.32 } else { 0.44 },
-            format!("{title} · Deal #{}", progress.deal.seed),
+            match (score.is_some(), vegas) {
+                (true, true) => 0.26,
+                (true, false) => 0.32,
+                _ => 0.44,
+            },
+            crate::series::caption(progress.deal).map_or_else(
+                || format!("{title} · Deal #{}", progress.deal.seed),
+                |place| format!("{title} · {place} · Deal #{}", progress.deal.seed),
+            ),
         ),
         (0.16, format!("Moves {}", progress.moves)),
         (
@@ -751,17 +882,32 @@ pub fn status(
             remaining.map_or_else(String::new, |(label, count)| format!("{label} {count}")),
         ),
         (
-            if score.is_some() { 0.12 } else { 0. },
-            score.map(|score| score.label()).unwrap_or_default(),
+            match (score.is_some(), vegas) {
+                (true, true) => 0.18,
+                (true, false) => 0.12,
+                _ => 0.,
+            },
+            score.unwrap_or_default(),
         ),
         (0.10, String::from("F1 Help")),
     ];
+    let identity = Rect::new(v.x, top, 14. + (v.w - 28.) * cells[0].0, v.bottom() - top);
+    IDENTITY.set(Some(identity));
+    if identity.contains(crate::pointer()) {
+        draw_rectangle(
+            identity.x,
+            identity.y,
+            identity.w,
+            identity.h,
+            rgb(palette().selected),
+        );
+    }
     let mut x = v.x + 14.;
     for (fraction, label) in cells {
         let width = (v.w - 28.) * fraction;
         if !label.is_empty() {
-            let size = 14. * ((width - 8.) / crate::art::text_width(&label, 14.).max(1.)).min(1.);
-            words(&label, x, top + 14., size.floor(), rgb(palette().ink));
+            let size = fitted(&label, 14., width - 8.);
+            words(&label, x, top + 14., size, rgb(palette().ink));
         }
         x += width;
     }
@@ -770,6 +916,31 @@ pub fn status(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_title_ends_at_a_word() {
+        assert_eq!(brief("Klondike · Draw 1"), "Klondike · Draw 1");
+        assert_eq!(
+            brief("Klondike: 3 decks, 3 free cells, draw 2, move whole runs"),
+            "Klondike: 3 decks, 3 free cells…"
+        );
+    }
+
+    #[test]
+    fn only_a_vegas_score_shows_the_running_total() {
+        let vegas = RecordedScore::Vegas(-42);
+        assert_eq!(
+            score_text(vegas, Some((-52, true))),
+            "Vegas -42 · Total -94"
+        );
+        assert_eq!(score_text(vegas, None), "Vegas -42");
+        let ahead = RecordedScore::Vegas(8);
+        assert_eq!(score_text(ahead, Some((-52, false))), "Vegas 8 · Total -44");
+        assert_eq!(score_text(ahead, Some((-52, true))), "Vegas 8 · Total -52");
+        let standard = RecordedScore::Standard(15);
+        assert_eq!(score_text(standard, Some((-52, false))), "Standard 15");
+    }
+
     #[test]
     fn timer_changes_format_after_an_hour() {
         assert_eq!(clock(0), "00:00");
@@ -806,34 +977,35 @@ mod tests {
     }
     #[test]
     fn edit_menu_pauses_real_klondike_scheduler_through_open_idle_and_close() {
-        use crate::{command, play_keys, tick_klondike_automation, Action, Table};
+        use crate::{command, Action};
+        use solgame_app::generic_table::GenericTable;
+        use solgame_core::engine::Game as _;
         let edit = MENUS.iter().position(|(name, _)| *name == "Edit").unwrap();
         let auto = MENUS[edit]
             .1
             .iter()
             .position(|&tool| tool == Tool::Auto)
             .unwrap();
-        let mut table = Table::new(5);
-        let mut due = 0.0;
+        let mut table = GenericTable::new("klondike-draw1", 5).unwrap();
         let mut confirmation = None;
-        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false).handled());
+        table.toggle_autoplay();
 
         let opened = menu_input_with(true, false, || Some(edit), |_, _| false);
         assert!(opened.consumed && opened.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 1.0, opened.pauses_auto);
+        table.advance_autoplay(1.0, opened.pauses_auto);
         let idle = menu_input_with(false, false, || None, |_, _| false);
         assert!(!idle.consumed && idle.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 10.0, idle.pauses_auto);
+        table.advance_autoplay(10.0, idle.pauses_auto);
         assert_eq!(table.game.move_count(), 0);
 
         let closed = menu_input_with(true, false, || None, |_, _| false);
         assert!(closed.consumed && closed.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 11.0, closed.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 11.21, false);
+        table.advance_autoplay(11.0, closed.pauses_auto);
+        table.advance_autoplay(11.21, false);
         assert_eq!(table.game.move_count(), 0);
-        tick_klondike_automation(&mut table, &mut due, 11.23, false);
+        table.advance_autoplay(11.23, false);
         assert_eq!(table.game.move_count(), 1);
-        tick_klondike_automation(&mut table, &mut due, 11.23, false);
+        table.advance_autoplay(11.23, false);
         assert_eq!(table.game.move_count(), 1);
 
         menu_input_with(true, false, || Some(edit), |_, _| false);
@@ -848,8 +1020,8 @@ mod tests {
             })
             .unwrap();
         command(&mut table, *action, &mut confirmation);
-        tick_klondike_automation(&mut table, &mut due, 12.0, chosen.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 30.0, false);
+        table.advance_autoplay(12.0, chosen.pauses_auto);
+        table.advance_autoplay(30.0, false);
         assert_eq!(table.game.move_count(), 1);
         assert!(!table.autoplay_enabled());
 

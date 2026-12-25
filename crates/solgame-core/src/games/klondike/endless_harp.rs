@@ -1,0 +1,32 @@
+use super::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("endless-harp", "Endless Harp", None);
+
+pub fn endless_harp() -> Arc<GameSpec> {
+    Table {
+        takeback: true,
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 3,
+                redeals: Redeals::Unlimited,
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, endless_harp, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Ten columns and a stock you may turn over as often as you like.",
+        layout: "Ten columns hold one to ten cards, each with only its last card open. The other 49 cards are the stock.",
+        tip: "Playing one waste card shifts which cards the next pass shows. Plan a pass ahead.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "draw three", "unlimited redeals"],
+});

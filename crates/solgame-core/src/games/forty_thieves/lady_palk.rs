@@ -1,0 +1,38 @@
+use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lady-palk", "Lady Palk", None);
+
+pub fn lady_palk() -> Arc<GameSpec> {
+    Table {
+        opening: equal(8, 4, 4),
+        onto: ANY_SUIT,
+        run: ANY_SUIT,
+        ..Table::new(
+            2,
+            8,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    lady_palk,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Runs of any suit move as one, but gaps are for Kings.",
+            layout: "Eight columns hold four open cards each. The other 72 cards are the stock.",
+            tip: "Do not empty a column before you have a King to put there.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "kings only", "single pass"],
+    },
+);

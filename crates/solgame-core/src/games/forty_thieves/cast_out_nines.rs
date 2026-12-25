@@ -1,0 +1,41 @@
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cast-out-nines", "Cast Out Nines", None);
+
+pub fn cast_out_nines() -> Arc<GameSpec> {
+    Table {
+        opening: equal(7, 1, 1),
+        base: Rank::Nine,
+        onto: SAME_SUIT,
+        run: SAME_SUIT,
+        max_run: MaxRun::OneWithEmptyBuffers,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            7,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    cast_out_nines,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Seven columns, and foundations that begin with Nines.",
+            layout: "Seven columns hold one open card each. The other 97 cards are the stock.",
+            tip: "Eights go home last. Put them at the bottom of a column if you can.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["two decks", "nines first", "seven columns"],
+    },
+);

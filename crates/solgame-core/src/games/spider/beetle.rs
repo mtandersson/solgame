@@ -1,0 +1,28 @@
+use super::table::{Table, ROWS};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("beetle", "Beetle", None);
+
+pub fn beetle() -> Arc<GameSpec> {
+    Table {
+        rows: Some(DealRowRule {
+            require_no_empty: true,
+            ..ROWS
+        }),
+        ..Table::spider(2, [vec![(6, 6); 4], vec![(5, 5); 6]].concat())
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beetle, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Spider with every card on the table in plain sight.",
+        layout: "Ten columns of open cards: six cards in each of the first four and five in the others. The other 50 cards are the stock.",
+        tip: "You can see the whole table, so plan each run before you start to build it.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["open tableau", "two decks", "stock rows"],
+});

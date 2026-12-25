@@ -1,0 +1,43 @@
+use super::table::{columns_then_cells, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("seven-by-seven", "Seven by Seven", None);
+
+pub fn seven_by_seven() -> Arc<GameSpec> {
+    let mut spec = Table {
+        deal: columns_then_cells(vec![7; 7]),
+        build: SAME_SUIT.step(RankStep::Adjacent),
+        ..Table::new(1, 7, 3)
+    }
+    .spec(IDENTITY);
+    // A card gains nothing by changing cells.
+    spec.rules
+        .retain(|rule| (rule.from, rule.to) != (Cell, Cell));
+    // Always empty: it only holds the redeals.
+    spec.zones.push(ZoneSpec::stock((8, 0)));
+    spec.gather = Some(GatherRule {
+        redeals: 2,
+        heights: vec![7; 7],
+        order: GatherOrder::Rows,
+        cells: true,
+        shuffled: false,
+        with_stock: false,
+        faces: GatherFaces::Open,
+        first: None,
+    });
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seven_by_seven, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Three cells that start full, runs in suit both ways, and two redeals.",
+        layout: "Seven open columns hold seven cards each. The last three cards start in the three cells.",
+        stock: "There is no stock. Twice, whenever you like, you may gather the cards and deal them again: first those in the cells, then the columns from left to right, each from its bottom card up. They are dealt without a shuffle, one row at a time, with the last cards in the cells.",
+        tip: "Save the redeals until you are really stuck. They break up the runs you have built, but bring the bottom cards of the columns into new places.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["same suit", "up and down", "three cells", "two redeals"],
+});

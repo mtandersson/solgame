@@ -1,0 +1,41 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mirror-hall", "Mirror Hall", None);
+
+pub fn mirror_hall() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
+            visible: 3,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mirror_hall, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build up by alternating colour. Move ordered runs.",
+        layout: "Deal across ten columns (6, 6, 6, 4, 4, 4, 4, 6, 6, 6 cards). Expose up to 3 per column.",
+        tip: "Build upward in alternating colours to expose the Kings for the descending foundations.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "by alternating colour", "runs", "draw 3"],
+});

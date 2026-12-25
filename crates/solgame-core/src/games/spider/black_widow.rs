@@ -1,0 +1,27 @@
+use super::builders::variant;
+use crate::engine::spider::SpiderProfile;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("black-widow", "Black Widow", None);
+pub const BLACK_WIDOW: &str = IDENTITY.key;
+
+pub fn black_widow() -> Arc<GameSpec> {
+    let mut spec = variant(SpiderProfile::FourSuit, IDENTITY);
+    let transfer = &mut spec.rules[0];
+    transfer.max_run = MaxRun::Unlimited;
+    transfer.run.suit = SuitRule::Any;
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, black_widow, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Transfer a descending run in any mix of suits, but finish in suit.",
+        layout: "With two decks, the first four columns hold six cards each and the other six hold five each. Only the top cards show.",
+        tip: "Mixed runs can move together, so save your empty columns for separating suits.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["runs", "two decks", "stock rows"],
+});

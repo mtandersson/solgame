@@ -96,7 +96,10 @@ mod tests {
     fn column_gap(spacing: Spacing) -> f32 {
         set(spacing);
         let board = crate::board::BoardLayout::FREECELL;
-        let game = crate::freecell_game::FreecellGame::new(1);
+        let game = solgame_core::engine::registry::lookup_str("freecell")
+            .unwrap()
+            .start(1)
+            .unwrap();
         let rects = board.column(&game, 0);
         rects[1].y - rects[0].y
     }
@@ -129,7 +132,10 @@ mod tests {
         }
         let _reset = Reset;
         let board = crate::board::BoardLayout::KLONDIKE;
-        let game = crate::klondike_game::KlondikeGame::new(3);
+        let game = solgame_core::engine::registry::lookup_str("klondike-draw1")
+            .unwrap()
+            .start(3)
+            .unwrap();
         let hidden_gap = |spacing: Spacing| {
             set(spacing);
             let rects = board.column(&game, 6);

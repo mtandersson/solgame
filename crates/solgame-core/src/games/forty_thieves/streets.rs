@@ -1,0 +1,31 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("streets", "Streets", None);
+
+pub fn streets() -> Arc<GameSpec> {
+    classic_stock_game(
+        IDENTITY,
+        (10, 4),
+        Link::DOWN_ALTERNATING,
+        MaxRun::One,
+        false,
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    streets,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::WideStock(10)),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with single cards and build eight suited foundations.",
+            layout: "10 columns start with 4 open cards each; 64 cards remain in the stock.",
+            tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

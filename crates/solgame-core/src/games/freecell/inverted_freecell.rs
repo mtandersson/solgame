@@ -1,0 +1,24 @@
+use super::classic::freecell;
+use crate::games::inverted::inverted;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("inverted-freecell", "Inverted FreeCell", None);
+
+pub fn inverted_freecell() -> Arc<GameSpec> {
+    let spec = inverted(freecell(), IDENTITY);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, inverted_freecell, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::Cells),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "FreeCell turned around: foundations go down from the King, and columns go up.",
+        layout: "Four columns receive seven cards and four receive six; every card is visible. Four reserve cells start empty.",
+        tip: "Look for the Kings and Queens first. They are what the Aces and Twos are in FreeCell.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["foundations down", "open information", "temporary cells"],
+});

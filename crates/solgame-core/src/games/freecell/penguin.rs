@@ -1,0 +1,33 @@
+use super::table::{Table, ALL_TO_COLUMNS, SAME_SUIT, UP_SUITED_WRAP};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("penguin", "Penguin", None);
+
+pub fn penguin() -> Arc<GameSpec> {
+    Table {
+        build: SAME_SUIT.step(RankStep::DescendingWrap),
+        max_run: MaxRun::Unlimited,
+        empty: EmptyAccepts::BelowFoundationBase,
+        deal: vec![
+            DealStep::MatesOfNextCardToSuitPiles { role: Foundation },
+            ALL_TO_COLUMNS,
+        ],
+        home_link: UP_SUITED_WRAP,
+        home_empty: EmptyAccepts::SharedFoundationBase,
+        ..Table::new(1, 7, 7)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, penguin, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Free the first card of the deal, the last of its rank, from under a whole column.",
+        layout: "The first card dealt lies at the bottom of the first column. The other three cards of its rank start their homes. The remaining 48 cards fill seven open columns of seven, and the seven cells start empty.",
+        tip: "The fourth home cannot start until the first column is cleared, so work on that one first.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["same suit", "free runs", "seven cells"],
+});

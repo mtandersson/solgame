@@ -1,0 +1,28 @@
+use super::table::{equal, Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("double-easthaven", "Double Easthaven", None);
+
+pub fn double_easthaven() -> Arc<GameSpec> {
+    Table {
+        empty: EmptyAccepts::Any,
+        opening: equal(8, 3, 1),
+        takeback: true,
+        ..Table::new(2, 8, Feed::Rows)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_easthaven, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Short columns, two decks and ten rows still to come.",
+        layout: "Eight columns hold three cards each, the last one open. The other 80 cards are the stock.",
+        tip: "Try to clear a column early, while most cards are still in the stock.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "stock rows", "short columns"],
+});

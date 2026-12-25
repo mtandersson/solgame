@@ -1,0 +1,32 @@
+use super::table::{Table, Target};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("putt-putt", "Putt Putt", None);
+
+pub fn putt_putt() -> Arc<GameSpec> {
+    Table {
+        decks: 1,
+        columns: 7,
+        height: 5,
+        target: Target::Waste,
+        wraps: true,
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, putt_putt, CatalogDetails {
+    desktop: DesktopProfile {
+        board: BoardProfile::Columns(Strip::SevenSuited),
+        activation: Activation::PlayOnClick,
+        ..DesktopProfile::DEFAULT
+    },
+    family: Family::Golf,
+    rules: RuleText {
+        summary: "Golf where King and Ace are neighbours.",
+        layout: "Seven columns hold five open cards each. One card starts the waste and the other 16 are the stock.",
+        tip: "No card ends a chain here. Save the stock until every column is blocked.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["wrapping", "single pass", "seven columns"],
+}).exposed_cards();

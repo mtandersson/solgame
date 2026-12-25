@@ -1,0 +1,49 @@
+use super::classic::bakers_dozen;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("realm", "Realm", None);
+
+pub fn realm() -> Arc<GameSpec> {
+    let mut game = bakers_dozen();
+    let spec = Arc::make_mut(&mut game);
+    spec.rename(IDENTITY);
+    spec.zones
+        .retain(|zone| zone.role != Tableau || zone.grid.0 < 8);
+    spec.zones
+        .extend(Suit::ALL.into_iter().enumerate().map(|(i, suit)| {
+            ZoneSpec::new(
+                format!("descending{}", i + 1),
+                Foundation,
+                Layout::Pile,
+                (i as u8 + 4, 0),
+            )
+            .capacity(13)
+            .fixed_suit(suit)
+            .empty_override(EmptyAccepts::Rank(Rank::King))
+            .onto_override(Link::ANY.step(RankStep::Descending).suits(SuitRule::Same))
+        }));
+    spec.deal = vec![DealStep::open(Tableau, vec![7, 7, 7, 7, 6, 6, 6, 6])];
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
+        rule.onto.rank = RankStep::Adjacent;
+        rule.onto.colour = ColourRule::Alternating;
+    }
+    spec.validate().expect("valid Realm");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    realm,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::BakersDozen,
+        rules: RuleText {
+            summary: "Build in both directions and send cards to either end of each suit.",
+            layout: "Four open columns of seven cards followed by four open columns of six.",
+            tip: "A middle rank can fit either home as the two ends of its suit approach.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["open tableau", "two foundation directions"],
+    },
+);

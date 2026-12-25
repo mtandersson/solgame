@@ -19,8 +19,9 @@ use crate::engine::{
     klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3, VEGAS_DRAW1, VEGAS_DRAW3},
     pyramid::PYRAMID,
     spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
-    Event, GameSpec, View, ZoneId, ZoneRole,
+    Event, Game as _, GameSpec, GapGrid, RuleGame, WinRule, ZoneId, ZoneRole,
 };
+use crate::Rank;
 use std::time::Duration;
 
 /// Per-deal calculations currently supported by the core.
@@ -167,15 +168,24 @@ pub enum Natural {
     Golf,
     /// Five points per card cleared from the pyramid (waste cards don't count).
     Pyramid,
+    /// Five points per card found, less one for each turn without a pair.
+    Memory,
+    /// The points of the hands on the table.
+    Hands,
+    /// Every other game: five points per card brought home, see
+    /// [`RuleGame::cards_home`].
+    Home,
 }
 
 impl Natural {
-    pub fn from_spec(spec: &GameSpec) -> Option<Self> {
+    pub fn of(spec: &GameSpec) -> Self {
         match spec.id.as_str() {
-            SPIDER_1SUIT | SPIDER_2SUIT | SPIDER_4SUIT | SPIDERETTE => Some(Self::Spider),
-            GOLF_NON_WRAPPING => Some(Self::Golf),
-            PYRAMID => Some(Self::Pyramid),
-            _ => None,
+            SPIDER_1SUIT | SPIDER_2SUIT | SPIDER_4SUIT | SPIDERETTE => Self::Spider,
+            GOLF_NON_WRAPPING => Self::Golf,
+            PYRAMID => Self::Pyramid,
+            _ if spec.is_memory() => Self::Memory,
+            _ if spec.hands.is_some() => Self::Hands,
+            _ => Self::Home,
         }
     }
 
@@ -184,8 +194,87 @@ impl Natural {
         matches!(self, Self::Golf)
     }
 
-    /// The score for the table in `view` after `moves` applied actions.
-    pub fn points(self, view: &View<'_>, moves: usize) -> i64 {
+    /// Whether an unfinished deal's score says how well it went. In Spider the
+    /// starting points would make barely touched deals look good.
+    pub const fn ranks_unfinished(self) -> bool {
+        matches!(
+            self,
+            Self::Golf | Self::Pyramid | Self::Home | Self::Memory | Self::Hands
+        )
+    }
+
+    /// Whether a recorded score is possible at all in a game with `decks` decks.
+    pub const fn allows(self, points: i64, decks: u8) -> bool {
+        match self {
+            Self::Spider => points <= 1300,
+            Self::Golf => 0 <= points && points <= 35,
+            Self::Pyramid => 0 <= points && points <= 140 && points % 5 == 0,
+            Self::Hands => 0 <= points && points <= 1000,
+            Self::Memory => 0 <= points && points <= 260 * decks as i64,
+            Self::Home => 0 <= points && points <= 260 * decks as i64 && points % 5 == 0,
+        }
+    }
+
+    /// What the score adds to the overall score, where higher is always better:
+    /// Golf counts the cards cleared instead of the cards left.
+    pub fn overall(self, points: i64) -> i64 {
+        match self {
+            Self::Golf => 5 * (35 - points),
+            _ => points.max(0),
+        }
+    }
+
+    /// How the score works, for the rules help.
+    pub fn describe(self, spec: &GameSpec) -> &'static str {
+        match self {
+            Self::Spider => "Start with 500 points. Each move costs 1 point and each finished run earns 100.",
+            Self::Golf => "The score is the number of cards left in the columns, so lower is better.",
+            Self::Pyramid => "Each card cleared from the pyramid earns 5 points.",
+            Self::Memory => {
+                "Each card you find earns 5 points, and each turn of two cards without a pair costs 1."
+            }
+            Self::Hands => "The score is what the hands are worth together.",
+            Self::Home => match spec.win {
+                WinRule::AllCardsIn(ZoneRole::Foundation)
+                | WinRule::CountIn {
+                    role: ZoneRole::Foundation,
+                    ..
+                } => "Each card on a foundation earns 5 points.",
+                WinRule::AllCardsIn(_)
+                | WinRule::CountIn { .. }
+                | WinRule::RestInPlace { .. } => {
+                    "Each card removed from play earns 5 points."
+                }
+                WinRule::ZonesEmpty(ZoneRole::Stock) => {
+                    "Each card that has left the stock earns 5 points."
+                }
+                WinRule::ZonesEmpty(_) => "Each card cleared from the board earns 5 points.",
+                WinRule::AllFaceUp => "Each card turned face up earns 5 points.",
+                WinRule::SortedColumns(_) => "Each card in a finished column earns 5 points.",
+                WinRule::ColoursApart(_) => "Each card on its own side of the table earns 5 points.",
+                WinRule::Gallery(_) | WinRule::InPlace => "Each card in its right place earns 5 points.",
+                WinRule::FoursInColumns => "Each finished pile of four cards earns 20 points.",
+                WinRule::PilesLeft { .. } if spec.stock.is_some() => {
+                    "Each card played from the waste to the columns earns 5 points."
+                }
+                WinRule::PilesLeft { .. } => "Each pile moved onto another earns 5 points.",
+                WinRule::HandPoints(_) => "The score is what the hands are worth together.",
+                WinRule::SuitedGapRows(GapGrid { ring: true, .. }) => {
+                    "Each card that follows its Ace in suit without a gap, and the Ace, earns 5 points."
+                }
+                WinRule::SuitedGapRows(GapGrid { ranks: (Rank::Ace, _), .. }) => {
+                    "Each card in its right place, in suit from the Ace at the left of a row, earns 5 points."
+                }
+                WinRule::SuitedGapRows(_) => {
+                    "Each card in its right place, in suit from the 2 at the left of a row, earns 5 points."
+                }
+            },
+        }
+    }
+
+    /// The score of `game` as it lies now.
+    pub fn points(self, game: &RuleGame) -> i64 {
+        let view = game.view();
         let cards = |role: ZoneRole| -> i64 {
             view.zones
                 .iter()
@@ -194,7 +283,9 @@ impl Natural {
                 .sum()
         };
         match self {
-            Self::Spider => 500 - moves as i64 + 100 * (cards(ZoneRole::Foundation) / 13),
+            Self::Spider => {
+                500 - game.move_count() as i64 + 100 * (cards(ZoneRole::Foundation) / 13)
+            }
             Self::Golf => cards(ZoneRole::Tableau),
             Self::Pyramid => {
                 let cells = view
@@ -204,6 +295,13 @@ impl Natural {
                     .count() as i64;
                 5 * (cells - cards(ZoneRole::Pyramid))
             }
+            Self::Memory => {
+                let found = game.cards_home() as i64;
+                let turns = game.move_count() as i64 / 2;
+                (5 * found - (turns - found / 2)).max(0)
+            }
+            Self::Hands => game.hand_points().into(),
+            Self::Home => 5 * game.cards_home() as i64,
         }
     }
 }
@@ -263,29 +361,33 @@ mod tests {
 
     #[test]
     fn natural_scores_read_the_table() {
-        use crate::engine::{registry, Action, Game as _, RuleGame};
+        use crate::engine::{registry, Action, RuleGame};
 
         let lookup = |id| registry::lookup_str(id).unwrap();
-        assert_eq!(Natural::from_spec(&klondike(1)), None);
+        assert_eq!(Natural::of(&klondike(1)), Natural::Home);
 
         let spider = lookup(SPIDER_1SUIT);
-        let game = spider.start(5).unwrap();
-        let natural = Natural::from_spec(spider.spec()).unwrap();
+        let mut game = spider.start(5).unwrap();
+        let natural = Natural::of(spider.spec());
         assert_eq!(natural, Natural::Spider);
-        assert_eq!(natural.points(&game.view(), 0), 500);
-        assert_eq!(natural.points(&game.view(), 2), 498);
+        assert_eq!(natural.points(&game), 500);
+        for _ in 0..2 {
+            let action = game.legal_actions()[0];
+            game.apply(action).unwrap();
+        }
+        assert_eq!(natural.points(&game), 498);
 
         let golf_entry = lookup(GOLF_NON_WRAPPING);
         let game = golf_entry.start(5).unwrap();
-        let natural = Natural::from_spec(golf_entry.spec()).unwrap();
-        assert_eq!(natural.points(&game.view(), 0), 35);
+        let natural = Natural::of(golf_entry.spec());
+        assert_eq!(natural.points(&game), 35);
         assert!(natural.lower_is_better());
-        assert_eq!(Natural::from_spec(&golf()), Some(Natural::Golf));
+        assert_eq!(Natural::of(&golf()), Natural::Golf);
 
         let pyramid = lookup(PYRAMID);
         let mut game: RuleGame = pyramid.start(5).unwrap();
-        let natural = Natural::from_spec(pyramid.spec()).unwrap();
-        assert_eq!(natural.points(&game.view(), 0), 0);
+        let natural = Natural::of(pyramid.spec());
+        assert_eq!(natural.points(&game), 0);
         let left = |g: &RuleGame| -> i64 {
             g.view()
                 .zones
@@ -299,10 +401,45 @@ mod tests {
                 break;
             };
             game.apply(action).unwrap();
-            assert_eq!(
-                natural.points(&game.view(), game.move_count()),
-                5 * (28 - left(&game))
-            );
+            assert_eq!(natural.points(&game), 5 * (28 - left(&game)));
         }
+    }
+
+    #[test]
+    fn every_game_scores_its_progress_and_undo_takes_points_back() {
+        use crate::engine::registry;
+
+        for entry in registry::entries() {
+            let id = entry.id();
+            let natural = Natural::of(entry.spec());
+            let mut game = entry.start(5).unwrap();
+            let start = natural.points(&game);
+            let mut seen = vec![start];
+            for _ in 0..60 {
+                let Some(action) = game.legal_actions().into_iter().next() else {
+                    break;
+                };
+                game.apply(action).unwrap();
+                seen.push(natural.points(&game));
+                assert!(
+                    natural.allows(natural.points(&game), entry.spec().decks),
+                    "{id}: {}",
+                    natural.points(&game)
+                );
+            }
+            while let Some(points) = seen.pop().filter(|_| !entry.spec().is_memory()) {
+                assert_eq!(natural.points(&game), points, "{id}");
+                assert_eq!(game.undo(), !seen.is_empty(), "{id}");
+            }
+            assert!(natural.describe(entry.spec()).ends_with('.'));
+        }
+    }
+
+    #[test]
+    fn the_overall_score_counts_golf_upwards_and_never_below_zero() {
+        assert_eq!(Natural::Golf.overall(35), 0);
+        assert_eq!(Natural::Golf.overall(0), 175);
+        assert_eq!(Natural::Spider.overall(-20), 0);
+        assert_eq!(Natural::Home.overall(260), 260);
     }
 }

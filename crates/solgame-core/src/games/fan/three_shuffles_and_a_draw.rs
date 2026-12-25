@@ -1,0 +1,32 @@
+use super::builders::classic_reshuffle_fan;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
+    "three-shuffles-and-a-draw",
+    "Three Shuffles and a Draw",
+    None,
+);
+pub const THREE_SHUFFLES_AND_A_DRAW: &str = IDENTITY.key;
+
+pub fn three_shuffles_and_a_draw() -> Arc<GameSpec> {
+    classic_reshuffle_fan(IDENTITY, SuitRule::Same, true)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_shuffles_and_a_draw, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
+    family: Family::Fans,
+    rules: RuleText {
+        summary: "Play the open fans and use one draw to free a buried card.",
+        layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",
+        stock: "Twice in the game, whenever you like, use Redeal (D) to shuffle the fan cards and deal them again.",
+        tip: "Save your one draw for a buried card that opens several plays. A redeal does not restore it.",
+        moves: &[
+            "Move one top card at a time. Build down by one rank in the same suit. Empty fans cannot take cards.",
+            "Once per game, select any buried face-up card, then select a legal destination in another fan or a foundation. The covering cards stay put.",
+            "Build each foundation up from Ace to King in its own suit. Foundation cards cannot return to fans.",
+        ],
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["fans", "two redeals", "buried-card draw"],
+});

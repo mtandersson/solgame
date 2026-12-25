@@ -1,0 +1,21 @@
+use super::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spike", "Spike", None);
+
+pub fn spike() -> Arc<GameSpec> {
+    Table::new(1, 7, Feed::Wastes(3)).build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spike, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "One pass through the stock, spread over three wastes.",
+        layout: "Seven columns hold one to seven cards, each with only its last card open. The other 24 cards are the stock.",
+        tip: "The tops of all three wastes are playable. Clear what you can before the next deal covers them.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["three wastes", "single pass", "alternating colours"],
+});

@@ -1,0 +1,37 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("harbor-lights", "Harbor Lights", None);
+
+pub fn harbor_lights() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            cells: 0,
+            build: Link::ANY.step(RankStep::Adjacent).suits(SuitRule::Same),
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
+            visible: 3,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, harbor_lights, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build up or down in suit. Move ordered runs.",
+        layout: "Deal across ten columns (3, 5, 3, 5, 3, 5, 3, 5, 3, 5 cards). Expose up to 3 per column.",
+        tip: "Reverse direction within a suited run to free an outer card.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "in suit", "runs", "draw 2"],
+});

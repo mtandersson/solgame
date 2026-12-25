@@ -1,0 +1,32 @@
+use super::builders::build_garden;
+use crate::games::klondike::table::ANY_SUIT;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("arizona", "Arizona", None);
+
+pub fn arizona() -> Arc<GameSpec> {
+    let mut game = build_garden(IDENTITY, true);
+    for rule in &mut Arc::make_mut(&mut game).rules {
+        if rule.to == Tableau {
+            rule.onto = ANY_SUIT;
+            rule.run = ANY_SUIT;
+            if rule.from == Tableau {
+                rule.max_run = MaxRun::Unlimited;
+            }
+        }
+    }
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, arizona, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "Wildflower where any ordered run moves, whatever the suits.",
+        layout: "Six columns each start with six open cards. Sixteen more lie one by one in the bouquet.",
+        tip: "Runs move freely here. Use that to dig out the Aces, and keep the bouquet for later.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["bouquet", "open tableau", "runs", "no stock"],
+});

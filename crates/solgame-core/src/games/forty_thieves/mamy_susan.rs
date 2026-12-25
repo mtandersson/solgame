@@ -1,0 +1,56 @@
+use crate::games::klondike::table::{equal, Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mamy-susan", "Mamy Susan", None);
+
+pub fn mamy_susan() -> Arc<GameSpec> {
+    let opening = [
+        vec![DealStep::OpenTails {
+            role: Reserve,
+            columns: vec![(5, 1)],
+        }],
+        equal(10, 4, 4),
+    ]
+    .concat();
+    let table = Table {
+        opening,
+        max_run: MaxRun::OneWithEmptyBuffers,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    };
+    let mut spec = table.spec(IDENTITY);
+    spec.zones
+        .push(ZoneSpec::new("reserve", Reserve, Layout::Pile, (10, 0)));
+    let exits: Vec<_> = spec
+        .rules
+        .iter()
+        .filter(|rule| rule.from == Tableau)
+        .map(|rule| MoveRule {
+            from: Reserve,
+            max_run: MaxRun::One,
+            ..*rule
+        })
+        .collect();
+    spec.rules.extend(exits);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mamy_susan, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "A French Forty Thieves with five cards kept aside.",
+        layout: "Five cards form the reserve, with only the top one open. Ten columns hold four open cards each. The other 59 cards are the stock.",
+        tip: "The reserve hides four cards. Play its top card whenever it fits.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "reserve", "alternating colours"],
+});

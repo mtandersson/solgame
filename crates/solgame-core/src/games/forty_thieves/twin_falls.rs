@@ -1,0 +1,41 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twin-falls", "Twin Falls", None);
+
+pub fn twin_falls() -> Arc<GameSpec> {
+    refill_table(
+        Stock,
+        IDENTITY,
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twin_falls, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up or down by matching colour. Move ordered runs.",
+        layout: "2 holding cells. Deal across ten columns (1, 2, 3, 4, 5, 4, 3, 2, 1, 2 cards). Expose up to 2 per column.",
+        tip: "Clear two columns in succession to change the next three-card draw.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "by matching colour", "runs", "draw 3"],
+});

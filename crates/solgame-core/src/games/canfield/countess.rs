@@ -1,0 +1,30 @@
+use super::builders::open_reserves;
+use super::classic::canfield;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("countess", "Countess", None);
+
+pub fn countess() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(canfield());
+    spec.rename(IDENTITY);
+    spec.stock = Some(StockPolicy::new(3, Redeals::OneFewerEachPass));
+    open_reserves(&mut spec, 4, 3);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    countess,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::Large),
+        family: Family::Canfield,
+        rules: RuleText {
+            summary: "Four small open reserves, and a stock that comes by threes, by twos and one card at a time.",
+            layout: "Four reserves hold three open cards each, one card sets the base rank and four cards start the columns. The other 35 cards are the stock.",
+            tip: "Nothing goes into an empty column by itself, so a cleared column is a place to unpack a reserve.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["four reserves", "wrapping", "three passes"],
+    },
+);

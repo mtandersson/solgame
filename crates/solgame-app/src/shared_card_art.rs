@@ -1,8 +1,12 @@
-//! Opt-in FreeCell adapter. Game layout, accessibility and existing art stay local.
-use std::cell::{Cell, RefCell};
+//! Cards drawn by the shared card library instead of our own art, to try it.
+//!
+//! `solgame --shared-card-art` draws the Classic and Illustrated faces and the
+//! Lattice back with it, in every game. The Palace crown back always comes from
+//! the library. Everything else keeps our own drawing.
+use std::{cell::RefCell, mem::ManuallyDrop, sync::OnceLock};
 
 use card_table::render::{
-    CardFraming, CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit,
+    AtlasSet, CardFraming, CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit,
 };
 use macroquad::prelude::{screen_dpi_scale, screen_width, Rect as WorldRect};
 use solgame_core::{Card, Suit as GameSuit};
@@ -10,54 +14,25 @@ use solgame_core::{Card, Suit as GameSuit};
 use crate::art::{BackTheme, FaceTheme};
 
 thread_local! {
-    static RENDERER: RefCell<Option<(CardRenderer, FaceTheme, BackTheme)>> = const { RefCell::new(None) };
-    static ENABLED: Cell<bool> = const { Cell::new(false) };
-    static FREECELL: Cell<bool> = const { Cell::new(false) };
+    // Never dropped, like the face atlases: GL may be gone before this is.
+    static RENDERER: ManuallyDrop<RefCell<Option<(CardRenderer, FaceTheme, BackTheme)>>> =
+        const { ManuallyDrop::new(RefCell::new(None)) };
 }
 
-/// Owns the cached textures until the main function leaves its render context.
-pub struct RendererLifetime;
-impl RendererLifetime {
-    pub fn start(enabled: bool) -> Self {
-        ENABLED.set(enabled);
-        Self
-    }
-}
-impl Drop for RendererLifetime {
-    fn drop(&mut self) {
-        ENABLED.set(false);
-        RENDERER.with(|slot| drop(slot.take()));
-    }
+fn enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::args_os().any(|arg| arg == "--shared-card-art"))
 }
 
-/// Restrict the optional skin to a single FreeCell board or flight pass.
-pub struct FreeCellScope(bool);
-pub fn for_freecell() -> FreeCellScope {
-    FreeCellScope(FREECELL.replace(true))
-}
-impl Drop for FreeCellScope {
-    fn drop(&mut self) {
-        FREECELL.set(self.0);
-    }
+/// High contrast and four suit colours are only in our own drawing.
+fn shares_face(theme: FaceTheme, contrast: bool, four_colours: bool) -> bool {
+    matches!(theme, FaceTheme::Classic | FaceTheme::Illustrated) && !contrast && !four_colours
 }
 
-fn standard_face(theme: FaceTheme, contrast: bool, four_suits: bool) -> bool {
-    matches!(theme, FaceTheme::Classic | FaceTheme::Illustrated) && !contrast && !four_suits
-}
-
-fn standard_back(theme: BackTheme, contrast: bool) -> bool {
-    matches!(theme, BackTheme::Lattice | BackTheme::Crown) && !contrast
-}
-
+/// Draw a face with the library, or return false to use our own drawing.
 pub fn face(rect: WorldRect, card: Card, theme: FaceTheme) -> bool {
-    if !(ENABLED.get()
-        && FREECELL.get()
-        && standard_face(
-            theme,
-            crate::view_options::current().contrast,
-            crate::appearance::four_colour_suits(),
-        ))
-    {
+    let contrast = crate::view_options::current().contrast;
+    if !enabled() || !shares_face(theme, contrast, crate::appearance::four_colour_suits()) {
         return false;
     }
     let suit = match card.suit {
@@ -66,39 +41,42 @@ pub fn face(rect: WorldRect, card: Card, theme: FaceTheme) -> bool {
         GameSuit::Clubs => Suit::Clubs,
         GameSuit::Diamonds => Suit::Diamonds,
     };
+    // A joker has no standard face.
     StandardFace::new(suit, card.rank.value())
+        .filter(|_| !card.is_joker())
         .is_some_and(|face| draw(rect, CardSide::Front(face), Some(theme), None))
 }
 
+/// Draw a back with the library, or return false to use our own drawing.
 pub fn back(rect: WorldRect, theme: BackTheme) -> bool {
-    // Existing skins keep their previous behavior when the pilot is off.
-    // The newly selected crown is also drawn in its preferences preview.
-    (theme == BackTheme::Crown || (ENABLED.get() && FREECELL.get()))
-        && standard_back(theme, crate::view_options::current().contrast)
+    (theme == BackTheme::Crown || theme == BackTheme::Lattice && enabled())
         && draw(rect, CardSide::Back, None, Some(theme))
 }
+
 fn framing_for(side: CardSide, face: Option<FaceTheme>) -> CardFraming {
-    // Illustrated's atlas already includes the entire card, including its edge.
+    // The pictures of Illustrated already include the edge of the card.
     match (side, face) {
         (CardSide::Front(_), Some(FaceTheme::Illustrated)) => CardFraming::ArtworkOnly,
         _ => CardFraming::Framed,
     }
 }
 
-fn faces(theme: FaceTheme) -> card_table::render::AtlasSet<'static, 52> {
+fn faces(theme: FaceTheme) -> AtlasSet<'static, 52> {
     if theme == FaceTheme::Illustrated {
         card_table::assets::illustrated_faces()
     } else {
         card_table::assets::classic_faces()
     }
 }
-fn back_art(theme: BackTheme) -> card_table::render::AtlasSet<'static, 1> {
+
+fn back_art(theme: BackTheme) -> AtlasSet<'static, 1> {
     if theme == BackTheme::Crown {
         card_table::assets::crown_back()
     } else {
         card_table::assets::neutral_back()
     }
 }
+
 fn draw(rect: WorldRect, side: CardSide, face: Option<FaceTheme>, back: Option<BackTheme>) -> bool {
     RENDERER.with(|slot| {
         let mut cache = slot.borrow_mut();
@@ -138,25 +116,17 @@ fn draw(rect: WorldRect, side: CardSide, face: Option<FaceTheme>, back: Option<B
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn pilot_keeps_selected_skins_and_accessibility_paths() {
-        assert!(standard_face(FaceTheme::Classic, false, false));
-        assert!(standard_back(BackTheme::Lattice, false));
-        assert!(!standard_face(FaceTheme::Classic, true, false));
-        assert!(!standard_face(FaceTheme::Classic, false, true));
-        assert!(!standard_back(BackTheme::Lattice, true));
-        for face in FaceTheme::ALL
-            .into_iter()
-            .filter(|face| !matches!(face, FaceTheme::Classic | FaceTheme::Illustrated))
-        {
-            assert!(!standard_face(face, false, false));
+    fn only_shared_themes_without_accessibility_colours_leave_our_drawing() {
+        for theme in FaceTheme::ALL {
+            let shared = matches!(theme, FaceTheme::Classic | FaceTheme::Illustrated);
+            assert_eq!(shares_face(theme, false, false), shared);
+            assert!(!shares_face(theme, true, false));
+            assert!(!shares_face(theme, false, true));
         }
-        assert!(standard_face(FaceTheme::Illustrated, false, false));
-        assert!(!standard_face(FaceTheme::Illustrated, false, true));
-        assert!(standard_back(BackTheme::Crown, false));
-        assert!(!standard_back(BackTheme::Crown, true));
-        assert!(!standard_back(BackTheme::Beacon, false));
     }
+
     #[test]
     fn only_illustrated_fronts_supply_their_own_frame() {
         let front = CardSide::Front(StandardFace::new(Suit::Spades, 12).unwrap());
@@ -169,19 +139,5 @@ mod tests {
             CardFraming::Framed
         );
         assert_eq!(framing_for(CardSide::Back, None), CardFraming::Framed);
-    }
-    #[test]
-    fn pilot_scope_restores_the_non_freecell_path() {
-        assert!(!FREECELL.get());
-        {
-            let _scope = for_freecell();
-            assert!(FREECELL.get());
-            {
-                let _nested = for_freecell();
-                assert!(FREECELL.get());
-            }
-            assert!(FREECELL.get());
-        }
-        assert!(!FREECELL.get());
     }
 }

@@ -1,0 +1,26 @@
+use super::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brazilian", "Brazilian", None);
+
+pub fn brazilian() -> Arc<GameSpec> {
+    Table {
+        takeback: true,
+        ..Table::new(2, 10, Feed::Rows)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brazilian, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "A ten-column staircase that grows by a row at a time.",
+        layout: "Ten columns hold one to ten cards, each with only its last card open. The other 49 cards are the stock.",
+        tip: "The long columns hide the most. Work on them before the rows make them longer still.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "stock rows", "no redeal"],
+})
+.also_called(&["Hypotenuse"]);

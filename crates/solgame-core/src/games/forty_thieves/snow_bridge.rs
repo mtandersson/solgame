@@ -1,0 +1,37 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("snow-bridge", "Snow Bridge", None);
+
+pub fn snow_bridge() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            cells: 0,
+            build: Link::DOWN_ALTERNATING,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::None,
+            heights: [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, snow_bridge, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build down by alternating colour. Move ordered runs.",
+        layout: "Deal across ten columns (6, 5, 4, 3, 2, 1, 2, 3, 4, 5 cards). Expose up to 1 per column.",
+        tip: "Avoid closing short columns until their last card can reach a foundation.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "by alternating colour", "runs", "draw 1"],
+});

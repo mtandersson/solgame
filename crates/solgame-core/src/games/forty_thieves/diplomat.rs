@@ -1,0 +1,33 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("diplomat", "Diplomat", None);
+pub const DIPLOMAT: &str = IDENTITY.key;
+
+pub fn diplomat() -> Arc<GameSpec> {
+    classic_stock_game(
+        IDENTITY,
+        (8, 4),
+        Link::ANY.step(RankStep::Descending),
+        MaxRun::OneWithEmptyBuffers,
+        false,
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    diplomat,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::EightCompact),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary:
+                "Build down on the tableau of any suit or colour and build suited foundations.",
+            layout: "Eight columns of four open cards.",
+            tip: "Save a vacant column for a card that blocks a foundation play.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

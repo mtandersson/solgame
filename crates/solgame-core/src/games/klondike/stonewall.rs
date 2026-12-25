@@ -1,0 +1,27 @@
+use super::variant_builders::single_use_reserves;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stonewall", "Stonewall", None);
+
+pub fn stonewall() -> Arc<GameSpec> {
+    let deal = (0..6)
+        .map(|row| DealStep::OneEach {
+            role: Tableau,
+            face_up: row % 2 == 1,
+        })
+        .collect();
+    single_use_reserves(IDENTITY, 6, 16, deal, ColourRule::Alternating, true)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stonewall, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "Build down on the tableau with a reserve that can only be used once.",
+        layout: "Six columns of six cards, alternating face down and face up, plus sixteen open single-card reserves.",
+        tip: "Use a reserve card only when it creates a useful destination or goes home.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["one-way reserve", "foundation building"],
+});

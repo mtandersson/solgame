@@ -1,0 +1,29 @@
+use super::spidercells::freecell_columns;
+use crate::games::prelude::*;
+use crate::games::spider::table::{Finish, Table, ANY_SUIT, SAME_SUIT};
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simon-says", "Simon Says", None);
+
+pub fn simon_says() -> Arc<GameSpec> {
+    Table {
+        onto: ANY_SUIT.step(RankStep::DescendingWrap),
+        run: SAME_SUIT.step(RankStep::DescendingWrap),
+        finish: Finish::Columns(SAME_SUIT),
+        cells: 2,
+        ..Table::spider(1, freecell_columns())
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simon_says, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Simple Simon with two cells and no foundations.",
+        layout: "All 52 cards lie open in eight columns: four of seven cards and four of six. The two cells start empty.",
+        tip: "Build in suit whenever you can. A run of mixed suits has to be taken apart one card at a time.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["no foundations", "any suit", "two cells"],
+});

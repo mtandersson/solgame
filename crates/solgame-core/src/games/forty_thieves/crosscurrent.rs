@@ -1,0 +1,40 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crosscurrent", "Crosscurrent", None);
+
+pub fn crosscurrent() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [3, 1, 2, 4, 3, 1, 2, 4, 3, 1],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, crosscurrent, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up or down by alternating colour. Move ordered runs.",
+        layout: "1 holding cell. Deal across ten columns (3, 1, 2, 4, 3, 1, 2, 4, 3, 1 cards). Expose up to 1 per column.",
+        tip: "Weave a run in both directions before the next row covers it.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "by alternating colour", "runs", "deal rows"],
+});

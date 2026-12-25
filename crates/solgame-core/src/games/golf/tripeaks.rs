@@ -1,0 +1,88 @@
+//! Non-wrapping TriPeaks as data: Golf's adjacency play over three overlapping peaks.
+//!
+//! The ten bottom-row cards are `Tableau` zones (face up); the 18 cards above them are
+//! `Pyramid` zones (face down) that turn up once the cards covering them are gone.
+
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tripeaks-non-wrapping", "TriPeaks", None);
+pub const TRIPEAKS_NON_WRAPPING: &str = IDENTITY.key;
+
+pub fn tripeaks() -> Arc<GameSpec> {
+    let mut zones = vec![
+        ZoneSpec::stock((0, 0)),
+        ZoneSpec::new("waste", Waste, Layout::Pile, (2, 0)),
+    ];
+    // Rows 1..=4 hold 3, 6, 9 and 10 cards. Columns are in half-card units.
+    const ROWS: [u16; 4] = [3, 6, 9, 10];
+    let first = zones.len() as u16;
+    let start = |row: usize| first + ROWS[..row].iter().sum::<u16>();
+    for (row, &count) in ROWS.iter().enumerate() {
+        for i in 0..count {
+            // Each card sits over the two cards of the next row that it overlaps.
+            let covers = if row < 3 {
+                let below = match row {
+                    0 => 2 * i,
+                    1 => 3 * (i / 2) + i % 2,
+                    _ => i,
+                };
+                vec![
+                    ZoneId(start(row + 1) + below),
+                    ZoneId(start(row + 1) + below + 1),
+                ]
+            } else {
+                vec![]
+            };
+            let col = match row {
+                0 => 6 * i + 3,
+                1 => 6 * (i / 2) + 2 * (i % 2) + 2,
+                2 => 2 * i + 1,
+                _ => 2 * i,
+            };
+            let role = if row == 3 { Tableau } else { Pyramid };
+            zones.push(
+                ZoneSpec::new(
+                    format!("peak{}-{}", row + 1, i + 1),
+                    role,
+                    Layout::Pile,
+                    (col as u8, row as u8 + 1),
+                )
+                .capacity(1)
+                .blocked_by(covers),
+            );
+        }
+    }
+    let adjacent = Link::ANY.step(RankStep::Adjacent);
+    let to_waste = |from| MoveRule::single(from, Waste, adjacent, EmptyAccepts::None);
+    let spec = GameSpec {
+        zones,
+        deal: vec![
+            DealStep::OneEach {
+                role: Pyramid,
+                face_up: false,
+            },
+            DealStep::one_each(Tableau),
+            DealStep::one_each(Waste),
+            DealStep::REST,
+        ],
+        rules: vec![to_waste(Tableau), to_waste(Pyramid)],
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
+        flip_exposed: true,
+        win: WinRule::ZonesEmpty(Pyramid),
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tripeaks, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Peaks),
+    family: Family::Golf,
+    rules: RuleText {
+        summary: "Clear three overlapping peaks by playing cards one rank from the waste.",
+        layout: "Twenty-eight cards form three overlapping peaks. Only the ten cards of the bottom row start face up. The other 23 cards form the stock, and one of them starts the waste.",
+        tip: "Look for a long chain of adjacent ranks that clears a card shared by two peaks.",
+        objective: "Clear all three peaks.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],
+}).exposed_cards().also_called(&["Three Peaks", "Tri Towers", "Triple Peaks"]);

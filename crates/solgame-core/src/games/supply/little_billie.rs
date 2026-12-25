@@ -1,0 +1,61 @@
+use super::builders::{builds, game, piles, suited, ANY};
+use super::waste_heaps::both_ways;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("little-billie", "Little Billie", None);
+
+pub fn little_billie() -> Arc<GameSpec> {
+    let mut spec = game(IDENTITY, 2);
+    both_ways(&mut spec);
+    spec.zones
+        .extend(ZoneSpec::row("cell", Cell, Layout::Pile, 8, (0, 0)).map(|cell| cell.capacity(1)));
+    spec.zones.extend(piles(
+        Tableau,
+        "tableau",
+        (0..24).map(|i| (i % 12, 1 + i / 12)),
+        None,
+    ));
+    spec.deal = vec![
+        DealStep::one_each(Cell),
+        DealStep::BatchEach {
+            role: Tableau,
+            count: 4,
+            face_up: true,
+        },
+    ];
+    spec.rules = builds([Tableau], Cell, ANY, EmptyAccepts::Any);
+    spec.rules.extend(builds(
+        [Tableau, Cell],
+        Foundation,
+        suited(RankStep::Ascending),
+        EmptyAccepts::Rank(Rank::Ace),
+    ));
+    spec.stock = None;
+    // Always empty: it only holds the redeals.
+    spec.zones.push(ZoneSpec::stock((12, 0)));
+    spec.gather = Some(GatherRule {
+        redeals: 2,
+        heights: vec![4; 24],
+        order: GatherOrder::Columns,
+        cells: false,
+        shuffled: true,
+        with_stock: false,
+        faces: GatherFaces::Open,
+        first: None,
+    });
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, little_billie, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Fans,
+    rules: RuleText {
+        summary: "Twenty-four fans, eight cells that start full, and two redeals.",
+        layout: "Two rows of twelve fans of four open cards. One more card starts in each of the eight cells.",
+        tip: "Bring home all you can before a redeal. The fewer cards are left, the more a shuffle can help.",
+        stock: "There is no stock. Twice, whenever you like, you may gather the cards of all fans, shuffle them and deal them again in fans of four. Cards in the cells stay there.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "eight cells", "two redeals"],
+}).also_called(&["Little Billee"]);

@@ -3,3 +3,15 @@ members = ["crates/solgame-core", "crates/solgame-app"]
 default-members = ["crates/solgame-app"]
 exclude = ["vendor/card-table"]
 resolver = "2"
+
+# The tests play thousands of deals. `cargo run` keeps the plain dev profile.
+[profile.test]
+opt-level = 1
+
+# Faster builds that take less room. Our own code can still be debugged, and
+# crashes still say which line of a library they came from.
+[profile.dev.package."*"]
+debug = "line-tables-only"
+
+[profile.release]
+strip = true

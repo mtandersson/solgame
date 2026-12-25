@@ -1,14 +1,17 @@
-//! Optional Linux audio. ALSA playback runs on a single worker, never the UI thread.
-use crate::appearance::{atomic_save, user_config};
+//! Optional sound effects. On Linux, ALSA playback runs on a single worker, never
+//! the UI thread. In the browser the page plays the same samples.
+use crate::appearance::{save_config, user_config};
 use solgame_app::{
     feedback::{self, Cue},
     history::AttemptId,
+    platform::Instant,
 };
+use std::{io, time::Duration};
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
-    io::{self, Write},
+    io::Write,
     process::{Command, Stdio},
     sync::mpsc::{sync_channel, SyncSender},
-    time::{Duration, Instant},
 };
 
 const RATE: usize = 24000;
@@ -48,10 +51,7 @@ impl Settings {
         format!("enabled={}\nvolume={}\n", self.enabled, self.volume)
     }
     fn save(self) -> io::Result<()> {
-        let path =
-            user_config("sound.conf").ok_or_else(|| io::Error::other("no config directory"))?;
-        std::fs::create_dir_all(path.parent().unwrap())?;
-        atomic_save(&path, self.encode().as_bytes())
+        save_config("sound.conf", &self.encode())
     }
 }
 thread_local! {static OPTIONS:std::cell::Cell<Settings>=std::cell::Cell::new(Settings::default());}
@@ -97,6 +97,7 @@ fn samples(cue: Cue, volume: u8) -> Vec<u8> {
     pcm
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn play(cue: Cue, volume: u8) -> io::Result<()> {
     let mut child = Command::new("aplay")
         .args([
@@ -126,6 +127,7 @@ fn play(cue: Cue, volume: u8) -> io::Result<()> {
 
 #[derive(Default)]
 pub struct Player {
+    #[cfg(not(target_arch = "wasm32"))]
     sender: Option<SyncSender<(Cue, u8)>>,
     last: Option<Instant>,
     previous: Option<(AttemptId, usize, bool)>,
@@ -133,7 +135,7 @@ pub struct Player {
 impl Player {
     pub fn load() -> Self {
         let settings = user_config("sound.conf")
-            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|p| solgame_app::files::read_to_string(p).ok())
             .map(|s| Settings::parse(&s))
             .unwrap_or_default();
         OPTIONS.set(settings);
@@ -161,6 +163,17 @@ impl Player {
         if !important && self.last.is_some_and(|t| t.elapsed() < LIMIT) {
             return;
         }
+        if self.send(cue, s.volume) {
+            self.last = Some(Instant::now());
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn send(&mut self, cue: Cue, volume: u8) -> bool {
+        solgame_app::platform::play(&samples(cue, volume), RATE as u32);
+        true
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn send(&mut self, cue: Cue, volume: u8) -> bool {
         let sender = self.sender.get_or_insert_with(|| {
             let (tx, rx) = sync_channel(1);
             std::thread::spawn(move || {
@@ -173,9 +186,7 @@ impl Player {
             });
             tx
         });
-        if sender.try_send((cue, s.volume)).is_ok() {
-            self.last = Some(Instant::now());
-        }
+        sender.try_send((cue, volume)).is_ok()
     }
     pub(crate) fn remember(&mut self, attempt: AttemptId, moves: usize, stuck: bool) {
         self.previous = Some((attempt, moves, stuck));

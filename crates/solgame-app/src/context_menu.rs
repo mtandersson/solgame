@@ -4,6 +4,7 @@
 //! takes the plain right-click (quick move). It is modal: the press that opens
 //! or dismisses it, and Enter on an item, are consumed here and cannot play a
 //! card, and a chosen item runs through the same path as the menu bar.
+use crate::screen_reader::scene;
 use crate::{
     art::{plate, rgb, words},
     chrome::{self, Tool},
@@ -126,6 +127,7 @@ impl ContextMenu {
     pub fn draw(&self) {
         let p = palette();
         let r = self.rect();
+        scene::cover();
         plate(
             Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
             8.,
@@ -138,6 +140,7 @@ impl ContextMenu {
                 plate(row, 4., rgb(p.selected));
             }
             let (label, key) = chrome::menu_text(*tool);
+            scene::command(None, "", row, i == self.focus, chrome::available(*tool));
             let ink = if chrome::available(*tool) {
                 p.ink
             } else {

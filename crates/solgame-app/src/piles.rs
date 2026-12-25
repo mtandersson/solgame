@@ -1,12 +1,12 @@
 //! A read-only list of every pile of the patience with its name and card
 //! count (#494). It reads counts only: it never names a face-down or stock
 //! card, never invents a rule and never changes the board.
+use crate::toolkit::*;
 use crate::{
-    art::{plate, rgb, text_width, words},
+    art::{fitted, rgb, words},
+    dialog_style,
     palette::palette,
-    shortcut_button,
 };
-use macroquad::prelude::*;
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
 const ORIGIN: Vec2 = vec2(100., 100.);
@@ -14,9 +14,10 @@ const PANEL: Rect = Rect::new(100., 100., 800., 480.);
 const CLOSE: Rect = Rect::new(780., 530., 100., 34.);
 const LIST: Rect = Rect::new(120., 170., 760., 340.);
 const ROW: f32 = 22.;
-const COLUMN_W: f32 = 190.;
 const ROWS: usize = 14;
+/// Few games have more piles than fit in four columns.
 const COLUMNS: usize = 4;
+const MOST_COLUMNS: usize = 5;
 
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, ORIGIN)
@@ -25,6 +26,9 @@ fn frame() -> crate::viewport::ModalFrame {
 /// One line per pile: what it is called, what it is for and how many cards
 /// it holds (face-up cards only, for tableau piles).
 pub fn lines(game: &RuleGame) -> Vec<String> {
+    if in_rows(game) {
+        return rows(game);
+    }
     game.spec()
         .zones
         .iter()
@@ -42,6 +46,40 @@ pub fn lines(game: &RuleGame) -> Vec<String> {
             }
         })
         .collect()
+}
+
+/// Memory games and grids with gaps have a pile for every card, so their rows are
+/// counted instead.
+fn in_rows(game: &RuleGame) -> bool {
+    game.spec().is_memory() || game.spec().gap_grid().is_some()
+}
+
+fn rows(game: &RuleGame) -> Vec<String> {
+    let zones = || game.spec().zones.iter().enumerate();
+    let grid = || zones().filter(|(_, zone)| zone.role == ZoneRole::Tableau);
+    let last = grid().map(|(_, zone)| zone.grid.1).max().unwrap_or(0);
+    let mut lines: Vec<_> = (0..=last)
+        .map(|row| {
+            let left = grid()
+                .filter(|(index, zone)| {
+                    zone.grid.1 == row && !game.zone(ZoneId(*index as u16)).is_empty()
+                })
+                .count();
+            let word = if game.spec().is_memory() {
+                "left"
+            } else {
+                "cards"
+            };
+            format!("Row {} · {left} {word}", row + 1)
+        })
+        .collect();
+    let done = if game.spec().is_memory() {
+        "Found"
+    } else {
+        "In order"
+    };
+    lines.push(format!("{done} · {} cards", game.cards_home()));
+    lines
 }
 
 /// "tableau5" reads as "Tableau 5".
@@ -81,7 +119,7 @@ impl Piles {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         let mouse = frame().cursor();
         if is_key_pressed(KeyCode::Escape)
-            || is_key_pressed(KeyCode::Enter)
+            || keys::confirm()
             || (clicked && (CLOSE.contains(mouse) || !PANEL.contains(mouse)))
         {
             Outcome::Close
@@ -91,18 +129,15 @@ impl Piles {
     }
 
     pub fn draw(&self) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(Color::new(0., 0., 0., 0.45));
+        frame().show(|mouse| {
             let p = palette();
-            plate(PANEL, 10., rgb(p.surface));
+            dialog_style::panel(PANEL);
             words(
                 &format!("Piles · {}", self.title),
                 120.,
                 142.,
                 24.,
-                rgb(p.accent),
+                rgb(p.ink),
             );
             words(
                 "Counts only; hidden cards stay hidden.",
@@ -111,13 +146,15 @@ impl Piles {
                 15.,
                 rgb(p.muted),
             );
-            let shown = ROWS * COLUMNS;
+            let columns = self.lines.len().div_ceil(ROWS);
+            let columns = columns.clamp(COLUMNS, MOST_COLUMNS);
+            let column_w = LIST.w / columns as f32;
+            let shown = ROWS * columns;
             for (i, line) in self.lines.iter().take(shown).enumerate() {
                 let (column, row) = (i / ROWS, i % ROWS);
-                let x = LIST.x + column as f32 * COLUMN_W;
+                let x = LIST.x + column as f32 * column_w;
                 let y = LIST.y + 20. + row as f32 * ROW;
-                let size =
-                    (16. * ((COLUMN_W - 12.) / text_width(line, 16.).max(1.)).min(1.)).floor();
+                let size = fitted(line, 16., column_w - 12.);
                 words(line, x, y, size, rgb(p.ink));
             }
             if self.lines.len() > shown {
@@ -129,7 +166,7 @@ impl Piles {
                     rgb(p.muted),
                 );
             }
-            shortcut_button(CLOSE, "Close (Esc)", 16., mouse);
+            dialog_style::button(CLOSE, "Close (Esc)", 16., true, false, mouse);
         });
     }
 }
@@ -145,12 +182,17 @@ mod tests {
             let game = entry.start(11).expect("registry deals every game");
             let before = game.clone();
             let lines = lines(&game);
-            assert_eq!(lines.len(), game.spec().zones.len());
+            if !in_rows(&game) {
+                assert_eq!(lines.len(), game.spec().zones.len());
+            }
             assert!(lines.iter().all(|line| line.contains(" · ")));
             assert_eq!(game, before);
             most = most.max(lines.len());
         }
-        assert!(most <= ROWS * COLUMNS, "{most} piles do not fit the panel");
+        assert!(
+            most <= ROWS * MOST_COLUMNS,
+            "{most} piles do not fit the panel"
+        );
     }
 
     #[test]
@@ -166,7 +208,6 @@ mod tests {
         for part in parts {
             assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
         }
-        assert!(LIST.x + COLUMNS as f32 * COLUMN_W <= LIST.right() + 10.);
         assert!(LIST.y + 20. + ROWS as f32 * ROW <= LIST.bottom() + ROW);
         crate::viewport::assert_modal_fits(
             |client| crate::viewport::ModalFrame::at(client, PANEL.size(), PANEL.h, ORIGIN),

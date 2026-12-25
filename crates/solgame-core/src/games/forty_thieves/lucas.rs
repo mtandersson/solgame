@@ -1,0 +1,33 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lucas", "Lucas", None);
+pub const LUCAS: &str = IDENTITY.key;
+
+pub fn lucas() -> Arc<GameSpec> {
+    classic_stock_game(
+        IDENTITY,
+        (13, 3),
+        Link::DOWN_IN_SUIT,
+        MaxRun::Unlimited,
+        true,
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    lucas,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::WideStock(13)),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down on the tableau in the same suit and build suited foundations.",
+            layout: "Thirteen columns of three open cards; all eight Aces start at home.",
+            tip:
+                "The extra pass lets you revisit waste cards you could not place on the first pass.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

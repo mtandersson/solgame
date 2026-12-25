@@ -1,0 +1,41 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sun-vault", "Sun Vault", None);
+
+pub fn sun_vault() -> Arc<GameSpec> {
+    refill_table(
+        Stock,
+        IDENTITY,
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [1, 4, 2, 3, 1, 4, 2, 3, 1, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sun_vault, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up by alternating colour. Move ordered runs.",
+        layout: "1 holding cell. Deal across ten columns (1, 4, 2, 3, 1, 4, 2, 3, 1, 4 cards). Expose up to 2 per column.",
+        tip: "Wait for the stock to run out before using an Ace to lead a new column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "by alternating colour", "runs", "draw 2"],
+});

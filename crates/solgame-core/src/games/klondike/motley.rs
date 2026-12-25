@@ -1,0 +1,34 @@
+use super::table::{Feed, Table, OTHER_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("motley", "Motley", None);
+
+pub fn motley() -> Arc<GameSpec> {
+    Table {
+        onto: OTHER_SUIT,
+        run: OTHER_SUIT,
+        takeback: true,
+        ..Table::new(
+            1,
+            7,
+            Feed::Waste {
+                draw: 3,
+                redeals: Redeals::Limited(1),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, motley, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Build on any other suit, with two passes three cards at a time.",
+        layout: "Seven columns hold one to seven cards, each with only its last card open. The other 24 cards are the stock.",
+        tip: "Many cards fit, so prefer the move that turns up a hidden card.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["different suits", "draw three", "one redeal"],
+});

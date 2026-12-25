@@ -1,0 +1,26 @@
+use super::builders::with_decks;
+use super::classic::canfield;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-canfield", "Double Canfield", None);
+
+pub fn double_canfield() -> Arc<GameSpec> {
+    with_decks(canfield(), IDENTITY, 2, 5, 13).finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    double_canfield,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::Large),
+        family: Family::Canfield,
+        rules: RuleText {
+            summary: "Canfield with two decks and five columns.",
+            layout: "Thirteen cards form the reserve with only the top one open. One card starts the first foundation, and five columns start with one card each. The other 85 cards are the stock.",
+            tip: "Every card has a twin, so a card buried in a column is seldom lost. Use up the reserve first.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Easy,
+        tags: &["two decks", "reserve", "wrapping", "draw three"],
+    },
+);

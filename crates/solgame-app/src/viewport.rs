@@ -10,6 +10,29 @@ thread_local! {
     static PROJECTED: Cell<Rect> = const { Cell::new(Rect { x: 0., y: 0., w: 1000., h: 685. }) };
 }
 
+thread_local! {
+    static LIMIT: Cell<f32> = const { Cell::new(f32::INFINITY) };
+}
+
+/// A board unit is at most this large on screen at 100% zoom (#818): a Klondike
+/// card is then up to 45 mm wide, a little smaller than a real playing card.
+const UNIT_MM: f32 = 0.38;
+
+/// Limit the size of cards on a monitor with this many client pixels per mm.
+pub fn limit_for(pixels_per_mm: f32) {
+    LIMIT.set(UNIT_MM * pixels_per_mm);
+}
+
+thread_local! {
+    static MODAL: Cell<Option<f32>> = const { Cell::new(None) };
+}
+
+/// How many units the window is wide for what is being drawn: the board, or a
+/// dialog while `ModalFrame::paint` runs.
+pub fn units_across() -> f32 {
+    MODAL.get().unwrap_or_else(|| projected().w)
+}
+
 /// Currently visible world coordinates after magnification and panning.
 pub fn projected() -> Rect {
     PROJECTED.with(Cell::get)
@@ -70,15 +93,26 @@ impl Viewport {
         if !view.status {
             board.y -= crate::H - crate::chrome::STATUS_TOP;
         }
-        let base = Projection::fit(screen, board, top, 1., Vec2::ZERO);
+        // Zoom first lets the table outgrow the size limit, as far as the window
+        // has room, and only magnifies and pans what goes beyond the window.
+        let zoom = f32::from(view.zoom) / 100.;
+        let full = (screen / board).min_element();
+        let normal = full.min(LIMIT.get());
+        let wanted = normal * zoom;
+        let limit = if solgame_app::board::cards_fill_table() {
+            normal
+        } else {
+            wanted.min(full)
+        };
+        let zoom = (wanted / limit).max(1.);
+        let base = Projection::fit_within(screen, board, top, limit, 1., Vec2::ZERO);
         let visible = base.bounds();
         VISIBLE.set(visible);
         solgame_app::board::set_visible_span(visible.x, visible.w);
         solgame_app::board::set_extra_height((visible.h - board.y).max(0.));
-        let zoom = f32::from(view.zoom) / 100.;
         let pan = PAN.get().clamp(Vec2::ZERO, Vec2::splat(zoom - 1.));
         PAN.set(pan);
-        let projection = Projection::fit(screen, board, top, zoom, pan);
+        let projection = Projection::fit_within(screen, board, top, limit, zoom, pan);
         PROJECTED.set(projection.bounds());
         Self { projection }
     }
@@ -140,6 +174,11 @@ impl ModalFrame {
         )
     }
 
+    /// The frame for a dialog that is this panel, in the panel's own coordinates.
+    pub fn around(panel: Rect) -> Self {
+        Self::for_window(panel.size(), panel.h, panel.point())
+    }
+
     pub fn pointer(self, cursor: Vec2) -> Vec2 {
         self.bounds.point() + cursor / self.scale
     }
@@ -165,12 +204,28 @@ impl ModalFrame {
         }
     }
 
+    /// The same frame for a dialog drawn this much further right and down.
+    pub fn moved(mut self, by: Vec2) -> Self {
+        self.bounds = self.bounds.offset(by);
+        self
+    }
+
     /// Run `draw` in this modal's coordinates, then restore the camera.
     pub fn paint(self, draw: impl FnOnce()) {
         push_camera_state();
         set_camera(&self.camera());
+        let outer = MODAL.replace(Some(self.bounds.w));
         draw();
+        MODAL.set(outer);
         pop_camera_state();
+    }
+
+    /// Dim the table and draw a dialog over it, given where the pointer is.
+    pub fn show(self, draw: impl FnOnce(Vec2)) {
+        self.paint(|| {
+            self.scrim(crate::dialog_style::SCRIM);
+            draw(self.cursor());
+        });
     }
 
     /// Dim the whole client, whatever shape the window has.
@@ -250,6 +305,56 @@ mod tests {
         let _viewport = Viewport::new(board, board);
     }
 
+    #[test]
+    fn a_big_screen_gets_more_table_instead_of_larger_cards_until_zoomed() {
+        let board = vec2(1000., 685.);
+        // A maximised window on a 32-inch 4K monitor.
+        let screen = vec2(3840., 2160.);
+        let at = |zoom: u16| {
+            let view = crate::view_options::View {
+                zoom,
+                ..Default::default()
+            };
+            Viewport::with_view(screen, board, view)
+        };
+        PAN.set(Vec2::ZERO);
+        limit_for(5.43);
+        let normal = at(100);
+        assert!((normal.projection.scale - UNIT_MM * 5.43).abs() < 0.001);
+        let table = visible();
+        assert!((table.center().x - 500.).abs() < 0.01 && table.w > 1700.);
+        assert!(solgame_app::board::extra_height() > 300.);
+        assert_eq!(super::projected(), table);
+        // There is room for 125% without panning anything out of view.
+        let larger = at(125);
+        assert!((larger.projection.scale / normal.projection.scale - 1.25).abs() < 0.001);
+        assert_eq!(super::projected(), visible());
+        let magnified = at(200);
+        assert!((magnified.projection.scale / normal.projection.scale - 2.).abs() < 0.001);
+        assert!(super::projected().w < visible().w);
+        for view in [normal, larger, magnified] {
+            let point = vec2(420., 300.);
+            let click = projected(view.camera(), screen, point);
+            assert!((view.pointer(click) - point).abs().max_element() < 0.01);
+        }
+        // Pyramid and Clock size their cards by the table, so it stays the same.
+        solgame_app::board::set_cards_fill_table(true);
+        for zoom in [100, 125, 200] {
+            let view = at(zoom);
+            assert_eq!(visible(), table);
+            let magnified = view.projection.scale / normal.projection.scale;
+            assert!((magnified - f32::from(zoom) / 100.).abs() < 0.001);
+        }
+        solgame_app::board::set_cards_fill_table(false);
+        // A window below the limit is laid out as if there were none.
+        let small = Viewport::with_view(vec2(1280., 800.), board, Default::default());
+        let bounds = visible();
+        LIMIT.set(f32::INFINITY);
+        let free = Viewport::with_view(vec2(1280., 800.), board, Default::default());
+        assert_eq!(small.projection.scale, free.projection.scale);
+        assert_eq!(bounds, visible());
+    }
+
     fn assert_close(actual: Vec2, expected: Vec2) {
         assert!(
             (actual - expected).abs().max_element() < 0.001,
@@ -280,8 +385,8 @@ mod tests {
             for (hitbox, picker) in [
                 (frame.close(false), false),
                 (frame.close(true), true),
-                (crate::HELP_RULES, false),
-                (crate::HELP_SHORTCUTS, false),
+                (crate::ui::help_dialog::HELP_RULES, false),
+                (crate::ui::help_dialog::HELP_SHORTCUTS, false),
             ] {
                 let click = projected(area.camera(), client, hitbox.center() - vec2(70., 36.));
                 assert_close(frame.pointer(click), hitbox.center());
@@ -406,20 +511,30 @@ mod tests {
             );
             let message = crate::chrome::message_top();
             assert!(crate::chrome::stuck_tool(vec2(540., message + 5.)).is_some());
-            let pyramid = crate::pyramid_board::PyramidTable::new(42);
-            let view = pyramid.game().view();
-            let stock = crate::pyramid_board::stock_rect();
-            let waste = crate::pyramid_board::waste_rect();
-            let removed = crate::pyramid_board::removed_rect();
+            let pyramid = solgame_app::generic_table::GenericTable::new(
+                solgame_core::engine::pyramid::PYRAMID,
+                42,
+            )
+            .unwrap();
+            let zones = solgame_app::generic_board::GenericBoard::for_game(&pyramid.game);
+            let stock = solgame_app::pyramid_board::stock_rect();
+            let waste = solgame_app::pyramid_board::waste_rect();
+            let removed = solgame_app::pyramid_board::removed_rect();
             assert!(!stock.overlaps(&waste));
+            let hit = |point: Vec2| {
+                zones
+                    .hit(
+                        &pyramid.game,
+                        v.pointer(projected(v.camera(), screen, point)),
+                    )
+                    .map(|hit| hit.zone)
+            };
+            let spec = pyramid.game.spec();
             assert_eq!(
-                crate::pyramid_board::hit(
-                    &view,
-                    v.pointer(projected(v.camera(), screen, stock.center()))
-                ),
-                Some(crate::pyramid_board::Spot::Stock)
+                hit(stock.center()),
+                spec.first_of(solgame_core::engine::ZoneRole::Stock)
             );
-            for (_, rect) in crate::pyramid_board::pyramid_rects() {
+            for (_, rect) in solgame_app::pyramid_board::pyramid_rects() {
                 assert!(rect.left() >= world.left() && rect.right() <= world.right());
                 assert!(rect.top() > crate::chrome::HEADER && rect.bottom() < message);
                 assert!(
@@ -427,12 +542,9 @@ mod tests {
                 );
                 assert!((rect.w / rect.h - 53. / 70.).abs() < 0.0001);
             }
-            for tile in crate::pyramid_board::tiles(&view).filter(|tile| tile.interactive) {
-                let p = projected(v.camera(), screen, tile.rect.center());
-                assert_eq!(
-                    crate::pyramid_board::hit(&view, v.pointer(p)),
-                    Some(tile.spot)
-                );
+            // The bottom row is uncovered, so each of its cards takes its own click.
+            for zone in &spec.zones_of(solgame_core::engine::ZoneRole::Pyramid)[21..] {
+                assert_eq!(hit(zones.slot(*zone).unwrap().center()), Some(*zone));
             }
             let dense_end = [BoardLayout::KLONDIKE, BoardLayout::SPIDER].map(|layout| {
                 let last = layout.column(&Dense, 0)[12];

@@ -1,0 +1,32 @@
+use super::builders::{build, HomeOpening, Profile};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("acme", "Acme", None);
+pub const ACME: &str = IDENTITY.key;
+
+pub fn acme() -> Arc<GameSpec> {
+    build(
+        IDENTITY,
+        Profile {
+            columns: 4,
+            reserve: 13,
+            tableau: Link::DOWN_IN_SUIT,
+            run: MaxRun::One,
+            homes: HomeOpening::Dealt(Rank::Ace),
+            stock: StockPolicy::new(1, Redeals::Limited(1)),
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, acme, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::ReserveColumns),
+    family: Family::Canfield,
+    rules: RuleText {
+        summary: "Build four suited homes from predealt Aces.",
+        layout: "Four Aces start the foundations, thirteen cards form the reserve and four cards start the tableau. The other 31 form the stock.",
+        tip: "Each empty column refills from the reserve until the supply runs out.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["reserve refill", "draw one", "four foundations"],
+});

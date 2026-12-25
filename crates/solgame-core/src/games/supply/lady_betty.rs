@@ -1,0 +1,22 @@
+use super::builders::suited;
+use super::waste_heaps::heaps;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lady-betty", "Lady Betty", None);
+
+pub fn lady_betty() -> Arc<GameSpec> {
+    heaps(IDENTITY, 1, 6, suited(RankStep::Ascending)).finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lady_betty, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Calculation,
+    rules: RuleText {
+        summary: "Sir Tommy with six heaps and foundations in suit.",
+        layout: "One open card lies beside the stock of 51. Six heaps and four foundations start empty.",
+        tip: "Keep a heap for Kings and other high cards, and put low cards where little will cover them.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["six heaps", "same suit", "no redeal"],
+});

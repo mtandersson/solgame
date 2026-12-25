@@ -1,0 +1,30 @@
+use crate::games::freecell::table::Table;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("queen-victoria", "Queen Victoria", None);
+
+pub fn queen_victoria() -> Arc<GameSpec> {
+    Table {
+        reserves: 7,
+        max_run: MaxRun::Unlimited,
+        deal: vec![
+            DealStep::OpenStaircase(Tableau),
+            DealStep::one_each(Reserve),
+        ],
+        ..Table::new(1, 9, 0)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, queen_victoria, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 300 }),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "King Albert where runs move as one.",
+        layout: "Nine open columns hold one to nine cards. The other seven cards form the open reserve.",
+        tip: "Clear the short columns first and move whole runs into them.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["open reserve", "alternating runs", "staircase"],
+});

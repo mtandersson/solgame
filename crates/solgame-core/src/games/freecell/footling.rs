@@ -1,0 +1,37 @@
+use crate::games::prelude::*;
+use std::{num::NonZeroU8, sync::Arc};
+
+use super::cell_builders::{cell, common, routes, ANY};
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("footling", "Footling", None);
+pub const FOOTLING: &str = IDENTITY.key;
+
+pub fn footling() -> Arc<GameSpec> {
+    let mut spec = common(IDENTITY, 1, 8);
+    spec.zones.extend((0..4).map(|i| cell(i, false)));
+    spec.zones.push(
+        ZoneSpec::new("foundation", Foundation, Layout::Pile, (5, 0))
+            .capacity(52)
+            .rank_groups(NonZeroU8::new(4).unwrap()),
+    );
+    spec.deal = vec![DealStep::RoundRobin {
+        role: Tableau,
+        face_up: true,
+    }];
+    spec.rules = routes(EmptyAccepts::Any, false, ANY, EmptyAccepts::Rank(Rank::Ace));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, footling, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Send all four cards of a rank home before advancing to the next rank.",
+        layout: "Eight open columns receive seven or six cards each. Four cells and one home begin empty.",
+        tip: "Free the missing card of the current rank before you send home a higher one.",
+        objective: "Move all 52 cards into one home, four of each rank from Ace through King. Suits do not matter.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["four of each rank", "one foundation", "four cells"],
+});

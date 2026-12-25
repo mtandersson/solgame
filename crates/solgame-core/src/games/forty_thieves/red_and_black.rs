@@ -1,0 +1,44 @@
+use crate::games::klondike::table::{equal, Feed, Table, ALTERNATING};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("red-and-black", "Red and Black", None);
+
+pub fn red_and_black() -> Arc<GameSpec> {
+    let table = Table {
+        opening: [
+            vec![DealStep::RanksToPiles {
+                role: Foundation,
+                ranks: vec![Rank::Ace; 8],
+            }],
+            equal(8, 1, 1),
+        ]
+        .concat(),
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            8,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    };
+    let mut spec = table.spec(IDENTITY);
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Foundation) {
+        rule.onto = ALTERNATING.step(RankStep::Ascending);
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, red_and_black, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Everything alternates between red and black, even the foundations.",
+        layout: "The eight Aces start the foundations. Eight columns hold one open card each, and the other 88 cards are the stock.",
+        tip: "Two different cards fit on every foundation. Send the one that frees more.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "alternating homes", "single pass"],
+});

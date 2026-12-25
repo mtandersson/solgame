@@ -1,0 +1,28 @@
+use super::table::{Table, Target};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("ants", "Ants", None);
+
+pub fn ants() -> Arc<GameSpec> {
+    Table {
+        decks: 1,
+        columns: 4,
+        height: 1,
+        target: Target::Rows,
+        wraps: true,
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ants, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Golf,
+    rules: RuleText {
+        summary: "Four small games of Golf side by side.",
+        layout: "Four cards start the foundations and four more start the columns. The other 44 cards are the stock.",
+        tip: "A card you leave will be covered by the next deal. Play as many as you can first.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["four foundations", "stock rows", "wrapping"],
+});

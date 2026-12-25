@@ -1,48 +1,20 @@
-//! Exercise the real desktop table with window-only rendering hooks replaced.
-#[allow(dead_code)]
-#[path = "../src/spider_table.rs"]
-mod spider_table;
-
-mod art {
-    pub fn text_width(text: &str, size: f32) -> f32 {
-        text.len() as f32 * size * 0.5
-    }
-}
-
-mod run_clear {
-    use macroquad::prelude::Rect;
-    use solgame_core::Card;
-    use std::cell::Cell;
-
-    thread_local! { static SWEEPS: Cell<usize> = const { Cell::new(0) }; }
-
-    pub fn clear() {
-        SWEEPS.set(0);
-    }
-
-    pub fn count() -> usize {
-        SWEEPS.get()
-    }
-
-    pub fn queue(cards: Vec<(Card, Rect)>, _: Rect, _: f64) {
-        assert_eq!(cards.len(), 13);
-        SWEEPS.set(count() + 1);
-    }
-}
-
-use solgame_app::{
-    board::Zone,
-    resume::{Action as SavedAction, Timeline},
-    spider_game::{SpiderGame, SpiderProfile},
-};
-use solgame_core::{
-    engine::{assist, Event, Game as _, ZoneRole},
-    spider::Action,
-};
-use spider_table::{SpiderTable, Spot};
+//! Auto on the shared table with real finished Spider positions.
+use solgame_app::{generic_table::GenericTable, table_motion::TableMotion};
+use solgame_core::engine::{assist, Action as EngineAction, Event, Game as _, ZoneRole};
 
 const ONE_SUIT: &str = include_str!("fixtures/spider-auto-1suit.replay");
 const SPIDERETTE: &str = include_str!("fixtures/spider-auto-spiderette.replay");
+
+/// A step of a replay file.
+#[derive(Clone, Copy)]
+enum Action {
+    DealRow,
+    Move {
+        from: usize,
+        index: usize,
+        to: usize,
+    },
+}
 
 fn fixture(script: &str, profile: &str) -> (u64, usize, Vec<Action>) {
     let mut tokens = script.split_whitespace();
@@ -66,61 +38,76 @@ fn fixture(script: &str, profile: &str) -> (u64, usize, Vec<Action>) {
     (seed, finish_count, moves)
 }
 
-fn replay(profile: SpiderProfile, seed: u64, prefix: &[Action]) -> (SpiderGame, Timeline) {
-    let mut game = SpiderGame::with_profile(seed, profile);
-    let mut timeline = Timeline::new_spider(profile, seed);
-    for &action in prefix {
-        game.apply(action).unwrap();
-        timeline.applied(SavedAction::Spider(action));
+fn engine_action(table: &GenericTable, action: Action) -> EngineAction {
+    let spec = table.game.spec();
+    let columns = spec.zones_of(ZoneRole::Tableau);
+    match action {
+        Action::DealRow => EngineAction::DealRow,
+        Action::Move { from, index, to } => EngineAction::Move {
+            from: columns[from],
+            count: (table.game.zone(columns[from]).len() - index) as u8,
+            to: columns[to],
+        },
     }
-    (game, timeline)
 }
 
-fn verify_native_finish(
-    profile: SpiderProfile,
-    script: &str,
-    name: &str,
-    runs: usize,
-) -> std::io::Result<()> {
-    let (seed, finish_count, moves) = fixture(script, name);
+fn replay(id: &str, seed: u64, prefix: &[Action]) -> GenericTable {
+    let mut table = GenericTable::new(id, seed).unwrap();
+    for &action in prefix {
+        table.execute(engine_action(&table, action)).unwrap();
+    }
+    table.take_motions();
+    table
+}
+
+fn swept(table: &mut GenericTable) -> usize {
+    table
+        .take_motions()
+        .into_iter()
+        .filter(|motion| matches!(motion, TableMotion::Swept(run) if run.cards.len() == 13))
+        .count()
+}
+
+fn verify_finish(id: &str, script: &str, runs: usize) -> std::io::Result<()> {
+    let (seed, finish_count, moves) = fixture(script, id);
     assert_eq!(finish_count, runs);
-    let (game, timeline) = replay(profile, seed, &moves);
-    let plan = assist::collection_finish_plan(game.rules()).expect("stockless visible winner");
+    let mut table = replay(id, seed, &moves);
+    let plan = assist::collection_finish_plan(&table.game).expect("stockless visible winner");
     assert_eq!(plan.len(), finish_count);
     assert!(finish_count > 0);
-    let checkpoint = timeline.checkpoint(false)?;
-    let attempt = checkpoint.attempt;
-    let mut table = SpiderTable::from_checkpoint(checkpoint.clone(), game)?;
+    let attempt = table.attempt_state().0;
     table.inherit_autoplay(true, false);
     table.advance_autoplay(0., false);
-    assert!(table.autoplay_enabled() && !table.autoplay_running());
-    assert_eq!(table.game.rules().move_count(), moves.len());
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    assert_eq!(table.game.move_count(), moves.len());
 
-    // A real selection must survive toggles and block the proof while held.
-    let first = table.game.legacy_for(plan[0]).unwrap();
-    let Action::Move { from, index, .. } = first else {
+    // A real selection blocks the proof while it is held.
+    let EngineAction::Move { from, count, .. } = plan[0] else {
         panic!("collection proof must begin with a tableau transfer");
     };
-    let spot = Spot(Zone::Column(from), index);
+    let spot = solgame_app::generic_table::Spot {
+        zone: from,
+        index: table.game.zone(from).len() - usize::from(count),
+    };
     table.activate(spot);
-    table.toggle_autoplay();
-    table.toggle_autoplay();
     assert_eq!(table.selected, Some(spot));
+    // Picking a card up interrupted Auto; arm it again while still holding.
+    table.inherit_autoplay(true, true);
     table.advance_autoplay(1., false);
-    assert_eq!(table.game.rules().move_count(), moves.len());
+    assert_eq!(table.game.move_count(), moves.len());
     assert_eq!(table.selected, Some(spot));
 
     table.cancel();
     table.advance_autoplay(2., true);
-    assert!(!table.autoplay_running());
+    assert!(!table.autoplay);
     table.advance_autoplay(3., false);
-    assert!(table.autoplay_running());
+    assert!(table.autoplay);
     table.advance_autoplay(3.1, false);
-    assert_eq!(table.game.rules().move_count(), moves.len());
+    assert_eq!(table.game.move_count(), moves.len());
 
-    run_clear::clear();
-    let mut expected = table.game.rules().clone();
+    let mut expected = table.game.clone();
     let mut before_last = expected.clone();
+    let mut sweeps = 0;
     for (i, action) in plan.into_iter().enumerate() {
         before_last = expected.clone();
         let events = expected.apply(action).unwrap();
@@ -128,85 +115,89 @@ fn verify_native_finish(
             .iter()
             .any(|event| matches!(event, Event::RunCompleted { .. })));
         table.advance_autoplay(5. + 10. * i as f64, false);
-        assert_eq!(table.game.rules(), &expected);
+        assert_eq!(table.game, expected);
         assert_eq!(table.progress().moves, (moves.len() + i + 1) as u64);
+        sweeps += swept(&mut table);
     }
     assert!(table.game.is_won());
-    assert!(run_clear::count() >= finish_count);
-    assert!(table.autoplay_enabled() && !table.autoplay_running());
+    assert!(sweeps >= finish_count);
+    assert!(table.autoplay_enabled() && !table.autoplay);
     table.undo();
-    assert_eq!(table.game.rules(), &before_last);
+    assert_eq!(table.game, before_last);
     table.advance_autoplay(100., false);
-    assert_eq!(table.game.rules(), &before_last);
-    assert!(!table.autoplay_running());
+    assert_eq!(table.game, before_last);
+    assert!(!table.autoplay);
     table.redo();
-    assert_eq!(table.game.rules(), &expected);
+    assert_eq!(table.game, expected);
     assert_eq!(table.observe_win().unwrap().attempt, attempt);
     assert!(table.observe_win().is_none());
     Ok(())
 }
 
 #[test]
-fn native_spider_auto_collects_only_proven_runs_and_preserves_history() -> std::io::Result<()> {
-    verify_native_finish(SpiderProfile::OneSuit, ONE_SUIT, "spider-1suit", 1)
+fn spider_auto_collects_only_proven_runs_and_preserves_history() -> std::io::Result<()> {
+    verify_finish("spider-1suit", ONE_SUIT, 1)
 }
 
 #[test]
-fn native_four_suit_spiderette_auto_collects_two_real_runs_one_at_a_time() -> std::io::Result<()> {
-    verify_native_finish(SpiderProfile::Spiderette, SPIDERETTE, "spiderette", 2)
+fn four_suit_spiderette_auto_collects_two_real_runs_one_at_a_time() -> std::io::Result<()> {
+    verify_finish("spiderette", SPIDERETTE, 2)
 }
 
 #[test]
-fn native_spiderette_waits_even_when_one_collection_is_possible_but_no_finish_is_proven(
-) -> std::io::Result<()> {
-    // The independently verified refusal is one legal manual rearrangement
-    // short of the positive two-run fixture, not a crafted or hidden position.
+fn spiderette_finishes_through_a_step_that_completes_no_run_yet() -> std::io::Result<()> {
+    // One legal rearrangement short of the two-run fixture.
     let (seed, _, mut moves) = fixture(SPIDERETTE, "spiderette");
     let preparation = moves.pop().unwrap();
-    let (game, timeline) = replay(SpiderProfile::Spiderette, seed, &moves);
-    assert_eq!(game.stock_len(), 0);
-    assert!(game.columns().iter().flatten().all(|card| card.face_up));
-    assert!(game.rules().legal_actions().into_iter().any(|action| {
-        let mut probe = game.rules().clone();
+    let mut table = replay("spiderette", seed, &moves);
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+    assert!(table.game.zone(stock).is_empty());
+    assert!(columns
+        .iter()
+        .flat_map(|&zone| table.game.zone(zone))
+        .all(|card| card.face_up));
+    assert!(table.game.legal_actions().into_iter().any(|action| {
+        let mut probe = table.game.clone();
         probe
             .apply(action)
             .unwrap()
             .iter()
             .any(|event| matches!(event, Event::RunCompleted { .. }))
     }));
-    assert!(assist::collection_finish_plan(game.rules()).is_none());
+    let plan = assist::collection_finish_plan(&table.game).unwrap();
+    let mut won = table.game.clone();
+    for &action in &plan {
+        won.apply(action).unwrap();
+    }
+    assert!(won.is_won() && plan.len() > 2);
 
-    let mut prepared = game.rules().clone();
-    prepared
-        .apply(game.action_for(preparation).unwrap())
-        .unwrap();
+    let mut prepared = table.game.clone();
+    prepared.apply(engine_action(&table, preparation)).unwrap();
     assert_eq!(assist::collection_finish_plan(&prepared).unwrap().len(), 2);
 
-    let mut table = SpiderTable::from_checkpoint(timeline.checkpoint(false)?, game)?;
-    let initial = table.game.rules().clone();
     table.toggle_autoplay();
-    for now in [0., 1., 5.] {
-        table.advance_autoplay(now, false);
-        assert_eq!(table.game.rules(), &initial);
-        assert!(table.autoplay_enabled() && table.autoplay_running());
+    for step in 0..=plan.len() {
+        table.advance_autoplay(1. + step as f64 * 5., false);
     }
+    assert!(table.game.is_won());
     Ok(())
 }
 
 #[test]
-fn native_spiderette_waits_for_the_stock_instead_of_dealing_or_guessing() {
-    let mut table = SpiderTable::with_profile(5, SpiderProfile::Spiderette);
-    let initial = table.game.rules().clone();
+fn spiderette_waits_for_the_stock_instead_of_dealing_or_guessing() {
+    let mut table = GenericTable::new("spiderette", 5).unwrap();
+    let initial = table.game.clone();
     let stock = initial.spec().first_of(ZoneRole::Stock).unwrap();
     assert!(!initial.zone(stock).is_empty());
     assert!(initial
         .legal_actions()
         .iter()
-        .any(|a| matches!(a, solgame_core::engine::Action::Move { .. })));
+        .any(|a| matches!(a, EngineAction::Move { .. })));
     table.toggle_autoplay();
     for now in [0., 1., 5.] {
         table.advance_autoplay(now, false);
-        assert_eq!(table.game.rules(), &initial);
-        assert!(table.autoplay_enabled() && table.autoplay_running());
+        assert_eq!(table.game, initial);
+        assert!(table.autoplay_enabled() && table.autoplay);
     }
 }

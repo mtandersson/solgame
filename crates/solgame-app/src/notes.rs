@@ -2,16 +2,16 @@
 //!
 //! Notes live only in the player's own config folder (`notes/<game>.txt` for
 //! every deal of a patience, `notes/<game>@<deal>.txt` for one deal). Nothing
-//! else reads them: they never change a deal, and no export, save file or
-//! history record includes them.
+//! else reads them, except a backup the player makes (#892): they never change a
+//! deal, and no save file or history record includes them.
+use crate::screen_reader::scene;
+use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
-    art::{plate, rgb, words},
-    daily,
+    art::{longest, plate, rgb, words},
+    daily, dialog_style,
     palette::palette,
-    shortcut_button,
 };
-use macroquad::prelude::*;
 use std::path::PathBuf;
 
 /// Longest note, in characters. Keeps the file and the panel small.
@@ -40,18 +40,21 @@ fn path(key: &str, scope: Scope, seed: u64) -> Option<PathBuf> {
 /// (Golf was "golf") still shows the note written there until it is saved anew.
 fn load_for(key: &str, scope: Scope, seed: u64) -> String {
     let own = path(key, scope, seed);
-    let found = own.as_ref().is_some_and(|p| p.exists());
+    let found = is_saved(&own);
     if !found {
-        if let Some(game) = solgame_app::spec_game::SpecGame::from_key(key) {
-            for alias in game.aliases().filter(|alias| *alias != key) {
-                let old = path(alias, scope, seed);
-                if old.as_ref().is_some_and(|p| p.exists()) {
-                    return load(&old);
-                }
+        for alias in earlier_keys(key) {
+            let old = path(alias, scope, seed);
+            if is_saved(&old) {
+                return load(&old);
             }
         }
     }
     load(&own)
+}
+
+fn is_saved(path: &Option<PathBuf>) -> bool {
+    path.as_ref()
+        .is_some_and(|path| solgame_app::files::exists(path).unwrap_or(false))
 }
 
 fn load(path: &Option<PathBuf>) -> String {
@@ -60,7 +63,7 @@ fn load(path: &Option<PathBuf>) -> String {
         return String::new();
     };
     let mut bytes = Vec::new();
-    let read = std::fs::File::open(path)
+    let read = solgame_app::files::File::open(path)
         .and_then(|file| file.take(4 * MAX_CHARS as u64).read_to_end(&mut bytes));
     if read.is_err() {
         return String::new();
@@ -71,19 +74,36 @@ fn load(path: &Option<PathBuf>) -> String {
         .collect()
 }
 
+fn save_for(key: &str, scope: Scope, seed: u64, text: &str) -> std::io::Result<()> {
+    store(&path(key, scope, seed), text)?;
+    // Clearing must also remove what was written under an earlier key, or
+    // that note would come back the next time.
+    if text.trim().is_empty() {
+        for alias in earlier_keys(key) {
+            store(&path(alias, scope, seed), "")?;
+        }
+    }
+    Ok(())
+}
+
+/// Keys earlier builds stored this game under (Golf was "golf").
+fn earlier_keys(key: &str) -> impl Iterator<Item = &'static str> + '_ {
+    solgame_app::spec_game::SpecGame::from_key(key)
+        .into_iter()
+        .flat_map(|game| game.aliases())
+        .filter(move |alias| *alias != key)
+}
+
 /// An empty note removes its file, so deleting is just clearing.
 fn store(path: &Option<PathBuf>, text: &str) -> std::io::Result<()> {
     let Some(path) = path else {
         return Err(std::io::Error::other("No user data directory"));
     };
     if text.trim().is_empty() {
-        return match std::fs::remove_file(path) {
+        return match solgame_app::files::remove_file(path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         };
-    }
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
     }
     atomic_save(path, text.as_bytes())
 }
@@ -138,11 +158,17 @@ impl Notes {
         path(&self.key, self.scope, self.seed)
     }
 
+    /// Whether closing the page now would lose typed text.
+    #[cfg(target_arch = "wasm32")]
+    pub fn unsaved(&self) -> bool {
+        self.dirty
+    }
+
     fn save(&mut self) -> bool {
         if !self.dirty {
             return true;
         }
-        match store(&self.path(), &self.text) {
+        match save_for(&self.key, self.scope, self.seed, &self.text) {
             Ok(()) => {
                 self.failed = false;
                 self.dirty = false;
@@ -199,15 +225,11 @@ impl Notes {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         use KeyCode::*;
         let mouse = frame().cursor();
-        while let Some(c) = get_char_pressed() {
-            if !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(&c) {
-                self.push(&c.to_string());
-            }
-        }
+        self.push(&keys::typed());
         if is_key_pressed(Backspace) {
             self.dirty |= self.text.pop().is_some();
         }
-        if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
+        if keys::confirm() {
             self.push("\n");
         }
         if is_key_pressed(Tab) {
@@ -227,7 +249,7 @@ impl Notes {
             } else if INSERT.contains(mouse) {
                 self.insert_stamp();
             } else if DELETE.contains(mouse) {
-                self.dirty |= !self.text.is_empty() || self.path().is_some_and(|p| p.exists());
+                self.dirty |= !self.text.is_empty() || is_saved(&self.path());
                 self.text.clear();
                 self.save();
             } else if DONE.contains(mouse) {
@@ -238,23 +260,20 @@ impl Notes {
     }
 
     pub fn draw(&self) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(Color::new(0., 0., 0., 0.45));
+        frame().show(|mouse| {
             self.paint(mouse);
         });
     }
 
     fn paint(&self, mouse: Vec2) {
         let p = palette();
-        plate(PANEL, 10., rgb(p.surface));
+        dialog_style::panel(PANEL);
         words(
             &format!("Notes · {}", self.title),
             220.,
             152.,
             22.,
-            rgb(p.accent),
+            rgb(p.ink),
         );
         for (rect, label, scope) in [
             (TAB_PATIENCE, "Every deal (Tab)", Scope::Patience),
@@ -276,6 +295,7 @@ impl Notes {
                     p.bar
                 }),
             );
+            scene::button(rect, false);
             let ink = if on { WHITE } else { rgb(p.ink) };
             words(label, rect.x + 10., rect.y + 21., 15., ink);
         }
@@ -294,6 +314,7 @@ impl Notes {
                 rgb(p.ink),
             );
         }
+        scene::named(TEXT, true, || "Note".into());
         if self.text.is_empty() {
             words(
                 "Type a note. It stays on this computer.",
@@ -305,7 +326,7 @@ impl Notes {
         } else if ((get_time() * 2.) as u64).is_multiple_of(2) {
             // A caret after the last character.
             let last = lines.last().map_or("", String::as_str);
-            let x = TEXT.x + 10. + crate::art::text_width(last, SIZE) + 1.;
+            let x = TEXT.x + 10. + crate::art::text_end(last, SIZE) + 1.;
             let y = TEXT.y + 22. + (lines.len() - 1 - first) as f32 * LINE;
             draw_line(x, y - 14., x, y + 3., 2., rgb(p.ink));
         }
@@ -326,27 +347,31 @@ impl Notes {
             220.,
             446.,
             12.,
-            rgb(if self.failed { 0xa22d3d } else { p.muted }),
+            rgb(if self.failed {
+                dialog_style::red(p)
+            } else {
+                p.muted
+            }),
         );
-        shortcut_button(INSERT, "Insert deal and date", 16., mouse);
-        shortcut_button(DELETE, "Delete note", 16., mouse);
-        shortcut_button(DONE, "Done (Esc)", 16., mouse);
+        dialog_style::button(INSERT, "Insert deal and date", 16., false, false, mouse);
+        dialog_style::button(DELETE, "Delete note", 16., false, false, mouse);
+        dialog_style::button(DONE, "Done (Esc)", 16., true, false, mouse);
     }
 }
 
 /// Greedy line wrap by characters; a newline always starts a new line.
 fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for c in text.chars() {
-        if c == '\n' {
-            lines.push(String::new());
-            continue;
-        }
-        let line = lines.last_mut().expect("lines starts non-empty");
-        line.push(c);
-        if measure(line) > width && line.chars().count() > 1 {
-            let spill = line.pop().expect("just pushed");
-            lines.push(spill.to_string());
+    let mut lines = Vec::new();
+    for mut rest in text.split('\n') {
+        loop {
+            // A line has at least one character, however narrow it is.
+            let first = rest.chars().next().map_or(0, char::len_utf8);
+            let end = longest(rest, |start| measure(start) <= width).max(first);
+            lines.push(rest[..end].to_owned());
+            rest = &rest[end..];
+            if rest.is_empty() {
+                break;
+            }
         }
     }
     lines
@@ -355,6 +380,7 @@ fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::appearance::TestFolder;
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("solgame-notes-{}-{name}", std::process::id()));
@@ -377,15 +403,62 @@ mod tests {
 
     #[test]
     fn golf_notes_written_under_the_old_key_still_open() -> std::io::Result<()> {
-        let dir = scratch("golf-old-key");
-        std::fs::create_dir_all(&dir)?;
-        // The loader falls back to the old key's file only when the new one is absent.
-        let old = Some(dir.join("golf.txt"));
-        std::fs::write(old.as_ref().unwrap(), "Draw early.")?;
-        assert_eq!(load(&old), "Draw early.");
-        assert!(solgame_app::spec_game::SpecGame::from_key("golf")
-            .is_some_and(|game| game.id() == "golf-non-wrapping"));
-        std::fs::remove_dir_all(dir)
+        let folder = TestFolder::new("golf-notes");
+        std::fs::create_dir(folder.0.join("notes"))?;
+        let old = folder.0.join("notes/golf.txt");
+        std::fs::write(&old, "Draw early.")?;
+        let mut notes = Notes::open("golf-non-wrapping", "Golf", 42);
+        assert_eq!(notes.text, "Draw early.");
+        // Clearing it must not bring the old note back.
+        notes.text.clear();
+        notes.dirty = true;
+        assert!(notes.save() && !old.exists());
+        assert_eq!(Notes::open("golf-non-wrapping", "Golf", 42).text, "");
+        Ok(())
+    }
+
+    #[test]
+    fn typed_text_is_saved_when_the_page_changes_or_closes() {
+        let folder = TestFolder::new("typed-notes");
+        let file = |name: &str| std::fs::read_to_string(folder.0.join("notes").join(name)).ok();
+        let mut notes = Notes::open("freecell", "FreeCell", 5);
+        notes.switch(Scope::Deal);
+        assert_eq!(file("freecell.txt"), None, "looking writes nothing");
+        notes.push("Hard");
+        notes.switch(Scope::Patience);
+        assert_eq!(file("freecell@5.txt").as_deref(), Some("Hard"));
+        assert_eq!(notes.text, "");
+        notes.push("Fun");
+        assert!(matches!(notes.finish(), Outcome::Close));
+        assert_eq!(file("freecell.txt").as_deref(), Some("Fun"));
+        let mut other = Notes::open("freecell", "FreeCell", 6);
+        assert_eq!(other.text, "Fun");
+        other.switch(Scope::Deal);
+        assert_eq!(other.text, "", "another deal has its own note");
+    }
+
+    #[test]
+    fn a_failed_save_keeps_the_text_until_it_is_given_up() {
+        let folder = TestFolder::new("failed-notes");
+        std::fs::write(folder.0.join("notes"), "a file in the way").unwrap();
+        let mut notes = Notes::open("freecell", "FreeCell", 5);
+        notes.push("Kept");
+        notes.switch(Scope::Deal);
+        assert!(notes.failed && notes.scope == Scope::Patience);
+        assert_eq!(notes.text, "Kept");
+        let mut notes = Notes::open("freecell", "FreeCell", 5);
+        notes.push("Kept");
+        assert!(matches!(notes.finish(), Outcome::Open));
+        assert!(matches!(notes.finish(), Outcome::Close));
+    }
+
+    #[test]
+    fn a_pyramid_note_is_also_looked_for_under_its_old_key() {
+        assert_eq!(
+            earlier_keys("pyramid-single-pass").collect::<Vec<_>>(),
+            ["pyramid", "pyramid-1"]
+        );
+        assert_eq!(earlier_keys("double-klondike").count(), 0);
     }
 
     #[test]
@@ -400,14 +473,11 @@ mod tests {
 
     #[test]
     fn scopes_use_separate_files_and_unsafe_keys_are_refused() {
+        let _folder = TestFolder::new("note-paths");
         let patience = path("double-klondike", Scope::Patience, 7);
         let deal = path("double-klondike", Scope::Deal, 7);
-        // Without a home folder both are None; with one they must differ.
-        assert_eq!(patience.is_some(), deal.is_some());
-        if let (Some(a), Some(b)) = (&patience, &deal) {
-            assert_ne!(a, b);
-            assert!(b.ends_with("notes/double-klondike@7.txt"));
-        }
+        assert!(patience.unwrap().ends_with("notes/double-klondike.txt"));
+        assert!(deal.unwrap().ends_with("notes/double-klondike@7.txt"));
         for bad in ["", "../x", "a/b", "a.b", "a b"] {
             assert_eq!(path(bad, Scope::Patience, 1), None, "{bad:?}");
         }

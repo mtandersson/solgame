@@ -1,0 +1,30 @@
+use super::table::{dealt_base, open_staircase, Feed, Table, SAME_COLOUR, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("agnes-sorel", "Agnes Sorel", None);
+
+pub fn agnes_sorel() -> Arc<GameSpec> {
+    let table = Table {
+        opening: open_staircase(),
+        onto: SAME_COLOUR.step(RankStep::DescendingWrap),
+        run: SAME_SUIT.step(RankStep::DescendingWrap),
+        empty: EmptyAccepts::Any,
+        ..Table::new(1, 7, Feed::Rows)
+    };
+    let mut spec = table.spec(IDENTITY);
+    dealt_base(&mut spec);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, agnes_sorel, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "The first card sets the starting rank, and columns pack red on red and black on black.",
+        layout: "One card starts its foundation and sets the starting rank for all four. Seven columns hold one to seven open cards, and the other 23 cards are the stock.",
+        tip: "Hold on to a gap until just before you deal. A few wins are all you should expect.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["dealt base rank", "same colour", "stock rows"],
+});

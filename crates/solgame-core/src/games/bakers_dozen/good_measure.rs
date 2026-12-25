@@ -1,0 +1,43 @@
+use crate::games::freecell::table::{Table, ANY_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("good-measure", "Good Measure", None);
+
+pub fn good_measure() -> Arc<GameSpec> {
+    let mut spec = Table {
+        build: ANY_SUIT,
+        max_run: MaxRun::One,
+        empty: EmptyAccepts::None,
+        deal: vec![
+            DealStep::RanksToPiles {
+                role: Foundation,
+                ranks: vec![Rank::Ace; 2],
+            },
+            DealStep::open(Tableau, vec![5; 10]),
+            DealStep::StableRankFirst {
+                role: Tableau,
+                rank: Rank::King,
+            },
+        ],
+        ..Table::new(1, 10, 0)
+    }
+    .spec(IDENTITY);
+    // The two Aces may be of any suit.
+    for zone in &mut spec.zones {
+        zone.fixed_suit = None;
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, good_measure, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::BakersDozen,
+    rules: RuleText {
+        summary: "Baker’s Dozen with ten columns of five.",
+        layout: "Two Aces start the foundations. Ten columns hold five open cards each, with every King moved to the bottom of its column.",
+        tip: "An empty column stays empty, so clear one only when its cards are of more use elsewhere.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["ten columns", "kings at the bottom", "single cards"],
+});

@@ -1,0 +1,35 @@
+use crate::games::freecell::table::{Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("beleaguered-fortress", "Beleaguered Fortress", None);
+
+pub fn beleaguered_fortress() -> Arc<GameSpec> {
+    Table {
+        reserves: 12,
+        build: SAME_SUIT.step(RankStep::Adjacent),
+        deal: vec![
+            DealStep::Heights {
+                role: Tableau,
+                heights: vec![5; 8],
+                face_up_tail: 9,
+            },
+            DealStep::one_each(Reserve),
+        ],
+        ..Table::new(1, 8, 0)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beleaguered_fortress, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Eight short columns and a reserve of twelve open cards.",
+        layout: "Eight columns hold five open cards each. The other twelve cards form the open reserve.",
+        tip: "A reserve card can wait. Bring it out when it joins two runs or goes home.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["open reserve", "same suit", "up or down"],
+});

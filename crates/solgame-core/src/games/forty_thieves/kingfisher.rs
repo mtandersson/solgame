@@ -1,0 +1,37 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("kingfisher", "Kingfisher", None);
+
+pub fn kingfisher() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            build: Link::UP_IN_SUIT,
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kingfisher, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up in suit. Move ordered runs.",
+        layout: "1 holding cell. Deal across ten columns (4, 3, 2, 1, 2, 2, 1, 2, 3, 4 cards). Expose up to 1 per column.",
+        tip: "Keep the lone cell free for a King buried beneath a low card.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "in suit", "runs", "draw 1"],
+});

@@ -1,0 +1,34 @@
+use crate::games::freecell::table::{Table, ANY_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("exiled-kings", "Exiled Kings", None);
+
+pub fn exiled_kings() -> Arc<GameSpec> {
+    Table {
+        build: ANY_SUIT,
+        deal: vec![
+            DealStep::RankToSuitPiles {
+                role: Foundation,
+                rank: Rank::Ace,
+            },
+            DealStep::RoundRobinWithFoundationPromotions { role: Tableau },
+        ],
+        empty: EmptyAccepts::Rank(Rank::King),
+        max_run: MaxRun::One,
+        ..Table::new(1, 8, 0)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, exiled_kings, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Citadel where only Kings may fill a gap.",
+        layout: "Four Aces start the foundations. The other cards are dealt to eight columns, and each card that fits a foundation goes there instead.",
+        tip: "The deal has already played some cards home. See which suit got furthest and follow it up.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["kings only", "aces dealt", "single cards"],
+});

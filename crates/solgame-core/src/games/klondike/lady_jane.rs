@@ -1,0 +1,36 @@
+use super::table::{open_staircase, Feed, Table, ANY_SUIT, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lady-jane", "Lady Jane", None);
+
+pub fn lady_jane() -> Arc<GameSpec> {
+    Table {
+        onto: ANY_SUIT,
+        run: SAME_SUIT,
+        empty: EmptyAccepts::Any,
+        opening: open_staircase(),
+        takeback: true,
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 3,
+                redeals: Redeals::Limited(1),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lady_jane, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "An open table with generous building and suited runs.",
+        layout: "Ten columns hold one to ten open cards. The other 49 cards are the stock.",
+        tip: "Nearly every card fits somewhere, so save your moves for joining cards of one suit.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["two decks", "suited runs", "one redeal"],
+});

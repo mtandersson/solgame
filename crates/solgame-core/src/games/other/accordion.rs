@@ -1,0 +1,57 @@
+//! Accordion: all fifty-two cards in a row; a pile moves onto a neighbour one or
+//! three places to its left when rank or suit matches, and the row closes up.
+
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("accordion", "Accordion", None);
+pub const ACCORDION: &str = IDENTITY.key;
+
+pub fn accordion() -> Arc<GameSpec> {
+    let zones = ZoneSpec::row("pile", Tableau, Layout::Pile, 52u8, (0, 0)).collect();
+    let matches = Link::ANY.step(RankStep::SameRankOrSuit);
+    let spec = GameSpec {
+        zones,
+        deal: vec![DealStep::one_each(Tableau)],
+        rules: vec![MoveRule {
+            from: Tableau,
+            to: Tableau,
+            max_run: MaxRun::WholePile,
+            run: matches,
+            onto: matches,
+            empty: EmptyAccepts::None,
+        }],
+        reach: Some(Reach {
+            role: Tableau,
+            offsets: vec![1, 3],
+        }),
+        win: WinRule::PilesLeft {
+            role: Tableau,
+            count: 1,
+        },
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    accordion,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::PackedRows),
+        family: Family::Row,
+        rules: RuleText {
+            summary: "Fold a row of 52 cards into a single pile by matching rank or suit.",
+            layout: "All 52 cards lie face up in a row, one per pile. There is no stock.",
+            tip:
+                "Prefer moves that keep several matches available instead of the first one you see.",
+            objective: "Combine every card into one pile.",
+            moves: &[
+                "Move a pile onto the pile immediately to its left or three piles to its left.",
+                "The top cards must match in rank or suit.",
+                "Gaps close up, so the next pile along becomes the neighbour.",
+            ],
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["matching", "single pile", "no stock"],
+    },
+).also_called(&["The Idle Year", "Tower of Babel", "Methuselah"]);

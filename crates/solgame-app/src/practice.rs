@@ -1,13 +1,13 @@
 //! A short Klondike lesson. A standalone engine has no attempt ID, clock,
 //! autosave or history, even if the player is already playing this deal.
+use crate::toolkit::*;
 use crate::{
     art::{centered, face_ink, pip, plate, rank_label, rgb},
     board_render, draw_hint,
-    variant::Variant,
     viewport::ModalFrame,
     Appearance, DealMotion,
 };
-use macroquad::prelude::*;
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     board::{self, BoardLayout},
     generic_board::GenericBoard,
@@ -15,8 +15,9 @@ use solgame_app::{
 };
 use solgame_core::engine::{assist, registry, Action, CardState, Game as _, RuleGame, ZoneRole};
 
-pub fn shortcut() -> bool {
-    is_key_pressed(KeyCode::B)
+/// Whether a letter was pressed on its own, as the menus show it.
+pub fn shortcut(key: KeyCode) -> bool {
+    is_key_pressed(key)
         && ![
             KeyCode::LeftControl,
             KeyCode::RightControl,
@@ -71,7 +72,7 @@ pub struct Practice {
 }
 impl Practice {
     pub fn new() -> Self {
-        let game = registry::lookup(&Variant::DrawOne.spec().id)
+        let game = registry::lookup(&SpecGame::DRAW_ONE.spec().id)
             .unwrap()
             .start(5)
             .unwrap();
@@ -327,14 +328,13 @@ impl Practice {
                 deal_total: 0,
                 stock_amounts: StockAmounts::for_game(game),
                 track: false,
-                waste_from_stock: false,
                 shown: &|_, n| n,
                 spread: &|_, _| None,
                 empty: &|_| Some(None),
             },
         );
         if let Some(action) = self.hint() {
-            draw_hint(game, Some(layout), None, action);
+            draw_hint(game, layout, None, action);
         }
     }
 }

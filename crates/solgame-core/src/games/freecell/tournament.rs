@@ -1,0 +1,45 @@
+use super::two_way_homes::{table, with_stock};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tournament", "Tournament", None);
+
+pub fn tournament() -> Arc<GameSpec> {
+    let cells = DealStep::OneEachWithRank {
+        role: Cell,
+        ranks: vec![Rank::Ace, Rank::King],
+    };
+    let mut spec = with_stock(table(6), IDENTITY, cells);
+    // Columns only give cards away.
+    spec.rules.retain(|rule| rule.to != Tableau);
+    spec.refill = Some(RefillRule {
+        count: 4,
+        from: Stock,
+        to: Tableau,
+        fallback: None,
+    });
+    spec.gather = Some(GatherRule {
+        redeals: 2,
+        heights: vec![4; 6],
+        order: GatherOrder::Columns,
+        cells: false,
+        shuffled: false,
+        with_stock: false,
+        faces: GatherFaces::Open,
+        first: None,
+    });
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tournament, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Eight cells are all you have: nothing can be built on the columns.",
+        layout: "Each of the eight cells starts with one card, at least one of them an Ace or a King. Six open columns hold four cards each, and the other 72 cards are the stock.",
+        stock: "Deal four open cards onto each column, one column after the other. When the stock is empty you may redeal, twice in all: the columns are picked up from left to right, each from its bottom card up, and dealt without a shuffle, four cards to a column. The rest becomes the new stock.",
+        tip: "Keep some cells empty. Fill them with cards that you will soon be rid of, such as two that follow each other.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "stock", "no building", "eight cells", "two redeals"],
+}).also_called(&["La Nivernaise", "Maréchal Saxe"]);

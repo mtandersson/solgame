@@ -8,7 +8,7 @@ Solgame is a native Rust solitaire collection for Linux. Start with a complete, 
 - **Desktop app:** turns mouse and keyboard gestures into the same gameplay commands, renders board state, and handles focus. An animation consumes an accepted transition; it cannot change the rules or leave behind a different board if skipped.
 - **Local storage:** owns settings, a resumable game, and completed-game records. Keep persistence outside the game core and use platform-appropriate data locations. Use atomic replacement for save files; on an unsupported version or corrupt save, explain the problem and preserve the original.
 
-Keep the first concrete implementation small. Once another game needs the same operations, extract the interface for dealing, querying legal moves, applying moves, undoing, and recognizing completion. Let each variant own its own invariants. Do not design a universal rule language.
+Keep the first concrete implementation small. Once another game needs the same operations, extract the interface for dealing, querying legal moves, applying moves, undoing, and recognizing completion. Let each variant own its own invariants. The rules are typed data for one shared engine, not a scripting language: see [the architecture](architecture.md).
 
 ## Variant coverage
 

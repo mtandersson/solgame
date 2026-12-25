@@ -1,0 +1,29 @@
+use crate::games::klondike::russian::russian;
+use crate::games::large::enlarge;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-russian", "Triple Russian", None);
+
+/// Dealt like Triple Yukon, as PySolFC does. Politaire's table shows only 136 of the
+/// 156 cards.
+pub fn triple_russian() -> Arc<GameSpec> {
+    let mut spec = enlarge(russian(), IDENTITY, 3, 13);
+    spec.deal = vec![DealStep::OpenTails {
+        role: Tableau,
+        columns: (0..13).map(|hidden| (hidden + 6, 6)).collect(),
+    }];
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_russian, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Russian Solitaire with three decks: lift any open card with everything on it.",
+        layout: "Every one of the thirteen columns ends in six open cards. Below them lie no hidden cards in the first column, one in the second and so on up to twelve in the last.",
+        tip: "Each card has only three possible parents, so look for all of them before you bury one.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["three decks", "unordered groups", "same suit", "no stock"],
+});

@@ -1,0 +1,28 @@
+use super::table::{Table, ALTERNATING, UP_SUITED_WRAP};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("selective-freecell", "Selective FreeCell", None);
+
+pub fn selective_freecell() -> Arc<GameSpec> {
+    Table {
+        build: ALTERNATING.step(RankStep::DescendingWrap),
+        home_link: UP_SUITED_WRAP,
+        home_empty: EmptyAccepts::SharedFoundationBase,
+        ..Table::new(1, 8, 4)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, selective_freecell, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "FreeCell where your first card home decides where all homes start.",
+        layout: "All 52 cards lie open in eight columns: seven cards in the first four, six in the others. The four cells and four homes start empty.",
+        tip: "Look for a rank with all four cards near the ends of the columns, and start with that.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["chosen base", "four cells", "wrapping ranks"],
+});

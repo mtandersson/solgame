@@ -1,0 +1,50 @@
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-east", "Royal East", None);
+pub const ROYAL_EAST: &str = IDENTITY.key;
+
+pub fn royal_east() -> Arc<GameSpec> {
+    let mut spec = game(IDENTITY, 1);
+    spec.zones = supply((1, 1), (2, 1));
+    spec.zones
+        .extend(homes([(4, 0), (6, 0), (4, 2), (6, 2)], true));
+    spec.zones.extend(piles(
+        Tableau,
+        "tableau",
+        [(5, 0), (4, 1), (5, 1), (6, 1), (5, 2)],
+        None,
+    ));
+    spec.deal = vec![
+        DealStep::FirstCardToSuitPile { role: Foundation },
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
+    spec.rules = builds(
+        [Tableau, Waste],
+        Tableau,
+        ANY.step(RankStep::DescendingWrap),
+        EmptyAccepts::Any,
+    );
+    spec.rules.extend(builds(
+        [Tableau, Waste],
+        Foundation,
+        suited(RankStep::AscendingWrap),
+        EmptyAccepts::SharedFoundationBase,
+    ));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_east, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
+    family: Family::ShortPiles,
+    rules: RuleText {
+        summary: "Use a cross of five piles and read the dealt rank on the homes.",
+        layout: "The first card dealt sets the shared starting rank. Five tableau piles and the waste each start with one card.",
+        tip: "An empty pile can hold any card. Save it when you need to get around a blocked rank.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["cross layout", "shared base", "rank wrap"],
+});

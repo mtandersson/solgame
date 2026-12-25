@@ -1,0 +1,41 @@
+use crate::games::klondike::table::{equal, homes_first, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eights-down", "Eights Down", None);
+
+pub fn eights_down() -> Arc<GameSpec> {
+    let upward = SAME_SUIT.step(RankStep::Ascending);
+    let table = Table {
+        opening: homes_first(Rank::Eight, 2, equal(6, 1, 1)),
+        base: Rank::Eight,
+        onto: upward,
+        run: upward,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            6,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(1),
+            },
+        )
+    };
+    let mut spec = table.spec(IDENTITY);
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Foundation) {
+        rule.onto.rank = RankStep::DescendingWrap;
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eights_down, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Everything runs the other way: foundations down and columns up.",
+        layout: "The eight Eights start the foundations. Six columns hold one open card each, and the other 90 cards are the stock.",
+        tip: "Low cards make the best bases here, because columns are built up.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "eights dealt", "building up"],
+});

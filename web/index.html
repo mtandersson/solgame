@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Solgame</title>
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<style>
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #214d40; font: 14px system-ui, sans-serif; overflow: hidden; }
+#notice { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 5px 12px; background: #fff3cd; color: #3d2f00; }
+#stage { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#status { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; padding: 24px; text-align: center; color: #fffff0; font-size: 18px; background: #214d40; }
+[hidden] { display: none !important; }
+button { font: inherit; padding: 2px 10px; cursor: pointer; }
+</style>
+<div id="notice" hidden>This browser is not saving Solgame. Games, settings and statistics are lost when this page is closed or reloaded. <button type="button">Hide</button></div>
+<div id="stage" role="application" aria-label="Solgame">
+<canvas id="glcanvas" tabindex="0" aria-label="Solgame card table"></canvas>
+<div id="announcement" role="status" aria-live="polite" aria-atomic="true"></div>
+<p id="status" role="status">Loading Solgame…</p>
+</div>
+<script src="./gl.js"></script>
+<script>
+const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+"use strict";
+const status = document.getElementById("status");
+const notice = document.getElementById("notice");
+let started = false, broken = false, restarting = false, picked = null, pasted = null, picker = null, closing = 0, copied = 0, audio = null, database = null;
+
+function fail(text) {
+    if (broken) return;
+    broken = true;
+    status.textContent = text;
+    status.hidden = false;
+}
+function stopped() {
+    fail(started ? "Solgame stopped because of an error. Reload the page to start again."
+        : "Could not start Solgame. It needs a current browser with WebGL.");
+}
+// gl.js interrupts with a dialog for things Solgame can do without, such as depth
+// textures. What it cannot do without is reported by stopped().
+window.alert = message => console.warn(message);
+window.addEventListener("error", stopped);
+// 1: a deal that is safe if this browser saves. 2: something that is not saved.
+window.addEventListener("beforeunload", event => {
+    if (!broken && !restarting && (closing === 2 || closing === 1 && !database)) event.preventDefault();
+});
+notice.querySelector("button").addEventListener("click", () => {
+    notice.hidden = true;
+    window.dispatchEvent(new Event("resize"));
+    canvas.focus();
+});
+
+// Some browsers only allow sound from inside a key press or click.
+for (const type of ["keydown", "pointerup"]) {
+    window.addEventListener(type, () => { if (audio?.state === "suspended") audio.resume().catch(() => {}); });
+}
+
+// Follow a drag that leaves the canvas, and learn that it ended there.
+canvas.addEventListener("pointerdown", event => canvas.setPointerCapture(event.pointerId));
+canvas.addEventListener("contextmenu", event => event.preventDefault());
+// Firefox opens Quick Find on these. The game still gets the character.
+canvas.addEventListener("keypress", event => { if (event.key === "'" || event.key === "/") event.preventDefault(); });
+
+// gl.js reads the position of a key; Solgame's shortcuts mean what is printed on
+// it. Rename the key before gl.js sees it, and release it under the same name.
+const printed = { "-": "Minus", "+": "Equal", "=": "Equal", ",": "Comma", ".": "Period", "/": "Slash" };
+const pressed = new Map();
+function keyName(event) {
+    if (event.code.startsWith("Numpad")) return event.code;
+    if (/^[a-z]$/i.test(event.key)) return "Key" + event.key.toUpperCase();
+    return printed[event.key] ?? event.code;
+}
+for (const type of ["keydown", "keyup"]) {
+    window.addEventListener(type, event => {
+        // Command shortcuts on a Mac belong to the browser.
+        if (event.metaKey) { event.stopPropagation(); return; }
+        const position = event.code;
+        const name = type === "keydown" ? keyName(event) : pressed.get(position) ?? position;
+        if (type === "keydown") pressed.set(position, name); else pressed.delete(position);
+        if (name !== position) Object.defineProperty(event, "code", { value: name });
+    }, true);
+}
+// Keys Solgame uses that would otherwise also act on the browser. gl.js covers
+// F1 to F10 and the arrows. Ctrl+T, Ctrl+W and Ctrl+N cannot be taken over.
+const ctrlKeys = new Set(["KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI",
+    "KeyJ", "KeyK", "KeyL", "KeyM", "KeyO", "KeyP", "KeyR", "KeyS", "KeyU", "KeyV", "KeyX", "KeyY", "KeyZ",
+    "Equal", "Minus", "Comma", "Digit0", "Enter"]);
+const altKeys = new Set(["KeyG", "KeyE", "KeyV", "KeyO", "KeyH"]);
+function ownKey(event) {
+    if (event.metaKey) return false;
+    if (event.code === "F11" || event.code === "F12") return !event.ctrlKey && !event.shiftKey && !event.altKey;
+    if (event.code === "AltLeft" || event.code === "AltRight") return true;
+    if (event.altKey) return !event.ctrlKey && altKeys.has(event.code);
+    if (event.ctrlKey) return ctrlKeys.has(event.code) && (!event.shiftKey || event.code === "KeyZ" || event.code === "Equal");
+    return false;
+}
+for (const type of ["keydown", "keyup"]) {
+    canvas.addEventListener(type, event => { if (ownKey(event)) event.preventDefault(); });
+}
+// No frames run in a hidden tab, so the game cannot pause its clock by itself.
+let hiddenMs = 0, hiddenSince = document.hidden ? performance.now() : null;
+const visibleMs = () => (hiddenSince ?? performance.now()) - hiddenMs;
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        hiddenSince ??= performance.now();
+    } else if (hiddenSince !== null) {
+        hiddenMs += performance.now() - hiddenSince;
+        hiddenSince = null;
+    }
+});
+// A key released in another window never reports back; do not leave it held.
+window.addEventListener("blur", () => {
+    if (!started || broken) return;
+    for (const key of [340, 341, 342, 344, 345, 346]) wasm_exports.key_up(key, 0);
+});
+
+// Solgame keeps its files in memory. This copies every change to IndexedDB and
+// hands the files back on the next visit.
+const STORE = "files";
+let saved = [], changes = new Map();
+
+function openDatabase() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open("solgame", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("Browser storage is blocked"));
+    });
+}
+function readFiles(db) {
+    return new Promise((resolve, reject) => {
+        const files = [];
+        const transaction = db.transaction(STORE);
+        transaction.objectStore(STORE).openCursor().onsuccess = event => {
+            const cursor = event.target.result;
+            if (!cursor) return;
+            files.push({ path: new TextEncoder().encode(cursor.key), ...cursor.value });
+            cursor.continue();
+        };
+        transaction.oncomplete = () => resolve(files);
+        transaction.onabort = () => reject(transaction.error);
+    });
+}
+function notSaving(error) {
+    if (broken) return;
+    console.error("Not saving:", error);
+    database = null;
+    notice.hidden = false;
+    window.dispatchEvent(new Event("resize"));
+}
+function change(path, file) {
+    if (changes.size === 0) queueMicrotask(writeChanges);
+    changes.set(path, file);
+}
+// Runs after the frame that made the changes, so they are stored together and
+// scratch files that came and went are never written.
+function writeChanges() {
+    const batch = changes;
+    changes = new Map();
+    if (!database) return;
+    try {
+        const transaction = database.transaction(STORE, "readwrite");
+        const store = transaction.objectStore(STORE);
+        for (const [path, file] of batch) {
+            if (file) store.put(file, path); else store.delete(path);
+        }
+        transaction.onabort = () => notSaving(transaction.error);
+    } catch (error) {
+        notSaving(error);
+    }
+}
+
+// Two open copies would overwrite each other's files, so only one may play.
+function claim(options) {
+    return new Promise(resolve => {
+        let ours = false;
+        navigator.locks.request("solgame", options, lock => {
+            ours = lock !== null;
+            resolve(ours);
+            return lock && new Promise(() => {});
+        }).catch(error => {
+            // Refused, as when the browser blocks storage: play without a lock.
+            if (!ours) { console.warn("No lock:", error); resolve(true); return; }
+            database?.close();
+            database = null;
+            canvas.hidden = true;
+            fail("Solgame continues in another tab. Reload this page to play here instead.");
+        });
+    });
+}
+async function onlyCopy() {
+    // Missing when the page is not served over HTTPS or from localhost.
+    if (!navigator.locks) return;
+    // A page being reloaded may take a moment to let go.
+    for (let attempt = 0; attempt < 5; attempt++) {
+        if (await claim({ ifAvailable: true })) return;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    status.textContent = "Solgame is already open in another tab.";
+    const button = document.createElement("button");
+    button.textContent = "Play here instead";
+    status.append(button);
+    button.focus();
+    await new Promise(resolve => button.addEventListener("click", resolve, { once: true }));
+    status.textContent = "Loading Solgame…";
+    await claim({ steal: true });
+}
+
+// A transaction waits for the earlier ones, so this runs once all is stored.
+function restart() {
+    setTimeout(() => {
+        if (!database) return;
+        const transaction = database.transaction(STORE);
+        transaction.objectStore(STORE).count();
+        transaction.oncomplete = () => {
+            if (!database) return;
+            restarting = true;
+            location.reload();
+        };
+    });
+}
+function pick(accept) {
+    // Kept, or the browser may drop it while the player is still choosing.
+    const input = picker = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.addEventListener("change", async () => {
+        const file = input.files[0];
+        // Solgame refuses larger files; an empty one is refused as well.
+        if (file) picked = file.size > 64 * 1024 * 1024 ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
+        canvas.focus();
+    });
+    input.click();
+}
+function download(name, bytes) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+const memory = (pointer, length) => new Uint8Array(wasm_memory.buffer, pointer, length);
+// These views point into live Rust allocations. Validate lengths before
+// writing and never retain a view across a callback or a memory growth.
+function outputBuffer(pointer, length, source) {
+    if (!source || source.length !== length) throw new RangeError("Unexpected Solgame buffer length");
+    return memory(pointer, length);
+}
+
+// Solgame shows its text as pictures that the browser paints here (#1034).
+const RIGHT_TO_LEFT = /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
+let sheet = null;
+function textSheet(width, height) {
+    sheet ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    // Making it larger clears it as well, and forgets the settings below.
+    if (sheet.canvas.width < width) sheet.canvas.width = width;
+    if (sheet.canvas.height < height) sheet.canvas.height = height;
+    sheet.clearRect(0, 0, width, height);
+    sheet.fillStyle = "white";
+    sheet.textAlign = "left";
+    return sheet;
+}
+function setText(text, bold, size) {
+    sheet.font = `${bold ? "bold " : ""}${size}px system-ui, sans-serif`;
+    // Letters are not moved to whole pixels, which would show when it is scaled.
+    sheet.textRendering = "geometricPrecision";
+    sheet.direction = RIGHT_TO_LEFT.test(text) ? "rtl" : "ltr";
+}
+
+miniquad_add_plugin({
+    register_plugin(imports) {
+        Object.assign(imports.env, {
+            solgame_announce(pointer, length) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                document.getElementById("announcement").textContent = text;
+            },
+            solgame_monotonic_ms: visibleMs,
+            solgame_wall_ms: () => Date.now(),
+            solgame_utc_offset: ms => -60 * (new Date(ms).getTimezoneOffset() || 0),
+            solgame_random: () => crypto.getRandomValues(new Uint32Array(1))[0],
+            // Only descendants of the fullscreen element remain accessible.
+            // Miniquad normally expands the canvas alone, excluding the live region.
+            sapp_is_fullscreen: () => document.fullscreenElement === document.getElementById("stage"),
+            async sapp_set_fullscreen(enabled) {
+                try {
+                    const stage = document.getElementById("stage");
+                    if (enabled) await stage.requestFullscreen();
+                    else if (document.fullscreenElement === stage) await document.exitFullscreen();
+                    canvas.focus();
+                } catch (error) {
+                    console.warn("Could not change fullscreen mode", error);
+                }
+            },
+            solgame_fullscreen: () => document.fullscreenElement === document.getElementById("stage") ? 1 : 0,
+            solgame_prefers_dark: () => prefersDark.matches ? 1 : 0,
+            solgame_closing: loses => { closing = loses; },
+            solgame_copied: () => copied,
+            solgame_saved_count: () => saved.length,
+            solgame_saved_path_len: index => saved[index].path.length,
+            solgame_saved_len: index => saved[index].bytes.length,
+            solgame_saved_read(index, path, content, pathLength, length) {
+                const file = saved[index];
+                const name = outputBuffer(path, pathLength, file.path);
+                const bytes = outputBuffer(content, length, file.bytes);
+                name.set(file.path);
+                bytes.set(file.bytes);
+                return file.modified;
+            },
+            solgame_keep(path, pathLength, content, length, modified) {
+                change(new TextDecoder().decode(memory(path, pathLength)), { bytes: memory(content, length).slice(), modified });
+            },
+            solgame_forget(path, pathLength) {
+                change(new TextDecoder().decode(memory(path, pathLength)), null);
+            },
+            solgame_keeps_files: () => database ? 1 : 0,
+            solgame_restart: restart,
+            solgame_wikipedia(page, length) {
+                const title = new TextDecoder().decode(memory(page, length));
+                // Opening with noopener directly also returns null on success.
+                const tab = window.open("about:blank", "_blank");
+                if (!tab) return 0;
+                tab.opener = null;
+                const link = tab.document.createElement("a");
+                link.rel = "noreferrer";
+                link.href = "https://en.wikipedia.org/wiki/" + title;
+                link.click();
+                return 1;
+            },
+            solgame_download(name, nameLength, content, length) {
+                download(new TextDecoder().decode(memory(name, nameLength)), memory(content, length).slice());
+            },
+            solgame_pick(accept, length) { pick(new TextDecoder().decode(memory(accept, length))); },
+            solgame_picked_len: () => picked ? picked.length : -1,
+            solgame_picked_read(content, length) {
+                outputBuffer(content, length, picked).set(picked);
+                picked = null;
+            },
+            solgame_copy(pointer, length) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                copied = 0;
+                // Missing when the page is not served over HTTPS or from localhost.
+                if (!navigator.clipboard) { copied = 2; return; }
+                navigator.clipboard.writeText(text).then(() => { copied = 1; }, () => { copied = 2; });
+            },
+            solgame_paste() {
+                pasted = null;
+                const take = text => { pasted = new TextEncoder().encode(text.slice(0, 65536)); };
+                if (!navigator.clipboard?.readText) { pasted = false; return; }
+                navigator.clipboard.readText().then(take, () => { pasted = false; });
+            },
+            // -1 while the browser decides, -2 when refused.
+            solgame_pasted_len: () => pasted === null ? -1 : pasted ? pasted.length : -2,
+            solgame_pasted_read(content, length) { outputBuffer(content, length, pasted).set(pasted); },
+            // Some browsers give out noise instead, so that pages cannot tell
+            // visitors apart by it.
+            solgame_paints_text() {
+                try {
+                    const paper = textSheet(16, 8);
+                    paper.fillRect(0, 0, 8, 8);
+                    const pixels = paper.getImageData(0, 0, 16, 8).data;
+                    return pixels.every((value, at) => at % 64 < 32 ? value > 250 : at % 4 < 3 || value < 5) ? 1 : 0;
+                } catch (error) {
+                    console.warn("The browser does not paint text for pages:", error);
+                    return 0;
+                }
+            },
+            solgame_text_width(pointer, length, bold, size) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                setText(text, bold, size);
+                const { width } = sheet.measureText(text);
+                return sheet.direction === "rtl" ? -width : width;
+            },
+            solgame_paint_text(pointer, length, bold, size, scale, x, y, width, content, contentLength) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                const height = contentLength / 4 / width;
+                textSheet(width, height);
+                setText(text, bold, size);
+                sheet.setTransform(scale, 0, 0, scale, x, y);
+                sheet.fillText(text, 0, 0);
+                sheet.resetTransform();
+                const pixels = sheet.getImageData(0, 0, width, height).data;
+                outputBuffer(content, contentLength, pixels).set(pixels);
+            },
+            solgame_play(pointer, length, rate) {
+                try {
+                    audio ??= new AudioContext();
+                    const pcm = new DataView(wasm_memory.buffer, pointer, length);
+                    const buffer = audio.createBuffer(1, length / 2, rate);
+                    const channel = buffer.getChannelData(0);
+                    for (let i = 0; i < channel.length; i++) channel[i] = pcm.getInt16(i * 2, true) / 32768;
+                    const source = audio.createBufferSource();
+                    source.buffer = buffer;
+                    source.connect(audio.destination);
+                    if (audio.state === "running") { source.start(); return; }
+                    // Browsers allow sound only after a click or key press. Drop
+                    // what waited for one, or it would all be heard at once.
+                    const asked = performance.now();
+                    audio.resume().then(() => { if (performance.now() - asked < 300) source.start(); }, () => {});
+                } catch (error) {
+                    console.warn("Sound unavailable:", error);
+                }
+            },
+        });
+    },
+});
+
+// Same steps as load() in gl.js, which only logs a failed download or start.
+(async () => {
+    let bytes;
+    await onlyCopy();
+    try {
+        const db = await openDatabase();
+        saved = await readFiles(db);
+        // Another tab took over meanwhile.
+        if (broken) { db.close(); return; }
+        database = db;
+        db.onclose = () => notSaving(new Error("The browser closed its storage"));
+    } catch (error) {
+        notSaving(error);
+    }
+    try {
+        // Change this version when the browser import signatures change.
+        const response = await fetch("./solgame.wasm?abi=4");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        bytes = await response.arrayBuffer();
+    } catch (error) {
+        console.error(error);
+        fail("Could not download Solgame. Check the connection and reload the page.");
+        return;
+    }
+    try {
+        register_plugins(plugins);
+        const module = await WebAssembly.compile(bytes);
+        add_missing_functions_stabs(module);
+        const { exports } = await WebAssembly.instantiate(module, importObject);
+        wasm_memory = exports.memory;
+        wasm_exports = exports;
+        if (version !== exports.crate_version()) throw new Error("gl.js does not match solgame.wasm");
+        if (broken) return;
+        exports.main();
+        if (broken) return;
+        started = true;
+        status.hidden = true;
+        canvas.focus();
+    } catch (error) {
+        console.error(error);
+        stopped();
+    }
+})();
+</script>
+</html>

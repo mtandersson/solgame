@@ -1,0 +1,37 @@
+use super::builders::{add_pyramid, pairing, Supply};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cheops", "Cheops", None);
+
+pub fn cheops() -> Arc<GameSpec> {
+    pairing(
+        IDENTITY,
+        1,
+        PairMatch::Near,
+        Supply::Waste {
+            draw: 1,
+            redeals: Redeals::Limited(0),
+            open: true,
+        },
+        add_pyramid,
+    )
+    .finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    cheops,
+    CatalogDetails {
+        desktop: DesktopProfile::DEFAULT,
+        family: Family::Pyramid,
+        rules: RuleText {
+            summary: "Pair equal ranks or neighbours in a pyramid.",
+            layout:
+                "Twenty-eight cards form a pyramid of seven rows. The other 24 cards are the stock.",
+            tip: "Most cards fit twelve others. Choose the pair that frees more of the pyramid.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["equal or next rank", "single pass", "pyramid"],
+    },
+).exposed_cards();

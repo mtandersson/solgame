@@ -1,0 +1,22 @@
+use super::classic::freecell;
+use crate::games::jokers::with_jokers;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("joker-freecell", "Joker FreeCell", None);
+
+pub fn joker_freecell() -> Arc<GameSpec> {
+    with_jokers(freecell(), IDENTITY, (8, 0))
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, joker_freecell, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 430 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "FreeCell with two jokers that stand in for the cards you miss.",
+        layout: "All 54 cards, two of them jokers, lie open in eight columns: six of seven cards and two of six. Four cells start empty.",
+        tip: "A joker in a cell takes the place of another card. Leave it in a column where it can hold a run together, or set it aside.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["jokers", "open information", "temporary cells"],
+});

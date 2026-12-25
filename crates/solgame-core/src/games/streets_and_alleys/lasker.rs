@@ -1,0 +1,28 @@
+use crate::games::freecell::table::{Table, SAME_SUIT, UP_SUITED_WRAP};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lasker", "Lasker", None);
+
+pub fn lasker() -> Arc<GameSpec> {
+    Table {
+        build: SAME_SUIT.step(RankStep::AdjacentWrap),
+        max_run: MaxRun::Unlimited,
+        home_link: UP_SUITED_WRAP,
+        home_empty: EmptyAccepts::SharedFoundationBase,
+        ..Table::new(1, 10, 0)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lasker, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Chessboard where whole runs move as one.",
+        layout: "The first two columns hold six open cards each and the other eight hold five. All four foundations are empty.",
+        tip: "Join runs in one direction. The foundations take them from one end only.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["selectable base", "suited runs", "up or down"],
+});

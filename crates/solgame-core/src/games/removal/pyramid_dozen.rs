@@ -1,0 +1,45 @@
+use super::builders::{add_pyramid, pairing, Supply};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pyramid-dozen", "Pyramid Dozen", None);
+
+pub fn pyramid_dozen() -> Arc<GameSpec> {
+    let mut spec = pairing(
+        IDENTITY,
+        1,
+        PairMatch::EitherSum(12, 25),
+        Supply::Nothing,
+        add_pyramid,
+    );
+    spec.zones.extend((0..6).map(|i| {
+        ZoneSpec::new(
+            format!("tableau{}", i + 1),
+            Tableau,
+            Layout::FanDown,
+            (i % 3, i / 3),
+        )
+    }));
+    spec.deal.push(DealStep::open(Tableau, vec![4; 6]));
+    if let Some(pair) = &mut spec.pair {
+        pair.from.push(Tableau);
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pyramid_dozen, CatalogDetails {
+    desktop: DesktopProfile {
+        board: BoardProfile::Grid(Grid::PyramidWithSides),
+        activation: Activation::Pair,
+        focus: FocusPolicy::PairParticipants,
+        ..DesktopProfile::DEFAULT
+    },
+    family: Family::Pyramid,
+    rules: RuleText {
+        summary: "Giza with pairs that add up to twelve.",
+        layout: "Twenty-eight open cards form a pyramid. Six piles of four open cards stand beside it.",
+        tip: "Kings and Queens only match each other. Do not let one King cover the last Queen.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["sum 12", "no stock", "side piles"],
+});

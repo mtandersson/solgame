@@ -1,0 +1,55 @@
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("four-seasons", "Four Seasons", None);
+
+pub fn four_seasons() -> Arc<GameSpec> {
+    let mut spec = game(IDENTITY, 1);
+    spec.zones = supply((3, 0), (4, 0));
+    spec.zones
+        .extend(homes([(2, 1), (6, 1), (2, 3), (6, 3)], true));
+    spec.zones.extend(
+        piles(
+            Tableau,
+            "tableau",
+            [(4, 1), (3, 2), (4, 2), (5, 2), (4, 3)],
+            None,
+        )
+        .map(|mut zone| {
+            zone.layout = Layout::Pile;
+            zone
+        }),
+    );
+    spec.deal = vec![
+        DealStep::FirstCardToSuitPile { role: Foundation },
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
+    spec.rules = builds(
+        [Tableau, Waste],
+        Tableau,
+        ANY.step(RankStep::DescendingWrap),
+        EmptyAccepts::Any,
+    );
+    spec.rules.extend(builds(
+        [Tableau, Waste],
+        Foundation,
+        suited(RankStep::AscendingWrap),
+        EmptyAccepts::InitialFoundationBase,
+    ));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, four_seasons, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 128 }),
+    family: Family::ShortPiles,
+    rules: RuleText {
+        summary: "Build down around the centre and up from the initial rank at the corners.",
+        layout: "Five open piles form a cross. One card starts in its matching foundation and one is already in the waste.",
+        tip: "An empty centre or arm can park a difficult waste card.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["foundation building", "single cards"],
+});

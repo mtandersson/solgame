@@ -1,0 +1,46 @@
+use super::redealt::Redealt;
+use crate::games::klondike::table::{equal, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("intelligence", "Intelligence", None);
+
+pub fn intelligence() -> Arc<GameSpec> {
+    let rows = [equal(18, 3, 3), vec![DealStep::REST]];
+    let mut spec = Redealt {
+        onto: SAME_SUIT.step(RankStep::Adjacent),
+        aces_home: false,
+        ..Redealt::new(2, 18, 2, rows.concat())
+    }
+    .spec(IDENTITY);
+    spec.refill = Some(RefillRule {
+        count: 3,
+        from: Stock,
+        to: Tableau,
+        fallback: None,
+    });
+    spec.gather = Some(GatherRule {
+        redeals: 2,
+        heights: vec![3; 18],
+        order: GatherOrder::Columns,
+        cells: false,
+        shuffled: true,
+        with_stock: true,
+        faces: GatherFaces::Open,
+        first: None,
+    });
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, intelligence, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Fans,
+    rules: RuleText {
+        summary: "La Belle Lucie with two decks, building both up and down.",
+        layout: "Eighteen fans have three open cards each. The other 50 cards are the stock.",
+        stock: "The stock only fills empty columns. Twice you may redeal (D), at any time: the cards in the columns and the stock are shuffled together, eighteen columns get three cards each, and the rest is the new stock.",
+        tip: "Every fan you clear brings three new cards. Clear them before you spend a redeal.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "fans", "two redeals"],
+});

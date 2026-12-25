@@ -1,0 +1,33 @@
+use super::table::{open_staircase, Feed, Table, ANY_SUIT, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("steve", "Steve", None);
+
+pub fn steve() -> Arc<GameSpec> {
+    Table {
+        empty: EmptyAccepts::Any,
+        onto: ANY_SUIT,
+        run: SAME_SUIT,
+        opening: open_staircase(),
+        takeback: true,
+        ..Table::new(2, 8, Feed::Rows)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    steve,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::Klondike,
+        rules: RuleText {
+            summary: "Build on any suit, but only a run of one suit moves as a whole.",
+            layout: "Eight columns hold one to eight open cards. The other 68 cards are the stock.",
+            tip: "Mixed runs free a card now and cost you later. Keep to one suit when you can.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["two decks", "suited runs", "stock rows"],
+    },
+);

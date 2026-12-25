@@ -1,0 +1,39 @@
+use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT, KINGS_ONLY, SAME_SUIT};
+use crate::games::prelude::*;
+
+/// Whatever lies on a card moves with it.
+const LOOSE: Link = ANY_SUIT.step(RankStep::Any);
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cornelius", "Cornelius", None);
+
+pub fn cornelius() -> Arc<GameSpec> {
+    Table {
+        opening: equal(10, 4, 4),
+        onto: SAME_SUIT,
+        run: LOOSE,
+        max_run: MaxRun::Unlimited,
+        empty: KINGS_ONLY,
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(1),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cornelius, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Forty Thieves crossed with Yukon: buried cards move with everything on top of them.",
+        layout: "Ten columns hold four open cards each. The other 64 cards are the stock.",
+        tip: "Any card can move if its neighbour is in sight. Dig out the Aces and Twos first.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "same suit", "loose groups", "one redeal"],
+});

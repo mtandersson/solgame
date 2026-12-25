@@ -1,0 +1,26 @@
+use super::builders::row_stock_yukon;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brunswick", "Brunswick", None);
+
+pub fn brunswick() -> Arc<GameSpec> {
+    row_stock_yukon(IDENTITY, 8, true)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    brunswick,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::Yukon,
+        rules: RuleText {
+            summary: "Move exposed tails and add more cards a row at a time.",
+            layout:
+                "8 columns have one through 8 cards, with every card open. The stock has 68 cards.",
+            tip: "Use vacancies to uncover more cards before dealing another row.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "Yukon", "stock rows"],
+    },
+);

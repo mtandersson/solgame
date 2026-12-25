@@ -1,0 +1,41 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("echo-chamber", "Echo Chamber", None);
+
+pub fn echo_chamber() -> Arc<GameSpec> {
+    refill_table(
+        Waste,
+        IDENTITY,
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 4, 3, 2, 1, 1, 2, 3, 4, 5],
+            visible: 5,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, echo_chamber, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build down (King on Ace allowed) by matching colour. Move single cards.",
+        layout: "1 holding cell. Deal across ten columns (5, 4, 3, 2, 1, 1, 2, 3, 4, 5 cards). All face up.",
+        tip: "Time the refill to put a King into a gap without spending your one cell.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "by matching colour", "single card", "draw 1"],
+});

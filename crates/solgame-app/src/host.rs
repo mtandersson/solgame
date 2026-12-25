@@ -46,6 +46,12 @@ pub enum Command {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// Whether each game remembers its own zoom (#899).
+    ZoomPerGame,
+    /// Whether hidden cards are shown while S is held (#898).
+    Reveal,
+    /// Menu only: cycles the win animation and shows it (#900).
+    WinStyle,
     /// Menu only: freezes the clock, Auto and gestures until resumed.
     Pause,
     /// Menu only: cycles the animation speed.
@@ -55,21 +61,39 @@ pub enum Command {
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
     Practice,
+    /// Menu only: the current game plays itself (#897).
+    Demo,
     /// Menu only: the daily patience calendar.
     Daily,
+    /// Menu only: several games in a row (#890).
+    Series,
+    /// Menu only: the library with the dialog for a new game (#896).
+    OwnGame,
     /// Menu only: cycles what Auto does on a new deal.
     AutoStart,
+    /// Menu only: the list of played deals, which F5 opens behind the statistics.
+    PastDeals,
     /// Menu only: private notes on the patience or the deal.
     Notes,
     /// Keep the position of the deal on the board (#492).
     Mark,
     /// Go back to the marked position and keep where the player was as the new mark.
     ReturnToMark,
+    /// Menu and status bar only: the whole position as text (#798).
+    CopyState,
+    /// Menu only: everything the player keeps, to and from a file (#892).
+    Backup,
 }
 
 impl Command {
     pub const fn index(self) -> usize {
         self as usize
+    }
+
+    /// Whether this build can carry the command out. Only the browser itself can
+    /// close its tabs.
+    pub const fn available(self) -> bool {
+        !(cfg!(target_arch = "wasm32") && matches!(self, Self::Exit))
     }
 
     pub const fn rect(self) -> Rect {
@@ -89,6 +113,7 @@ impl Command {
             Self::Redo => ("Redo", KeyCode::Y, true),
             Self::Hint => ("Hint", KeyCode::H, false),
             Self::History => ("Stats", KeyCode::F5, false),
+            Self::PastDeals => ("Past deals", KeyCode::L, false),
             Self::Change => ("Change", KeyCode::F9, false),
             Self::Auto => ("Auto", KeyCode::F7, false),
             Self::Finish => ("Finish", KeyCode::F8, false),
@@ -96,6 +121,12 @@ impl Command {
             Self::PileHelp => ("Pile help", KeyCode::P, true),
             Self::SelectDeal => ("Select deal…", KeyCode::G, true),
             Self::CopyDeal => ("Copy deal", KeyCode::C, true),
+            // Browsers keep Ctrl+T and Ctrl+W for their own tabs.
+            #[cfg(target_arch = "wasm32")]
+            Self::Toolbar => ("Toolbar", KeyCode::A, true),
+            #[cfg(target_arch = "wasm32")]
+            Self::AutoStart => ("Auto on new deals", KeyCode::V, true),
+            #[cfg(not(target_arch = "wasm32"))]
             Self::Toolbar => ("Toolbar", KeyCode::T, true),
             Self::Status => ("Status bar", KeyCode::B, true),
             Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
@@ -106,6 +137,9 @@ impl Command {
             Self::ZoomIn => ("Zoom in", KeyCode::Equal, true),
             Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
+            Self::ZoomPerGame => ("Zoom per game", KeyCode::Key0, false),
+            Self::Reveal => ("Show hidden cards", KeyCode::S, false),
+            Self::WinStyle => ("Win animation", KeyCode::T, false),
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
@@ -113,11 +147,17 @@ impl Command {
             Self::Piles => ("Pile overview…", KeyCode::H, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Practice => ("Klondike practice", KeyCode::B, false),
+            Self::Demo => ("Demo of this game", KeyCode::E, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
+            Self::Series => ("Series…", KeyCode::Period, true),
+            Self::OwnGame => ("Make your own game…", KeyCode::W, false),
+            #[cfg(not(target_arch = "wasm32"))]
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
             Self::Mark => ("Mark position", KeyCode::D, true),
             Self::ReturnToMark => ("Return to mark", KeyCode::U, true),
+            Self::CopyState => ("Copy game state", KeyCode::O, true),
+            Self::Backup => ("Back up and restore…", KeyCode::Comma, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -132,7 +172,11 @@ impl Command {
         match key {
             KeyCode::Equal => "Ctrl++".into(),
             KeyCode::Minus => "Ctrl+-".into(),
-            KeyCode::Key0 => "Ctrl+0".into(),
+            KeyCode::S if !ctrl => "Hold S".into(),
+            KeyCode::Key0 if ctrl => "Ctrl+0".into(),
+            KeyCode::Key0 => "0".into(),
+            KeyCode::Comma => "Ctrl+,".into(),
+            KeyCode::Period => "Ctrl+.".into(),
             _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
         }
     }
@@ -146,14 +190,19 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::New,
             Command::Replay,
             Command::Daily,
+            Command::Series,
+            Command::OwnGame,
             Command::Notes,
             Command::Pause,
             Command::SelectDeal,
             Command::CopyDeal,
+            Command::CopyState,
             Command::Games,
             Command::Change,
             Command::Save,
             Command::Resume,
+            Command::Backup,
+            #[cfg(not(target_arch = "wasm32"))]
             Command::Exit,
         ],
     ),
@@ -174,6 +223,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
         "View",
         &[
             Command::History,
+            Command::PastDeals,
             Command::Overview,
             Command::Toolbar,
             Command::Status,
@@ -182,6 +232,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::ZoomIn,
             Command::ZoomOut,
             Command::ZoomReset,
+            Command::ZoomPerGame,
         ],
     ),
     (
@@ -191,9 +242,11 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Sound,
             Command::Volume,
             Command::Speed,
+            Command::WinStyle,
             Command::Spacing,
             Command::AutoStart,
             Command::Autosave,
+            Command::Reveal,
         ],
     ),
     (
@@ -202,6 +255,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Help,
             Command::PileHelp,
             Command::Piles,
+            Command::Demo,
             Command::Practice,
             Command::About,
         ],
@@ -261,21 +315,28 @@ pub fn shared_keys(
     pressed: impl Fn(KeyCode) -> bool,
     shift: bool,
 ) -> PlayKeyEffect {
+    let nav = navigation(&pressed, shift);
+    if nav.is_none() && !pressed(KeyCode::D) && !pressed(KeyCode::Q) {
+        return PlayKeyEffect::Unhandled;
+    }
+    active.begin_command();
     if active.uses_group_selection() && pressed(KeyCode::Enter) {
         active.confirm_group();
-    } else if let Some(nav) = navigation(&pressed, shift) {
+    } else if let Some(nav) = nav {
         match nav {
             Navigation::Pile(d) => active.change_pile(d),
+            Navigation::Depth(d) if active.moves_by_rows() => {
+                let board = GenericBoard::for_game(&active.game);
+                active.change_row(d > 0, |zone| board.slot(zone));
+            }
             Navigation::Depth(d) => active.change_depth(d),
             Navigation::Activate => active.activate(active.focus),
         }
     } else if pressed(KeyCode::D) {
         active.draw();
         return PlayKeyEffect::KeepFocusVisibility;
-    } else if pressed(KeyCode::Q) {
-        active.quick_move();
     } else {
-        return PlayKeyEffect::Unhandled;
+        active.quick_move();
     }
     PlayKeyEffect::ShowFocus
 }
@@ -488,7 +549,23 @@ pub struct Projection {
 }
 impl Projection {
     pub fn fit(device: Vec2, board: Vec2, top: f32, zoom: f32, pan: Vec2) -> Self {
-        let scale = (device.x / board.x).min(device.y / board.y).max(0.01);
+        Self::fit_within(device, board, top, f32::INFINITY, zoom, pan)
+    }
+
+    /// Like `fit`, but a board unit never takes more than `limit` device units
+    /// before `zoom`; a larger window then shows more table around the board.
+    pub fn fit_within(
+        device: Vec2,
+        board: Vec2,
+        top: f32,
+        limit: f32,
+        zoom: f32,
+        pan: Vec2,
+    ) -> Self {
+        let scale = (device.x / board.x)
+            .min(device.y / board.y)
+            .min(limit)
+            .max(0.01);
         let extent = device / scale;
         let origin = Vec2::new(-(extent.x - board.x) / 2., top);
         let zoom = zoom.max(1.);
@@ -521,6 +598,8 @@ pub struct Pile {
     pub slot: Rect,
     pub rects: Vec<Rect>,
     pub fanned: bool,
+    /// How far each card is turned around its own centre, in radians.
+    pub angle: f32,
 }
 impl BoardView<'_> {
     pub fn hit(&self, logical: Vec2) -> Option<Hit> {
@@ -536,6 +615,7 @@ impl BoardView<'_> {
                     slot: self.board.slot(zone)?,
                     rects: self.board.card_rects(self.game, zone),
                     fanned: self.board.fanned(self.game, zone),
+                    angle: self.board.angle(zone),
                 })
             })
     }
@@ -547,6 +627,21 @@ mod tests {
     use crate::board::BoardLayout;
     use macroquad::prelude::vec2;
     use solgame_core::engine::{Game as _, ZoneRole};
+
+    #[test]
+    fn a_key_that_leaves_focus_on_stock_retires_the_draw() {
+        for key in [KeyCode::Up, KeyCode::Q] {
+            let mut table = GenericTable::new("klondike-draw1", 42).unwrap();
+            shared_keys(&mut table, |k| k == KeyCode::D, false);
+            let draw = table.announcement();
+            assert!(draw.starts_with("Drew "));
+            shared_keys(&mut table, |_| false, false);
+            assert_eq!(table.announcement(), draw);
+            shared_keys(&mut table, |k| k == key, false);
+            assert_eq!(table.announcement(), "Stock, 23 cards");
+            assert!(table.message.is_empty());
+        }
+    }
 
     #[test]
     fn one_dispatch_for_menu_and_shortcut_with_the_same_save_timeline() {

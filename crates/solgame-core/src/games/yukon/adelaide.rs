@@ -1,0 +1,28 @@
+use super::builders::renamed;
+use super::outback::outback;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("adelaide", "Adelaide", None);
+
+pub fn adelaide() -> Arc<GameSpec> {
+    let mut spec = renamed(outback(), IDENTITY);
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    adelaide,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+        family: Family::Yukon,
+        rules: RuleText {
+            summary: "Outback with a second walk through the stock.",
+            layout: "Eight columns of seven open cards. The other 48 cards are the stock.",
+            tip: "Use the first pass to learn where the Kings and Aces lie.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "unordered groups", "one redeal"],
+    },
+);

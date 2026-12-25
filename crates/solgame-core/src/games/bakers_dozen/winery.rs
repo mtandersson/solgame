@@ -1,0 +1,30 @@
+use crate::games::freecell::table::{columns_then_cells, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("winery", "Winery", None);
+
+pub fn winery() -> Arc<GameSpec> {
+    Table {
+        deal: columns_then_cells(vec![5; 10]),
+        ..Table::new(1, 10, 2)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    winery,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::BakersDozen,
+        rules: RuleText {
+            summary: "Vineyard with two cells that start full.",
+            layout:
+                "Ten columns hold five open cards each, and the last two cards fill the two cells.",
+            tip: "Place the two cell cards as soon as you can. The room they take is all you have.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two cells", "alternating colours", "ten columns"],
+    },
+);

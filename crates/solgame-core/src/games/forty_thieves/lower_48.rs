@@ -1,0 +1,38 @@
+use crate::games::klondike::table::{equal, Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lower-48", "Lower 48", None);
+
+pub fn lower_48() -> Arc<GameSpec> {
+    Table {
+        opening: equal(8, 5, 5),
+        max_run: MaxRun::OneWithEmptyBuffers,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            8,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(1),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    lower_48,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Forty and Eight in alternating colours.",
+            layout: "Eight columns hold five open cards each. The other 64 cards are the stock.",
+            tip: "Use the first pass to open a column and the second to finish the foundations.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "one redeal", "single cards"],
+    },
+);

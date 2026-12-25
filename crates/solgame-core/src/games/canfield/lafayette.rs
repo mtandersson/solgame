@@ -1,0 +1,63 @@
+use super::classic::canfield;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lafayette", "Lafayette", None);
+
+pub fn lafayette() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(canfield());
+    spec.rename(IDENTITY);
+    spec.zones.retain(|zone| zone.role != Foundation);
+    spec.zones.extend((0..8).map(|i| {
+        let (base, rank) = if i < 4 {
+            (Rank::Ace, RankStep::Ascending)
+        } else {
+            (Rank::King, RankStep::Descending)
+        };
+        ZoneSpec::new(
+            format!("foundation{}", i + 1),
+            Foundation,
+            Layout::Pile,
+            (i, 0),
+        )
+        .capacity(13)
+        .empty_override(EmptyAccepts::Rank(base))
+        .onto_override(Link::ANY.step(rank).suits(SuitRule::Same))
+    }));
+    spec.deal.retain(|step| {
+        !matches!(
+            step,
+            DealStep::Heights {
+                role: Foundation,
+                ..
+            }
+        )
+    });
+    for rule in &mut spec.rules {
+        if rule.to == Tableau {
+            rule.onto.rank = RankStep::Descending;
+            rule.empty = EmptyAccepts::Rank(Rank::Seven);
+            if rule.from == Tableau {
+                rule.run.rank = RankStep::Descending;
+            }
+        }
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    lafayette,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::Large),
+        family: Family::Canfield,
+        rules: RuleText {
+            summary: "Canfield with foundations that build up from the Aces and down from the Kings.",
+            layout: "Thirteen cards form the reserve and four cards start the columns. The other 35 cards are the stock, and the eight foundations start empty.",
+            objective: "Play all 52 cards to eight foundations: four build up from the Aces and four down from the Kings, each in a single suit.",
+            tip: "Each suit meets somewhere in the middle. Let the high cards go down from the King when the low ones are buried, or the other way round.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["reserve", "up and down", "draw three"],
+    },
+);

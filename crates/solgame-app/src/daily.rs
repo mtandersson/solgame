@@ -6,15 +6,15 @@
 //! Attempts are one line per started day in `daily.conf`; a win is read back
 //! from the normal local history (the same patience and deal number, however
 //! it was started), so nothing else is stored.
+use crate::screen_reader::scene;
+use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
-    art::{centered, plate, rgb, words},
+    art::{centered, plate, rgb, shortened, words},
+    dialog_style,
     palette::palette,
-    shortcut_button,
-    variant::Variant,
 };
-use macroquad::prelude::*;
-use solgame_app::history::Variant as HistoryVariant;
+use solgame_app::spec_game::SpecGame;
 use std::path::Path;
 
 /// Frozen list of patiences the daily challenge draws from, version 1.
@@ -43,7 +43,7 @@ pub const POOL_V1: [&str; 16] = [
 pub type Day = i64;
 
 pub fn today() -> Day {
-    std::time::SystemTime::now()
+    solgame_app::platform::wall_clock()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| (since.as_secs() / 86_400) as Day)
 }
@@ -117,9 +117,9 @@ fn mix(mut x: u64) -> u64 {
 }
 
 /// The patience and deal number for a day.
-pub fn challenge(day: Day) -> (Variant, u64) {
+pub fn challenge(day: Day) -> (SpecGame, u64) {
     let key = POOL_V1[(mix(day as u64 ^ 0x5eed) % POOL_V1.len() as u64) as usize];
-    let variant = Variant::from_favorite_key(key).expect("the daily pool lists real patiences");
+    let variant = SpecGame::from_key(key).expect("the daily pool lists real patiences");
     (variant, mix(day as u64) % 4_000_000_000)
 }
 
@@ -143,11 +143,11 @@ impl Status {
 
 pub struct Record {
     attempted: Vec<Day>,
-    wins: Vec<(HistoryVariant, u64)>,
+    wins: Vec<(SpecGame, u64)>,
 }
 
 impl Record {
-    pub fn new(attempted: Vec<Day>, wins: Vec<(HistoryVariant, u64)>) -> Self {
+    pub fn new(attempted: Vec<Day>, wins: Vec<(SpecGame, u64)>) -> Self {
         Self { attempted, wins }
     }
 
@@ -156,7 +156,7 @@ impl Record {
         if self
             .wins
             .iter()
-            .any(|&(won, s)| won == variant.history_variant() && s == seed)
+            .any(|&(won, s)| won == variant && s == seed)
         {
             Status::Won
         } else if self.attempted.contains(&day) {
@@ -188,7 +188,7 @@ pub fn note_attempt(day: Day) {
 
 fn read(path: &Path) -> std::io::Result<Vec<Day>> {
     let invalid = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid daily file");
-    let text = match std::fs::read_to_string(path) {
+    let text = match solgame_app::files::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
@@ -214,9 +214,6 @@ fn record(path: &Path, day: Day) -> std::io::Result<()> {
     for day in &days[skip..] {
         text.push_str(&format!("{day}\n"));
     }
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     atomic_save(path, text.as_bytes())
 }
 
@@ -232,7 +229,7 @@ const PANEL: Rect = Rect::new(250., 90., 500., 510.);
 /// The panel is centred in the window at its design size and shrinks to
 /// fit a small one, with its own pointer mapping (#578).
 fn frame() -> crate::viewport::ModalFrame {
-    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    crate::viewport::ModalFrame::around(PANEL)
 }
 const PREV: Rect = Rect::new(270., 144., 40., 30.);
 const NEXT: Rect = Rect::new(690., 144., 40., 30.);
@@ -297,7 +294,7 @@ impl Daily {
         if is_key_pressed(Home) {
             self.selected = self.today;
         }
-        if is_key_pressed(Enter) {
+        if keys::confirm() {
             return Outcome::Play(self.selected);
         }
         if clicked {
@@ -336,9 +333,9 @@ impl Daily {
 
     fn paint(&self, mouse: Vec2, frame: crate::viewport::ModalFrame) {
         let p = palette();
-        frame.scrim(Color::new(0., 0., 0., 0.45));
-        plate(PANEL, 10., rgb(p.surface));
-        words("Daily patience", 270., 122., 24., rgb(p.accent));
+        frame.scrim(dialog_style::SCRIM);
+        dialog_style::panel(PANEL);
+        words("Daily patience", 270., 122., 24., rgb(p.ink));
         words(
             "The same deal for everyone, by UTC date",
             270.,
@@ -393,6 +390,11 @@ impl Daily {
             if day == self.today {
                 draw_rectangle_lines(r.x, r.y, r.w, r.h, 2., rgb(p.accent));
             }
+            scene::named(r, day == self.selected, || {
+                let name = WEEKDAYS[weekday(day)];
+                let month = MONTHS[m as usize - 1];
+                format!("{name} {d} {month}, {}", self.record.status(day).label())
+            });
             let ink = if future { p.muted } else { p.ink };
             words(&d.to_string(), r.x + 7., r.y + 17., 16., rgb(ink));
             match self.record.status(day) {
@@ -431,14 +433,14 @@ impl Daily {
             rgb(p.accent),
         );
         words(
-            &fit(variant.details(), 460., 13.),
+            &shortened(variant.metadata().rules.summary, 13., 460.),
             270.,
             516.,
             13.,
             rgb(p.muted),
         );
-        shortcut_button(PLAY, "Play this day", 18., mouse);
-        shortcut_button(CLOSE, "Close", 18., mouse);
+        dialog_style::button(PLAY, "Play this day", 18., true, false, mouse);
+        dialog_style::button(CLOSE, "Close", 18., false, false, mouse);
         words(
             "Arrows: pick a day · PgUp/PgDn: month · Home: today · Enter: play",
             270.,
@@ -450,21 +452,6 @@ impl Daily {
 }
 
 /// `text` cut with an ellipsis so it fits `width` at `size`.
-fn fit(text: &str, width: f32, size: f32) -> String {
-    if crate::art::text_width(text, size) <= width {
-        return text.to_string();
-    }
-    let mut cut: Vec<char> = text.chars().collect();
-    while !cut.is_empty() {
-        cut.pop();
-        let line: String = cut.iter().collect::<String>() + "…";
-        if crate::art::text_width(&line, size) <= width {
-            return line;
-        }
-    }
-    String::new()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -494,15 +481,18 @@ mod tests {
     #[test]
     fn the_pool_lists_real_patiences_and_the_pick_is_frozen() {
         for key in POOL_V1 {
-            assert!(Variant::from_favorite_key(key).is_some(), "{key}");
+            assert!(SpecGame::from_key(key).is_some(), "{key}");
         }
         // Frozen values: if these change, past days would play something else.
         let day = from_civil(2026, 12, 20);
         let (variant, seed) = challenge(day);
         assert_eq!(challenge(day).1, seed);
-        assert_eq!((variant.favorite_key(), seed), FROZEN_SAMPLE);
+        assert_eq!(
+            (Some(variant), seed),
+            (SpecGame::from_key(FROZEN_SAMPLE.0), FROZEN_SAMPLE.1)
+        );
         let games: std::collections::HashSet<_> = (0..60)
-            .map(|offset| challenge(day + offset).0.favorite_key())
+            .map(|offset| challenge(day + offset).0.id())
             .collect();
         assert!(games.len() >= 8, "the daily games should vary: {games:?}");
     }
@@ -517,10 +507,10 @@ mod tests {
         assert_eq!(none.status(day), Status::NotPlayed);
         let started = Record::new(vec![day], vec![]);
         assert_eq!(started.status(day), Status::Attempted);
-        let won = Record::new(vec![day], vec![(variant.history_variant(), seed)]);
+        let won = Record::new(vec![day], vec![(variant, seed)]);
         assert_eq!(won.status(day), Status::Won);
         // The same game on another deal number is not that day's win.
-        let other = Record::new(vec![], vec![(variant.history_variant(), seed + 1)]);
+        let other = Record::new(vec![], vec![(variant, seed + 1)]);
         assert_eq!(other.status(day), Status::NotPlayed);
     }
 
@@ -534,7 +524,7 @@ mod tests {
             std::env::temp_dir().join(format!("solgame-daily-{}-{nonce}", std::process::id()));
         let path = dir.join("daily.conf");
         let result = (|| {
-            assert_eq!(read(&path)?, vec![]);
+            assert!(read(&path)?.is_empty());
             record(&path, 20_000)?;
             record(&path, 19_000)?;
             record(&path, 20_000)?;

@@ -1,0 +1,37 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spring-well", "Spring Well", None);
+
+pub fn spring_well() -> Arc<GameSpec> {
+    refill_table(
+        Waste,
+        IDENTITY,
+        TableRules {
+            build: Link::DOWN_ALTERNATING,
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 4, 3, 2, 1, 2, 3],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spring_well, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build down by alternating colour. Move ordered runs.",
+        layout: "2 holding cells. Deal across ten columns (1, 2, 3, 4, 4, 3, 2, 1, 2, 3 cards). Expose up to 1 per column.",
+        tip: "Wait for a useful waste card before moving the last card out of a column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "by alternating colour", "runs", "draw 1"],
+});

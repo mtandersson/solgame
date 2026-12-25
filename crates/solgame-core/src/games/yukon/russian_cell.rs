@@ -1,0 +1,28 @@
+use crate::games::prelude::*;
+use crate::games::spider::table::Table;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("russian-cell", "Russian Cell", None);
+
+pub fn russian_cell() -> Arc<GameSpec> {
+    Table {
+        cells: 2,
+        ..Table::russian(
+            1,
+            [vec![(1, 1)], (6..=11).map(|height| (height, 5)).collect()].concat(),
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, russian_cell, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Russian Solitaire with two cells to help you along.",
+        layout: "The first column holds one open card. The other six hold six to eleven cards, each with its last five open. The two cells start empty.",
+        tip: "Put a card in a cell only to reach a hidden card or a card that can go home.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["unordered groups", "same suit", "two cells"],
+});

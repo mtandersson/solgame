@@ -1,0 +1,29 @@
+use super::table::{Table, ROWS};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("chinese-spider", "Chinese Spider", None);
+
+pub fn chinese_spider() -> Arc<GameSpec> {
+    Table {
+        run_suits: Some([Suit::Spades, Suit::Hearts, Suit::Diamonds].repeat(4)),
+        rows: Some(DealRowRule {
+            require_no_empty: true,
+            ..ROWS
+        }),
+        ..Table::spider(4, vec![(6, 1); 12])
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chinese_spider, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "A large Spider with four decks and no clubs.",
+        layout: "The spades, hearts and diamonds of four decks. Twelve columns get six cards each, only the last one open. The other 84 cards are the stock.",
+        tip: "With three suits, good matches are common. Take the one in suit even if it turns up nothing.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["three suits", "twelve columns", "stock rows"],
+});

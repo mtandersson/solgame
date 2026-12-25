@@ -1,0 +1,33 @@
+use super::table::{Table, ALL_TO_COLUMNS};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("super-challenge-freecell", "Super Challenge FreeCell", None);
+
+pub fn super_challenge_freecell() -> Arc<GameSpec> {
+    Table {
+        deal: vec![
+            DealStep::RanksToPiles {
+                role: Tableau,
+                ranks: [[Rank::Ace; 4], [Rank::Two; 4]].concat(),
+            },
+            ALL_TO_COLUMNS,
+        ],
+        ..Table::new(1, 8, 4)
+    }
+    .kings_only()
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, super_challenge_freecell, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Aces and Twos at the bottom, and only Kings may fill a gap.",
+        layout: "All 52 cards lie open in eight columns: seven cards in the first four, six in the others. An Ace lies at the bottom of each of the first four and a Two at the bottom of each of the others.",
+        tip: "Before you clear a column, see which King can take it over.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["buried aces", "kings only", "four cells"],
+});

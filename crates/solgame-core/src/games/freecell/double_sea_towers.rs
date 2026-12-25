@@ -1,0 +1,27 @@
+use super::table::{columns_then_cells, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("double-sea-towers", "Double Sea Towers", None);
+
+pub fn double_sea_towers() -> Arc<GameSpec> {
+    Table {
+        build: SAME_SUIT,
+        deal: columns_then_cells(vec![9; 11]),
+        ..Table::new(2, 11, 9)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_sea_towers, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Two decks, eleven towers and nine cells, five of them taken.",
+        layout: "Eleven columns hold nine open cards each. The last five cards fill five of the nine cells.",
+        tip: "Empty the filled cells early. Every free cell lengthens the run you can carry.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "same suit", "nine cells"],
+});

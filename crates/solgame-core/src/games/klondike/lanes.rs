@@ -1,0 +1,41 @@
+use super::table::{equal, Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lanes", "Lanes", None);
+
+pub fn lanes() -> Arc<GameSpec> {
+    Table {
+        empty: EmptyAccepts::Any,
+        max_run: MaxRun::OneWithEmptyBuffers,
+        opening: [
+            vec![DealStep::RankToSuitPiles {
+                role: Foundation,
+                rank: Rank::Ace,
+            }],
+            equal(6, 3, 3),
+        ]
+        .concat(),
+        ..Table::new(
+            1,
+            6,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lanes, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SixSuited),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "The Aces are home already; steer the rest through six open lanes.",
+        layout: "The four Aces start on the foundations. Six columns hold three open cards each, and the other 30 cards are the stock.",
+        tip: "Use gaps to hold cards back from the waste, since you see it only once.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["aces home", "single cards", "single pass"],
+});

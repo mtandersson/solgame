@@ -2,10 +2,7 @@
 //! its existing hit targets; this module neither handles input nor makes moves.
 use crate::art::{rgb, text_width, words};
 use macroquad::prelude::{draw_rectangle, Rect, Vec2};
-use solgame_app::board::Zone;
-use solgame_app::klondike_game::KlondikeGame as Game;
-use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
-use solgame_core::{freecell, DrawProfile, KlondikeLayout};
+use solgame_core::engine::{Course, RuleGame, ZoneId, ZoneRole};
 
 #[derive(Debug, Default)]
 pub struct PileHelp {
@@ -19,34 +16,6 @@ impl PileHelp {
 
     pub fn toggle(&mut self) {
         self.enabled = !self.enabled;
-    }
-
-    pub fn guidance(&self, board: Board<'_>, context: Context) -> Option<Guidance> {
-        if !self.enabled {
-            return None;
-        }
-        let zone = context.hover.or(context.keyboard_focus)?;
-        match board {
-            Board::Klondike(game) => klondike(game, zone),
-            Board::FreeCell(game) => freecell(game, zone),
-        }
-    }
-}
-
-pub enum Board<'a> {
-    Klondike(&'a Game),
-    FreeCell(&'a solgame_app::freecell_game::FreecellGame),
-}
-
-impl Board<'_> {
-    pub fn supported(&self) -> bool {
-        match self {
-            Self::Klondike(game) => matches!(
-                game.layout(),
-                KlondikeLayout::Classic | KlondikeLayout::Thoughtful
-            ),
-            Self::FreeCell(game) => game.profile() == freecell::Profile::Classic,
-        }
     }
 }
 
@@ -94,13 +63,6 @@ pub fn observe_input(pointer: Vec2, keyboard_navigation: bool) {
     MODALITY.with(|mode| mode.borrow_mut().observe(pointer, keyboard_navigation));
 }
 
-pub fn show(board: Board<'_>, mut context: Context) {
-    if context.keyboard_focus.is_some() && MODALITY.with(|mode| mode.borrow().keyboard) {
-        context.hover = None;
-    }
-    draw(|help| help.guidance(board, context));
-}
-
 /// Pile help for a spec-driven patience (#494): the pile under the pointer, or
 /// under keyboard focus while the keyboard is in use. Counts only; it never
 /// reads a face-down card.
@@ -142,14 +104,6 @@ fn draw(guidance: impl FnOnce(&PileHelp) -> Option<Guidance>) {
     });
 }
 
-#[derive(Default)]
-pub struct Context {
-    pub hover: Option<Zone>,
-    /// Supply only while the board visibly has keyboard focus.
-    pub keyboard_focus: Option<Zone>,
-}
-
-#[derive(Debug, PartialEq, Eq)]
 pub struct Guidance {
     name: String,
     count: usize,
@@ -216,6 +170,43 @@ fn fit(text: &str, budget: f32, measure: impl Fn(&str) -> f32) -> String {
     "…".into()
 }
 
+/// FreeCell says what its rules add to the shared sentences.
+fn freecell(role: ZoneRole, count: usize) -> Option<Guidance> {
+    Some(match role {
+        ZoneRole::Cell => Guidance::new("Free cell", count, "of 1", "Temporarily hold one card."),
+        ZoneRole::Foundation => Guidance::new(
+            "Foundation",
+            count,
+            "cards",
+            "Build one suit from ace through king.",
+        ),
+        ZoneRole::Tableau => Guidance::new(
+            "Tableau",
+            count,
+            "visible",
+            if count == 0 {
+                "Empty: any rank may start a column."
+            } else {
+                "Build down by alternating colors."
+            },
+        ),
+        _ => return None,
+    })
+}
+
+/// Games in which rows of cards count as hands.
+fn hands(role: ZoneRole, count: usize) -> Option<Guidance> {
+    let (name, units, rule) = match role {
+        ZoneRole::Stock => ("Stock", "remaining", "Cards are dealt from here."),
+        ZoneRole::Waste => ("Open card", "cards", "The next card, or the starter."),
+        ZoneRole::Tableau => ("Hand", "cards", "This place holds one card."),
+        ZoneRole::Cell => ("Crib", "cards", "Two of your cards go here."),
+        ZoneRole::Discard => ("Discard", "cards", "Earlier rounds rest here."),
+        _ => return None,
+    };
+    Some(Guidance::new(name, count, units, rule))
+}
+
 /// What every spec-driven patience can honestly say about a pile: its role,
 /// how many cards it holds and what that role is for, from the spec alone.
 fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
@@ -223,6 +214,24 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     let cards = game.zone(zone);
     let count = cards.len();
     let face_up = cards.iter().filter(|card| card.face_up).count();
+    let id = game.spec().id.as_str();
+    if id == solgame_core::engine::freecell::FREECELL {
+        return freecell(spec.role, count);
+    }
+    if [
+        solgame_core::engine::klondike::KLONDIKE_DRAW1,
+        solgame_core::engine::klondike::KLONDIKE_DRAW3,
+        solgame_core::engine::klondike::VEGAS_DRAW1,
+        solgame_core::engine::klondike::VEGAS_DRAW3,
+        "thoughtful",
+    ]
+    .contains(&id)
+    {
+        return klondike(game, spec.role, zone);
+    }
+    if game.spec().hands.is_some() {
+        return hands(spec.role, count);
+    }
     // Only what holds for every patience: no build rule, redeal or pass count.
     let (name, units, count, mut rule) = match spec.role {
         ZoneRole::Stock => (
@@ -250,6 +259,7 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             "cards",
             count,
             match spec.fixed_suit {
+                _ if spec.runs_only => "Finished runs from King to Ace go here.".to_owned(),
                 Some(suit) => format!("Collects {} only.", format!("{suit:?}").to_lowercase()),
                 None => "Cards are collected here.".to_owned(),
             },
@@ -270,19 +280,53 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             count,
             if count == 0 {
                 "Empty.".to_owned()
+            } else if let Some((_, cards)) = spec.sleeps_until.filter(|_| face_up == 0) {
+                let done = if cards == 1 { "started" } else { "filled" };
+                format!("Opens once the foundation with the same number has been {done}.")
             } else {
                 "The top card can be played.".to_owned()
             },
+        ),
+        ZoneRole::Cell if spec.opens_after.is_some() => (
+            "Pocket",
+            "cards",
+            count,
+            if !game.is_open(zone) {
+                "Opens when the stock has run out."
+            } else if spec.capacity.is_some() {
+                "Takes one card at a time. The top card can be played."
+            } else if count == 0 {
+                "Holds one card or one run."
+            } else {
+                "Its cards leave together."
+            }
+            .to_owned(),
         ),
         ZoneRole::Cell => (
             "Cell",
             "cards",
             count,
             match spec.capacity {
+                _ if !game.is_open(zone) => "This cell is gone.".to_owned(),
+                Some(1) if spec.vanishes => {
+                    "Holds one card, and is gone when that has left.".to_owned()
+                }
                 Some(1) => "Holds one card.".to_owned(),
                 Some(limit) => format!("Holds up to {limit} cards."),
                 None => "Holds cards temporarily.".to_owned(),
             },
+        ),
+        ZoneRole::Discard if game.spec().jokers > 0 => (
+            "Jokers",
+            "set aside",
+            count,
+            "Open jokers can rest here. They do not come back.".to_owned(),
+        ),
+        ZoneRole::Discard if game.spec().course == Some(Course::SetsAside) => (
+            "Set aside",
+            "cards",
+            count,
+            "These cards come back when the stock is empty.".to_owned(),
         ),
         ZoneRole::Discard => (
             "Discard",
@@ -301,29 +345,43 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             },
         ),
     };
+    if let Some(rank) = game.called_rank().filter(|_| spec.role == ZoneRole::Waste) {
+        rule = format!("{} is called.", solgame_app::announcer::rank_name(rank));
+    }
     // Say "covered" only while a covering pile still has cards.
-    if spec.blocked_by.iter().any(|id| !game.zone(*id).is_empty()) {
-        rule = "Covered by other cards.".to_owned();
+    if game.is_covered(zone) && !(spec.role == ZoneRole::Cell && count == 0) {
+        let cover = spec.blocked_by.first();
+        let cover = cover.map(|cover| game.spec().zones[cover.index()].role);
+        rule = if spec.leaves_after.is_some() {
+            "Leaves when all other cards are home."
+        } else if spec.role == ZoneRole::Cell && cover == Some(ZoneRole::Waste) {
+            "Locked until the turned card is played."
+        } else if spec.role == ZoneRole::Foundation {
+            "Cards can go back when the stock has run out."
+        } else if spec.freed_by_any && spec.blocked_by.len() > 1 {
+            "Locked until one of the side piles is empty."
+        } else if spec.role == ZoneRole::Cell {
+            "Locked until its side pile is empty."
+        } else if cover == Some(ZoneRole::Cell) {
+            "Locked while the cell above it holds a card."
+        } else {
+            "Covered by other cards."
+        }
+        .to_owned();
     }
     Some(Guidance::new(name, count, units, &rule))
 }
 
-fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
-    // The other Klondike layouts differ in tableau, stock or vacancy rules.
-    if !matches!(
-        game.layout(),
-        KlondikeLayout::Classic | KlondikeLayout::Thoughtful
-    ) {
-        return None;
-    }
-    let draw = match game.draw_profile() {
-        DrawProfile::One => 1,
-        DrawProfile::Three => 3,
-    };
-    Some(match zone {
-        Zone::Stock => Guidance::new(
+/// Klondike and Thoughtful add their build rule and draw count. The other
+/// layouts of the family differ in tableau, stock or vacancy rules.
+fn klondike(game: &RuleGame, role: ZoneRole, zone: ZoneId) -> Option<Guidance> {
+    let cards = game.zone(zone);
+    let count = cards.len();
+    let draw = game.spec().stock.map_or(1, |stock| stock.draw);
+    Some(match role {
+        ZoneRole::Stock => Guidance::new(
             "Stock",
-            game.stock_len(),
+            count,
             "remaining",
             if draw == 1 {
                 "Draw 1; recycle waste when empty."
@@ -331,66 +389,28 @@ fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
                 "Draw ≤3; recycle waste when empty."
             },
         ),
-        Zone::Waste => Guidance::new(
+        ZoneRole::Waste => Guidance::new(
             "Waste",
-            game.waste().len().min(draw),
+            count.min(usize::from(draw)),
             "shown",
             "Only the top card can move.",
         ),
-        Zone::Foundation(suit) => Guidance::new(
+        ZoneRole::Foundation => Guidance::new(
             "Foundation",
-            game.foundation(suit).len(),
+            count,
             "cards",
             "Build one suit from ace through king.",
         ),
-        Zone::Column(col) if col < Game::COLUMN_COUNT => {
-            let cards = game.column(col);
-            let visible = cards.iter().filter(|card| card.face_up).count();
-            Guidance::new(
-                "Tableau",
-                visible,
-                "face up",
-                if cards.is_empty() {
-                    "Empty: play a king or king-led run."
-                } else {
-                    "Build down by alternating colors."
-                },
-            )
-        }
-        _ => return None,
-    })
-}
-
-fn freecell(game: &solgame_app::freecell_game::FreecellGame, zone: Zone) -> Option<Guidance> {
-    if game.profile() != freecell::Profile::Classic {
-        return None;
-    }
-    Some(match zone {
-        Zone::Cell(index) => Guidance::new(
-            "Free cell",
-            usize::from(game.cells().get(index)?.is_some()),
-            "of 1",
-            "Temporarily hold one card.",
+        ZoneRole::Tableau => Guidance::new(
+            "Tableau",
+            cards.iter().filter(|card| card.face_up).count(),
+            "face up",
+            if count == 0 {
+                "Empty: play a king or king-led run."
+            } else {
+                "Build down by alternating colors."
+            },
         ),
-        Zone::Foundation(suit) => Guidance::new(
-            "Foundation",
-            game.foundation(suit).len(),
-            "cards",
-            "Build one suit from ace through king.",
-        ),
-        Zone::Column(index) => {
-            let count = game.columns().get(index)?.len();
-            Guidance::new(
-                "Tableau",
-                count,
-                "visible",
-                if count == 0 {
-                    "Empty: any rank may start a column."
-                } else {
-                    "Build down by alternating colors."
-                },
-            )
-        }
         _ => return None,
     })
 }
@@ -398,14 +418,7 @@ fn freecell(game: &solgame_app::freecell_game::FreecellGame, zone: Zone) -> Opti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solgame_core::Suit;
-
-    fn focus(zone: Zone) -> Context {
-        Context {
-            hover: None,
-            keyboard_focus: Some(zone),
-        }
-    }
+    use solgame_core::engine::{Action, Game as _};
 
     #[test]
     fn keyboard_focus_provides_context_until_pointer_moves() {
@@ -418,54 +431,18 @@ mod tests {
     }
 
     #[test]
-    fn disabled_by_default_and_hover_takes_precedence_over_keyboard_focus() {
-        let game = Game::new(42);
-        let mut help = PileHelp::default();
-        assert!(!help.enabled());
-        assert!(help
-            .guidance(Board::Klondike(&game), focus(Zone::Stock))
-            .is_none());
-        help.toggle();
-        assert_eq!(
-            help.guidance(Board::Klondike(&game), focus(Zone::Stock))
-                .unwrap()
-                .count,
-            game.stock_len()
-        );
-        let info = help
-            .guidance(
-                Board::Klondike(&game),
-                Context {
-                    hover: Some(Zone::Foundation(Suit::Hearts)),
-                    keyboard_focus: Some(Zone::Stock),
-                },
-            )
-            .unwrap();
-        assert_eq!(info.name, "Foundation");
-        help.toggle();
-        assert!(help
-            .guidance(Board::Klondike(&game), focus(Zone::Stock))
-            .is_none());
-    }
-
-    #[test]
     fn hidden_cards_and_unrepresented_rules_do_not_leak() {
-        let game = Game::new(42);
+        let game = solgame_core::engine::registry::lookup_str("klondike-draw1")
+            .and_then(|entry| entry.start(42).ok())
+            .expect("Klondike deals");
         let before = game.clone();
-        let help = PileHelp { enabled: true };
-        let info = help
-            .guidance(Board::Klondike(&game), focus(Zone::Column(6)))
-            .unwrap();
+        assert!(!PileHelp::default().enabled());
+        let columns = game.spec().zones_of(ZoneRole::Tableau);
+        let info = generic(&game, columns[6]).unwrap();
         assert_eq!(info.count, 1);
         assert!(info.line().contains("1 face up"));
-        assert!(!help
-            .guidance(Board::Klondike(&game), focus(Zone::Stock))
-            .unwrap()
-            .line()
-            .contains("pass"));
-        assert!(help
-            .guidance(Board::Klondike(&game), focus(Zone::Cell(0)))
-            .is_none());
+        let stock = game.spec().first_of(ZoneRole::Stock).unwrap();
+        assert!(!generic(&game, stock).unwrap().line().contains("pass"));
         assert_eq!(game, before);
     }
 
@@ -496,18 +473,38 @@ mod tests {
     }
 
     #[test]
+    fn a_locked_cell_says_what_it_waits_for() {
+        for (id, words) in [
+            ("napoleon", "its side pile"),
+            ("master", "one of the side piles"),
+        ] {
+            let mut game = solgame_core::engine::registry::lookup_str(id)
+                .unwrap()
+                .start(3)
+                .unwrap();
+            for cell in game.spec().zones_of(ZoneRole::Cell) {
+                let from = game.spec().zones_of(ZoneRole::Tableau)[0];
+                let help = |game: &RuleGame| generic(game, cell).unwrap().line();
+                assert!(!help(&game).contains("Locked"));
+                let (count, to) = (1, cell);
+                game.apply(Action::Move { from, count, to }).unwrap();
+                assert!(help(&game).contains(words), "{}", help(&game));
+            }
+        }
+    }
+
+    #[test]
     fn freecell_public_counts_and_utf8_narrow_fit() {
-        let game = solgame_app::freecell_game::FreecellGame::new(42);
-        let before = game.clone();
-        let help = PileHelp { enabled: true };
-        let info = help
-            .guidance(Board::FreeCell(&game), focus(Zone::Cell(0)))
-            .unwrap();
-        assert_eq!(info.count, 0);
+        let entry =
+            solgame_core::engine::registry::lookup_str("freecell").expect("FreeCell is registered");
+        let game = entry.start(42).expect("FreeCell deals");
+        let cell = game.spec().zones_of(ZoneRole::Cell)[0];
+        let info = generic(&game, cell).unwrap();
+        assert_eq!((info.name.as_str(), info.count), ("Free cell", 0));
+        assert_eq!(info.units, "of 1");
         let measure = |s: &str| s.chars().count() as f32 * 8.;
         let clipped = fit(&info.line(), 80., measure);
         assert!(clipped.ends_with('…') && measure(&clipped) <= 80.);
         assert!(fit(&info.line(), 2., measure).is_empty());
-        assert_eq!(game, before);
     }
 }

@@ -1,0 +1,123 @@
+//! Shared destination-specific foundation recipes.
+
+use std::sync::Arc;
+
+use crate::engine::registry::BuiltinIdentity;
+use crate::engine::*;
+use crate::Rank;
+
+pub(crate) fn link(rank: RankStep, suit: SuitRule) -> Link {
+    Link::ANY.step(rank).suits(suit)
+}
+
+pub(super) fn one(from: ZoneRole, to: ZoneRole, onto: Link) -> MoveRule {
+    MoveRule {
+        from,
+        to,
+        max_run: MaxRun::One,
+        run: link(RankStep::Any, SuitRule::Any),
+        onto,
+        empty: EmptyAccepts::Any,
+    }
+}
+
+pub(super) fn home(n: usize, base: Rank, onto: Link, capacity: u8, grid: (u8, u8)) -> ZoneSpec {
+    ZoneSpec::new(
+        format!("foundation{}", n + 1),
+        ZoneRole::Foundation,
+        Layout::Pile,
+        grid,
+    )
+    .capacity(capacity)
+    .empty_override(EmptyAccepts::Rank(base))
+    .onto_override(onto)
+}
+
+pub(super) fn stock_game(identity: BuiltinIdentity, decks: u8, redeals: u8) -> GameSpec {
+    GameSpec {
+        decks,
+        zones: vec![
+            ZoneSpec::stock((0, 0)),
+            ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
+        ],
+        deal: Vec::new(),
+        rules: Vec::new(),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(redeals))),
+        ..GameSpec::named(identity)
+    }
+}
+
+pub(super) fn arithmetic(identity: BuiltinIdentity, betsy: bool) -> Arc<GameSpec> {
+    let mut spec = stock_game(identity, 1, if betsy { 2 } else { 0 });
+    let count = if betsy { 12 } else { 13 };
+    let steps = [
+        RankAdvance::One,
+        RankAdvance::Two,
+        RankAdvance::Three,
+        RankAdvance::Four,
+    ];
+    let regular = [Rank::Ace, Rank::Two, Rank::Three, Rank::Four];
+    let starting = if betsy {
+        [Rank::Two, Rank::Four, Rank::Six, Rank::Eight]
+    } else {
+        regular
+    };
+    for (n, (base, step)) in starting.into_iter().zip(steps).enumerate() {
+        spec.zones.push(home(
+            n,
+            base,
+            link(RankStep::Advance(step), SuitRule::Any),
+            count,
+            (n as u8 + 3, u8::from(betsy)),
+        ));
+    }
+    if betsy {
+        spec.zones.extend(
+            ZoneSpec::row("indicator", ZoneRole::Discard, Layout::Pile, 4, (3, 0))
+                .map(|pile| pile.capacity(1)),
+        );
+        spec.deal.push(DealStep::RanksToPiles {
+            role: ZoneRole::Discard,
+            ranks: regular.to_vec(),
+        });
+        spec.win = WinRule::CountIn {
+            role: ZoneRole::Foundation,
+            count: 48,
+        };
+    } else {
+        spec.zones[1].capacity = Some(1);
+        spec.zones.extend(ZoneSpec::row(
+            "holding",
+            ZoneRole::Tableau,
+            Layout::FanDown,
+            4,
+            (3, 1),
+        ));
+        spec.rules.extend([
+            one(
+                ZoneRole::Waste,
+                ZoneRole::Tableau,
+                link(RankStep::Any, SuitRule::Any),
+            ),
+            one(
+                ZoneRole::Tableau,
+                ZoneRole::Foundation,
+                link(RankStep::Never, SuitRule::Any),
+            ),
+        ]);
+    }
+    spec.deal.extend([
+        DealStep::RanksToPiles {
+            role: ZoneRole::Foundation,
+            ranks: starting.to_vec(),
+        },
+        DealStep::one_each(ZoneRole::Waste),
+        DealStep::REST,
+    ]);
+    spec.rules.push(one(
+        ZoneRole::Waste,
+        ZoneRole::Foundation,
+        link(RankStep::Never, SuitRule::Any),
+    ));
+    spec.finish()
+}

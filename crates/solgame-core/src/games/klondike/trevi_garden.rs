@@ -1,0 +1,35 @@
+use crate::games::freecell::table::Table;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trevi-garden", "Trevi Garden", None);
+
+pub fn trevi_garden() -> Arc<GameSpec> {
+    let mut spec = Table {
+        reserves: 14,
+        max_run: MaxRun::Unlimited,
+        deal: (0..6)
+            .map(|row| DealStep::OneEach {
+                role: Tableau,
+                face_up: row % 2 == 1,
+            })
+            .chain([Cell, Reserve].map(DealStep::one_each))
+            .collect(),
+        ..Table::new(1, 6, 2)
+    }
+    .spec(IDENTITY);
+    spec.flip_exposed = true;
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trevi_garden, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 240 }),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "Stonewall with two cells.",
+        layout: "Six columns hold six cards each, hidden and open in turn. Two cards fill the two cells and the other 14 form the open reserve.",
+        tip: "Use reserve cards to turn up hidden ones. They are easier to spare than an empty column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two cells", "open reserve", "hidden cards"],
+});

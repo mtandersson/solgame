@@ -1,8 +1,18 @@
 //! Original geometric playing-card artwork, drawn with the desktop renderer.
+use crate::screen_reader::scene;
 use macroquad::prelude::*;
 use solgame_core::{Card, Suit};
 
+mod backs;
 mod illustrated;
+#[cfg_attr(
+    not(any(feature = "system-text", target_arch = "wasm32")),
+    path = "art/letters_bundled.rs"
+)]
+mod letters;
+mod patterns;
+mod svg;
+pub(crate) use svg::{begin_frame as begin_card_frame, see_turn};
 
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
@@ -13,11 +23,17 @@ thread_local! {
     static FONTS: std::cell::RefCell<Option<std::mem::ManuallyDrop<(Font, Font)>>> = const { std::cell::RefCell::new(None) };
 }
 
+/// Regular and bold.
+pub const TYPEFACES: [&[u8]; 2] = [
+    include_bytes!("../assets/fonts/DejaVuSans.ttf"),
+    include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"),
+];
+
 /// Load the bundled typefaces. Call once after the window exists.
 /// Falls back to the built-in bitmap font if a face fails to parse.
 pub fn load_fonts() {
-    let regular = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans.ttf"));
-    let bold = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"));
+    let regular = load_ttf_font_from_bytes(TYPEFACES[0]);
+    let bold = load_ttf_font_from_bytes(TYPEFACES[1]);
     if let (Ok(mut regular), Ok(mut bold)) = (regular, bold) {
         // Grow the regular atlas before the first frame. Resizing it while
         // drawing Options can invalidate queued glyphs on software GL.
@@ -40,33 +56,144 @@ fn with_font<R>(bold: bool, f: impl FnOnce(Option<&Font>) -> R) -> R {
     })
 }
 
-/// Text width in logical units, using the same face as `words`.
-pub fn text_width(text: &str, size: f32) -> f32 {
-    with_font(false, |font| {
-        measure_text(text, font, size.round().max(1.) as u16, 1.0).width
-    })
+/// The glyphs that each face has been asked for.
+#[derive(Default)]
+struct Glyphs {
+    seen: std::collections::HashSet<(char, u16)>,
+    /// Some were added since the last text was drawn with this face.
+    added: bool,
 }
 
-fn text_width_bold(text: &str, size: f32) -> f32 {
-    with_font(true, |font| {
-        measure_text(text, font, size.round().max(1.) as u16, 1.0).width
-    })
+impl Glyphs {
+    fn note(&mut self, text: &str, size: u16) {
+        for character in text.chars() {
+            self.added |= self.seen.insert((character, size));
+        }
+    }
+}
+
+thread_local! {
+    static GLYPHS: std::cell::RefCell<[Glyphs; 2]> = std::cell::RefCell::default();
+}
+
+fn font_size(size: f32) -> u16 {
+    size.round().max(1.) as u16
+}
+
+fn width(text: &str, size: f32, bold: bool) -> f32 {
+    let size = font_size(size);
+    // Macroquad draws a larger glyph where the display is scaled.
+    let scaled = (f32::from(size) * macroquad::miniquad::window::dpi_scale()).ceil() as u16;
+    GLYPHS.with(|glyphs| glyphs.borrow_mut()[usize::from(bold)].note(text, scaled));
+    with_font(bold, |font| measure_text(text, font, size, 1.0).width)
+}
+
+/// Draw what is queued before a new glyph makes Macroquad replace the texture
+/// that holds the face, and leave another texture bound.
+///
+/// Miniquad remembers a deleted texture as bound. When the driver gives the
+/// larger texture the same name, Miniquad skips binding it, the glyphs are never
+/// uploaded, and all text is black blocks from then on (#861).
+fn before_text(text: &str, size: f32, bold: bool) {
+    width(text, size, bold);
+    let added =
+        GLYPHS.with(|glyphs| std::mem::take(&mut glyphs.borrow_mut()[usize::from(bold)].added));
+    if added {
+        crate::render_gl::prepare_upload();
+    }
+}
+
+/// Text width in logical units, using the same face as `words`.
+pub fn text_width(text: &str, size: f32) -> f32 {
+    if let Some(width) = letters::width(text, size, false) {
+        return width;
+    }
+    width(text, size, false)
+}
+
+/// How far from the start of a text the caret after its last character stands:
+/// to the right of it, or to the left where the text runs from right to left.
+pub fn text_end(text: &str, size: f32) -> f32 {
+    if let Some(end) = letters::end(text, size) {
+        return end;
+    }
+    text_width(text, size)
+}
+
+/// The width of a card index.
+pub fn index_width(text: &str, size: f32) -> f32 {
+    width(text, size, true)
+}
+
+/// The whole size at which the text is at most `max` wide, `size` where it fits.
+pub fn fitted(text: &str, size: f32, max: f32) -> f32 {
+    fitted_to(text_width(text, size), size, max)
+}
+
+fn fitted_to(width: f32, size: f32, max: f32) -> f32 {
+    if width <= max {
+        return size;
+    }
+    (size * max / width).floor().max(1.)
+}
+
+/// Like `fitted`, but text is drawn at the nearest size, which can be a hair
+/// wider than `max`. For labels with some room around them.
+pub fn nearly_fitted(text: &str, size: f32, max: f32) -> f32 {
+    (size * max / text_width(text, size).max(1.)).min(size)
+}
+
+/// Where the longest start of the text that `fits` ends, tried in few steps
+/// since measuring takes time.
+pub fn longest(text: &str, fits: impl Fn(&str) -> bool) -> usize {
+    let mut ends: Vec<_> = text.char_indices().map(|(at, _)| at).skip(1).collect();
+    ends.push(text.len());
+    let count = ends.partition_point(|&end| fits(&text[..end]));
+    count.checked_sub(1).map_or(0, |last| ends[last])
+}
+
+/// The text, cut with an ellipsis where it would be wider than `max`.
+pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
+    if text_width(text, size) <= max {
+        return text.into();
+    }
+    let room = max - text_width("…", size);
+    let end = longest(text, |start| text_width(start, size) <= room);
+    format!("{}…", &text[..end]).into()
 }
 
 /// Draw regular text; `y` is the baseline.
 pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    with_font(false, |font| draw_face(text, x, y, size, color, font));
+    scene::text(text, x, y, size);
+    if letters::draw(text, vec2(x, y), size, color, false) {
+        return;
+    }
+    bundled(text, x, y, size, color, false);
 }
 
-/// Draw bold text for card indices, headings and buttons.
+/// Draw bold text for headings and buttons.
 pub fn strong(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    with_font(true, |font| draw_face(text, x, y, size, color, font));
+    scene::text(text, x, y, size);
+    if letters::draw(text, vec2(x, y), size, color, true) {
+        return;
+    }
+    bundled(text, x, y, size, color, true);
+}
+
+/// Draw a card index. Cards look the same on every system.
+pub fn index(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    bundled(text, x, y, size, color, true);
+}
+
+fn bundled(text: &str, x: f32, y: f32, size: f32, color: Color, bold: bool) {
+    before_text(text, size, bold);
+    with_font(bold, |font| draw_face(text, x, y, size, color, font));
 }
 
 fn draw_face(text: &str, x: f32, y: f32, size: f32, color: Color, font: Option<&Font>) {
     let params = TextParams {
         font,
-        font_size: size.round().max(1.) as u16,
+        font_size: font_size(size),
         color,
         ..Default::default()
     };
@@ -120,6 +247,29 @@ pub fn plate(r: Rect, rad: f32, color: Color) {
         for y in [r.y + rad, r.y + r.h - rad] {
             draw_circle(x, y, rad, color);
         }
+    }
+}
+/// A see-through plate with an edge. `plate` would show its overlapping parts.
+pub fn glass(r: Rect, rad: f32, fill: Color, edge: Color) {
+    const TURN: usize = 6;
+    let corners = [
+        (r.right() - rad, r.bottom() - rad),
+        (r.x + rad, r.bottom() - rad),
+        (r.x + rad, r.y + rad),
+        (r.right() - rad, r.y + rad),
+    ];
+    let outline: Vec<Vec2> = (0..4 * (TURN + 1))
+        .map(|i| {
+            let (corner, step) = (i / (TURN + 1), i % (TURN + 1));
+            let quarters = corner as f32 + step as f32 / TURN as f32;
+            let center: Vec2 = corners[corner].into();
+            center + Vec2::from_angle(quarters * std::f32::consts::FRAC_PI_2) * rad
+        })
+        .collect();
+    for (i, &a) in outline.iter().enumerate() {
+        let b = outline[(i + 1) % outline.len()];
+        draw_triangle(r.center(), a, b, fill);
+        draw_line(a.x, a.y, b.x, b.y, 1.5, edge);
     }
 }
 pub fn frame(r: Rect, color: Color) {
@@ -177,9 +327,13 @@ pub enum FaceTheme {
     Ornamental,
     RetroPixel,
     Cartoon,
+    English,
+    /// A set that the player added, by its place; not in `ALL`, since there may
+    /// be none.
+    Own(u8),
 }
 impl FaceTheme {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Classic,
         Self::LargeIndex,
         Self::Traditional,
@@ -188,6 +342,7 @@ impl FaceTheme {
         Self::Ornamental,
         Self::RetroPixel,
         Self::Cartoon,
+        Self::English,
     ];
 
     const fn metadata(self) -> (&'static str, &'static str) {
@@ -199,7 +354,12 @@ impl FaceTheme {
             Self::Woodcut => ("woodcut", "Woodcut"),
             Self::Ornamental => ("ornamental", "Ornamental"),
             Self::RetroPixel => ("retro-pixel", "Retro Pixel"),
+            Self::English => ("english-pattern", "English Pattern"),
             Self::Cartoon => ("cartoon", "Cartoon"),
+            Self::Own(0) => ("own-1", "Your cards 1"),
+            Self::Own(1) => ("own-2", "Your cards 2"),
+            Self::Own(2) => ("own-3", "Your cards 3"),
+            Self::Own(_) => ("own-4", "Your cards 4"),
         }
     }
 
@@ -211,18 +371,31 @@ impl FaceTheme {
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|theme| theme.key() == key)
+        let own = (0..crate::own_faces::PLACES as u8).map(Self::Own);
+        Self::ALL
+            .into_iter()
+            .chain(own)
+            .find(|theme| theme.key() == key)
     }
 
-    pub fn index(self) -> usize {
-        Self::ALL
-            .iter()
-            .position(|&theme| theme == self)
-            .expect("all themes enumerated")
+    /// The built-in faces, then the sets that the player added.
+    pub fn choices() -> Vec<Self> {
+        let own = crate::own_faces::places().into_iter().map(Self::Own);
+        Self::ALL.into_iter().chain(own).collect()
+    }
+
+    /// What it is called on screen.
+    pub fn name(self) -> String {
+        match self {
+            Self::Own(place) => crate::own_faces::name(place),
+            _ => self.label().to_owned(),
+        }
     }
 
     pub fn next(self) -> Self {
-        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+        let choices = Self::choices();
+        let now = choices.iter().position(|&theme| theme == self);
+        choices[now.map_or(0, |now| (now + 1) % choices.len())]
     }
 
     /// (edge, paper) colours of the procedural plate and condensed fan band.
@@ -230,8 +403,14 @@ impl FaceTheme {
         match self {
             Self::Classic => (0x9b998d, 0xfffbef),
             Self::LargeIndex => (0x343b3c, 0xffffff),
-            Self::Illustrated => (0x8c8c8c, 0xfefefe),
-            _ => (0x8c8c8c, 0xffffff),
+            Self::Traditional | Self::Own(_) => (0x8c8c8c, 0xffffff),
+            // Sampled from the pictures, so a covered card matches its neighbours.
+            Self::Illustrated => (0x8d8d8d, 0xfefefe),
+            Self::Woodcut => (0xc0af8d, 0xf6f3ec),
+            Self::Ornamental => (0xa8ab8e, 0xecf1d1),
+            Self::RetroPixel => (0x323840, 0xffffff),
+            Self::English => (0x000000, 0xffffff),
+            Self::Cartoon => (0xb4b5b6, 0xf3f4f5),
         }
     }
 }
@@ -244,19 +423,108 @@ pub enum BackTheme {
     RedDiagonal,
     GreenDots,
     VioletPlaid,
+    Waves,
+    NightSky,
+    Argyle,
+    Honeycomb,
+    Chevron,
+    Compass,
+    Blossom,
+    Sunburst,
+    Leaves,
+    Snowflakes,
+    RoyalBlue,
+    RoyalRed,
+    RoyalPurple,
+    RoyalGold,
+    BlueFrame,
+    FourSuits,
+    /// The back of Palace, drawn by the shared card library.
     Crown,
+    /// The player's own picture; not in `ALL`, since there may be none.
+    Picture,
 }
 impl BackTheme {
-    pub fn next(self) -> Self {
+    pub const ALL: [Self; 23] = [
+        Self::Lattice,
+        Self::Beacon,
+        Self::BlueDiagonal,
+        Self::RedDiagonal,
+        Self::GreenDots,
+        Self::VioletPlaid,
+        Self::Waves,
+        Self::NightSky,
+        Self::Argyle,
+        Self::Honeycomb,
+        Self::Chevron,
+        Self::Compass,
+        Self::Blossom,
+        Self::Sunburst,
+        Self::Leaves,
+        Self::Snowflakes,
+        Self::RoyalBlue,
+        Self::RoyalRed,
+        Self::RoyalPurple,
+        Self::RoyalGold,
+        Self::BlueFrame,
+        Self::FourSuits,
+        Self::Crown,
+    ];
+
+    /// The word in the settings file and the name on screen.
+    const fn metadata(self) -> (&'static str, &'static str) {
         match self {
-            Self::Lattice => Self::Beacon,
-            Self::Beacon => Self::BlueDiagonal,
-            Self::BlueDiagonal => Self::RedDiagonal,
-            Self::RedDiagonal => Self::GreenDots,
-            Self::GreenDots => Self::VioletPlaid,
-            Self::VioletPlaid => Self::Crown,
-            Self::Crown => Self::Lattice,
+            Self::Lattice => ("lattice", "Lattice"),
+            Self::Beacon => ("beacon", "Beacon"),
+            Self::BlueDiagonal => ("blue-diagonal", "Blue diagonal"),
+            Self::RedDiagonal => ("red-diagonal", "Red diagonal"),
+            Self::GreenDots => ("green-dots", "Green dots"),
+            Self::VioletPlaid => ("violet-plaid", "Violet plaid"),
+            Self::Waves => ("waves", "Waves"),
+            Self::NightSky => ("night-sky", "Night sky"),
+            Self::Argyle => ("argyle", "Argyle"),
+            Self::Honeycomb => ("honeycomb", "Honeycomb"),
+            Self::Chevron => ("chevron", "Chevron"),
+            Self::Compass => ("compass", "Compass"),
+            Self::Blossom => ("blossom", "Blossom"),
+            Self::Sunburst => ("sunburst", "Sunburst"),
+            Self::Leaves => ("leaves", "Leaves"),
+            Self::RoyalBlue => ("royal-blue", "Royal blue"),
+            Self::RoyalRed => ("royal-red", "Royal red"),
+            Self::RoyalPurple => ("royal-purple", "Royal purple"),
+            Self::RoyalGold => ("royal-gold", "Royal gold"),
+            Self::BlueFrame => ("blue-frame", "Blue frame"),
+            Self::FourSuits => ("four-suits", "Four suits"),
+            Self::Crown => ("crown", "Palace crown"),
+            Self::Snowflakes => ("snowflakes", "Snowflakes"),
+            Self::Picture => ("own-picture", "Your picture"),
         }
+    }
+    pub const fn key(self) -> &'static str {
+        self.metadata().0
+    }
+    pub const fn label(self) -> &'static str {
+        self.metadata().1
+    }
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .chain([Self::Picture])
+            .find(|theme| theme.key() == key)
+    }
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+    pub fn next(self) -> Self {
+        *Self::ALL.get(self.index() + 1).unwrap_or(&Self::ALL[0])
+    }
+
+    /// Drawn with threads on a plain card rather than as polygons.
+    const fn is_threads(self) -> bool {
+        matches!(
+            self,
+            Self::BlueDiagonal | Self::RedDiagonal | Self::GreenDots | Self::VioletPlaid
+        )
     }
 }
 
@@ -265,9 +533,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
     if u <= 0. {
         return;
     }
-    if crate::shared_card_art::back(r, theme) {
-        return;
-    }
+    svg::see_card(r);
     if crate::view_options::current().contrast {
         plate(r, 6. * u, WHITE);
         plate(
@@ -293,13 +559,24 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
         );
         return;
     }
+    if theme == BackTheme::Picture {
+        if !crate::own_picture::draw_back(r) {
+            backs::draw(r, BackTheme::default());
+        }
+        return;
+    }
+    if crate::shared_card_art::back(r, theme) {
+        return;
+    }
+    if !theme.is_threads() {
+        return backs::draw(r, theme);
+    }
     let (field, thread) = match theme {
-        BackTheme::Lattice | BackTheme::Crown => (0x184b45, 0x99ccac),
-        BackTheme::Beacon => (0x1c3455, 0xe7b57d),
         BackTheme::BlueDiagonal => (0x1f3f8f, 0x2b55b5),
         BackTheme::RedDiagonal => (0x9b1c22, 0xb8323a),
         BackTheme::GreenDots => (0x1d5e36, 0x4aa36a),
         BackTheme::VioletPlaid => (0x5a3d8a, 0x7d63ad),
+        _ => unreachable!("polygon backs return above"),
     };
     plate(r, 6. * u, rgb(0xece7d3));
     plate(
@@ -370,44 +647,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
                 y += step;
             }
         }
-        BackTheme::Lattice | BackTheme::Crown => {
-            for j in 0..5 {
-                for i in 0..3 {
-                    let x = px(0.22 + 0.28 * i as f32);
-                    let y = py(0.18 + 0.16 * j as f32);
-                    let w = 0.125 * r.w;
-                    let h = 0.069 * r.h;
-                    for (ax, ay, bx, by) in [
-                        (0., -h, w, 0.),
-                        (w, 0., 0., h),
-                        (0., h, -w, 0.),
-                        (-w, 0., 0., -h),
-                    ] {
-                        draw_line(x + ax, y + ay, x + bx, y + by, u * 1.45, rgb(thread));
-                    }
-                }
-            }
-        }
-        BackTheme::Beacon => {
-            for (x, y) in [(0.19, 0.15), (0.81, 0.85), (0.81, 0.15), (0.19, 0.85)] {
-                draw_circle(px(x), py(y), 2. * u, rgb(thread));
-            }
-            for n in [0.20, 0.24] {
-                draw_circle_lines(px(0.5), py(0.5), n * r.w, 1.8 * u, rgb(thread));
-            }
-            for i in 0..8 {
-                let angle = std::f32::consts::FRAC_PI_4 * i as f32;
-                let axis = vec2(angle.cos(), angle.sin());
-                let normal = vec2(-axis.y, axis.x);
-                let center = vec2(px(0.5), py(0.5));
-                draw_triangle(
-                    center + axis * (if i % 2 == 0 { 16. } else { 10. }) * u,
-                    center + normal * 3. * u,
-                    center - normal * 3. * u,
-                    rgb(thread),
-                );
-            }
-        }
+        _ => unreachable!("polygon backs return above"),
     }
 }
 /// Endpoints of a 45 degree line `x - y = k` (relative to the rect origin),
@@ -475,10 +715,25 @@ const PIPS: [&[(u8, f32)]; 10] = [
         (2, 1.),
     ],
 ];
+/// Ink for text and symbols drawn by us. The bright reds of some decks are hard
+/// to read as text, so picture decks get a darker one here.
 pub(crate) fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
+    let theme = if illustrated::has(theme) {
+        FaceTheme::Traditional
+    } else {
+        theme
+    };
     suit_ink(suit, theme, crate::appearance::four_colour_suits())
 }
-fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
+
+/// Whether picture decks get our corner index instead of their printed one.
+fn own_index(theme: FaceTheme) -> bool {
+    crate::view_options::current().contrast
+        || (crate::appearance::four_colour_suits() && !illustrated::tints_corners(theme))
+}
+
+/// The deck's own ink, or the four suit colours.
+pub(crate) fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     if four {
         // Hue as well as shape: green clubs and blue diamonds, dark enough to stay readable.
         match suit {
@@ -493,10 +748,22 @@ fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
         (false, FaceTheme::LargeIndex) => 0x111820,
         (true, FaceTheme::Classic) => 0xa22d3d,
         (false, FaceTheme::Classic) => 0x243b3d,
-        (true, _) => 0xc0262d,
-        (false, _) => 0x1a1a1a,
+        (true, FaceTheme::Traditional | FaceTheme::Own(_)) => 0xc0262d,
+        (false, FaceTheme::Traditional | FaceTheme::Own(_)) => 0x1a1a1a,
+        (true, FaceTheme::Illustrated) => 0xff3333,
+        (false, FaceTheme::Illustrated) => 0x333333,
+        (true, FaceTheme::Woodcut) => 0xa62b22,
+        (false, FaceTheme::Woodcut) => 0x23262b,
+        (true, FaceTheme::RetroPixel) => 0xb32029,
+        (false, FaceTheme::RetroPixel) => 0x111f1f,
+        (true, FaceTheme::English) => 0xff5555,
+        (true, FaceTheme::Ornamental | FaceTheme::Cartoon) => 0xff0000,
+        (false, FaceTheme::English | FaceTheme::Ornamental | FaceTheme::Cartoon) => 0x000000,
     })
 }
+
+/// What a joker shows in its corners and on the strip of it that a column leaves.
+const JOKER: &str = "Joker";
 
 pub(crate) fn rank_label(rank: u8) -> &'static str {
     match rank {
@@ -512,7 +779,8 @@ pub(crate) fn rank_label(rank: u8) -> &'static str {
         10 => "10",
         11 => "J",
         12 => "Q",
-        _ => "K",
+        13 => "K",
+        _ => JOKER,
     }
 }
 
@@ -525,6 +793,7 @@ fn band_metrics(height: f32, large: bool) -> (f32, f32, f32) {
 
 /// Render only the part of a face-up tableau card which is still exposed.
 pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
+    svg::see_card(r);
     let large = theme == FaceTheme::LargeIndex;
     let (font, baseline, radius) = band_metrics(r.h, large);
     if font < 1. {
@@ -536,11 +805,26 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
         2.8,
         rgb(theme.plate().1),
     );
-    let ink = face_ink(card.suit, theme);
+    let ink = if own_index(theme) || card.is_joker() {
+        face_ink(card.suit, theme)
+    } else if illustrated::label(r, card, theme) {
+        return;
+    } else {
+        suit_ink(card.suit, theme, false)
+    };
     let label = rank_label(card.rank.value());
     let x = r.x + 6.;
-    strong(label, x, r.y + baseline, font, ink);
-    let width = text_width_bold(label, font);
+    // A Ten is too wide for the narrowest cards at full size.
+    let room = r.w - 9.;
+    let radius = if card.is_joker() { 0. } else { radius };
+    let wanted = index_width(label, font) + 2. * radius + 3.;
+    let shrink = (room / wanted).min(1.);
+    let (font, radius) = ((font * shrink).floor().max(1.), radius * shrink);
+    index(label, x, r.y + baseline, font, ink);
+    if card.is_joker() {
+        return;
+    }
+    let width = index_width(label, font);
     pip(
         card.suit,
         x + width + radius + 3.,
@@ -550,12 +834,64 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     );
 }
 
+/// Where the corner suit of the usual drawn faces ends, as a share of the card.
+pub(crate) const DRAWN_CORNER: f32 = 32.4 / 134.;
+
+/// How much of a card's height shows its corner rank and suit, with a little
+/// paper below them.
+pub fn index_share(theme: FaceTheme) -> f32 {
+    const MARGIN: f32 = 0.02;
+    let drawn = if theme == FaceTheme::LargeIndex {
+        38.2 / 134.
+    } else {
+        DRAWN_CORNER
+    };
+    let printed = illustrated::corner_share(theme);
+    // Our own index is painted over the deck's, which may reach further down.
+    let share = printed.map_or(drawn, |printed| {
+        if own_index(theme) {
+            printed.max(drawn)
+        } else {
+            printed
+        }
+    });
+    share + MARGIN
+}
+
+/// A face-up card of which only the strip above the next card shows: its own
+/// face if the strip holds the corner rank and suit, otherwise a label.
+pub fn covered_face(r: Rect, shown: f32, card: Card, theme: FaceTheme) {
+    if solgame_app::board::index_strip(r.size()).is_some_and(|needed| shown >= needed - 0.1) {
+        face_themed(r, card, theme);
+    } else {
+        face_band(Rect::new(r.x, r.y, r.w, shown), card, theme);
+    }
+}
+
+/// Draw face-up cards that travel together: one that lies partly under the next
+/// looks as it does in a column.
+pub fn stacked_faces(cards: &[(Card, Rect)], theme: FaceTheme) {
+    for (i, &(card, r)) in cards.iter().enumerate() {
+        match cards.get(i + 1).and_then(|&(_, next)| strip_above(r, next)) {
+            Some(shown) => covered_face(r, shown, card, theme),
+            None => face_themed(r, card, theme),
+        }
+    }
+}
+
+/// How much of a card shows above the next one, if that lies straight below it.
+fn strip_above(r: Rect, next: Rect) -> Option<f32> {
+    let down = next.y - r.y;
+    ((next.x - r.x).abs() < 1. && down > 0. && down < r.h).then_some(down)
+}
+
 /// Draw text rotated half a turn about its baseline origin `(x, y)`.
 fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    before_text(text, size, true);
     with_font(true, |font| {
         let params = TextParams {
             font,
-            font_size: size.round().max(1.) as u16,
+            font_size: font_size(size),
             color,
             rotation: std::f32::consts::PI,
             ..Default::default()
@@ -564,32 +900,67 @@ fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
     });
 }
 
+/// The face of a card on a table with very many columns: the label its covered
+/// neighbours show, at the same place and size, above one large pip. Only for the
+/// themes drawn in code; the others show their pictures at every size.
+fn narrow_face(r: Rect, card: Card, theme: FaceTheme) {
+    const LABEL: f32 = 22.;
+    plate(Rect::new(r.x, r.y + 1., r.w, r.h), 4., rgb(theme.plate().0));
+    plate(r, 4., rgb(theme.plate().1));
+    let label = LABEL.min(r.h * 0.4);
+    face_band(Rect::new(r.x, r.y, r.w, label), card, theme);
+    let ink = face_ink(card.suit, theme);
+    let y = r.y + label + (r.h - label) * 0.46;
+    if card.is_joker() {
+        return jester(vec2(r.center().x, y), r.w * 0.3, ink);
+    }
+    pip(card.suit, r.center().x, y, r.w * 0.24, ink);
+}
+
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
         return;
     }
-    if crate::shared_card_art::face(r, c, theme) {
-        return;
-    }
+    svg::see_card(r);
     let contrast = crate::view_options::current().contrast;
     if contrast {
         draw_rectangle_lines(r.x - 1., r.y - 1., r.w + 2., r.h + 2., 5., WHITE);
     }
+    if c.is_joker() {
+        return joker(r, c, theme);
+    }
+    // A picture deck keeps its pictures, so that the whole table looks alike,
+    // unless the player asked for a clearer index than it has.
+    if solgame_app::board::is_narrow_card(r.w) && (own_index(theme) || !illustrated::has(theme)) {
+        return narrow_face(r, c, theme);
+    }
+    if crate::shared_card_art::face(r, c, theme) {
+        return;
+    }
     let illustrated = illustrated::draw(r, c, theme);
-    if illustrated && !(contrast || crate::appearance::four_colour_suits()) {
+    if illustrated && !own_index(theme) {
         return;
     }
     // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
     let u = r.w / 96.;
     let v = r.h / 134.;
     let large = theme == FaceTheme::LargeIndex;
+    // The pips of English Pattern stand closer to the edge than our index is wide.
+    let tight = illustrated && theme == FaceTheme::English;
+    let room = if tight { 14.5 } else { 20. };
     if illustrated {
         // Keep the original centre illustration and replace both baked-in indices.
+        let mut cover = Rect::new(u, v, room * u, 35. * v);
+        if let Some(area) = illustrated::index_area(theme) {
+            let printed = Rect::new(area.x * r.w, area.y * r.h, area.w * r.w, area.h * r.h);
+            cover = cover.combine_with(printed);
+        }
         for (x, y) in [
-            (r.x + u, r.y + v),
-            (r.right() - 21. * u, r.bottom() - 36. * v),
+            (r.x + cover.x, r.y + cover.y),
+            (r.right() - cover.right(), r.bottom() - cover.bottom()),
         ] {
-            plate(Rect::new(x, y, 20. * u, 35. * v), 3. * u, WHITE);
+            let paper = rgb(theme.plate().1);
+            plate(Rect::new(x, y, cover.w, cover.h), 3. * u, paper);
         }
     } else {
         plate(
@@ -610,12 +981,25 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
 
     // Corner index: rank over suit at the top left, repeated turned at the bottom right.
     let size = (if large { 19. } else { 16. }) * u * if rank == 10 { 0.86 } else { 1. };
-    let col = if large { 11.5 } else { 10. } * u; // index column centre from the edge
-    let width = text_width_bold(label, size);
+    // The index column's centre, from the edge.
+    let col = if tight {
+        8.2
+    } else if large {
+        11.5
+    } else {
+        10.
+    } * u;
+    let mut width = index_width(label, size);
+    let mut size = size;
+    let most = (room - 2.) * u;
+    if tight && width > most {
+        size *= most / width;
+        width = most;
+    }
     let rank_y = r.y + (if large { 5. + 19. } else { 5. + 15. }) * v;
     let suit_y = r.y + (if large { 5. + 19. + 9. } else { 5. + 15. + 8. }) * v;
     let pip_s = (if large { 5.2 } else { 4.4 }) * u;
-    strong(label, r.x + col - width / 2., rank_y, size, ink);
+    index(label, r.x + col - width / 2., rank_y, size, ink);
     pip(c.suit, r.x + col, suit_y, pip_s, ink);
     strong_upside_down(
         label,
@@ -655,6 +1039,92 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
         }
     } else {
         court(r, rank, c.suit, ink, large);
+    }
+}
+
+/// Our own joker on the paper of the chosen cards, which have none themselves.
+fn joker(r: Rect, card: Card, theme: FaceTheme) {
+    if solgame_app::board::is_narrow_card(r.w) {
+        return narrow_face(r, card, theme);
+    }
+    let u = r.w / 96.;
+    let v = r.h / 134.;
+    plate(
+        Rect::new(r.x, r.y + 1.5 * u, r.w, r.h),
+        7. * u,
+        rgb(0x142824),
+    );
+    plate(r, 7. * u, rgb(theme.plate().0));
+    plate(
+        Rect::new(r.x + u, r.y + u, r.w - 2. * u, r.h - 2. * u),
+        6. * u,
+        rgb(theme.plate().1),
+    );
+    let ink = face_ink(card.suit, theme);
+    let size = 17. * u;
+    let (left, base) = (r.x + 6. * u, r.y + 19. * v);
+    index(JOKER, left, base, size, ink);
+    strong_upside_down(
+        JOKER,
+        r.right() - 6. * u,
+        r.bottom() - (base - r.y),
+        size,
+        ink,
+    );
+    jester(r.center(), 27. * u.min(v), ink);
+}
+
+/// The dimmed picture of a joker on an empty pile, in one ink.
+pub(crate) fn joker_mark(slot: Rect, ink: Color) {
+    let size = 17. * slot.w / 96.;
+    let x = slot.center().x - index_width(JOKER, size) / 2.;
+    index(JOKER, x, slot.y + slot.h * 0.86, size, ink);
+    jester_cap(slot.center(), 27. * slot.w / 96., ink, ink);
+}
+
+/// A jester's head in a cap with three bells, `s` from its middle to its side.
+fn jester(at: Vec2, s: f32, ink: Color) {
+    let p = |x: f32, y: f32| at + vec2(x, y) * s;
+    let disc = |x: f32, y: f32, radius: f32, color: Color| {
+        let q = p(x, y);
+        draw_circle(q.x, q.y, radius * s, color);
+    };
+    let gold = rgb(0xc49a3a);
+    for x in [-0.6, -0.2, 0.2, 0.6] {
+        draw_triangle(p(x - 0.24, 0.72), p(x + 0.24, 0.72), p(x * 1.2, 1.16), ink);
+        disc(x * 1.2, 1.16, 0.08, gold);
+    }
+    disc(0., 0.34, 0.47, rgb(0xf3d9b8));
+    jester_cap(at, s, ink, gold);
+    for (x, y) in BELLS {
+        disc(x, y, 0.05, ink);
+    }
+    for x in [-0.17, 0.17] {
+        disc(x, 0.36, 0.055, ink);
+    }
+    let smile = [(-0.2, 0.52), (-0.08, 0.61), (0.08, 0.61), (0.2, 0.52)];
+    for pair in smile.windows(2) {
+        let (a, b) = (p(pair[0].0, pair[0].1), p(pair[1].0, pair[1].1));
+        draw_line(a.x, a.y, b.x, b.y, 0.06 * s, ink);
+    }
+}
+
+const BELLS: [(f32, f32); 3] = [(-1., 0.08), (1., 0.08), (0., -0.98)];
+
+/// The cap alone: two horns that hang down and one that stands up.
+fn jester_cap(at: Vec2, s: f32, ink: Color, trim: Color) {
+    let p = |x: f32, y: f32| at + vec2(x, y) * s;
+    for side in [-1., 1.] {
+        let tip = p(side * 0.62, -0.62);
+        draw_triangle(p(side * 0.5, 0.2), p(-side * 0.02, 0.2), tip, ink);
+        draw_triangle(p(side * 0.5, 0.2), tip, p(side, 0.02), ink);
+    }
+    draw_triangle(p(-0.36, 0.1), p(0.36, 0.1), p(0., -0.95), trim);
+    let (a, b) = (p(-0.52, 0.17), p(0.52, 0.17));
+    draw_line(a.x, a.y, b.x, b.y, 0.14 * s, trim);
+    for (x, y) in BELLS {
+        let q = p(x, y);
+        draw_circle(q.x, q.y, 0.13 * s, trim);
     }
 }
 
@@ -738,10 +1208,19 @@ fn squeezed(r: Rect, scale: f32, draw: impl FnOnce()) {
     let matrix = Mat4::from_translation(vec3(cx, 0., 0.))
         * Mat4::from_scale(vec3(scale, 1., 1.))
         * Mat4::from_translation(vec3(-cx, 0., 0.));
-    let gl = unsafe { get_internal_gl() };
-    gl.quad_gl.push_model_matrix(matrix);
-    draw();
-    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
+    crate::render_gl::transformed(matrix, draw);
+}
+
+/// Draw `draw` turned by `angle` radians around the centre of `r`.
+pub fn turned(r: Rect, angle: f32, draw: impl FnOnce()) {
+    if angle == 0. {
+        return draw();
+    }
+    let center = r.center().extend(0.);
+    let matrix = Mat4::from_translation(center)
+        * Mat4::from_rotation_z(angle)
+        * Mat4::from_translation(-center);
+    crate::render_gl::transformed(matrix, draw);
 }
 
 /// Horizontal scale of a card turning over: 1 -> 0 -> 1 as `phase` runs 0..1,
@@ -754,50 +1233,44 @@ pub fn flip_shape(phase: f32) -> (f32, bool) {
     )
 }
 
-/// A card mid-turn: back for the first half, face for the second, squeezed
-/// through an edge-on moment in the middle.
-fn flipped(r: Rect, phase: f32, back: BackTheme, face: impl FnOnce()) {
-    let (scale, face_up) = flip_shape(phase);
+/// A card part way (0..1) through turning to `face_up`: its other side for the
+/// first half, squeezed through an edge-on moment in the middle.
+pub fn card_turning(
+    r: Rect,
+    phase: f32,
+    card: Card,
+    face_up: bool,
+    theme: FaceTheme,
+    back: BackTheme,
+) {
+    let (scale, over) = flip_shape(phase);
     squeezed(r, scale, || {
-        if face_up {
-            face();
+        if over == face_up {
+            face_themed(r, card, theme);
         } else {
             card_back_themed(r, back);
         }
     });
 }
 
-/// Board-pass card drawing: reports the card to the shared glide queue and
-/// skips it here when it is gliding (it is drawn on top by `draw_flights`).
-pub fn board_face(r: Rect, c: Card, theme: FaceTheme) {
-    if crate::card_flight::with(|f| f.observe(c, r, false)) {
-        return;
-    }
-    face_turning(r, |r| face_themed(r, c, theme));
-}
-
-pub fn board_band(r: Rect, c: Card, theme: FaceTheme) {
-    if crate::card_flight::with(|f| f.observe(c, r, true)) {
-        return;
-    }
-    face_turning(r, |r| face_band(r, c, theme));
-}
-
-/// Draw a face-up card, as a turn when its slot just held a back.
-pub fn face_turning(r: Rect, face: impl FnOnce(Rect)) {
-    match crate::card_flight::with(|f| f.flip_phase(r).map(|p| (p, f.back()))) {
-        Some((phase, back)) => flipped(r, phase, back, || face(r)),
-        None => face(r),
-    }
-}
-
+/// Draw the cards on their way between piles, above the board.
 pub fn draw_flights(theme: FaceTheme) {
     let back = crate::card_flight::with(|f| f.back());
-    for (card, rect, flip) in crate::card_flight::with(|f| f.finish()) {
-        match flip {
-            Some(phase) => flipped(rect, phase, back, || face_themed(rect, card, theme)),
-            None => face_themed(rect, card, theme),
-        }
+    let flying = crate::card_flight::with(|f| f.finish());
+    for (i, flown) in flying.iter().enumerate() {
+        let r = flown.rect;
+        let above = flying
+            .get(i + 1)
+            .filter(|next| flown.angle == 0. && next.angle == 0. && next.turn.is_none())
+            .and_then(|next| strip_above(r, next.rect));
+        turned(r, flown.angle, || match flown.turn {
+            Some(phase) => card_turning(r, phase, flown.card, flown.face_up, theme, back),
+            None if flown.face_up => match above {
+                Some(shown) => covered_face(r, shown, flown.card, theme),
+                None => face_themed(r, flown.card, theme),
+            },
+            None => card_back_themed(r, back),
+        });
     }
 }
 
@@ -846,23 +1319,40 @@ mod tests {
     }
 
     #[test]
+    fn a_card_is_covered_only_by_one_straight_below_it() {
+        let card = Rect::new(100., 100., 80., 100.);
+        assert_eq!(strip_above(card, card.offset(vec2(0., 30.))), Some(30.));
+        for apart in [vec2(0., 0.), vec2(0., 120.), vec2(20., 30.), vec2(0., -30.)] {
+            assert_eq!(strip_above(card, card.offset(apart)), None);
+        }
+    }
+
+    #[test]
+    fn every_deck_keeps_its_corner_above_the_middle_of_the_card() {
+        for theme in FaceTheme::ALL {
+            let share = index_share(theme);
+            assert!((0.2..0.5).contains(&share), "{theme:?}: {share}");
+            if let Some(area) = illustrated::index_area(theme) {
+                assert!(share > area.bottom(), "{theme:?}");
+            }
+        }
+    }
+
+    #[test]
     fn pip_counts_are_correct() {
         for (i, pips) in PIPS.iter().enumerate() {
             assert_eq!(pips.len(), if i == 0 { 1 } else { i + 1 });
         }
     }
     #[test]
-    fn themes_cycle_independently() {
-        let mut face = FaceTheme::default();
-        let mut back = BackTheme::default();
-        for _ in FaceTheme::ALL {
-            face = face.next();
+    fn cycling_visits_every_face_and_back_in_order() {
+        for (i, face) in FaceTheme::ALL.into_iter().enumerate() {
+            assert_eq!(face.next(), FaceTheme::ALL[(i + 1) % FaceTheme::ALL.len()]);
         }
-        for _ in 0..7 {
-            back = back.next();
+        for (i, back) in BackTheme::ALL.into_iter().enumerate() {
+            assert_eq!(back.index(), i);
+            assert_eq!(back.next().index(), (i + 1) % BackTheme::ALL.len());
         }
-        assert_eq!(face, FaceTheme::Classic);
-        assert_eq!(back, BackTheme::Lattice);
     }
 }
 
@@ -874,4 +1364,33 @@ fn four_suit_indices_are_distinct_on_every_deck() {
             assert!(!colours[..i].contains(c));
         }
     }
+}
+
+#[test]
+fn only_a_glyph_that_was_not_asked_for_before_counts_as_added() {
+    let mut glyphs = Glyphs::default();
+    glyphs.note("deal", 14);
+    assert!(std::mem::take(&mut glyphs.added));
+    glyphs.note("lead", 14);
+    assert!(!glyphs.added);
+    glyphs.note("lead", 15);
+    assert!(glyphs.added);
+}
+
+#[test]
+fn text_shrinks_only_as_much_as_it_must() {
+    assert_eq!(fitted_to(80., 16., 100.), 16.);
+    assert_eq!(fitted_to(100., 16.5, 100.), 16.5);
+    assert_eq!(fitted_to(200., 16., 100.), 8.);
+    assert_eq!(fitted_to(150., 16., 100.), 10.);
+    assert_eq!(fitted_to(150., 16., -5.), 1.);
+}
+
+#[test]
+fn the_longest_start_that_fits_ends_between_letters() {
+    let letters = |most: usize| move |start: &str| start.chars().count() <= most;
+    assert_eq!(longest("åäö", letters(2)), 4);
+    assert_eq!(longest("åäö", letters(9)), 6);
+    assert_eq!(longest("åäö", letters(0)), 0);
+    assert_eq!(longest("", letters(1)), 0);
 }

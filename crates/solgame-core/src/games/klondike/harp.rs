@@ -1,0 +1,33 @@
+use super::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("harp", "Harp", None);
+
+pub fn harp() -> Arc<GameSpec> {
+    Table {
+        max_run: MaxRun::One,
+        takeback: true,
+        ..Table::new(
+            2,
+            9,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(3),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, harp, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::NineCompact),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Two decks and three redeals, but cards only move one by one.",
+        layout: "Nine columns hold one to nine cards, each with only its last card open. The other 59 cards are the stock.",
+        tip: "A long run on the table is stuck where it is. Build only where the cards below are not needed soon.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "single cards", "three redeals"],
+});

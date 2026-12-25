@@ -1,0 +1,28 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-sages", "Eight Sages", None);
+
+pub fn eight_sages() -> Arc<GameSpec> {
+    let mut game = classic_stock_game(IDENTITY, (8, 1), Link::DOWN_ALTERNATING, MaxRun::One, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.rules
+        .retain(|rule| rule.from != Tableau || rule.to != Tableau);
+    spec.deal.insert(1, DealStep::one_each(Waste));
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
+    spec.validate().expect("valid Eight Sages rules");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_sages, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::EightCompact),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build down from the waste only; tableau tops may go to foundations.",
+        layout: "Eight columns and the waste start with one open card each; 95 are left in the stock.",
+        tip: "Avoid burying a useful card under a waste card that will not soon go home.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "draw one", "one redeal", "waste only"],
+});

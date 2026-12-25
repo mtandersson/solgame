@@ -1,0 +1,37 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hidden-brook", "Hidden Brook", None);
+
+pub fn hidden_brook() -> Arc<GameSpec> {
+    refill_table(
+        Stock,
+        IDENTITY,
+        TableRules {
+            build: Link::DOWN_IN_SUIT,
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 4, 3, 4, 3, 2, 1],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hidden_brook, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build down in suit. Move ordered runs.",
+        layout: "2 holding cells. Deal across ten columns (1, 2, 3, 4, 4, 3, 4, 3, 2, 1 cards). Expose up to 1 per column.",
+        tip: "Clear the short columns to bring stock cards straight into play.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "in suit", "runs", "draw 1"],
+});

@@ -1,0 +1,39 @@
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("robert", "Robert", None);
+pub const ROBERT: &str = IDENTITY.key;
+
+pub fn robert() -> Arc<GameSpec> {
+    let adjacent = Link::ANY.step(RankStep::AdjacentWrap);
+    let spec = GameSpec {
+        zones: vec![
+            ZoneSpec::stock((0, 0)),
+            ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
+            ZoneSpec::new("target", Foundation, Layout::Pile, (2, 0)),
+        ],
+        deal: vec![DealStep::one_each(Foundation), DealStep::REST],
+        rules: vec![MoveRule {
+            from: Waste,
+            to: Foundation,
+            max_run: MaxRun::One,
+            run: adjacent,
+            onto: adjacent,
+            empty: EmptyAccepts::None,
+        }],
+        stock: Some(StockPolicy::new(1, Redeals::Limited(2))),
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, robert, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SingleTarget),
+    family: Family::Golf,
+    rules: RuleText {
+        summary: "Build a single pile up or down from the top of the waste.",
+        layout: "One random card begins the target. There are no tableau columns; the other 51 cards start face down.",
+        tip: "The next rank can reverse direction at any time. Watch the cards waiting below the waste's top.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["adjacent ranks", "wrapping", "two redeals", "no tableau"],
+});

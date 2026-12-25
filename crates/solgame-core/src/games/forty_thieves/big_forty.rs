@@ -1,0 +1,35 @@
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-forty", "Big Forty", None);
+
+pub fn big_forty() -> Arc<GameSpec> {
+    Table {
+        opening: equal(10, 4, 4),
+        onto: SAME_SUIT,
+        run: SAME_SUIT,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            1,
+            10,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Unlimited,
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_forty, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Forty of the 52 cards are on the table, and the other twelve come round again and again.",
+        layout: "Ten columns hold four open cards each. The other 12 cards are the stock.",
+        tip: "All depends on the first empty column. Give up a tidy run for it if you must.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["one deck", "suited runs", "unlimited redeals"],
+});

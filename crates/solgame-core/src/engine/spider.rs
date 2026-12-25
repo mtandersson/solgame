@@ -1,17 +1,20 @@
-//! Spider suit profiles as data. One and two suits match the legacy [`crate::spider`] engine.
+//! Spider suit profiles as data.
 //! Spiderette shares its movement and automatic run collection.
 
-use std::sync::Arc;
+pub use crate::games::spider::black_widow::{black_widow, BLACK_WIDOW};
+pub use crate::games::spider::four_suit::SPIDER_4SUIT;
+pub use crate::games::spider::grounds_for_a_divorce::{
+    grounds_for_a_divorce, GROUNDS_FOR_A_DIVORCE,
+};
+pub use crate::games::spider::one_suit::SPIDER_1SUIT;
+pub use crate::games::spider::relaxed_spider::{relaxed_spider, RELAXED_SPIDER};
+pub use crate::games::spider::spiderette::{spiderette, SPIDERETTE};
+pub use crate::games::spider::tarantula::{tarantula, TARANTULA};
+pub use crate::games::spider::two_suit::SPIDER_2SUIT;
+pub use crate::games::spider::will_o_the_wisp::{will_o_the_wisp, WILL_O_THE_WISP};
+pub use crate::games::spider::{spider, spider_with_profile};
 
-use super::spec::*;
-use crate::Suit;
-
-pub const SPIDER_1SUIT: &str = "spider-1suit";
-pub const SPIDER_2SUIT: &str = "spider-2suit";
-
-pub const SPIDER_4SUIT: &str = "spider-4suit";
 pub const SPIDER_4SUIT_SHUFFLE_REVISION: u8 = 1;
-pub const SPIDERETTE: &str = "spiderette";
 pub const SPIDERETTE_SHUFFLE_REVISION: u8 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,265 +32,10 @@ pub enum SpideretteSuits {
     Four,
 }
 
-/// Compatibility factory for the two original generic profiles.
-pub fn spider(two_suit: bool) -> Arc<GameSpec> {
-    spider_with_profile(if two_suit {
-        SpiderProfile::TwoSuit
-    } else {
-        SpiderProfile::OneSuit
-    })
-}
-
-pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
-    let (id, title, run_suits) = match profile {
-        SpiderProfile::OneSuit => (
-            SPIDER_1SUIT,
-            "Spider (one suit)",
-            Some(vec![Suit::Spades; 8]),
-        ),
-        SpiderProfile::TwoSuit => (
-            SPIDER_2SUIT,
-            "Spider (two suits)",
-            Some([[Suit::Hearts; 4], [Suit::Spades; 4]].concat()),
-        ),
-        SpiderProfile::FourSuit => (SPIDER_4SUIT, "Spider (four suits)", None),
-        SpiderProfile::Spiderette => return spiderette(SpideretteSuits::Four),
-    };
-    let revision = if profile == SpiderProfile::FourSuit {
-        SPIDER_4SUIT_SHUFFLE_REVISION
-    } else {
-        1
-    };
-    build(
-        id,
-        title,
-        run_suits,
-        false,
-        revision,
-        matches!(profile, SpiderProfile::TwoSuit | SpiderProfile::FourSuit),
-    )
-}
-
-pub fn spiderette(suits: SpideretteSuits) -> Arc<GameSpec> {
-    let (id, title, run_suits) = match suits {
-        SpideretteSuits::One => (
-            "spiderette-1suit",
-            "Spiderette (one suit)",
-            Some(vec![Suit::Spades; 4]),
-        ),
-        SpideretteSuits::Two => (
-            "spiderette-2suit",
-            "Spiderette (two suits)",
-            Some(vec![Suit::Hearts, Suit::Hearts, Suit::Spades, Suit::Spades]),
-        ),
-        SpideretteSuits::Four => (SPIDERETTE, "Spiderette", None),
-    };
-    build(
-        id,
-        title,
-        run_suits,
-        true,
-        SPIDERETTE_SHUFFLE_REVISION,
-        suits == SpideretteSuits::Four,
-    )
-}
-
-pub const BLACK_WIDOW: &str = "black-widow";
-pub const TARANTULA: &str = "tarantula";
-pub const RELAXED_SPIDER: &str = "relaxed-spider";
-pub const WILL_O_THE_WISP: &str = "will-o-the-wisp";
-pub const GROUNDS_FOR_A_DIVORCE: &str = "grounds-for-a-divorce";
-
-pub fn black_widow() -> Arc<GameSpec> {
-    let mut spec = variant(SpiderProfile::FourSuit, BLACK_WIDOW, "Black Widow");
-    let transfer = &mut spec.rules[0];
-    transfer.max_run = MaxRun::Unlimited;
-    transfer.run.suit = SuitRule::Any;
-    finish_variant(spec)
-}
-
-pub fn tarantula() -> Arc<GameSpec> {
-    let mut spec = variant(SpiderProfile::FourSuit, TARANTULA, "Tarantula");
-    let transfer = &mut spec.rules[0];
-    transfer.max_run = MaxRun::Unlimited;
-    transfer.run.colour = ColourRule::Same;
-    transfer.run.suit = SuitRule::Any;
-    finish_variant(spec)
-}
-
-pub fn relaxed_spider() -> Arc<GameSpec> {
-    let mut spec = variant(SpiderProfile::FourSuit, RELAXED_SPIDER, "Relaxed Spider");
-    spec.deal_row
-        .as_mut()
-        .expect("Spider stock rows")
-        .require_no_empty = false;
-    finish_variant(spec)
-}
-
-pub fn will_o_the_wisp() -> Arc<GameSpec> {
-    let mut spec = variant(
-        SpiderProfile::Spiderette,
-        WILL_O_THE_WISP,
-        "Will o’ the Wisp",
-    );
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![3; 7],
-        face_up_tail: 1,
-    };
-    finish_variant(spec)
-}
-
-pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
-    let mut spec = variant(
-        SpiderProfile::FourSuit,
-        GROUNDS_FOR_A_DIVORCE,
-        "Grounds for a Divorce",
-    );
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![5; 10],
-        face_up_tail: 5,
-    };
-    let transfer = &mut spec.rules[0];
-    transfer.max_run = MaxRun::UnlimitedWithEmptyBuffers;
-    transfer.run.rank = RankStep::DescendingWrap;
-    transfer.onto.rank = RankStep::DescendingWrap;
-    spec.collect
-        .as_mut()
-        .expect("Spider collects runs")
-        .link
-        .rank = RankStep::DescendingWrap;
-    spec.deal_row = Some(DealRowRule {
-        to: ZoneRole::Tableau,
-        require_no_empty: false,
-        width: DealRowWidth::OccupiedOnly,
-    });
-    finish_variant(spec)
-}
-
-fn variant(profile: SpiderProfile, id: &str, title: &str) -> GameSpec {
-    let mut spec = Arc::unwrap_or_clone(spider_with_profile(profile));
-    spec.id = GameId::new(id);
-    spec.title = title.into();
-    spec
-}
-
-fn finish_variant(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
-}
-
-fn build(
-    id: &str,
-    title: &str,
-    run_suits: Option<Vec<Suit>>,
-    small: bool,
-    shuffle_revision: u8,
-    empty_buffers: bool,
-) -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    )];
-    for i in 0..if small { 4u8 } else { 8u8 } {
-        zones.push(
-            ZoneSpec::new(
-                format!("foundation{}", i + 1),
-                ZoneRole::Foundation,
-                Layout::Pile,
-                (2 + i, 0),
-            )
-            .capacity(13),
-        );
-    }
-    for i in 0..if small { 7u8 } else { 10u8 } {
-        zones.push(ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (i, 1),
-        ));
-    }
-    let same_suit_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
-    let any_suit_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
-    let spec = GameSpec {
-        id: GameId::new(id),
-        title: title.into(),
-        rules_revision: 1,
-        shuffle_revision,
-        decks: if small { 1 } else { 2 },
-        run_suits,
-        zones,
-        deal: vec![
-            if small {
-                DealStep::Staircase(ZoneRole::Tableau)
-            } else {
-                DealStep::Heights {
-                    role: ZoneRole::Tableau,
-                    heights: [vec![6; 4], vec![5; 6]].concat(),
-                    face_up_tail: 1,
-                }
-            },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
-        ],
-        rules: vec![MoveRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Tableau,
-            max_run: if empty_buffers {
-                MaxRun::UnlimitedWithEmptyBuffers
-            } else {
-                MaxRun::Unlimited
-            },
-            run: same_suit_down,
-            onto: any_suit_down,
-            empty: EmptyAccepts::Any,
-        }],
-        stock: None,
-        deal_row: Some(DealRowRule {
-            to: ZoneRole::Tableau,
-            require_no_empty: true,
-            width: if small {
-                DealRowWidth::AllowFinalPartial
-            } else {
-                DealRowWidth::Full
-            },
-        }),
-        collect: Some(CollectRule {
-            from: ZoneRole::Tableau,
-            to: ZoneRole::Foundation,
-            len: 13,
-            link: same_suit_down,
-        }),
-        pair: None,
-        flip_exposed: true,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
-    };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
-}
-
 #[cfg(test)]
 mod variant_tests {
     use super::*;
-    use crate::engine::{registry, save::SaveGame, Action, Game as _};
+    use crate::engine::{registry, save::SaveGame, Action, Game as _, ZoneRole};
 
     #[test]
     fn spider_variants_preserve_their_seeded_openings_and_save_ids() {

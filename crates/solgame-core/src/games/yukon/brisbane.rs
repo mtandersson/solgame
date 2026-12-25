@@ -1,0 +1,37 @@
+use super::builders::renamed;
+use crate::engine::klondike;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brisbane", "Brisbane", None);
+pub const BRISBANE: &str = IDENTITY.key;
+
+pub fn brisbane() -> Arc<GameSpec> {
+    let mut spec = renamed(klondike::yukon(), IDENTITY);
+    spec.deal = vec![
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![0, 1, 2, 3, 4, 5, 6],
+            face_up_tail: 0,
+        },
+        DealStep::open(Tableau, vec![5, 5, 5, 4, 4, 4, 4]),
+    ];
+    for rule in &mut spec.rules {
+        if rule.from == Tableau && rule.to == Tableau {
+            rule.onto.colour = ColourRule::Any;
+        }
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brisbane, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Move any exposed tail onto the next higher rank.",
+        layout: "Seven columns start with 5, 6, 7, 7, 8, 9 and 10 cards. Five are open in the first three columns and four in each of the others.",
+        tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["Yukon", "mixed exposed tails"],
+});

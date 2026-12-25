@@ -1,0 +1,23 @@
+use super::builders::build;
+use crate::freecell::Profile;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("seahaven-towers", "Seahaven Towers", None);
+pub const SEAHAVEN: &str = IDENTITY.key;
+
+pub fn seahaven() -> Arc<GameSpec> {
+    build(Profile::Seahaven, IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seahaven, CatalogDetails {
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::TenCells), safe_home: true, ..DesktopProfile::DEFAULT },
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Build within each suit across ten columns, with four reserve cells.",
+        layout: "Ten columns each receive five exposed cards. The first two of four reserve cells hold the remaining cards.",
+        tip: "Free an occupied cell early if you can; a King is the only way to reuse an empty column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["free cells", "foundations", "same suit", "single card"],
+});

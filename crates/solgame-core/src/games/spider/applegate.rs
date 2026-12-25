@@ -1,0 +1,25 @@
+use super::table::Table;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("applegate", "Applegate", None);
+
+pub fn applegate() -> Arc<GameSpec> {
+    Table {
+        reserves: 3,
+        ..Table::scorpion(1, [vec![(7, 7)], vec![(7, 5); 6]].concat())
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, applegate, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Scorpion with three cards in hand instead of a stock.",
+        layout: "Seven columns of seven cards. All are open, except the bottom two in each column but the first. Three more open cards lie in reserve.",
+        tip: "Save the reserve cards for the moment when one of them links two groups.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["unordered groups", "same suit", "reserve"],
+});

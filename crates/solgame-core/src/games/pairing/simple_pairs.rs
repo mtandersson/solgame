@@ -1,0 +1,29 @@
+use super::refill_pairs::refill_pairs;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-pairs", "Simple Pairs", None);
+pub const SIMPLE_PAIRS: &str = IDENTITY.key;
+
+pub fn simple_pairs() -> Arc<GameSpec> {
+    refill_pairs(
+        IDENTITY,
+        9,
+        |index| (index % 3, index / 3),
+        PairMatch::EqualRank,
+        SingleRemoval::Never,
+        52,
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simple_pairs, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::ThreeByThree),
+    family: Family::Pairs,
+    rules: RuleText {
+        summary: "Find two cards of the same rank anywhere in the nine-card grid.",
+        layout: "Nine cards start face up, one in each slot. The other 43 form the replacement stock.",
+        tip: "Suits and distance do not matter. Look at all nine cards before giving up.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["jamestown", "same rank", "pair matching", "automatic refill"],
+});

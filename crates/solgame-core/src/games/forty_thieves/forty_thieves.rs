@@ -1,0 +1,22 @@
+use super::builders::base;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("forty-thieves", "Forty Thieves", None);
+pub const FORTY_THIEVES: &str = IDENTITY.key;
+
+pub fn forty_thieves() -> Arc<GameSpec> {
+    Arc::new(base(IDENTITY.key, IDENTITY.title))
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_thieves, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Make room in ten columns and build eight foundations with two decks.",
+        layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",
+        tip: "Keep a column open so you can rearrange blocked cards one at a time.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "same suit", "single card", "one pass"],
+}).also_called(&["Napoleon at St Helena", "Roosevelt at San Juan", "Le Cadran"]);

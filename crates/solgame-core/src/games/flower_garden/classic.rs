@@ -1,0 +1,22 @@
+use super::builders::build_garden;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("flower-garden", "Flower Garden", None);
+pub const FLOWER_GARDEN: &str = IDENTITY.key;
+
+pub fn flower_garden() -> Arc<GameSpec> {
+    build_garden(IDENTITY, false)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, flower_garden, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "Build four foundations with help from a bouquet of sixteen open cards.",
+        layout: "Six open columns hold six cards each. The rest are available individually in the bouquet.",
+        tip: "The bouquet never refills. Keep a useful card there until you know where you want it.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["bouquet", "open tableau", "single cards", "no stock"],
+}).also_called(&["The Bouquet", "The Garden", "Le Parterre"]);

@@ -1,0 +1,26 @@
+use super::builders::with_decks;
+use super::classic::canfield;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("two-demons", "Two Demons", None);
+
+pub fn two_demons() -> Arc<GameSpec> {
+    with_decks(canfield(), IDENTITY, 2, 8, 40).finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    two_demons,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::Large),
+        family: Family::Canfield,
+        rules: RuleText {
+            summary: "Canfield with two decks, eight columns and a reserve of forty cards.",
+            layout: "Forty cards form the reserve with only the top one open. One card starts the first foundation, and eight columns start with one card each. The other 55 cards are the stock.",
+            tip: "More than a third of the cards lie in the reserve. Empty columns often, because each one takes a card from it.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "large reserve", "wrapping", "draw three"],
+    },
+);

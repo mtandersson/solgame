@@ -1,0 +1,58 @@
+use super::builders::{aces_home, builds, game, homes, piles, ANY};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("auld-lang-syne", "Auld Lang Syne", None);
+pub const AULD_LANG_SYNE: &str = IDENTITY.key;
+
+pub fn auld_lang_syne() -> Arc<GameSpec> {
+    rows(IDENTITY, 1, 4, true).finish()
+}
+
+/// Columns that get an open card each from the stock at a time, and give their
+/// cards only to foundations of any suits.
+pub(super) fn rows(identity: BuiltinIdentity, decks: u8, columns: u8, aces: bool) -> GameSpec {
+    let mut spec = game(identity, decks);
+    spec.zones = vec![ZoneSpec::stock((1, 0))];
+    // The foundations stand over the middle of the columns.
+    let count = 4 * decks;
+    let first = 3 + (columns - count) / 2;
+    spec.zones.extend(homes(
+        (first..first + count).map(|column| (column, 0)),
+        false,
+    ));
+    let columns = (3..3 + columns).map(|column| (column, 1));
+    spec.zones.extend(piles(Tableau, "tableau", columns, None));
+    if aces {
+        spec.deal.push(aces_home(false));
+    }
+    spec.deal
+        .extend([DealStep::one_each(Tableau), DealStep::REST]);
+    spec.rules = builds(
+        [Tableau],
+        Foundation,
+        ANY.step(RankStep::Ascending),
+        EmptyAccepts::Rank(Rank::Ace),
+    );
+    spec.stock = None;
+    spec.deal_row = Some(DealRowRule {
+        to: Tableau,
+        require_no_empty: false,
+        width: DealRowWidth::Full,
+        per_pile: 1,
+        redeals: 0,
+    });
+    spec
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, auld_lang_syne, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
+    family: Family::Calculation,
+    rules: RuleText {
+        summary: "Choose homes for top cards before each new row covers them.",
+        layout: "Four Aces start in the foundations. Each of four tableau piles starts with one open card.",
+        tip: "Choose which available home gets the next rank. Suits do not matter there.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["four rows", "rank-only homes", "no tableau building"],
+});

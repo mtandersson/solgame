@@ -1,0 +1,41 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-fountain", "Royal Fountain", None);
+
+pub fn royal_fountain() -> Arc<GameSpec> {
+    refill_table(
+        Waste,
+        IDENTITY,
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 1, 2, 3, 4, 5, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_fountain, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up by matching colour. Move ordered runs.",
+        layout: "3 holding cells. Deal across ten columns (4, 3, 2, 1, 1, 2, 3, 4, 5, 4 cards). Expose up to 2 per column.",
+        tip: "Clear a column to bring the top waste card into play and reveal the one beneath.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "by matching colour", "runs", "draw 3"],
+});

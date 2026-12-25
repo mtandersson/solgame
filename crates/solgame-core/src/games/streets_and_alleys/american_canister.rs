@@ -1,0 +1,31 @@
+use crate::games::freecell::table::Table;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("american-canister", "American Canister", None);
+
+pub fn american_canister() -> Arc<GameSpec> {
+    Table {
+        max_run: MaxRun::Unlimited,
+        ..Table::new(1, 8, 0)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    american_canister,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::Castles,
+        rules: RuleText {
+            summary: "Canister in alternating colours.",
+            layout:
+                "The first four columns hold seven open cards each and the other four hold six.",
+            tip: "Look for the shortest way to the Aces before you join long runs.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["open information", "alternating colours", "eight columns"],
+    },
+);

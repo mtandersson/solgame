@@ -19,13 +19,10 @@ Shuffle version 1 deals the columns from left to right, five cards per column
 from covered end to free end, before the initial waste card. The view exposes
 only the face-up columns, the waste top and pile counts.
 
-## Local checkpoint encoding
+## Saving
 
-An in-progress Golf deal uses profile ID **5** in the existing v2 checkpoint.
-IDs 0–4 are unchanged. Action records are `[0, 0, 0, 0]` for drawing and
-`[1, column, 0, 0]` for playing from column 0–6. The saved seed and legal
-timeline rebuild the exact board and undo stack. Extra bytes, invalid columns,
-illegal replay actions and terminal Golf deals are rejected.
+Golf deals are saved like every other game, as the deal and its ordered moves
+(see `architecture.md`).
 
 ## Local outcomes
 

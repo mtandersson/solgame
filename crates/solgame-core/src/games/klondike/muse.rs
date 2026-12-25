@@ -1,0 +1,32 @@
+use crate::games::freecell::table::Table;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("muse", "Muse", None);
+
+pub fn muse() -> Arc<GameSpec> {
+    Table {
+        max_run: MaxRun::Unlimited,
+        deal: vec![
+            DealStep::OpenStaircase(Tableau),
+            DealStep::RoundRobin {
+                role: Cell,
+                face_up: true,
+            },
+        ],
+        ..Table::new(1, 9, 7)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, muse, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "King Albert with seven cells instead of a reserve.",
+        layout: "Nine open columns hold one to nine cards. The other seven cards fill the seven cells.",
+        tip: "Each card that leaves a cell gives you a place to park another.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["seven cells", "alternating runs", "staircase"],
+});

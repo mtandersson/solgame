@@ -1,0 +1,42 @@
+use crate::games::klondike::table::{Feed, Table, ALTERNATING};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crossroads", "Crossroads", None);
+
+pub fn crossroads() -> Arc<GameSpec> {
+    let opening = (0..7)
+        .map(|row| DealStep::OneEach {
+            role: Tableau,
+            face_up: row % 2 == 0,
+        })
+        .collect();
+    Table {
+        opening,
+        onto: ALTERNATING,
+        run: ALTERNATING,
+        max_run: MaxRun::OneWithEmptyBuffers,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            4,
+            7,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, crossroads, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Junction with four full decks and deeper columns.",
+        layout: "Seven columns hold seven cards each, and cards two, four and six are face down. The other 159 cards are the stock.",
+        tip: "Seven columns are few for four decks. Send cards home whenever you can.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["four decks", "alternating colours", "hidden cards", "no redeal"],
+});

@@ -1,0 +1,39 @@
+use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-rail", "Double Rail", None);
+
+pub fn double_rail() -> Arc<GameSpec> {
+    Table {
+        opening: equal(5, 1, 1),
+        onto: ANY_SUIT,
+        run: ANY_SUIT,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            5,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    double_rail,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Two decks run through five columns.",
+            layout: "Five columns hold one open card each. The other 99 cards are the stock.",
+            tip: "Runs of any suit move as one. Shift them about to let low cards out.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["two decks", "five columns", "single pass"],
+    },
+);

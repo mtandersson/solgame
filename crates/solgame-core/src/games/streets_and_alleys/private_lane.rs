@@ -1,0 +1,25 @@
+use crate::games::freecell::table::{Table, ANY_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("private-lane", "Private Lane", None);
+
+pub fn private_lane() -> Arc<GameSpec> {
+    Table {
+        build: ANY_SUIT,
+        ..Table::new(1, 8, 2)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, private_lane, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Beleaguered Castle with two cells.",
+        layout: "The first four columns hold seven open cards each and the other four hold six. The two cells start empty.",
+        tip: "Use the cells to reach the Aces, then empty them again.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two cells", "eight columns", "open information"],
+});

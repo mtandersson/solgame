@@ -1,17 +1,35 @@
 //! The generic engine: interprets a [`GameSpec`] over zones of cards.
 
-use std::{cmp::Ordering, collections::VecDeque, sync::Arc};
+mod compound;
+mod course;
+mod fits;
+mod gallery;
+mod hands;
+mod jokers;
+mod knowledge;
+mod opening;
+mod redeal;
+mod removal;
+mod stock;
 
-use super::model::{
-    Action, CardInstanceId, CardState, Event, Events, Game, GroupSlots, IllegalMove, Outcome, View,
-    ZoneView,
-};
+use std::sync::Arc;
+
+pub use fits::Fit;
+pub use hands::Hand;
+pub(super) use knowledge::Seen;
+use opening::deal;
+
+#[cfg(test)]
+use super::model::CardInstanceId;
+use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView};
+#[cfg(test)]
+use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, GroupRule, MaxRun, MoveRule,
-    PairMatch, PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule, ZoneId,
-    ZoneRole,
+    ClockRule, ClosedUntil, CollectRule, CompactionOrder, Course, DealId, DealRowWidth,
+    EmptyAccepts, GameSpec, GapFit, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule,
+    RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
-use crate::{Card, DealRng, Rank, Suit};
+use crate::{Card, Rank, Suit};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Snapshot {
@@ -23,6 +41,20 @@ struct Snapshot {
     /// Sizes of the stock draws still lying in the waste, bottom to top, for games
     /// that draw more than one card. The top batch is the fan a player sees.
     waste_batches: Vec<u8>,
+    /// How often the player has drawn, where that is limited.
+    draws_used: u8,
+    /// Whether cards may be removed now, where that waits for a full table.
+    clearing: bool,
+    /// The rank called for the card turned last, from 1 to 13, where ranks are called.
+    called: u8,
+    /// Whether the last call has had its card.
+    answered: bool,
+    /// Rounds of the stock begun since a card last matched its call.
+    vain_rounds: u8,
+    /// Drawn cards on the columns, where they are counted by twenties. `None` before the first.
+    placed: Option<u8>,
+    /// Whether the cell that vanishes has done so.
+    cell_gone: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,12 +62,37 @@ pub struct RuleGame {
     spec: Arc<GameSpec>,
     seed: u64,
     initial_foundation_base: Option<Rank>,
+    /// Cards (or piles) the deal starts with where the player must clear them.
+    opening_goal: usize,
+    /// The card that must lie on top of the last pile.
+    last_card: Option<Card>,
     state: Snapshot,
     /// Full snapshots make undo atomic, including flips and recycling.
     history: crate::History<Snapshot>,
 }
 
+/// Whether these ranks are different and all in one run of this length, in which the
+/// Ace follows the King.
+fn fit_one_run(ranks: &[Rank], len: u8) -> bool {
+    let distinct = (1..ranks.len()).all(|i| !ranks[..i].contains(&ranks[i]));
+    distinct
+        && ranks.iter().any(|first| {
+            let after = |rank: &Rank| (rank.value() + 13 - first.value()) % 13;
+            ranks.iter().all(|rank| after(rank) < len)
+        })
+}
+
+/// Whether a foundation can begin with this card, as far as its colour goes.
+fn starts_in_colour(home: &ZoneSpec, first: Card) -> bool {
+    home.first_colour.is_none_or(|colour| colour.holds(first))
+}
+
 impl RuleGame {
+    /// Drop the undo history, for a search that never goes back.
+    pub(super) fn forget_history(&mut self) {
+        self.history = crate::History::new();
+    }
+
     pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
         spec.validate()?;
         let mut zones = deal(&spec, seed)?;
@@ -49,12 +106,29 @@ impl RuleGame {
                 spec.id
             )));
         }
-        if spec.gap_redeals().is_some() {
-            // Deal all cards before removing the Aces, so their positions form the initial gaps.
-            for index in 0..52 {
-                if zones[index][0].card.rank == Rank::Ace {
-                    let ace = zones[index].pop().expect("validated one-card deal");
-                    zones[53].push(ace);
+        if let Some(grid) = spec.gap_grid() {
+            // The cards leave after the deal, so their positions form the first gaps.
+            let of_rank = |zones: &[Vec<CardState>], index: usize, rank| {
+                zones[index].first().is_some_and(|c| c.card.rank == rank)
+            };
+            if let Some(rank) = grid.aside {
+                let aside = spec.first_of(ZoneRole::Discard).expect("validated");
+                for index in 0..grid.slots() {
+                    if of_rank(&zones, index, rank) {
+                        let card = zones[index].pop().expect("holds a card");
+                        zones[aside.index()].push(card);
+                    }
+                }
+            }
+            if grid.firsts_left {
+                let first = grid.ranks.0;
+                let columns = usize::from(grid.columns);
+                for left in (0..grid.slots()).step_by(columns) {
+                    let loose =
+                        (0..grid.slots()).find(|&i| i % columns > 0 && of_rank(&zones, i, first));
+                    if let Some(from) = loose.filter(|_| !of_rank(&zones, left, first)) {
+                        zones.swap(from, left);
+                    }
                 }
             }
         }
@@ -83,86 +157,46 @@ impl RuleGame {
         let active = spec
             .clock
             .and_then(|clock| spec.zones_of(clock.role).last().copied());
-        Ok(Self {
+        let mut game = Self {
             spec,
             seed,
             initial_foundation_base,
+            opening_goal: 0,
+            last_card: None,
             state: Snapshot {
                 zones,
                 redeals_used: 0,
                 buried_draw_used: false,
                 active,
                 waste_batches: Vec::new(),
+                draws_used: 0,
+                clearing: false,
+                called: 0,
+                answered: false,
+                vain_rounds: 1,
+                placed: None,
+                cell_gone: false,
             },
             history: crate::History::new(),
-        })
-    }
-
-    /// How many waste cards are shown fanned: the cards of the newest stock draw
-    /// that are still there (draw-three games), never an older draw's cards. One
-    /// for draw-one games, and at most the whole waste.
-    pub fn waste_fan(&self) -> usize {
-        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
-            return 0;
         };
-        let len = self.state.zones[waste.index()].len();
-        let draw = self.spec.stock.map_or(1, |p| usize::from(p.draw));
-        if draw <= 1 {
-            return len.min(1);
+        // The deal itself can hold a first set.
+        game.take_totals(&mut Events::new());
+        game.opening_goal = game.left_to_clear();
+        if game.spec.names_last_card {
+            let rows = game.spec.zones_of(ZoneRole::Tableau);
+            // The first two can only be covered or leave the front to another card.
+            let named = 2 + (seed % (rows.len() as u64 - 2)) as usize;
+            game.last_card = game.zone(rows[named]).last().map(|state| state.card);
         }
-        let batches = &self.state.waste_batches;
-        match batches.last() {
-            Some(&top) if batches.iter().map(|&b| usize::from(b)).sum::<usize>() == len => {
-                usize::from(top)
-            }
-            _ => len.min(draw),
-        }
-    }
-
-    /// Keep `waste_batches` equal to what the waste's history says: a draw adds a
-    /// batch, a played card shrinks the top one, a recycle empties them.
-    fn track_waste_batches(&mut self, before: &Snapshot) {
-        if self.spec.stock.is_none_or(|p| p.draw <= 1) {
-            return;
-        }
-        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
-            return;
-        };
-        let (was, now) = (
-            before.zones[waste.index()].len(),
-            self.state.zones[waste.index()].len(),
-        );
-        let batches = &mut self.state.waste_batches;
-        match now.cmp(&was) {
-            Ordering::Greater => {
-                // A draw, or anything else that put cards on the waste, is one batch.
-                batches.push((now - was) as u8);
-            }
-            Ordering::Less => {
-                let mut left = was - now;
-                while left > 0 {
-                    match batches.last_mut() {
-                        Some(top) if usize::from(*top) > left => {
-                            *top -= left as u8;
-                            left = 0;
-                        }
-                        Some(top) => {
-                            left -= usize::from(*top);
-                            batches.pop();
-                        }
-                        None => break,
-                    }
-                }
-                if now == 0 {
-                    batches.clear();
-                }
-            }
-            Ordering::Equal => {}
-        }
+        Ok(game)
     }
 
     pub fn spec(&self) -> &GameSpec {
         &self.spec
+    }
+    /// The card that must lie on top of the last pile, if the deal names one.
+    pub fn last_card(&self) -> Option<Card> {
+        self.last_card
     }
     pub fn seed(&self) -> u64 {
         self.seed
@@ -172,6 +206,18 @@ impl RuleGame {
     }
     pub fn zone(&self, id: ZoneId) -> &[CardState] {
         self.state.zones.get(id.index()).map_or(&[], Vec::as_slice)
+    }
+    /// The same board with every card face up, for showing hidden cards. It is
+    /// only for looking at: never play on it or ask it for a hint.
+    pub fn with_open_cards(&self) -> Self {
+        let mut open = self.clone();
+        for card in open.state.zones.iter_mut().flatten() {
+            card.face_up = true;
+        }
+        open
+    }
+    pub fn has_hidden_cards(&self) -> bool {
+        self.state.zones.iter().flatten().any(|card| !card.face_up)
     }
     pub fn redeals_used(&self) -> u8 {
         self.state.redeals_used
@@ -188,181 +234,40 @@ impl RuleGame {
             .find(|r| r.from == from && r.to == to)
     }
 
-    fn check_draw(&self) -> Result<(), IllegalMove> {
-        let policy = self.spec.stock.ok_or(IllegalMove::NoStock)?;
-        let stock = self
-            .spec
-            .first_of(ZoneRole::Stock)
-            .ok_or(IllegalMove::NoStock)?;
-        let waste = self
-            .spec
-            .first_of(ZoneRole::Waste)
-            .ok_or(IllegalMove::NoStock)?;
-        let draw = usize::from(policy.draw).min(self.zone(stock).len());
-        if draw > 0 {
-            if self.spec.zones[waste.index()]
-                .capacity
-                .is_some_and(|room| self.zone(waste).len() + draw > usize::from(room))
-            {
-                return Err(IllegalMove::DoesNotFit);
-            }
-            return Ok(());
+    /// Whether a zone that covers this one still holds cards, or its turn has not come.
+    pub fn is_covered(&self, zone: ZoneId) -> bool {
+        if let Some(home) = self.spec.zones[zone.index()].leaves_after {
+            return self.cards_in(ZoneRole::Foundation) < usize::from(home);
         }
-        if self.zone(waste).is_empty() {
-            return Err(IllegalMove::Empty);
+        let spec = &self.spec.zones[zone.index()];
+        if spec.stays_open && spec.capacity != Some(self.zone(zone).len() as u8) {
+            return false;
         }
-        match policy.redeals {
-            Redeals::Limited(n) if self.state.redeals_used >= n => Err(IllegalMove::NoRedeals),
-            _ => Ok(()),
+        let covers = &spec.blocked_by;
+        let holds = |cover: &ZoneId| !self.zone(*cover).is_empty();
+        if spec.freed_by_any {
+            covers.iter().all(holds)
+        } else {
+            covers.iter().any(holds)
         }
+    }
+
+    /// Whether the whole pile `from` is all that lies on `to`, and may go down there.
+    fn drops_onto(&self, from: ZoneId, count: usize, to: ZoneId) -> bool {
+        let covers = &self.spec.zones[to.index()].blocked_by;
+        self.spec.drops_down
+            && count == self.zone(from).len()
+            && covers.contains(&from)
+            && covers.iter().all(|&c| c == from || self.zone(c).is_empty())
+            && self.zone(to).last().is_some_and(|top| top.face_up)
     }
 
     /// A zone's top card can be played unless covering zones still hold cards.
     fn playable_top(&self, id: ZoneId) -> Option<Card> {
-        let spec = self.spec.zones.get(id.index())?;
-        if spec.blocked_by.iter().any(|&b| !self.zone(b).is_empty()) {
+        if id.index() >= self.spec.zones.len() || self.is_covered(id) {
             return None;
         }
         self.zone(id).last().map(|c| c.card)
-    }
-
-    fn check_remove(&self, zones: &[ZoneId]) -> Result<(), IllegalMove> {
-        let rule = self.spec.pair.as_ref().ok_or(IllegalMove::NoRule)?;
-        let mut cards = Vec::new();
-        for &z in zones {
-            let role = self.role(z).ok_or(IllegalMove::UnknownZone)?;
-            if !rule.from.contains(&role) {
-                return Err(IllegalMove::NoRule);
-            }
-            if !self.zone(z).last().is_some_and(|card| card.face_up) {
-                return Err(IllegalMove::NotPlayable);
-            }
-            cards.push(self.playable_top(z).ok_or(IllegalMove::NotPlayable)?);
-        }
-        let ok = match cards[..] {
-            [a] => match rule.single {
-                SingleRemoval::Never => false,
-                SingleRemoval::Rank(rank) => a.rank == rank,
-                SingleRemoval::Dominated { ace_high } => {
-                    let source = zones[0];
-                    let rank = |card: Card| {
-                        if ace_high && card.rank == Rank::Ace {
-                            14
-                        } else {
-                            card.rank.value()
-                        }
-                    };
-                    self.zone(source).last().is_some_and(|card| card.face_up)
-                        && self.spec.zones.iter().enumerate().any(|(i, zone)| {
-                            let other = ZoneId(i as u16);
-                            other != source
-                                && rule.from.contains(&zone.role)
-                                && self.zone(other).last().is_some_and(|card| card.face_up)
-                                && self
-                                    .playable_top(other)
-                                    .is_some_and(|b| a.suit == b.suit && rank(a) < rank(b))
-                        })
-                }
-            },
-            [a, b] => {
-                if zones[0] == zones[1] {
-                    return Err(IllegalMove::SameZone);
-                }
-                let matches = match rule.matching {
-                    PairMatch::Never | PairMatch::Group(_) => false,
-                    PairMatch::Sum(sum) => a.rank.value() + b.rank.value() == sum,
-                    PairMatch::EqualRank => a.rank == b.rank,
-                    PairMatch::SameSuitNonAce => {
-                        a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace
-                    }
-                };
-                let reaches = match rule.reach {
-                    PairReach::Any => true,
-                    PairReach::RowOrColumn => {
-                        let (ax, ay) = self.spec.zones[zones[0].index()].grid;
-                        let (bx, by) = self.spec.zones[zones[1].index()].grid;
-                        ax == bx || ay == by
-                    }
-                    PairReach::Neighbors { diagonal } => {
-                        let (ax, ay) = self.spec.zones[zones[0].index()].grid;
-                        let (bx, by) = self.spec.zones[zones[1].index()].grid;
-                        let (dx, dy) = (ax.abs_diff(bx), ay.abs_diff(by));
-                        if diagonal {
-                            dx <= 1 && dy <= 1 && (dx != 0 || dy != 0)
-                        } else {
-                            (dx == 1 && dy == 0) || (dx == 0 && dy == 1)
-                        }
-                    }
-                };
-                matches && reaches
-            }
-            _ => false,
-        };
-        if ok {
-            Ok(())
-        } else {
-            Err(IllegalMove::DoesNotFit)
-        }
-    }
-
-    /// The group picker may only consult the current visible slot.
-    pub fn can_pick_group(&self, zone: ZoneId) -> bool {
-        self.spec.group_rule().is_some() && self.group_rank(zone).is_some()
-    }
-
-    fn group_rank(&self, zone: ZoneId) -> Option<Rank> {
-        if self.role(zone) != Some(ZoneRole::Tableau)
-            || !self.zone(zone).last().is_some_and(|card| card.face_up)
-        {
-            return None;
-        }
-        self.playable_top(zone).map(|card| card.rank)
-    }
-
-    fn check_group(&self, slots: GroupSlots) -> Result<(), IllegalMove> {
-        let rule = self.spec.group_rule().ok_or(IllegalMove::NoRule)?;
-        let ranks: Option<Vec<_>> = slots
-            .as_slice()
-            .iter()
-            .map(|&zone| self.group_rank(zone))
-            .collect();
-        if rule.accepts(&ranks.ok_or(IllegalMove::NotPlayable)?) {
-            Ok(())
-        } else {
-            Err(IllegalMove::DoesNotFit)
-        }
-    }
-
-    fn group_actions(&self, rule: GroupRule, out: &mut Vec<Action>) {
-        fn visit(
-            rule: GroupRule,
-            cards: &[(ZoneId, Rank)],
-            zones: &mut Vec<ZoneId>,
-            ranks: &mut Vec<Rank>,
-            out: &mut Vec<Action>,
-        ) {
-            if rule.accepts(ranks) {
-                out.push(Action::RemoveGroup(
-                    GroupSlots::new(zones).expect("ordered legal group"),
-                ));
-            }
-            if rule.can_extend(ranks) {
-                for (i, &(zone, rank)) in cards.iter().enumerate() {
-                    zones.push(zone);
-                    ranks.push(rank);
-                    visit(rule, &cards[i + 1..], zones, ranks, out);
-                    ranks.pop();
-                    zones.pop();
-                }
-            }
-        }
-        let visible: Vec<_> = self
-            .spec
-            .zones_of(ZoneRole::Tableau)
-            .into_iter()
-            .filter_map(|zone| Some((zone, self.group_rank(zone)?)))
-            .collect();
-        visit(rule, &visible, &mut Vec::new(), &mut Vec::new(), out);
     }
 
     /// Whether the top `count` cards of `from` could be picked up: playable,
@@ -372,7 +277,14 @@ impl RuleGame {
             return false;
         };
         let pile = self.zone(from);
-        if count == 0 || count > pile.len() || self.playable_top(from).is_none() {
+        if count == 0
+            || count > pile.len()
+            || self.playable_top(from).is_none()
+            || self.is_settled(from)
+        {
+            return false;
+        }
+        if self.is_head(from, count) {
             return false;
         }
         if role == ZoneRole::Reserve {
@@ -380,7 +292,7 @@ impl RuleGame {
                 return count == 1 && self.check_move(from, 1, home).is_ok();
             }
         }
-        if self.spec.gap_redeals().is_some() {
+        if self.spec.gap_grid().is_some() || self.follows_course(Course::Exchanges) {
             return role == ZoneRole::Tableau && count == 1 && pile[0].face_up;
         }
         let run = &pile[pile.len() - count..];
@@ -395,150 +307,32 @@ impl RuleGame {
                         MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => {
                             count == 1
                         }
-                        MaxRun::WholePile => count == pile.len(),
-                        MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
+                        MaxRun::OneToEmpty => true,
+                        MaxRun::WholePile | MaxRun::WholeRun => count == pile.len(),
+                        MaxRun::OneOrWholeRun => count == 1 || count == pile.len(),
+                        MaxRun::WholeRunOfSeveral => count > 1 && count == pile.len(),
+                        MaxRun::FreeCellsOnly => {
+                            count <= self.empty_cell_count() + 1
+                                || self.spec.drops_down && count == pile.len()
+                        }
                         MaxRun::Unlimited
                         | MaxRun::UnlimitedWithEmptyBuffers
                         | MaxRun::FreeCells => true,
                     };
                     size_ok
                         && (rule.max_run == MaxRun::WholePile
-                            || run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)))
+                            || self.is_run(run, self.run_link(from, rule)))
                 })
     }
 
-    /// Match a visible linked run and split it into ordinary legal units.
-    fn buffered_chunks(&self, from: ZoneId, count: usize) -> Option<Vec<u8>> {
-        let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
-        let singles = match rule.max_run {
-            MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers
-                if matches!(
-                    rule.onto.rank,
-                    RankStep::Descending
-                        | RankStep::Ascending
-                        | RankStep::Adjacent
-                        | RankStep::DescendingWrap
-                        | RankStep::AscendingWrap
-                        | RankStep::AdjacentWrap
-                ) =>
-            {
-                true
-            }
-            MaxRun::UnlimitedWithEmptyBuffers
-                if matches!(
-                    rule.run.rank,
-                    RankStep::Descending | RankStep::DescendingWrap
-                ) && rule.run.rank == rule.onto.rank
-                    && rule.run.suit == SuitRule::Same =>
-            {
-                false
-            }
-            _ => return None,
-        };
-        if self.role(from) != Some(ZoneRole::Tableau)
-            || (rule.max_run != MaxRun::OneWithZoneBuffers && rule.empty != EmptyAccepts::Any)
-            || !(2..=13).contains(&count)
-            || self.spec.zones[from.index()]
-                .blocked_by
-                .iter()
-                .any(|&zone| !self.zone(zone).is_empty())
-        {
-            return None;
-        }
-        // A temporary gap must survive every ordinary step of the proof.
-        // Inspect only the refill supply's occupancy, never its hidden cards.
-        if self.spec.refill.is_some_and(|refill| {
-            refill.to == ZoneRole::Tableau
-                && self
-                    .spec
-                    .zones_of(refill.from)
-                    .into_iter()
-                    .any(|zone| !self.zone(zone).is_empty())
-        }) {
-            return None;
-        }
-        let pile = self.zone(from);
-        let start = pile.len().checked_sub(count)?;
-        let run = pile.get(start..)?;
-        // Only the selected, exposed cards define the packets. The primitive
-        // proof below checks any flip beneath the selected cards.
-        if !run.iter().all(|card| card.face_up) {
-            return None;
-        }
-        if singles {
-            if !run
-                .windows(2)
-                .all(|pair| rule.onto.holds(pair[1].card, pair[0].card))
-            {
-                return None;
-            }
-            return Some(vec![1; count]);
-        }
-        let mut chunks = vec![1];
-        for pair in run.windows(2) {
-            // A packet follows its ordinary run link; restoring a distinct
-            // packet follows the ordinary landing link. Both preserve rank
-            // direction, including the wrap in an explicitly opted-in game.
-            if rule.run.holds(pair[1].card, pair[0].card) {
-                *chunks.last_mut().expect("one chunk") += 1;
-            } else if rule.onto.holds(pair[1].card, pair[0].card) {
-                chunks.push(1);
-            } else {
-                // The restored packet must be able to land on the packet below it.
-                return None;
-            }
-        }
-        (chunks.len() > 1).then_some(chunks)
-    }
-
-    /// Choose a distinct initially empty column for each parked packet. For
-    /// restricted profiles only an explicit per-zone override can opt it in.
-    fn empty_buffer_plan(&self, to: Option<ZoneId>, chunks: &[u8]) -> Option<Vec<(ZoneId, u8)>> {
-        let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
-        let mut available: Vec<_> = self
-            .spec
-            .zones_of(ZoneRole::Tableau)
-            .into_iter()
-            .filter(|&zone| {
-                let spec = &self.spec.zones[zone.index()];
-                let accepts = match rule.max_run {
-                    MaxRun::OneWithZoneBuffers => spec.empty_override,
-                    _ => Some(spec.empty_override.unwrap_or(rule.empty)),
-                };
-                Some(zone) != to
-                    && self.zone(zone).is_empty()
-                    && accepts == Some(EmptyAccepts::Any)
-                    && spec.fixed_suit.is_none()
-                    && spec
-                        .blocked_by
-                        .iter()
-                        .all(|&blocker| self.zone(blocker).is_empty())
-            })
-            .collect();
-        let mut parked = Vec::with_capacity(chunks.len());
-        for &count in chunks.iter().rev() {
-            let at = available.iter().position(|&zone| {
-                self.spec.zones[zone.index()]
-                    .capacity
-                    .is_none_or(|capacity| count <= capacity)
-            })?;
-            parked.push((available.remove(at), count));
-        }
-        Some(parked)
-    }
-
-    /// May pick up this linked sequence for an explicit drag or keyboard transfer.
-    /// The destination is still checked using the ordinary engine and proof.
-    pub fn can_lift_compound(&self, from: ZoneId, count: usize) -> bool {
-        self.buffered_chunks(from, count)
-            .is_some_and(|chunks| self.empty_buffer_plan(None, &chunks[1..]).is_some())
-    }
-
-    fn proof_position(&self) -> Self {
+    /// This position without its undo history.
+    pub(super) fn proof_position(&self) -> Self {
         Self {
             spec: Arc::clone(&self.spec),
             seed: self.seed,
             initial_foundation_base: self.initial_foundation_base,
+            opening_goal: self.opening_goal,
+            last_card: self.last_card,
             state: self.state.clone(),
             history: crate::History::new(),
         }
@@ -549,6 +343,7 @@ impl RuleGame {
         let at = zones[from.index()].len() - usize::from(count);
         let run: Vec<_> = zones[from.index()].drain(at..).collect();
         zones[to.index()].extend(run);
+        self.state.cell_gone |= self.spec.zones[from.index()].vanishes;
         events.push(Event::CardsMoved { from, to, count });
         self.flip_top(from, events);
         self.flip_uncovered(events);
@@ -578,7 +373,8 @@ impl RuleGame {
         // its selected bottom card leaves. Neither staging nor replay uses it.
         let exposed_index = (self.zone(from).len() - usize::from(count))
             .checked_sub(1)
-            .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up);
+            .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up)
+            .filter(|_| !self.turns_by_hand(from));
         let mut proof = self.proof_position();
         let steps = parked
             .iter()
@@ -632,97 +428,65 @@ impl RuleGame {
         Ok((atomic.state, events))
     }
 
-    fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
-        let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
-        let stock = self
-            .spec
-            .first_of(ZoneRole::Stock)
-            .ok_or(IllegalMove::NoStock)?;
-        let remaining = self.zone(stock).len();
-        if remaining == 0 {
-            return Err(IllegalMove::Empty);
-        }
-        let mut targets = self.spec.zones_of(rule.to);
-        if rule.width == DealRowWidth::OccupiedOnly {
-            let first = targets.first().copied();
-            targets.retain(|&zone| !self.zone(zone).is_empty());
-            if targets.is_empty() {
-                targets.extend(first);
-            }
-        }
-        if let DealRowWidth::DivertFinalPartial { to } = rule.width {
-            if remaining < targets.len() {
-                let alternate = self.spec.zones_of(to);
-                if remaining != alternate.len() {
-                    return Err(IllegalMove::CountOutOfRange);
-                }
-                if alternate.iter().any(|&zone| !self.zone(zone).is_empty()) {
-                    return Err(IllegalMove::DoesNotFit);
-                }
-                return Ok((stock, alternate));
-            }
-        }
-        let count = rule
-            .width
-            .count(remaining, targets.len())
-            .ok_or(IllegalMove::Empty)?;
-        if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
-            return Err(IllegalMove::BlockedByEmptyZone);
-        }
-        targets.truncate(count);
-        Ok((stock, targets))
-    }
-
-    fn compaction_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
+    /// The cards that fill the gaps, in order: from where to where.
+    fn compaction_plan(&self) -> Result<Vec<(ZoneId, ZoneId)>, IllegalMove> {
         let rule = self.spec.compaction.ok_or(IllegalMove::NoRule)?;
-        let stock = self
-            .spec
-            .first_of(ZoneRole::Stock)
-            .ok_or(IllegalMove::NoStock)?;
+        let stock = self.spec.first_of(ZoneRole::Stock);
+        let mut left = stock.map_or(0, |stock| self.zone(stock).len());
         let slots = self.spec.zones_of(rule.to);
-        let mut hole = false;
-        for &zone in &slots {
-            if self.zone(zone).is_empty() {
-                hole = true;
-            } else if hole {
-                return Ok((stock, slots));
+        let mut held: Vec<_> = slots.iter().map(|&z| !self.zone(z).is_empty()).collect();
+        let mut plan = Vec::new();
+        let slide = |held: &mut Vec<bool>, plan: &mut Vec<_>, step: Option<usize>| {
+            for from in 0..slots.len() {
+                let mut to = from;
+                match step {
+                    _ if !held[from] => continue,
+                    None => to = held[..from].iter().position(|held| !held).unwrap_or(from),
+                    Some(step) => {
+                        while to >= step && !held[to - step] {
+                            to -= step;
+                        }
+                    }
+                }
+                if from != to {
+                    held.swap(from, to);
+                    plan.push((slots[from], slots[to]));
+                }
             }
+        };
+        let mut deal = |held: &mut Vec<bool>, plan: &mut Vec<_>| {
+            for (held, &to) in held.iter_mut().zip(&slots).filter(|(held, _)| !**held) {
+                if let Some(stock) = stock.filter(|_| left > 0) {
+                    left -= 1;
+                    *held = true;
+                    plan.push((stock, to));
+                }
+            }
+        };
+        match rule.order {
+            CompactionOrder::CloseUp => slide(&mut held, &mut plan, None),
+            CompactionOrder::Upwards { columns } => {
+                slide(&mut held, &mut plan, Some(columns.into()));
+            }
+            CompactionOrder::GapsFirst | CompactionOrder::GapsOnly => {}
         }
-        if hole && !self.zone(stock).is_empty() {
-            Ok((stock, slots))
-        } else {
+        deal(&mut held, &mut plan);
+        if rule.order == CompactionOrder::GapsFirst {
+            slide(&mut held, &mut plan, None);
+        }
+        if plan.is_empty() {
             Err(IllegalMove::NothingToFill)
+        } else {
+            Ok(plan)
         }
     }
 
-    fn fill(&mut self, stock: ZoneId, slots: Vec<ZoneId>, events: &mut Events) {
-        let piles = &mut self.state.zones;
-        let mut next = 0;
-        for &from in &slots {
-            if piles[from.index()].is_empty() {
-                continue;
-            }
-            let to = slots[next];
-            if from != to {
-                let card = piles[from.index()]
-                    .pop()
-                    .expect("occupied single-card slot");
-                piles[to.index()].push(card);
-                events.push(Event::CardsMoved { from, to, count: 1 });
-            }
-            next += 1;
-        }
-        for &to in &slots[next..] {
-            let Some(mut card) = piles[stock.index()].pop() else {
-                break;
-            };
+    fn fill(&mut self, plan: Vec<(ZoneId, ZoneId)>, events: &mut Events) {
+        for (from, to) in plan {
+            let mut card = self.state.zones[from.index()].pop().expect("planned");
             card.face_up = true;
-            piles[to.index()].push(card);
-            events.push(Event::CardsMoved {
-                from: stock,
-                to,
-                count: 1,
-            });
+            self.state.zones[to.index()].push(card);
+            events.push(Event::CardsMoved { from, to, count: 1 });
         }
     }
 
@@ -731,11 +495,18 @@ impl RuleGame {
         let Some(rule) = self.spec.collect else {
             return;
         };
-        let len = rule.len as usize;
+        if rule.across {
+            self.collect_across(rule, events);
+            return;
+        }
         for from in self.spec.zones_of(rule.from) {
             loop {
                 let pile = &self.state.zones[from.index()];
-                let Some(start) = pile.len().checked_sub(len) else {
+                // The four Aces of a colour go home on their own.
+                let aces = rule.link.rank == RankStep::DescendingByTwoAcesApart
+                    && pile.last().is_some_and(|top| top.card.rank == Rank::Ace);
+                let len = if aces { 4 } else { rule.len };
+                let Some(start) = pile.len().checked_sub(len.into()) else {
                     break;
                 };
                 let run = &pile[start..];
@@ -746,12 +517,7 @@ impl RuleGame {
                 {
                     break;
                 }
-                let Some(to) = self
-                    .spec
-                    .zones_of(rule.to)
-                    .into_iter()
-                    .find(|&t| self.state.zones[t.index()].is_empty())
-                else {
+                let Some(to) = self.home_with_room(rule, len, run[0].card) else {
                     break;
                 };
                 let run: Vec<_> = self.state.zones[from.index()].drain(start..).collect();
@@ -759,48 +525,107 @@ impl RuleGame {
                 events.push(Event::CardsMoved {
                     from,
                     to,
-                    count: rule.len,
+                    count: len,
                 });
                 events.push(Event::RunCompleted {
                     from,
                     to,
-                    count: rule.len,
+                    count: len,
                 });
                 self.flip_top(from, events);
             }
         }
     }
 
+    /// Where a finished run that begins with `first` goes.
+    fn home_with_room(&self, rule: CollectRule, len: u8, first: Card) -> Option<ZoneId> {
+        let homes = self.spec.zones_of(rule.to).into_iter();
+        let mut homes = homes.map(|id| (id, &self.spec.zones[id.index()]));
+        let kept_apart = homes.clone().any(|(_, home)| home.runs_only);
+        let found = homes.find(|&(to, home)| {
+            let held = self.zone(to).len();
+            let room = || {
+                home.capacity
+                    .is_some_and(|most| held + usize::from(len) <= usize::from(most))
+            };
+            let starts = match home.empty_override {
+                Some(EmptyAccepts::Rank(rank)) => first.rank == rank,
+                Some(EmptyAccepts::AllBut(ranks)) => !ranks.contains(&first.rank),
+                _ => true,
+            };
+            starts
+                && home.runs_only == kept_apart
+                && home.fixed_suit.is_none_or(|suit| suit == first.suit)
+                && starts_in_colour(home, first)
+                && (held == 0 || room())
+        });
+        found.map(|(to, _)| to)
+    }
+
+    /// Collect the cards on top of all piles once they fit each other.
+    fn collect_across(&mut self, rule: CollectRule, events: &mut Events) {
+        let piles = self.spec.zones_of(rule.from);
+        let tops: Vec<_> = piles
+            .iter()
+            .filter_map(|&pile| self.zone(pile).last())
+            .filter(|top| top.face_up)
+            .map(|top| top.card)
+            .collect();
+        let whole = tops.len() == usize::from(rule.len)
+            && tops.windows(2).all(|two| rule.link.holds(two[1], two[0]));
+        let home = tops
+            .first()
+            .and_then(|&first| self.home_with_room(rule, rule.len, first));
+        let Some(to) = home.filter(|_| whole) else {
+            return;
+        };
+        for from in piles {
+            let card = self.state.zones[from.index()].pop().expect("has a top");
+            self.state.zones[to.index()].push(card);
+            events.push(Event::CardsMoved { from, to, count: 1 });
+        }
+    }
+
     /// Turn up the top card of every covered zone whose covering zones are now all empty.
+    /// A card in a cell above a column turns the top card of that column down instead.
     fn flip_uncovered(&mut self, events: &mut Events) {
         if !self.spec.flip_exposed {
             return;
         }
         for (i, spec) in self.spec.zones.iter().enumerate() {
-            if spec.blocked_by.is_empty()
-                || spec
-                    .blocked_by
-                    .iter()
-                    .any(|&b| !self.state.zones[b.index()].is_empty())
-            {
+            let zone = ZoneId(i as u16);
+            let Some(&cover) = spec.blocked_by.first() else {
+                continue;
+            };
+            let face_up = !self.is_covered(zone);
+            if !face_up && self.role(cover) != Some(ZoneRole::Cell) {
                 continue;
             }
             let pile = &mut self.state.zones[i];
             if let Some(top) = pile.last_mut() {
-                if !top.face_up {
-                    top.face_up = true;
+                if top.face_up != face_up {
+                    top.face_up = face_up;
                     events.push(Event::CardFlipped {
-                        zone: ZoneId(i as u16),
+                        zone,
                         index: (pile.len() - 1) as u16,
-                        face_up: true,
+                        face_up,
                     });
                 }
             }
         }
     }
 
+    /// Whether a hidden card at the end of this column waits for the player.
+    fn turns_by_hand(&self, zone: ZoneId) -> bool {
+        self.role(zone) == Some(ZoneRole::Tableau)
+            && self.spec.zones[zone.index()].manual_last_reveal
+    }
+
     fn flip_top(&mut self, zone: ZoneId, events: &mut Events) {
-        if !self.spec.flip_exposed {
+        let sleeps = self.spec.wakes_reserves && self.role(zone) == Some(ZoneRole::Reserve)
+            || self.sleeps(zone);
+        let by_hand = self.turns_by_hand(zone);
+        if !self.spec.flip_exposed || sleeps || by_hand {
             return;
         }
         let pile = &mut self.state.zones[zone.index()];
@@ -814,6 +639,24 @@ impl RuleGame {
                 });
             }
         }
+    }
+
+    /// The pile whose top card Clock turns next; `None` in every other game.
+    pub fn clock_active(&self) -> Option<ZoneId> {
+        self.spec.clock.and(self.state.active)
+    }
+
+    /// The zone of the last played card, where the next one must come from another side.
+    pub fn last_side_played(&self) -> Option<ZoneId> {
+        self.state.active.filter(|_| !self.spec.sides.is_empty())
+    }
+
+    /// Whether the last played card came from a side that `zone` is part of.
+    fn shares_side_with_last(&self, zone: ZoneId) -> bool {
+        self.last_side_played().is_some_and(|last| {
+            let mut sides = self.spec.sides.iter();
+            sides.any(|side| side.contains(&last) && side.contains(&zone))
+        })
     }
 
     /// Clock still has a face-down active card, without resolving its rank.
@@ -868,7 +711,7 @@ impl RuleGame {
     }
 
     fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
-        if self.spec.gap_redeals().is_some() {
+        if self.spec.gap_grid().is_some() {
             if self.role(from) != Some(ZoneRole::Tableau)
                 || self.role(to) != Some(ZoneRole::Tableau)
             {
@@ -880,10 +723,8 @@ impl RuleGame {
             if count != 1 {
                 return Err(IllegalMove::CountOutOfRange);
             }
-            let target = self.gap_requirement(to).ok_or(IllegalMove::DoesNotFit)?;
             let card = self.zone(from).first().ok_or(IllegalMove::Empty)?.card;
-            return if target.0 == card.rank.value() && target.1.is_none_or(|suit| suit == card.suit)
-            {
+            return if self.fits_gap(card, to) {
                 Ok(())
             } else {
                 Err(IllegalMove::DoesNotFit)
@@ -893,14 +734,37 @@ impl RuleGame {
             return self.check_clock(clock, from, count, to);
         }
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
-        if self.spec.zones[from.index()]
-            .blocked_by
-            .iter()
-            .any(|&b| !self.zone(b).is_empty())
+        if self.follows_course(Course::Exchanges) {
+            return self.check_exchange(from, count, to);
+        }
+        if self.follows_course(Course::Captures) && from_role == ZoneRole::Tableau {
+            return match self.role(to) {
+                Some(ZoneRole::Tableau) if count == 1 => self.check_capture(from, to),
+                Some(ZoneRole::Tableau) => Err(IllegalMove::CountOutOfRange),
+                Some(_) => Err(IllegalMove::NoRule),
+                None => Err(IllegalMove::UnknownZone),
+            };
+        }
+        if self.is_covered(from) || self.is_settled(from) || self.is_head(from, usize::from(count))
         {
             return Err(IllegalMove::NotPlayable);
         }
+        if self.shares_side_with_last(from) {
+            return Err(IllegalMove::NotPlayable);
+        }
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
+        // A covered foundation still takes cards, but nothing goes on a covered column.
+        if self.waits_for_opening(from_role, to_role)
+            || self.waits_for_stock(from_role, to_role)
+            || self.waits_for_twenty(from_role, to_role)
+            || self.waits_for_step(from_role, to_role)
+            || (to_role == ZoneRole::Tableau
+                && !self.follows_course(Course::BuildsOnCovered)
+                && self.is_covered(to)
+                && !self.drops_onto(from, count.into(), to))
+        {
+            return Err(IllegalMove::NotPlayable);
+        }
         if from == to {
             return Err(IllegalMove::SameZone);
         }
@@ -941,16 +805,38 @@ impl RuleGame {
         let cap = match rule.max_run {
             MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => 1,
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
+            MaxRun::OneToEmpty if self.zone(to).is_empty() => 1,
+            MaxRun::OneToEmpty => usize::MAX,
+            // Cards that need not be in sequence are not carried one by one.
+            MaxRun::FreeCells if self.run_link(from, rule).rank == RankStep::Any => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
+            MaxRun::FreeCellsOnly if self.drops_onto(from, count, to) => usize::MAX,
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
-            MaxRun::WholePile if count != pile.len() => return Err(IllegalMove::CountOutOfRange),
-            MaxRun::WholePile => usize::MAX,
+            MaxRun::WholePile | MaxRun::WholeRun if count != pile.len() => {
+                return Err(IllegalMove::CountOutOfRange)
+            }
+            MaxRun::OneOrWholeRun if count > 1 && count != pile.len() => {
+                return Err(IllegalMove::CountOutOfRange)
+            }
+            MaxRun::WholeRunOfSeveral if count == 1 || count != pile.len() => {
+                return Err(IllegalMove::CountOutOfRange)
+            }
+            MaxRun::WholePile
+            | MaxRun::WholeRun
+            | MaxRun::OneOrWholeRun
+            | MaxRun::WholeRunOfSeveral => usize::MAX,
         };
         if count > cap {
             return Err(IllegalMove::RunTooLong);
         }
         let whole = rule.max_run == MaxRun::WholePile;
-        if !whole && !run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)) {
+        let link = self.run_link(from, rule);
+        if !whole && !self.is_run(run, link) {
+            return Err(IllegalMove::BrokenRun);
+        }
+        // Between columns that build in ways of their own, a run must suit both.
+        let own = |zone: ZoneId| self.spec.zones[zone.index()].run_override;
+        if own(from).is_some() && own(to).is_some_and(|link| !self.is_run(run, link)) {
             return Err(IllegalMove::BrokenRun);
         }
         // A whole pile is matched by the card on top of it, not the one underneath.
@@ -959,12 +845,58 @@ impl RuleGame {
         } else {
             run[0].card
         };
-        self.check_landing(from, base, count, to, rule)
+        match self.check_landing(from, base, count, to, rule) {
+            Err(_) if count == pile.len() && self.trades(from, to) => return Ok(()),
+            result => result?,
+        }
+        // A joker in front of a run must fit below and above it as one card.
+        if base.is_joker() && count > 1 && !self.zone(to).is_empty() {
+            let onto = self.spec.zones[to.index()].onto_override;
+            let onto = onto.unwrap_or(rule.onto);
+            if !jokers::lands(self.zone(to), run, onto, link) {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
+        Ok(())
+    }
+
+    /// What may lie on each other in cards that leave `from` together.
+    fn run_link(&self, from: ZoneId, rule: &MoveRule) -> Link {
+        self.spec.zones[from.index()]
+            .run_override
+            .unwrap_or(rule.run)
+    }
+
+    /// Whether each of these cards may lie on the one before it.
+    fn is_run(&self, run: &[CardState], link: Link) -> bool {
+        let apart = matches!(
+            self.spec.course,
+            Some(Course::JokersBlock | Course::JokersMatchAll)
+        );
+        if self.spec.jokers > 0 && !apart && link.rank != RankStep::Any {
+            return jokers::linked(run, link);
+        }
+        let equal = |p: &[CardState]| p[1].card.rank == p[0].card.rank;
+        run.windows(2).all(|p| link.holds(p[1].card, p[0].card))
+            && (link.rank != RankStep::SuitedOrEqual
+                || run.windows(2).all(equal)
+                || !run.windows(2).any(equal))
     }
 
     /// The immutable rank selected by the opening deal, when this rule is used.
     pub fn initial_foundation_base(&self) -> Option<Rank> {
         self.initial_foundation_base
+    }
+
+    /// The rank that completes a home built in equal steps through all ranks.
+    fn last_rank_of(&self, home: ZoneId) -> Option<Rank> {
+        let first = self.zone(home).first()?.card.rank;
+        let link = self.spec.zones[home.index()].onto_override?;
+        let RankStep::Advance(step) = link.rank else {
+            return None;
+        };
+        let place = usize::from(first.value() - 1 + 13 - step.value()) % Rank::ALL.len();
+        Some(Rank::ALL[place])
     }
 
     /// The rank immediately after a visible indicator for an empty paired home.
@@ -978,6 +910,324 @@ impl RuleGame {
         let card = self.zone(marker).first()?;
         card.face_up
             .then(|| Rank::ALL[usize::from(card.card.rank.value()) % Rank::ALL.len()])
+    }
+
+    /// Whether `zone` takes cards already, or still waits for the stock to run out or
+    /// for its column to begin.
+    pub fn is_open(&self, zone: ZoneId) -> bool {
+        let Some(spec) = self.spec.zones.get(zone.index()) else {
+            return true;
+        };
+        if spec.vanishes && self.state.cell_gone {
+            return false;
+        }
+        let under = spec.starts_over.map(|over| over.column);
+        let opened = |by: ZoneId| match self.spec.zones[by.index()].role {
+            ZoneRole::Foundation => self.is_full(by),
+            _ => self.zone(by).is_empty(),
+        };
+        spec.opens_after.is_none_or(opened)
+            && under.is_none_or(|column| !self.zone(column).is_empty())
+    }
+
+    fn is_full(&self, zone: ZoneId) -> bool {
+        let most = self.spec.zones[zone.index()].capacity;
+        most.is_some_and(|most| self.zone(zone).len() == usize::from(most))
+    }
+
+    fn first_home_is_full(&self) -> bool {
+        let first = self.spec.first_of(ZoneRole::Foundation);
+        first.is_some_and(|home| self.is_full(home))
+    }
+
+    /// Whether the foundations are still closed because cards are left to turn.
+    fn homes_are_closed(&self) -> bool {
+        self.follows_course(Course::StockFirst)
+            && self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste) > 0
+    }
+
+    /// What a move may put on `zone` when it holds no card. `None` when no move can
+    /// land there: piles filled only by a deal, a refill or a completed run.
+    pub fn vacancy(&self, zone: ZoneId) -> Option<Vacancy> {
+        let home = self.spec.zones.get(zone.index()).filter(|home| {
+            !home.runs_only
+                && (home.role != ZoneRole::Foundation || !self.homes_are_closed())
+                && self.is_open(zone)
+                && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
+        })?;
+        let mut left_suit = self.suit_to_start(zone);
+        // The first rank may be settled, or still missing, by the other homes.
+        let settled = match self
+            .spec
+            .home_order
+            .filter(|_| home.role == ZoneRole::Foundation)
+        {
+            Some(HomeOrder::AsBefore) => {
+                let homes = self.spec.zones_of(ZoneRole::Foundation);
+                let at = homes.iter().position(|&home| home == zone)?;
+                if at > 0 && self.zone(homes[at - 1]).is_empty() {
+                    return None;
+                }
+                None
+            }
+            Some(HomeOrder::LeftToRight) => {
+                let homes = self.spec.zones_of(ZoneRole::Foundation);
+                let at = homes.iter().position(|&home| home == zone)?;
+                if at > 0 && self.zone(homes[at - 1]).is_empty() {
+                    return None;
+                }
+                None
+            }
+            Some(HomeOrder::AllAlike) => self.shared_foundation_base(),
+            Some(HomeOrder::ColumnByColumn) => {
+                let homes = self.spec.zones_of(ZoneRole::Foundation);
+                let at = homes.iter().position(|&home| home == zone)?;
+                if at > 0 && self.zone(homes[at - 1]).is_empty() {
+                    return None;
+                }
+                left_suit = at.checked_sub(4).and_then(|left| {
+                    let first = self.zone(homes[left]).first();
+                    first.map(|first| first.card.suit)
+                });
+                None
+            }
+            Some(HomeOrder::OneWay | HomeOrder::SuitsAlike) | None => None,
+        };
+        let any = Vacancy {
+            rank: settled,
+            or: None,
+            suit: home.fixed_suit.or(left_suit),
+            colour: home.first_colour,
+            not: &[],
+        };
+        let only = |rank| Vacancy {
+            rank: Some(rank),
+            ..any
+        };
+        if self.follows_course(Course::Calls) && home.role == ZoneRole::Foundation {
+            return self.called_rank().map(only);
+        }
+        let mut found = None;
+        for rule in self.spec.rules.iter().filter(|rule| rule.to == home.role) {
+            if self.spec.zones_of(rule.from).iter().all(|&id| id == zone) {
+                continue;
+            }
+            let accepts = if home.foundation_indicator.is_some() {
+                self.indicator_start_rank(zone).map(only)
+            } else if home.rank_groups.is_some() {
+                Some(only(Rank::Ace))
+            } else {
+                match home.empty_override.unwrap_or(rule.empty) {
+                    EmptyAccepts::Rank(rank) => Some(only(rank)),
+                    EmptyAccepts::Card(card) => Some(Vacancy {
+                        suit: Some(card.suit),
+                        ..only(card.rank)
+                    }),
+                    EmptyAccepts::EitherRank(rank, other) => Some(Vacancy {
+                        or: Some(other),
+                        ..only(rank)
+                    }),
+                    EmptyAccepts::FoundationBase => self.foundation_base().map(only),
+                    EmptyAccepts::SharedFoundationBase => {
+                        Some(self.shared_foundation_base().map_or(any, only))
+                    }
+                    EmptyAccepts::InitialFoundationBase => self.initial_foundation_base().map(only),
+                    EmptyAccepts::AfterInitialBase => self.after_initial_base().map(only),
+                    EmptyAccepts::BelowFoundationBase => self.below_foundation_base().map(only),
+                    EmptyAccepts::RankInNewColour(rank) | EmptyAccepts::RankInNewSuit(rank) => {
+                        Some(only(rank))
+                    }
+                    EmptyAccepts::LastRankOf(home) => self.last_rank_of(home).map(only),
+                    EmptyAccepts::RankFirst(rank) => Some(if self.all_first(rank, home.role) {
+                        any
+                    } else {
+                        only(rank)
+                    }),
+                    EmptyAccepts::AllBut(not) => Some(Vacancy { not, ..any }),
+                    EmptyAccepts::RunWithMates(_) => Some(any),
+                    EmptyAccepts::AnyAfter(role) => (self.cards_in(role) == 0).then_some(any),
+                    EmptyAccepts::BaseUntilFull if self.first_home_is_full() => Some(any),
+                    EmptyAccepts::BaseUntilFull => self.foundation_base().map(only),
+                    EmptyAccepts::RankUntil(_, role) if self.cards_in(role) == 0 => Some(any),
+                    EmptyAccepts::RankUntil(rank, _) => Some(only(rank)),
+                    EmptyAccepts::Any => Some(any),
+                    EmptyAccepts::None => None,
+                }
+            };
+            // Routes that disagree on the rank leave only the suit certain.
+            found = match (found, accepts) {
+                (Some(old), Some(new)) if old != new => Some(any),
+                (old, new) => old.or(new),
+            };
+        }
+        found
+    }
+
+    /// As [`Self::vacancy`], and also what a pair would bring to an empty foundation:
+    /// a King with his Queen, or a Jack with everything below him.
+    pub fn awaited(&self, zone: ZoneId) -> Option<Vacancy> {
+        let home = self.spec.zones.get(zone.index())?;
+        let pair = self.spec.pair.as_ref();
+        if pair.is_some_and(|rule| rule.matching == PairMatch::CourtInSuit && rule.to == home.role)
+        {
+            let royal = home.capacity == Some(2);
+            return Some(Vacancy {
+                rank: Some(if royal { Rank::King } else { Rank::Jack }),
+                or: None,
+                suit: home.fixed_suit,
+                colour: home.first_colour,
+                not: &[],
+            });
+        }
+        self.vacancy(zone)
+    }
+
+    /// The rank the first card sent home set for every foundation.
+    fn shared_foundation_base(&self) -> Option<Rank> {
+        self.spec
+            .zones_of(ZoneRole::Foundation)
+            .iter()
+            .find_map(|&home| self.zone(home).first())
+            .map(|first| first.card.rank)
+    }
+
+    /// The rank that ends every foundation, once their first rank is known.
+    fn below_foundation_base(&self) -> Option<Rank> {
+        self.shared_foundation_base()
+            .map(|base| Rank::ALL[(usize::from(base.value()) + 11) % 13])
+    }
+
+    fn after_initial_base(&self) -> Option<Rank> {
+        self.initial_foundation_base()
+            .map(|base| Rank::ALL[usize::from(base.value()) % 13])
+    }
+
+    /// Whether the game must be opened with another kind of move first.
+    fn waits_for_opening(&self, from: ZoneRole, to: ZoneRole) -> bool {
+        self.spec.opens_from.is_some_and(|role| {
+            (from, to) != (role, ZoneRole::Foundation) && self.cards_in(ZoneRole::Foundation) == 0
+        })
+    }
+
+    /// Whether building on the columns has to wait until the stock is empty.
+    fn waits_for_stock(&self, from: ZoneRole, to: ZoneRole) -> bool {
+        self.spec.builds_last
+            && matches!(from, ZoneRole::Tableau | ZoneRole::Waste)
+            && to == ZoneRole::Tableau
+            && self.cards_in(ZoneRole::Stock) > 0
+    }
+
+    /// Whether the pile `to` takes no cards from `from`, or not yet.
+    fn is_closed_to(&self, to: ZoneId, from: ZoneId) -> bool {
+        let closed = self.spec.zones[to.index()].closed_to.as_ref();
+        closed.is_some_and(|closed| {
+            let lasts = match closed.until {
+                ClosedUntil::Redeal => self.state.redeals_used == 0,
+                ClosedUntil::NoStock => self.cards_in(ZoneRole::Stock) > 0,
+                ClosedUntil::Never => return closed.piles.contains(&from),
+            };
+            lasts && closed.piles.contains(&from) && !self.zone(to).is_empty()
+        })
+    }
+
+    /// Whether every card of this rank is the first of a pile of this role.
+    fn all_first(&self, rank: Rank, role: ZoneRole) -> bool {
+        let first = |pile: &&Vec<CardState>| pile.first().is_some_and(|c| c.card.rank == rank);
+        self.piles_of(role).filter(first).count() == 4 * usize::from(self.spec.decks)
+    }
+
+    /// Whether the cards in the other foundations let `card` onto `to`.
+    fn follows_other_homes(&self, card: Card, to: ZoneId) -> bool {
+        let Some(order) = self.spec.home_order else {
+            return true;
+        };
+        let homes = self.spec.zones_of(ZoneRole::Foundation);
+        match order {
+            HomeOrder::AsBefore => match homes.iter().position(|&home| home == to) {
+                None | Some(0) => true,
+                Some(at) => self
+                    .zone(homes[at - 1])
+                    .iter()
+                    .any(|other| other.card.rank == card.rank),
+            },
+            HomeOrder::LeftToRight => {
+                let at = homes.iter().position(|&home| home == to);
+                let before = at.and_then(|at| at.checked_sub(1));
+                !self.zone(to).is_empty()
+                    || before.is_none_or(|before| !self.zone(homes[before]).is_empty())
+            }
+            HomeOrder::AllAlike => {
+                let next = self.zone(to).len();
+                homes
+                    .iter()
+                    .filter_map(|&home| self.zone(home).get(next))
+                    .all(|other| other.card.rank == card.rank)
+            }
+            HomeOrder::OneWay => {
+                let goes_up = |low: Card, high: Card| {
+                    low.rank.value() % Rank::ALL.len() as u8 + 1 == high.rank.value()
+                };
+                let Some(top) = self.zone(to).last() else {
+                    return true;
+                };
+                homes
+                    .iter()
+                    .find_map(|&home| self.zone(home).get(..2))
+                    .is_none_or(|two| goes_up(two[0].card, two[1].card) == goes_up(top.card, card))
+            }
+            HomeOrder::ColumnByColumn => {
+                !self.zone(to).is_empty() || self.starts_next_home(card, to, &homes)
+            }
+            HomeOrder::SuitsAlike => {
+                let next = self.zone(to).len();
+                let mut mates = homes.iter().filter_map(|&home| self.zone(home).get(next));
+                mates.all(|other| other.card.suit == card.suit)
+            }
+        }
+    }
+
+    /// Where these cards go when they are removed.
+    fn home_of_removed(&self, rule: &PairRule, zones: &[ZoneId]) -> ZoneId {
+        let first = self.spec.first_of(rule.to).expect("validated");
+        if rule.matching != PairMatch::CourtInSuit {
+            return first;
+        }
+        let card = self.zone(zones[0]).last().expect("checked").card;
+        let royal = matches!(card.rank, Rank::King | Rank::Queen);
+        let takes = |home: &ZoneId| {
+            let home = &self.spec.zones[home.index()];
+            home.fixed_suit == Some(card.suit) && royal == (home.capacity == Some(2))
+        };
+        let mut homes = self.spec.zones_of(rule.to).into_iter();
+        homes.find(takes).unwrap_or(first)
+    }
+
+    /// How many open cards at the end of the pile follow each other like this.
+    fn open_run(&self, zone: ZoneId, link: Link) -> usize {
+        let pile = self.zone(zone);
+        let open = pile.iter().rev().take_while(|card| card.face_up).count();
+        let linked = pile[pile.len() - open..]
+            .windows(2)
+            .rev()
+            .take_while(|two| link.holds(two[1].card, two[0].card))
+            .count();
+        (linked + 1).min(open)
+    }
+
+    /// Whether the last `count` cards of `from` take a column further the way its last
+    /// two cards go. The first of them is `card`.
+    fn goes_on(&self, column: ZoneId, card: Card, from: ZoneId, count: usize) -> bool {
+        let source = self.zone(from);
+        let above = &source[source.len() + 1 - count..];
+        let under = &self.zone(column)[self.zone(column).len().saturating_sub(2)..];
+        let ranks = under.iter().map(|under| under.card.rank);
+        let ranks: Vec<_> = ranks
+            .chain([card.rank])
+            .chain(above.iter().map(|above| above.card.rank))
+            .collect();
+        let mut ways = ranks.windows(2).map(|two| two[1] > two[0]);
+        let first = ways.next();
+        ways.all(|way| Some(way) == first)
     }
 
     fn check_landing(
@@ -994,11 +1244,37 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
+        if (dest_spec.role == ZoneRole::Foundation || self.role(from) == Some(ZoneRole::Tableau))
+            && self.homes_are_closed()
+        {
+            return Err(IllegalMove::NotPlayable);
+        }
+        if dest_spec.runs_only || (self.zone(to).is_empty() && !starts_in_colour(dest_spec, base)) {
+            return Err(IllegalMove::DoesNotFit);
+        }
+        if self.zone(to).is_empty() && self.suit_to_start(to).is_some_and(|suit| base.suit != suit)
+        {
+            return Err(IllegalMove::DoesNotFit);
+        }
+        if !self.is_open(to) || self.is_closed_to(to, from) {
+            return Err(IllegalMove::NotPlayable);
+        }
+        if self.follows_course(Course::DiamondsHome) && dest_spec.role == ZoneRole::Tableau {
+            let pile = self.zone(from);
+            let moved = &pile[pile.len().saturating_sub(count)..];
+            if moved
+                .iter()
+                .chain(self.zone(to).last())
+                .any(|c| c.card.suit == Suit::Diamonds)
+            {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
         if let Some(marker) = dest_spec.foundation_indicator {
             let correct_source = if self.zone(to).len() == 12 {
                 from == marker.source
             } else {
-                rule.from == ZoneRole::Tableau
+                matches!(rule.from, ZoneRole::Tableau | ZoneRole::Waste)
             };
             if count != 1 || !correct_source {
                 return Err(IllegalMove::NotPlayable);
@@ -1006,8 +1282,18 @@ impl RuleGame {
         } else if rule.from == ZoneRole::Reserve && self.spec.indicator_home(from).is_some() {
             return Err(IllegalMove::NotPlayable);
         }
-        let room = dest_spec.capacity;
+        if let Some(most) = self.spec.longest_run {
+            if dest_spec.role == ZoneRole::Tableau
+                && self.open_run(to, rule.onto) + count > usize::from(most)
+            {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
+        let room = dest_spec.capacity.filter(|_| !self.swaps(from, to));
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
+            return Err(IllegalMove::DoesNotFit);
+        }
+        if !self.may_be_built_on(to) {
             return Err(IllegalMove::DoesNotFit);
         }
         if let Some(copies) = dest_spec.rank_groups {
@@ -1018,33 +1304,102 @@ impl RuleGame {
                 Err(IllegalMove::DoesNotFit)
             };
         }
-        let fits = match self.zone(to).last() {
+        if let Some(ranks) = dest_spec.ranks {
+            let next = ranks.get(self.zone(to).len());
+            return if count == 1 && next == Some(&base.rank) {
+                Ok(())
+            } else {
+                Err(IllegalMove::DoesNotFit)
+            };
+        }
+        if dest_spec.one_way && !self.goes_on(to, base, from, count) {
+            return Err(IllegalMove::DoesNotFit);
+        }
+        if dest_spec.role == ZoneRole::Foundation && !self.follows_other_homes(base, to) {
+            return Err(IllegalMove::DoesNotFit);
+        }
+        if self.follows_course(Course::Calls) {
+            return if self.called_rank() == Some(base.rank) {
+                Ok(())
+            } else {
+                Err(IllegalMove::DoesNotFit)
+            };
+        }
+        let on_top = self.zone(to).last();
+        let joker = base.is_joker() || on_top.is_some_and(|top| top.card.is_joker());
+        let to_cards = matches!(dest_spec.role, ZoneRole::Tableau | ZoneRole::Waste);
+        let fits = match on_top {
+            _ if joker && to_cards && self.follows_course(Course::JokersBlock) => false,
+            Some(_) if joker && to_cards && self.follows_course(Course::JokersMatchAll) => true,
+            Some(_) if dest_spec.role == ZoneRole::Tableau && self.is_head(to, 1) => true,
             None if dest_spec.foundation_indicator.is_some() => {
                 self.indicator_start_rank(to) == Some(base.rank)
             }
             None => match dest_spec.empty_override.unwrap_or(rule.empty) {
-                EmptyAccepts::Rank(r) => base.rank == r,
+                EmptyAccepts::Rank(r) => {
+                    base.rank == r || (base.is_joker() && dest_spec.role == ZoneRole::Tableau)
+                }
+                EmptyAccepts::Card(card) => base == card,
+                EmptyAccepts::EitherRank(r, other) => base.rank == r || base.rank == other,
                 EmptyAccepts::FoundationBase => {
                     self.foundation_base().is_some_and(|r| base.rank == r)
                 }
                 EmptyAccepts::SharedFoundationBase => self
-                    .spec
-                    .zones_of(ZoneRole::Foundation)
-                    .iter()
-                    .find_map(|&home| self.zone(home).first())
-                    .is_none_or(|first| first.card.rank == base.rank),
+                    .shared_foundation_base()
+                    .is_none_or(|rank| rank == base.rank),
                 EmptyAccepts::InitialFoundationBase => {
                     self.initial_foundation_base() == Some(base.rank)
+                }
+                EmptyAccepts::AfterInitialBase => self.after_initial_base() == Some(base.rank),
+                EmptyAccepts::BelowFoundationBase => {
+                    self.below_foundation_base() == Some(base.rank)
+                }
+                EmptyAccepts::RankInNewColour(rank) => {
+                    base.rank == rank
+                        && self
+                            .spec
+                            .zones_of(dest_spec.role)
+                            .iter()
+                            .filter_map(|&pile| self.zone(pile).first())
+                            .all(|first| first.card.suit.is_red() != base.suit.is_red())
+                }
+                EmptyAccepts::RankInNewSuit(rank) => {
+                    base.rank == rank
+                        && self
+                            .spec
+                            .zones_of(dest_spec.role)
+                            .iter()
+                            .filter_map(|&pile| self.zone(pile).first())
+                            .all(|first| first.card.suit != base.suit)
+                }
+                EmptyAccepts::LastRankOf(home) => self.last_rank_of(home) == Some(base.rank),
+                EmptyAccepts::RankFirst(rank) => {
+                    base.rank == rank || self.all_first(rank, dest_spec.role)
+                }
+                EmptyAccepts::AllBut(ranks) => !ranks.contains(&base.rank),
+                EmptyAccepts::RunWithMates(len) => {
+                    let mates = self.piles_of(dest_spec.role).filter_map(|pile| pile.last());
+                    let ranks = mates.map(|mate| mate.card.rank).chain([base.rank]);
+                    fit_one_run(&ranks.collect::<Vec<_>>(), len)
+                }
+                EmptyAccepts::AnyAfter(role) => self.cards_in(role) == 0,
+                EmptyAccepts::BaseUntilFull => {
+                    self.first_home_is_full() || self.foundation_base() == Some(base.rank)
+                }
+                EmptyAccepts::RankUntil(rank, role) => {
+                    base.rank == rank || self.cards_in(role) == 0
                 }
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
+            Some(top) if !top.face_up => self.turns_by_hand(to),
             Some(top) => {
-                top.face_up
-                    && dest_spec
-                        .onto_override
-                        .unwrap_or(rule.onto)
-                        .holds(base, top.card)
+                let onto = dest_spec.onto_override.unwrap_or(rule.onto);
+                if self.spec.jokers > 0 && dest_spec.role == ZoneRole::Tableau {
+                    jokers::fits(self.zone(to), base, onto)
+                } else {
+                    onto.holds(base, top.card)
+                }
             }
         };
         if fits {
@@ -1064,6 +1419,7 @@ impl RuleGame {
             return Err(IllegalMove::NoRule);
         }
         match self.zone(zone) {
+            [.., card] if !card.face_up && self.turns_by_hand(zone) => Ok(()),
             [card] if !card.face_up => Ok(()),
             _ => Err(IllegalMove::NotPlayable),
         }
@@ -1071,14 +1427,48 @@ impl RuleGame {
 
     /// Whether a still-available draw can pick this specific buried card.
     pub fn can_extract_buried(&self, from: ZoneId, index: u16) -> bool {
-        self.remaining_buried_draw()
-            && self.role(from) == Some(ZoneRole::Tableau)
+        let may_leave = match self.role(from) {
+            Some(ZoneRole::Tableau) => {
+                self.remaining_buried_draw()
+                    || self.open_pack() == Some(from)
+                    || index == 0 && self.follows_course(Course::BothEnds)
+            }
+            Some(ZoneRole::Reserve) => self.spec.loose_reserves,
+            _ => false,
+        };
+        may_leave
             && self.spec.zones[from.index()]
                 .blocked_by
                 .iter()
                 .all(|&blocker| self.zone(blocker).is_empty())
             && usize::from(index) + 1 < self.zone(from).len()
             && self.zone(from)[usize::from(index)].face_up
+    }
+
+    /// The pile that lies open since the last card was dealt under it.
+    pub fn open_pack(&self) -> Option<ZoneId> {
+        self.state.active.filter(|_| self.spec.open_pack_row())
+    }
+
+    /// Whether the first card of this column stays there.
+    fn keeps_head(&self, zone: ZoneId) -> bool {
+        self.is_head(zone, self.zone(zone).len())
+    }
+
+    /// Whether the last `count` cards of a column include the first one, which stays.
+    fn is_head(&self, zone: ZoneId, count: usize) -> bool {
+        let pile = self.zone(zone);
+        self.role(zone) == Some(ZoneRole::Tableau)
+            && count == pile.len()
+            && self.spec.heads.is_some()
+            && self.spec.heads == pile.first().map(|first| first.card.rank)
+    }
+
+    /// The suit that the first card of this foundation must have, by its column.
+    fn suit_to_start(&self, home: ZoneId) -> Option<Suit> {
+        let over = self.spec.zones[home.index()].starts_over?;
+        let head = self.zone(over.column).first().filter(|_| over.in_suit)?;
+        Some(head.card.suit)
     }
 
     pub fn remaining_buried_draw(&self) -> bool {
@@ -1095,6 +1485,13 @@ impl RuleGame {
             return Err(IllegalMove::NotPlayable);
         }
         let role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
+        if self.spec.raise_buried {
+            return if from == to {
+                Ok(())
+            } else {
+                Err(IllegalMove::NoRule)
+            };
+        }
         if from == to {
             return Err(IllegalMove::SameZone);
         }
@@ -1102,7 +1499,7 @@ impl RuleGame {
             return Err(IllegalMove::NoRule);
         }
         let rule = self
-            .rule_for(ZoneRole::Tableau, role)
+            .rule_for(self.role(from).expect("checked"), role)
             .filter(|rule| rule.max_run == MaxRun::One)
             .ok_or(IllegalMove::NoRule)?;
         let card = self.zone(from)[usize::from(index)].card;
@@ -1115,32 +1512,86 @@ impl RuleGame {
         self.zone(first).first().map(|c| c.card.rank)
     }
 
+    /// The zones of a role, without the rows of a table that were never dealt to.
+    fn zones_in_use(&self, role: ZoneRole) -> Vec<ZoneId> {
+        let mut zones = self.spec.zones_of(role);
+        if let Some(DealRowWidth::GapsThenRow(length)) = self.spec.deal_row.map(|row| row.width) {
+            let last = zones.iter().rposition(|&zone| !self.zone(zone).is_empty());
+            let length = usize::from(length);
+            zones.truncate((last.unwrap_or(0) / length + 1) * length);
+        }
+        zones
+    }
+
+    /// Fill the piles that name their own sources. Says whether cards left a column,
+    /// which can let another empty column take them on.
+    fn refill_from_own_sources(&mut self, events: &mut Events) -> bool {
+        let mut left_column = false;
+        for i in 0..self.spec.zones.len() {
+            let holds = |&&from: &&ZoneId| !self.state.zones[from.index()].is_empty();
+            let source = self.spec.zones[i].refilled_by.iter().find(holds);
+            let Some(&from) = source.filter(|_| self.state.zones[i].is_empty()) else {
+                continue;
+            };
+            let source = &mut self.state.zones[from.index()];
+            let in_column = self.spec.zones[from.index()].role == ZoneRole::Tableau;
+            let taken = if in_column {
+                source.iter().rev().take_while(|card| card.face_up).count()
+            } else {
+                1
+            };
+            let mut cards = source.split_off(source.len() - taken);
+            let was_open = cards.last().is_some_and(|card| card.face_up);
+            for card in &mut cards {
+                card.face_up = true;
+            }
+            self.state.zones[i].append(&mut cards);
+            events.push(Event::CardsMoved {
+                from,
+                to: ZoneId(i as u16),
+                count: taken as u8,
+            });
+            // A pile that lies face down stays that way.
+            if in_column || was_open {
+                self.flip_top(from, events);
+            }
+            left_column |= in_column;
+        }
+        left_column
+    }
+
     /// Fill each empty target zone from the first nonempty source zone.
     fn refill(&mut self, events: &mut Events) {
-        let Some(rule) = self.spec.refill else {
+        while self.refill_from_own_sources(events) {}
+        let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more(events)) else {
             return;
         };
-        for to in self.spec.zones_of(rule.to) {
+        if self.follows_course(Course::HandByHand) && self.cards_in(rule.to) > 0
+            || self.waits_for_set()
+        {
+            return;
+        }
+        for to in self.zones_in_use(rule.to) {
             if !self.state.zones[to.index()].is_empty() {
                 continue;
             }
-            let Some(from) = self
-                .spec
-                .zones_of(rule.from)
-                .into_iter()
-                .chain(
-                    rule.fallback
-                        .into_iter()
-                        .flat_map(|role| self.spec.zones_of(role)),
-                )
-                .find(|&z| !self.state.zones[z.index()].is_empty())
-            else {
+            // The first of those that are equally full.
+            let fullest = |role| {
+                let sources = self.spec.zones_of(role).into_iter().rev();
+                let fullest = sources.max_by_key(|&zone| self.zone(zone).len());
+                fullest.filter(|&zone| !self.zone(zone).is_empty())
+            };
+            let Some(from) = fullest(rule.from).or_else(|| rule.fallback.and_then(fullest)) else {
                 return;
             };
-            let mut card = self.state.zones[from.index()].pop().expect("nonempty");
-            card.face_up = true;
-            self.state.zones[to.index()].push(card);
-            events.push(Event::CardsMoved { from, to, count: 1 });
+            for _ in 0..rule.count {
+                let Some(mut card) = self.state.zones[from.index()].pop() else {
+                    break;
+                };
+                card.face_up = true;
+                self.state.zones[to.index()].push(card);
+                events.push(Event::CardsMoved { from, to, count: 1 });
+            }
             // Refilling reveals the dealt card, never the next draw.
             let source = &self.spec.zones[from.index()];
             if source.role != ZoneRole::Stock && !source.manual_last_reveal {
@@ -1155,14 +1606,20 @@ impl RuleGame {
             .iter()
             .enumerate()
             .filter(|(index, zone)| {
-                zone.role == ZoneRole::Cell && self.state.zones[*index].is_empty()
+                zone.role == ZoneRole::Cell
+                    && self.state.zones[*index].is_empty()
+                    && !(zone.vanishes && self.state.cell_gone)
             })
             .count()
     }
 
     /// Longest run movable to `target` with the empty cells and spare empty zones of its role.
     fn free_cell_capacity(&self, target: ZoneId) -> usize {
-        let empty = |id: ZoneId| self.zone(id).is_empty();
+        // A column that waits for a King can hold no other card for a while.
+        let empty = |id: ZoneId| {
+            let picky = self.spec.zones[id.index()].empty_override;
+            self.zone(id).is_empty() && !matches!(picky, Some(EmptyAccepts::Rank(_)))
+        };
         let role = self.spec.zones[target.index()].role;
         let spare = self
             .spec
@@ -1189,6 +1646,10 @@ impl RuleGame {
         {
             return false;
         }
+        // With other calls the same cards may match in the next round.
+        if self.follows_course(Course::Calls) {
+            return false;
+        }
         let Some(stock) = self.spec.first_of(ZoneRole::Stock) else {
             return false;
         };
@@ -1196,6 +1657,8 @@ impl RuleGame {
             spec: self.spec.clone(),
             seed: self.seed,
             initial_foundation_base: self.initial_foundation_base,
+            opening_goal: self.opening_goal,
+            last_card: self.last_card,
             state: self.state.clone(),
             history: crate::History::new(),
         };
@@ -1212,28 +1675,43 @@ impl RuleGame {
             }
         }
     }
-    /// The empty destination's required rank, and its suit except at a row's left edge.
-    fn gap_requirement(&self, to: ZoneId) -> Option<(u8, Option<Suit>)> {
+    /// Whether the card may go into this place of a gap grid.
+    fn fits_gap(&self, card: Card, to: ZoneId) -> bool {
+        let grid = self.spec.gap_grid().expect("a gap grid");
+        let (first, last) = grid.ranks;
         if !self.zone(to).is_empty() {
-            return None;
+            return false;
         }
-        if to.index().is_multiple_of(13) {
-            return Some((2, None));
+        let (slots, columns) = (grid.slots(), usize::from(grid.columns));
+        let column = to.index() % columns;
+        if column == 0 && !grid.ring {
+            return card.rank == first;
         }
-        let left = self.zone(ZoneId(to.0 - 1)).first()?.card;
-        (left.rank != Rank::King).then_some((left.rank.value() + 1, Some(left.suit)))
+        let at = |index: usize| self.state.zones[index % slots].first().map(|c| c.card);
+        let next = |low: Card, high: Card| self.spec.follows(low.rank, high.rank);
+        let left = at(to.index() + slots - 1).is_some_and(|left| match grid.fit {
+            GapFit::After | GapFit::AfterOrBefore => {
+                left.suit == card.suit && next(left, card)
+                    || grid.ring && left.rank == last && card.rank == first
+            }
+            GapFit::AfterAnySuit => next(left, card),
+            GapFit::Higher => left.suit == card.suit && left.rank.value() < card.rank.value(),
+        });
+        let has_right = grid.ring || column + 1 < columns;
+        let right = grid.fit == GapFit::AfterOrBefore
+            && has_right
+            && at(to.index() + 1).is_some_and(|right| right.suit == card.suit && next(card, right));
+        left || right
     }
 
     fn gap_moves(&self) -> Vec<Action> {
+        let slots = self.spec.gap_grid().map_or(0, |grid| grid.slots());
+        let zones = || (0..slots as u16).map(ZoneId);
         let mut out = Vec::new();
-        for to in (0..52).map(ZoneId) {
-            let Some((rank, suit)) = self.gap_requirement(to) else {
-                continue;
-            };
-            for from in (0..52).map(ZoneId) {
-                if self.zone(from).first().is_some_and(|c| {
-                    c.card.rank.value() == rank && suit.is_none_or(|s| s == c.card.suit)
-                }) {
+        for to in zones().filter(|&to| self.zone(to).is_empty()) {
+            for from in zones() {
+                let card = self.zone(from).first();
+                if card.is_some_and(|c| self.fits_gap(c.card, to)) {
                     out.push(Action::Move { from, count: 1, to });
                 }
             }
@@ -1241,122 +1719,51 @@ impl RuleGame {
         out
     }
 
-    /// Keep only the left-anchored suited prefix of each row.
-    pub(super) fn gap_prefix(&self, row: usize) -> usize {
-        let cards = &self.state.zones[row * 13..(row + 1) * 13];
-        let suit = cards[0].first().map(|c| c.card.suit);
-        cards
-            .iter()
-            .take(12)
-            .enumerate()
-            .take_while(|(i, slot)| {
-                slot.first().is_some_and(|c| {
-                    Some(c.card.suit) == suit && usize::from(c.card.rank.value()) == i + 2
+    /// How many cards lie in order at the start of each row, all of one suit. In a ring
+    /// each suit counts from where its first card lies.
+    pub(super) fn gap_runs(&self) -> Vec<usize> {
+        let Some(grid) = self.spec.gap_grid() else {
+            return Vec::new();
+        };
+        let (slots, first) = (grid.slots(), grid.ranks.0);
+        let at = |index: usize| self.state.zones[index % slots].first().map(|c| c.card);
+        let run = |start: usize| {
+            let suit = at(start).map(|card| card.suit);
+            let ranks = self.spec.row_ranks().zip(start..);
+            ranks
+                .take_while(|&(rank, i)| {
+                    at(i).is_some_and(|c| (Some(c.suit), c.rank) == (suit, rank))
                 })
-            })
-            .count()
-    }
-
-    fn check_redeal(&self) -> Result<(), IllegalMove> {
-        if let Some(batch) = self.spec.ordered_fans() {
-            return if self.ordered_fans_change(usize::from(batch)) {
-                Ok(())
-            } else {
-                Err(IllegalMove::NotPlayable)
-            };
-        }
-        let limit = self.spec.manual_redeal_limit().ok_or(IllegalMove::NoRule)?;
-        if self.state.redeals_used >= limit {
-            return Err(IllegalMove::NoRedeals);
-        }
-        if !self.actions_without_redeal().is_empty() {
-            return Err(IllegalMove::NotPlayable);
-        }
-        Ok(())
-    }
-
-    fn redeal_gap_rows(&mut self) {
-        let prefixes: [usize; 4] = std::array::from_fn(|row| self.gap_prefix(row));
-        let mut loose = Vec::new();
-        let mut targets = Vec::new();
-        for (row, prefix) in prefixes.into_iter().enumerate() {
-            for column in prefix..13 {
-                let index = row * 13 + column;
-                if let Some(card) = self.state.zones[index].pop() {
-                    loose.push(card);
-                }
-                if column != prefix {
-                    targets.push(index);
-                }
-            }
-        }
-        self.shuffle_redeal(&mut loose);
-        debug_assert_eq!(loose.len(), targets.len());
-        for (index, card) in targets.into_iter().zip(loose) {
-            self.state.zones[index].push(card);
-        }
-    }
-
-    fn shuffle_redeal(&mut self, loose: &mut [CardState]) {
-        self.state.redeals_used += 1;
-        // Revision-1 stream: separate the redeals from initial dealing and each other.
-        let seed = self.seed.wrapping_add(
-            0xd1b5_4a32_d192_ed03_u64.wrapping_mul(u64::from(self.state.redeals_used)),
-        );
-        shuffle(loose, seed);
-    }
-
-    fn redeal_fans(&mut self, batch: usize) {
-        let fans = self.spec.zones_of(ZoneRole::Tableau);
-        // Gather cards bottom-to-top within each fan, in zone order.
-        let mut loose = Vec::new();
-        for &fan in &fans {
-            loose.append(&mut self.state.zones[fan.index()]);
-        }
-        self.shuffle_redeal(&mut loose);
-        debug_assert!(loose.len() <= fans.len() * batch);
-        for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
-            self.state.zones[fan.index()].extend_from_slice(cards);
-        }
-    }
-
-    fn ordered_fans_change(&self, batch: usize) -> bool {
-        let fans = self.spec.zones_of(ZoneRole::Tableau);
-        let mut remaining = fans.iter().map(|&fan| self.zone(fan).len()).sum::<usize>();
-        if remaining > fans.len() * batch {
-            return false;
-        }
-        // Repartitioning leaves the global top-first stream unchanged. It can
-        // change the board only if at least one fan's length changes.
-        fans.into_iter().any(|fan| {
-            let count = remaining.min(batch);
-            remaining -= count;
-            self.zone(fan).len() != count
-        })
-    }
-
-    fn redeal_ordered_fans(&mut self, batch: usize) {
-        let fans = self.spec.zones_of(ZoneRole::Tableau);
-        let mut loose = Vec::new();
-        for &fan in &fans {
-            loose.extend(self.state.zones[fan.index()].drain(..).rev());
-        }
-        // The global stream and batch order are top-first, but stored piles
-        // are bottom-first. This deliberately does not touch the finite counter.
-        for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
-            self.state.zones[fan.index()].extend(cards.iter().rev().copied());
+                .count()
+        };
+        if grid.ring {
+            let start = |suit| (0..slots).find(|&i| at(i) == Some(Card { rank: first, suit }));
+            let starts = Suit::ALL.into_iter().map(start);
+            starts.map(|start| start.map_or(0, run)).collect()
+        } else {
+            (0..slots).step_by(grid.columns.into()).map(run).collect()
         }
     }
 
     fn actions_without_redeal(&self) -> Vec<Action> {
-        if self.spec.gap_redeals().is_some() {
+        if self.spec.gap_grid().is_some() {
             return self.gap_moves();
         }
         let mut out = Vec::new();
         if self.check_draw().is_ok() {
             out.push(Action::Draw);
         }
+        if self.spec.is_memory() {
+            return self.turns();
+        }
         if let Some(rule) = self.spec.group_rule() {
+            out.extend(
+                self.spec
+                    .zones_of(ZoneRole::Tableau)
+                    .into_iter()
+                    .filter(|&zone| self.check_remove(&[zone]).is_ok())
+                    .map(Action::Remove),
+            );
             self.group_actions(rule, &mut out);
         } else if self.spec.pair.is_some() {
             let n = self.spec.zones.len() as u16;
@@ -1382,7 +1789,7 @@ impl RuleGame {
         if self.spec.has_manual_fill() && self.compaction_plan().is_ok() {
             out.push(Action::Fill);
         }
-        if self.deal_row_plan().is_ok() {
+        if self.check_deal_row().is_ok() {
             out.push(Action::DealRow);
         }
         let n = self.spec.zones.len() as u16;
@@ -1410,27 +1817,136 @@ impl RuleGame {
         out
     }
 
-    pub fn is_won(&self) -> bool {
+    fn cards_in(&self, role: ZoneRole) -> usize {
+        self.piles_of(role).map(Vec::len).sum()
+    }
+
+    fn piles_of(&self, role: ZoneRole) -> impl Iterator<Item = &Vec<CardState>> {
+        self.spec
+            .zones
+            .iter()
+            .zip(&self.state.zones)
+            .filter(move |(zone, _)| zone.role == role)
+            .map(|(_, cards)| cards)
+    }
+
+    /// Whether every card in the tableau lies where its rank belongs.
+    fn rest_is_in_place(&self) -> bool {
+        self.spec
+            .zones
+            .iter()
+            .zip(&self.state.zones)
+            .filter(|(zone, _)| zone.role == ZoneRole::Tableau)
+            .flat_map(|(zone, cards)| cards.iter().map(move |card| (zone, card.card.rank)))
+            .all(|(zone, rank)| zone.empty_override == Some(EmptyAccepts::Rank(rank)))
+    }
+
+    /// What else decides how play can go on: the draws used, whether cards may be
+    /// removed now or the last cell is gone, and how many drawn cards were placed.
+    pub(super) fn flags(&self) -> [u8; 2] {
+        [
+            self.state.draws_used << 1 | u8::from(self.state.clearing || self.state.cell_gone),
+            self.state.placed.map_or(0, |placed| placed + 1),
+        ]
+    }
+
+    /// What must still go in games won by clearing something away.
+    fn left_to_clear(&self) -> usize {
         match self.spec.win {
-            WinRule::ZonesEmpty(role) => self
-                .spec
+            WinRule::ZonesEmpty(role) => {
+                let heads = self.spec.zones_of(role).into_iter();
+                self.cards_in(role) - heads.filter(|&zone| self.keeps_head(zone)).count()
+            }
+            WinRule::PilesLeft { role, .. } => {
+                let piles = self.piles_of(role).filter(|pile| !pile.is_empty()).count();
+                piles + self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste)
+            }
+            _ => 0,
+        }
+    }
+
+    /// How many cards are where the win rule wants them: on the foundations,
+    /// removed, cleared from the board, face up or in their place in a row.
+    /// Where piles are gathered into one, each closed-up pile counts as a card.
+    pub fn cards_home(&self) -> usize {
+        match self.spec.win {
+            WinRule::AllCardsIn(role)
+            | WinRule::CountIn { role, .. }
+            | WinRule::RestInPlace { role, .. } => self.cards_in(role),
+            WinRule::ZonesEmpty(_) | WinRule::PilesLeft { .. } => {
+                self.opening_goal.saturating_sub(self.left_to_clear())
+            }
+            WinRule::Gallery(_) => {
+                let columns = self.spec.zones_of(ZoneRole::Tableau).into_iter();
+                let settled = columns.filter(|&column| self.is_settled(column));
+                let placed: usize = settled.map(|column| self.zone(column).len()).sum();
+                placed + self.cards_in(ZoneRole::Foundation)
+            }
+            WinRule::AllFaceUp => self
+                .state
                 .zones
                 .iter()
-                .zip(&self.state.zones)
-                .all(|(z, cards)| z.role != role || cards.is_empty()),
-            WinRule::SuitedGapRows { .. } => (0..4).all(|row| {
-                self.gap_prefix(row) == 12 && self.state.zones[row * 13 + 12].is_empty()
-            }),
+                .flatten()
+                .filter(|card| card.face_up)
+                .count(),
+            WinRule::InPlace => {
+                let tableau = self.spec.zones_of(ZoneRole::Tableau).into_iter();
+                tableau.filter(|&zone| self.is_in_place(zone)).count()
+            }
+            WinRule::ColoursApart(role) => {
+                let half = self.spec.zones_of(role).len() / 2;
+                let right = |(i, pile): (usize, &Vec<CardState>)| {
+                    let apart = |card: &&CardState| card.card.suit.is_red() == (i < half);
+                    pile.iter().filter(apart).count()
+                };
+                self.piles_of(role).enumerate().map(right).sum()
+            }
+            // Points are not cards.
+            WinRule::HandPoints(_) => 0,
+            WinRule::SuitedGapRows(_) => self.gap_runs().into_iter().sum(),
+            WinRule::SortedColumns(link) => {
+                self.piles_of(ZoneRole::Tableau)
+                    .filter(|pile| is_whole_run(pile, link))
+                    .map(Vec::len)
+                    .sum::<usize>()
+                    + self.cards_in(ZoneRole::Foundation)
+            }
+            WinRule::FoursInColumns => self
+                .piles_of(ZoneRole::Tableau)
+                .filter(|pile| pile.len() == 4)
+                .filter(|pile| pile.iter().all(|c| c.card.rank == pile[0].card.rank))
+                .map(Vec::len)
+                .sum(),
+        }
+    }
+
+    pub fn is_won(&self) -> bool {
+        match self.spec.win {
+            WinRule::ZonesEmpty(_) => self.left_to_clear() == 0,
+            WinRule::SuitedGapRows(_) => {
+                let length = self.spec.row_ranks().count();
+                self.gap_runs().iter().all(|&run| run == length)
+            }
+            WinRule::HandPoints(goal) => {
+                self.hands_are_full() && self.hand_points() >= u32::from(goal)
+            }
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
-            WinRule::OnePile(role) => {
-                let filled = self
-                    .spec
-                    .zones
-                    .iter()
-                    .zip(&self.state.zones)
-                    .filter(|(z, cards)| z.role == role && !cards.is_empty())
-                    .count();
-                filled == 1
+            WinRule::SortedColumns(_)
+            | WinRule::FoursInColumns
+            | WinRule::ColoursApart(_)
+            | WinRule::Gallery(_) => {
+                self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
+            }
+            WinRule::InPlace => self.cards_home() == self.spec.zones_of(ZoneRole::Tableau).len(),
+            WinRule::RestInPlace { role, count } => {
+                self.cards_in(role) == usize::from(count) && self.rest_is_in_place()
+            }
+            WinRule::PilesLeft { role, count } => {
+                let on_top = |card| {
+                    let mut piles = self.piles_of(role);
+                    piles.any(|pile| pile.last().is_some_and(|top| top.card == card))
+                };
+                self.left_to_clear() == usize::from(count) && self.last_card.is_none_or(on_top)
             }
             WinRule::CountIn { role, count } => {
                 self.spec
@@ -1456,6 +1972,22 @@ impl RuleGame {
             }
         }
     }
+}
+
+/// Whether a pile is exactly one open run of all ranks, linked like this.
+fn is_whole_run(pile: &[CardState], link: Link) -> bool {
+    // Where the Ace follows the King, both decks lie in one run.
+    let runs = if link.rank == RankStep::AscendingWrap {
+        2
+    } else {
+        1
+    };
+    pile.len() == runs * Rank::ALL.len()
+        && pile[0].card.rank == link.first_of_run()
+        && pile.iter().all(|card| card.face_up)
+        && pile
+            .windows(2)
+            .all(|pair| link.holds(pair[1].card, pair[0].card))
 }
 
 impl Game for RuleGame {
@@ -1484,7 +2016,7 @@ impl Game for RuleGame {
             return Vec::new();
         }
         let mut out = self.actions_without_redeal();
-        for zone in self.spec.zones_of(ZoneRole::Reserve) {
+        for zone in (0..self.spec.zones.len()).map(|zone| ZoneId(zone as u16)) {
             if self.check_turn_last_reserve(zone).is_ok() {
                 out.push(Action::TurnLastReserve(zone));
             }
@@ -1493,7 +2025,12 @@ impl Game for RuleGame {
             .spec
             .ordered_fans()
             .is_some_and(|batch| self.ordered_fans_change(usize::from(batch)))
+            || ((self.spec.gather.is_some()
+                || self.spec.rotations.is_some()
+                || self.spec.shuffled_fans().is_some())
+                && self.check_redeal().is_ok())
             || (out.is_empty()
+                && self.spec.rotations.is_none()
                 && self
                     .spec
                     .manual_redeal_limit()
@@ -1502,8 +2039,15 @@ impl Game for RuleGame {
             out.push(Action::Redeal);
         }
         // The optional privilege is not an ordinary move and never blocks a redeal.
-        if self.remaining_buried_draw() {
-            let fans = self.spec.zones_of(ZoneRole::Tableau);
+        if self.remaining_buried_draw()
+            || self.spec.plays_buried_freely() && !self.spec.open_pack_row()
+            || self.open_pack().is_some()
+        {
+            let fans = if self.spec.loose_reserves {
+                self.spec.zones_of(ZoneRole::Reserve)
+            } else {
+                self.spec.zones_of(ZoneRole::Tableau)
+            };
             let homes = self.spec.zones_of(ZoneRole::Foundation);
             for &from in &fans {
                 for index in 0..self.zone(from).len().saturating_sub(1) {
@@ -1524,6 +2068,7 @@ impl Game for RuleGame {
             return Err(IllegalMove::GameOver);
         }
         match action {
+            Action::TurnUp(zone) => self.check_turn_up(zone),
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::RemoveGroup(group) => self.check_group(group),
@@ -1532,7 +2077,7 @@ impl Game for RuleGame {
             Action::Redeal => self.check_redeal(),
             Action::Fill if self.spec.has_manual_fill() => self.compaction_plan().map(|_| ()),
             Action::Fill => Err(IllegalMove::NoRule),
-            Action::DealRow => self.deal_row_plan().map(|_| ()),
+            Action::DealRow => self.check_deal_row(),
             Action::Move { from, count, to } => self.check_move(from, count, to),
             Action::ExtractBuried { from, index, to } => self.check_extract_buried(from, index, to),
             Action::CompoundMove { from, count, to } => {
@@ -1555,7 +2100,11 @@ impl Game for RuleGame {
         let mut events = Events::new();
         match action {
             Action::Redeal => {
-                if let Some(batch) = self.spec.ordered_fans() {
+                if let Some(rule) = self.spec.gather.clone() {
+                    self.redeal_gathered(&rule, &mut events);
+                } else if let Some(turn) = self.spec.rotations {
+                    self.rotate_columns(turn);
+                } else if let Some(batch) = self.spec.ordered_fans() {
                     self.redeal_ordered_fans(usize::from(batch));
                 } else if let Some((batch, _)) = self.spec.shuffled_fans() {
                     self.redeal_fans(usize::from(batch));
@@ -1565,44 +2114,21 @@ impl Game for RuleGame {
                 events.push(Event::StockRecycled);
             }
             Action::Fill => {
-                let (stock, slots) = self.compaction_plan().expect("checked");
-                self.fill(stock, slots, &mut events);
+                let plan = self.compaction_plan().expect("checked");
+                self.fill(plan, &mut events);
             }
             Action::TurnLastReserve(zone) => {
-                self.state.zones[zone.index()][0].face_up = true;
+                let pile = &mut self.state.zones[zone.index()];
+                pile.last_mut().expect("checked").face_up = true;
+                let index = pile.len() as u16 - 1;
                 events.push(Event::CardFlipped {
                     zone,
-                    index: 0,
+                    index,
                     face_up: true,
                 });
             }
-            Action::Draw => {
-                let policy = self.spec.stock.expect("checked");
-                let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
-                let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
-                let zones = &mut self.state.zones;
-                if zones[stock.index()].is_empty() {
-                    let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
-                    zones[stock.index()].extend(cards.into_iter().map(|c| CardState {
-                        face_up: false,
-                        ..c
-                    }));
-                    self.state.redeals_used = self.state.redeals_used.saturating_add(1);
-                    events.push(Event::StockRecycled);
-                } else {
-                    let n = zones[stock.index()].len().min(policy.draw as usize);
-                    for _ in 0..n {
-                        let mut c = zones[stock.index()].pop().expect("bounded by stock size");
-                        c.face_up = true;
-                        zones[waste.index()].push(c);
-                    }
-                    events.push(Event::CardsMoved {
-                        from: stock,
-                        to: waste,
-                        count: n as u8,
-                    });
-                }
-            }
+            Action::TurnUp(zone) => self.turn_up(zone, &mut events),
+            Action::Draw => self.apply_checked_draw(&mut events),
             Action::Move { from, count, to } if self.spec.clock.is_some() => {
                 let mut card = self.state.zones[from.index()].pop().expect("checked");
                 card.face_up = true;
@@ -1610,23 +2136,34 @@ impl Game for RuleGame {
                 self.state.active = Some(to);
                 events.push(Event::CardsMoved { from, to, count });
             }
-            Action::Move { from, count, to } => self.shift_cards(from, count, to, &mut events),
+            Action::Move { from, count, to } => {
+                let lower = self.zone(to).len();
+                let swaps = self.changes_places(from, count, to);
+                self.capture(from, to, &mut events);
+                self.shift_cards(from, count, to, &mut events);
+                if swaps {
+                    self.finish_swap(from, to, lower, &mut events);
+                }
+                self.after_move(from, to, &mut events);
+                if !self.spec.sides.is_empty() {
+                    self.state.active = Some(from);
+                }
+            }
             Action::ExtractBuried { from, index, to } => {
                 let card = self.state.zones[from.index()].remove(usize::from(index));
                 self.state.zones[to.index()].push(card);
-                self.state.buried_draw_used = true;
+                self.state.buried_draw_used |= self.role(from) == Some(ZoneRole::Tableau);
                 events.push(Event::CardsMoved { from, to, count: 1 });
             }
             Action::CompoundMove { .. } => unreachable!("compound moves handled above"),
             Action::Remove(_) | Action::Pair(..) | Action::RemoveGroup(_) => {
                 let rule = self.spec.pair.as_ref().expect("checked");
-                let to = self.spec.first_of(rule.to).expect("validated");
-                let zones: Vec<ZoneId> = match action {
-                    Action::Remove(z) => vec![z],
-                    Action::Pair(a, b) => vec![a, b],
-                    Action::RemoveGroup(group) => group.as_slice().to_vec(),
-                    _ => unreachable!(),
-                };
+                let mut zones = self.removed_by(action);
+                let to = self.home_of_removed(rule, &zones);
+                if rule.matching == PairMatch::CourtInSuit {
+                    // The Ace goes first, so that the Jack takes the next cards.
+                    zones.sort_by_key(|&zone| self.zone(zone).last().map(|top| top.card.rank));
+                }
                 for &from in &zones {
                     let c = self.state.zones[from.index()].pop().expect("checked");
                     self.state.zones[to.index()].push(c);
@@ -1639,28 +2176,28 @@ impl Game for RuleGame {
                 if self.spec.compaction.is_some_and(|rule| {
                     rule.trigger == super::spec::CompactionTrigger::AfterRemoval
                 }) {
-                    if let Ok((stock, slots)) = self.compaction_plan() {
-                        self.fill(stock, slots, &mut events);
+                    if let Ok(plan) = self.compaction_plan() {
+                        self.fill(plan, &mut events);
                     }
                 }
             }
-            Action::DealRow => {
-                let (stock, targets) = self.deal_row_plan().expect("checked");
-                for to in targets {
-                    let mut c = self.state.zones[stock.index()].pop().expect("checked");
-                    c.face_up = true;
-                    self.state.zones[to.index()].push(c);
-                    events.push(Event::CardsMoved {
-                        from: stock,
-                        to,
-                        count: 1,
-                    });
-                }
-            }
+            Action::DealRow => self.apply_checked_deal_row(&mut events),
         }
         self.settle(&mut events);
+        self.take_totals(&mut events);
+        self.turn_crib(&mut events);
         self.refill(&mut events);
+        self.wake_reserve(&mut events);
+        self.wake_sleepers(&mut events);
         self.track_waste_batches(&before);
+        if self.spec.removes_when_full {
+            let used_up = [ZoneRole::Stock, ZoneRole::Waste]
+                .into_iter()
+                .all(|role| self.cards_in(role) == 0);
+            let full = self.piles_of(ZoneRole::Tableau).all(|p| !p.is_empty());
+            let placed = matches!(action, Action::Move { .. });
+            self.state.clearing = used_up || full || self.state.clearing && !placed;
+        }
 
         self.history.push(before);
         if self.is_won() {
@@ -1669,8 +2206,9 @@ impl Game for RuleGame {
         Ok(events)
     }
 
+    /// A card that was seen cannot be forgotten, so memory games have no undo.
     fn undo(&mut self) -> bool {
-        self.history.undo(&mut self.state)
+        !self.spec.is_memory() && self.history.undo(&mut self.state)
     }
     fn can_redo(&self) -> bool {
         !self.history.future.is_empty()
@@ -1694,1457 +2232,5 @@ impl Game for RuleGame {
     }
 }
 
-/// Deal open columns as in Nestor; all repair choices follow zone/card order.
-/// The input deck is reversed (its top is at the end).
-fn rank_distinct_eight_by_six(
-    spec: &GameSpec,
-    role: ZoneRole,
-    deck: &mut Vec<CardState>,
-    zones: &mut [Vec<CardState>],
-) -> Result<(), SpecError> {
-    let ids = spec.zones_of(role);
-    let fail = || SpecError(format!("{}: invalid rank-distinct deal state", spec.id));
-    if deck.len() != 52 || ids.len() != 8 || ids.iter().any(|id| !zones[id.index()].is_empty()) {
-        return Err(fail());
-    }
-    let mut queue: VecDeque<_> = deck.drain(..).rev().collect();
-    for (column, &id) in ids.iter().enumerate() {
-        let mut ranks = [false; 13];
-        for _ in 0..6 {
-            let present = |card: CardState| ranks[usize::from(card.card.rank.value() - 1)];
-            let mut selected = None;
-            for _ in 0..queue.len() {
-                let card = queue.pop_front().ok_or_else(fail)?;
-                if !present(card) {
-                    selected = Some(card);
-                    break;
-                }
-                queue.push_back(card);
-            }
-            let mut card = if let Some(card) = selected {
-                card
-            } else {
-                // With j <= 5 assigned ranks, at most 3j queued cards can all
-                // repeat a rank, so at least six columns must already be full.
-                // The front rank is in this column and in the queue, leaving
-                // at most two prior columns containing it. Any other full
-                // column has six distinct ranks, so at least one of its cards
-                // has a rank absent here. Exchange just those two cards.
-                let mut front = queue.pop_front().ok_or_else(fail)?;
-                let prior = ids[..column]
-                    .iter()
-                    .find(|id| {
-                        zones[id.index()]
-                            .iter()
-                            .all(|c| c.card.rank != front.card.rank)
-                    })
-                    .ok_or_else(fail)?;
-                let replacement = zones[prior.index()]
-                    .iter_mut()
-                    .find(|card| !present(**card))
-                    .ok_or_else(fail)?;
-                front.face_up = true;
-                std::mem::replace(replacement, front)
-            };
-            ranks[usize::from(card.card.rank.value() - 1)] = true;
-            card.face_up = true;
-            zones[id.index()].push(card);
-        }
-    }
-    deck.extend(queue.into_iter().rev());
-    Ok(())
-}
-
-/// Shuffle revision 1: suit-major deck(s), Fisher-Yates from the end with SplitMix64.
-fn shuffle(deck: &mut [CardState], seed: u64) {
-    let mut rng = DealRng(seed);
-    for i in (1..deck.len()).rev() {
-        let j = rng.below((i + 1) as u64);
-        deck.swap(i, j);
-    }
-}
-
-fn extract_opening_card(
-    spec: &GameSpec,
-    deck: &mut Vec<CardState>,
-    card: Card,
-    face_up: bool,
-) -> Result<CardState, SpecError> {
-    let index = deck
-        .iter()
-        .rposition(|state| state.card == card)
-        .ok_or_else(|| {
-            SpecError(format!(
-                "{}: requested opening card is no longer in the deck",
-                spec.id
-            ))
-        })?;
-    let mut state = deck.remove(index);
-    state.face_up = face_up;
-    Ok(state)
-}
-
-fn deal_open_tails(
-    spec: &GameSpec,
-    role: ZoneRole,
-    columns: &[(u8, u8)],
-    deck: &mut Vec<CardState>,
-    zones: &mut [Vec<CardState>],
-) -> Result<(), SpecError> {
-    let ids = spec.zones_of(role);
-    if columns.len() != ids.len()
-        || columns.iter().map(|&(h, _)| usize::from(h)).sum::<usize>() > deck.len()
-    {
-        return Err(SpecError(format!(
-            "{}: deal heights do not fit remaining deck or target zones",
-            spec.id
-        )));
-    }
-    for row in 0..columns.iter().map(|&(h, _)| h).max().unwrap_or(0) {
-        for (id, &(height, open)) in ids.iter().zip(columns) {
-            if row < height {
-                zones[id.index()].push(CardState {
-                    face_up: height - row <= open,
-                    ..deck.pop().expect("deck covers the deal")
-                });
-            }
-        }
-    }
-    Ok(())
-}
-
-fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
-    let run_suits: Vec<Suit> = spec
-        .run_suits
-        .clone()
-        .unwrap_or_else(|| (0..spec.decks).flat_map(|_| Suit::ALL).collect());
-    let mut deck: Vec<_> = run_suits
-        .into_iter()
-        .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
-        .enumerate()
-        .map(|(index, card)| CardState {
-            instance: CardInstanceId(index),
-            card,
-            face_up: false,
-        })
-        .collect();
-    shuffle(&mut deck, seed);
-    let mut zones: Vec<Vec<CardState>> = vec![Vec::new(); spec.zones.len()];
-    for step in &spec.deal {
-        match step {
-            DealStep::Staircase(role) | DealStep::OpenStaircase(role) => {
-                let open = matches!(step, DealStep::OpenStaircase(_));
-                let ids = spec.zones_of(*role);
-                let n = ids.len();
-                if n.checked_mul(n + 1)
-                    .is_none_or(|twice| twice / 2 > deck.len())
-                {
-                    return Err(SpecError(format!(
-                        "{}: not enough cards for staircase deal",
-                        spec.id
-                    )));
-                }
-                for row in 0..ids.len() {
-                    for (col, id) in ids.iter().enumerate().skip(row) {
-                        zones[id.index()].push(CardState {
-                            face_up: open || row == col,
-                            ..deck.pop().expect("deck covers the staircase")
-                        });
-                    }
-                }
-            }
-            DealStep::OneEach { role, face_up } => {
-                for id in spec.zones_of(*role) {
-                    zones[id.index()].push(CardState {
-                        face_up: *face_up,
-                        ..deck.pop().expect("deck covers the deal")
-                    });
-                }
-            }
-            DealStep::BatchEach {
-                role,
-                count,
-                face_up,
-            } => {
-                let ids = spec.zones_of(*role);
-                if ids.len() * usize::from(*count) > deck.len() {
-                    return Err(SpecError(format!(
-                        "{}: not enough cards for deal batch",
-                        spec.id
-                    )));
-                }
-                for id in ids {
-                    for _ in 0..*count {
-                        zones[id.index()].push(CardState {
-                            face_up: *face_up,
-                            ..deck.pop().expect("deck covers the deal batch")
-                        });
-                    }
-                }
-            }
-            DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch } => {
-                let fans = spec.zones_of(ZoneRole::Tableau);
-                if deck.len() > fans.len() * usize::from(*batch)
-                    || fans.iter().any(|fan| !zones[fan.index()].is_empty())
-                {
-                    return Err(SpecError(format!("{}: fans cannot fit the deal", spec.id)));
-                }
-                for id in fans {
-                    for _ in 0..*batch {
-                        let Some(mut card) = deck.pop() else {
-                            break;
-                        };
-                        card.face_up = true;
-                        zones[id.index()].push(card);
-                    }
-                }
-            }
-            DealStep::RankDistinctEightBySix { role } => {
-                rank_distinct_eight_by_six(spec, *role, &mut deck, &mut zones)?;
-            }
-            DealStep::Heights {
-                role,
-                heights,
-                face_up_tail,
-            } => {
-                let columns: Vec<_> = heights.iter().map(|&h| (h, *face_up_tail)).collect();
-                deal_open_tails(spec, *role, &columns, &mut deck, &mut zones)?;
-            }
-            DealStep::OpenTails { role, columns } => {
-                deal_open_tails(spec, *role, columns, &mut deck, &mut zones)?;
-            }
-            DealStep::RoundRobin { role, face_up } => {
-                let ids = spec.zones_of(*role);
-                for (i, card) in deck.drain(..).rev().enumerate() {
-                    zones[ids[i % ids.len()].index()].push(CardState {
-                        face_up: *face_up,
-                        ..card
-                    });
-                }
-            }
-            DealStep::RoundRobinWithFoundationPromotions { role } => {
-                let ids = spec.zones_of(*role);
-                let homes = spec.zones_of(ZoneRole::Foundation);
-                for (i, card) in deck.drain(..).rev().enumerate() {
-                    let home = homes.iter().copied().find(|&id| {
-                        spec.zones[id.index()].fixed_suit == Some(card.card.suit)
-                            && zones[id.index()].last().is_some_and(|top| {
-                                top.card.rank.value() + 1 == card.card.rank.value()
-                            })
-                    });
-                    // Every card uses its scheduled column seat, even when it goes home instead.
-                    let to = home.unwrap_or(ids[i % ids.len()]);
-                    zones[to.index()].push(CardState {
-                        face_up: true,
-                        ..card
-                    });
-                }
-            }
-            DealStep::SpecificCard {
-                role,
-                card,
-                face_up,
-            } => {
-                let id = spec.first_of(*role).expect("validated");
-                let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
-                zones[id.index()].push(state);
-            }
-            DealStep::RanksToPiles { role, ranks } => {
-                for (id, rank) in spec.zones_of(*role).into_iter().zip(ranks) {
-                    let index = deck
-                        .iter()
-                        .rposition(|state| state.card.rank == *rank)
-                        .ok_or_else(|| {
-                            SpecError(format!(
-                                "{}: requested opening rank is no longer in the deck",
-                                spec.id
-                            ))
-                        })?;
-                    let mut state = deck.remove(index);
-                    state.face_up = true;
-                    zones[id.index()].push(state);
-                }
-            }
-            DealStep::RankToSuitPiles { role, rank } => {
-                for zone in spec.zones_of(*role) {
-                    let suit = spec.zones[zone.index()].fixed_suit.expect("validated");
-                    let state =
-                        extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
-                    zones[zone.index()].push(state);
-                }
-            }
-            DealStep::LastCardToSuitPile { role } | DealStep::FirstCardToSuitPile { role } => {
-                if matches!(step, DealStep::LastCardToSuitPile { .. }) && deck.len() != 1 {
-                    return Err(SpecError(format!(
-                        "{}: last-card opening needs exactly one undealt card",
-                        spec.id
-                    )));
-                }
-                let mut card = deck.pop().ok_or_else(|| {
-                    SpecError(format!(
-                        "{}: single-card opening needs an undealt card",
-                        spec.id
-                    ))
-                })?;
-                let target = spec
-                    .zones_of(*role)
-                    .into_iter()
-                    .find(|id| spec.zones[id.index()].fixed_suit == Some(card.card.suit))
-                    .expect("validated suit targets");
-                card.face_up = true;
-                zones[target.index()].push(card);
-            }
-            DealStep::RankToUnsuitedPiles { role, rank } => {
-                for (zone, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
-                    let state =
-                        extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
-                    zones[zone.index()].push(state);
-                }
-            }
-            DealStep::OpenBySuit { role } => {
-                let targets = spec.zones_of(*role);
-                if deck.len() != 52 || targets.iter().any(|id| !zones[id.index()].is_empty()) {
-                    return Err(SpecError(format!(
-                        "{}: open suit partition needs a full undealt deck and empty zones",
-                        spec.id
-                    )));
-                }
-                while let Some(mut card) = deck.pop() {
-                    let suit = Suit::ALL
-                        .iter()
-                        .position(|&suit| suit == card.card.suit)
-                        .expect("standard suit");
-                    card.face_up = true;
-                    zones[targets[suit].index()].push(card);
-                }
-            }
-            DealStep::RankToColourPiles { role, rank } => {
-                for (id, red) in spec.zones_of(*role).into_iter().zip([true, false]) {
-                    let at = deck
-                        .iter()
-                        .rposition(|c| c.card.rank == *rank && c.card.suit.is_red() == red)
-                        .ok_or_else(|| {
-                            SpecError(format!(
-                                "{}: missing opening card of required colour",
-                                spec.id
-                            ))
-                        })?;
-                    let mut card = deck.remove(at);
-                    card.face_up = true;
-                    zones[id.index()].push(card);
-                }
-            }
-            DealStep::StableRankFirst { role, rank } => {
-                for id in spec.zones_of(*role) {
-                    zones[id.index()].sort_by_key(|card| card.card.rank != *rank);
-                }
-            }
-            DealStep::Rest { role, face_up } => {
-                let id = spec.first_of(*role).expect("validated");
-                zones[id.index()].extend(deck.drain(..).map(|card| CardState {
-                    face_up: *face_up,
-                    ..card
-                }));
-            }
-        }
-    }
-    Ok(zones)
-}
-
 #[cfg(test)]
-mod tests {
-
-    fn grounds_position(
-        source: &[Card],
-        destination: &[Card],
-    ) -> (RuleGame, ZoneId, ZoneId, ZoneId) {
-        let mut game = RuleGame::new(super::super::spider::grounds_for_a_divorce(), 0).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let (from, spare, to) = (columns[0], columns[1], columns[2]);
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        for (zone, cards) in [(from, source), (to, destination)] {
-            for card in cards {
-                let idx = deck.iter().position(|state| state.card == *card).unwrap();
-                game.state.zones[zone.index()].push(CardState {
-                    face_up: true,
-                    ..deck.swap_remove(idx)
-                });
-            }
-        }
-        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
-        for card in &mut deck {
-            card.face_up = false;
-        }
-        game.state.zones[stock.index()] = deck;
-        (game, from, spare, to)
-    }
-
-    #[test]
-    fn grounds_keeps_a_suited_ace_king_inside_its_ordinary_packet() {
-        let card = |rank, suit| Card { rank, suit };
-        let ace = card(Rank::Ace, Suit::Spades);
-        let king = card(Rank::King, Suit::Spades);
-        let (mut game, from, spare, to) = grounds_position(
-            &[card(Rank::Two, Suit::Hearts), ace, king],
-            &[card(Rank::Three, Suit::Diamonds)],
-        );
-        assert_eq!(game.buffered_chunks(from, 3), Some(vec![1, 2]));
-        assert!(game.can_apply(Action::Move {
-            from,
-            to: spare,
-            count: 2
-        }));
-        assert!(!game.can_apply(Action::CompoundMove {
-            from,
-            to: spare,
-            count: 2
-        }));
-        let mut proof = game.clone();
-        for action in [
-            Action::Move {
-                from,
-                to: spare,
-                count: 2,
-            },
-            Action::Move { from, to, count: 1 },
-            Action::Move {
-                from: spare,
-                to,
-                count: 2,
-            },
-        ] {
-            proof.apply(action).unwrap();
-        }
-        game.apply(Action::CompoundMove { from, to, count: 3 })
-            .unwrap();
-        assert_eq!(game.state, proof.state);
-
-        // Ace cannot be restored onto a King in the descending direction.
-        let (reverse, from, _, to) = grounds_position(
-            &[king, card(Rank::Ace, Suit::Hearts)],
-            &[card(Rank::Ace, Suit::Diamonds)],
-        );
-        assert!(!reverse.can_lift_compound(from, 2));
-        assert!(!reverse.can_apply(Action::CompoundMove { from, to, count: 2 }));
-    }
-
-    #[test]
-    fn grounds_refuses_premature_collection_before_restoring_a_mixed_packet() {
-        let card = |rank, suit| Card { rank, suit };
-        let twelve: Vec<_> = Rank::ALL[1..]
-            .iter()
-            .rev()
-            .map(|&rank| card(rank, Suit::Spades))
-            .collect();
-        let (mut game, from, spare, to) = grounds_position(
-            &[
-                card(Rank::Ace, Suit::Spades),
-                card(Rank::King, Suit::Hearts),
-            ],
-            &twelve,
-        );
-        let before = game.clone();
-        let mut primitives = game.clone();
-        primitives
-            .apply(Action::Move {
-                from,
-                to: spare,
-                count: 1,
-            })
-            .unwrap();
-        let early = primitives
-            .apply(Action::Move { from, to, count: 1 })
-            .unwrap();
-        assert!(early
-            .iter()
-            .any(|event| matches!(event, Event::RunCompleted { .. })));
-        primitives
-            .apply(Action::Move {
-                from: spare,
-                to,
-                count: 1,
-            })
-            .unwrap();
-        assert!(game.can_lift_compound(from, 2));
-        assert!(game
-            .apply(Action::CompoundMove { from, to, count: 2 })
-            .is_err());
-        assert_eq!(game, before);
-    }
-
-    #[test]
-    fn whitehead_declines_to_lift_an_opposite_colour_boundary() {
-        let mut game = RuleGame::new(super::super::klondike::whitehead(), 38).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let (source, spare, target) = (columns[3], columns[0], columns[4]);
-        let action = Action::CompoundMove {
-            from: source,
-            to: target,
-            count: 2,
-        };
-        assert!(!game.can_lift_compound(source, 2)); // No spare in the initial deal.
-        game.apply(Action::Move {
-            from: spare,
-            to: source,
-            count: 1,
-        })
-        .unwrap();
-        assert!(game.can_apply(action));
-
-        // Replace the upper card with the other colour at the same rank,
-        // keeping a spare and the descending rank relationship.
-        game.state.zones[source.index()]
-            .last_mut()
-            .unwrap()
-            .card
-            .suit = Suit::Hearts;
-        let before = game.clone();
-        assert!(!game.can_lift_compound(source, 2));
-        assert!(game.apply(action).is_err());
-        assert_eq!(game, before);
-    }
-    #[test]
-    fn buffered_move_requires_visible_ordered_cards_and_explicit_rules() {
-        let setup = Action::Move {
-            from: ZoneId(9),
-            to: ZoneId(0),
-            count: 1,
-        };
-        let shortcut = Action::CompoundMove {
-            from: ZoneId(0),
-            to: ZoneId(8),
-            count: 2,
-        };
-        let mut simon = RuleGame::new(super::super::simple_simon::simple_simon(), 1).unwrap();
-        simon.apply(setup).unwrap();
-        assert!(simon.can_apply(shortcut));
-        for index in [7, 8] {
-            let mut hidden = simon.clone();
-            hidden.state.zones[0][index].face_up = false;
-            let before = hidden.clone();
-            assert!(!hidden.can_lift_compound(ZoneId(0), 2));
-            assert!(hidden.apply(shortcut).is_err());
-            assert_eq!(hidden, before);
-        }
-        let mut unordered = simon.clone();
-        unordered.state.zones[0].swap(7, 8);
-        let before = unordered.clone();
-        assert!(!unordered.can_lift_compound(ZoneId(0), 2));
-        assert!(unordered.apply(shortcut).is_err());
-        assert_eq!(unordered, before);
-        let mut ordinary_spec = simon.spec.as_ref().clone();
-        ordinary_spec.rules[0].max_run = MaxRun::Unlimited;
-        simon.spec = Arc::new(ordinary_spec);
-        let before = simon.clone();
-        assert!(!simon.can_lift_compound(ZoneId(0), 2));
-        assert!(simon.apply(shortcut).is_err());
-        assert_eq!(simon, before);
-    }
-
-    #[test]
-    fn refill_profiles_buffer_only_with_empty_supply_on_seeded_deals() {
-        use super::super::{registry, save::SaveGame};
-
-        let single = |from, to| Action::Move { from, to, count: 1 };
-
-        // Deal and build a suited pair before any stock draws or temporary moves.
-        // On stock-refill games it is important not to open a gap in this setup.
-        for (id, refill, other, seed, [origin, source, target, parking]) in [
-            (
-                "archipelago",
-                ZoneRole::Waste,
-                ZoneRole::Stock,
-                0,
-                [9, 4, 0, 2],
-            ),
-            (
-                "evening-star",
-                ZoneRole::Stock,
-                ZoneRole::Waste,
-                2,
-                [3, 5, 0, 6],
-            ),
-        ] {
-            let mut game = registry::lookup_str(id).unwrap().start(seed).unwrap();
-            let columns = game.spec.zones_of(ZoneRole::Tableau);
-            let cells = game.spec.zones_of(ZoneRole::Cell);
-            let (from, to, spare) = (columns[source], columns[target], columns[parking]);
-            let build = single(columns[origin], from);
-            game.apply(build).unwrap();
-            let mut actions = vec![build];
-            let supply = game.spec.first_of(refill).unwrap();
-            let unrelated = game.spec.first_of(other).unwrap();
-            while !game.zone(supply).is_empty() {
-                game.apply(Action::Draw).unwrap();
-                actions.push(Action::Draw);
-            }
-            for action in [single(to, cells[0]), single(spare, cells[1])] {
-                game.apply(action).unwrap();
-                actions.push(action);
-            }
-            assert!(game.zone(supply).is_empty());
-            assert!(!game.zone(unrelated).is_empty());
-            let action = Action::CompoundMove { from, count: 2, to };
-            assert!(!game.legal_actions().contains(&action));
-            assert!(!game.can_apply(Action::Move { from, count: 2, to }));
-            let original = game.state.clone();
-            let mut proof = game.clone();
-            for step in [single(from, spare), single(from, to), single(spare, to)] {
-                proof.apply(step).unwrap();
-            }
-            game.apply(action).unwrap();
-            assert_eq!(game.state, proof.state);
-            actions.push(action);
-            let mut save = SaveGame::new(game.deal_id());
-            save.actions = actions;
-            let restored = SaveGame::decode(&save.encode().unwrap())
-                .unwrap()
-                .replay()
-                .unwrap();
-            assert_eq!(restored.state, game.state);
-            assert!(game.undo());
-            assert_eq!(game.state, original);
-
-            game.apply(single(cells[0], to)).unwrap();
-            let no_spare = Action::CompoundMove {
-                from,
-                count: 2,
-                to: spare,
-            };
-            assert!(game.can_lift_compound(from, 2));
-            let before_failed_move = game.clone();
-            assert_eq!(game.apply(no_spare), Err(IllegalMove::RunTooLong));
-            assert_eq!(game, before_failed_move);
-            if refill == ZoneRole::Waste {
-                game.apply(Action::Draw).unwrap();
-                // One of the two drawn cards fills the spare; waste is active again.
-                assert!(!game.zone(supply).is_empty());
-                assert!(game.buffered_chunks(from, 2).is_none());
-            } else {
-                let mut early = registry::lookup_str(id).unwrap().start(seed).unwrap();
-                early.apply(build).unwrap();
-                assert!(!early.zone(supply).is_empty());
-                assert!(early.buffered_chunks(from, 2).is_none());
-            }
-        }
-    }
-
-    #[test]
-    fn buffered_spider_reveal_ignores_the_hidden_card_identity() {
-        let mut game = RuleGame::new(
-            super::super::spider::spiderette(super::super::spider::SpideretteSuits::Four),
-            1,
-        )
-        .unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        for (from, to) in [(1, 3), (1, 5), (6, 1), (6, 2), (0, 6)] {
-            game.apply(Action::Move {
-                from: columns[from],
-                to: columns[to],
-                count: 1,
-            })
-            .unwrap();
-        }
-        let from = columns[5];
-        let to = columns[2];
-        let spare = columns[0];
-        let reveal = game.zone(from).len() - 3;
-        let other_hidden = game.zone(to)[0];
-        let original_hidden = game.zone(from)[reveal];
-        assert!(!other_hidden.face_up && !original_hidden.face_up);
-        assert_ne!(other_hidden.card, original_hidden.card);
-        let mut changed = game.clone();
-        changed.state.zones[from.index()][reveal] = other_hidden;
-        changed.state.zones[to.index()][0] = original_hidden;
-        for mut before in [game, changed] {
-            assert!(before.can_lift_compound(from, 2));
-            assert!(!before.can_apply(Action::CompoundMove {
-                from,
-                to: spare,
-                count: 2,
-            }));
-            let mut proof = before.clone();
-            for (from, to) in [(from, spare), (from, to), (spare, to)] {
-                proof.apply(Action::Move { from, to, count: 1 }).unwrap();
-            }
-            let hidden = before.zone(from)[reveal];
-            let events = before
-                .apply(Action::CompoundMove { from, to, count: 2 })
-                .unwrap();
-            assert_eq!(
-                events.as_slice(),
-                &[
-                    Event::CardsMoved { from, to, count: 2 },
-                    Event::CardFlipped {
-                        zone: from,
-                        index: reveal as u16,
-                        face_up: true,
-                    },
-                ]
-            );
-            assert_eq!(before.view(), proof.view());
-            assert_eq!(before.zone(from)[reveal].card, hidden.card);
-            assert!(before.zone(from)[reveal].face_up);
-        }
-    }
-
-    #[test]
-    fn opted_in_single_card_profiles_equal_the_ordinary_buffered_moves() {
-        use crate::engine::registry;
-
-        // Explicit audited profiles: each keeps its particular card-link law,
-        // ordinary one-card limit, and existing automatic turn-over behavior.
-        for id in [
-            "emperor",
-            "forty-thieves",
-            "forty-and-eight",
-            "deuces",
-            "limited",
-            "maria",
-            "diplomat",
-            "switchback",
-            "high-meadow",
-            "pocket-parade",
-            "silver-spire",
-            "north-wind",
-            "river-junction",
-            "dawn-chorus",
-            "autumn-loop",
-            "streets-and-alleys",
-            "fortress",
-            "flower-garden",
-        ] {
-            let mut game = registry::lookup_str(id).unwrap().start(17).unwrap();
-            let columns = game.spec.zones_of(ZoneRole::Tableau);
-            let (source, spare, target) = (columns[0], columns[1], columns[2]);
-            let link = game
-                .rule_for(ZoneRole::Tableau, ZoneRole::Tableau)
-                .unwrap()
-                .onto;
-            let cards: Vec<_> = Suit::ALL
-                .into_iter()
-                .flat_map(|suit| Rank::ALL.into_iter().map(move |rank| Card { rank, suit }))
-                .collect();
-            let (top, bottom, parent) = cards
-                .iter()
-                .find_map(|&parent| {
-                    let pick = |lower, except| {
-                        cards
-                            .iter()
-                            .copied()
-                            .find(|&upper| upper != except && link.holds(upper, lower))
-                    };
-                    let bottom = pick(parent, parent)?;
-                    let top = pick(bottom, parent)?;
-                    Some((top, bottom, parent))
-                })
-                .unwrap();
-            let mut deck: Vec<_> = game
-                .state
-                .zones
-                .iter_mut()
-                .flat_map(|pile| pile.drain(..))
-                .collect();
-            let position = |deck: &mut Vec<CardState>, card: Card| {
-                let at = deck.iter().position(|state| state.card == card).unwrap();
-                CardState {
-                    face_up: true,
-                    ..deck.swap_remove(at)
-                }
-            };
-            let bottom = position(&mut deck, bottom);
-            let top = position(&mut deck, top);
-            let parent = position(&mut deck, parent);
-            let wrong_parent_at = deck
-                .iter()
-                .position(|state| !link.holds(bottom.card, state.card))
-                .unwrap();
-            let wrong_parent = CardState {
-                face_up: true,
-                ..deck.swap_remove(wrong_parent_at)
-            };
-            for &column in &columns[3..] {
-                game.state.zones[column.index()].push(CardState {
-                    face_up: true,
-                    ..deck.pop().unwrap()
-                });
-            }
-            if game.spec.flip_exposed {
-                game.state.zones[source.index()].push(CardState {
-                    face_up: false,
-                    ..deck.pop().unwrap()
-                });
-            }
-            game.state.zones[source.index()].extend([bottom, top]);
-            game.state.zones[target.index()].push(parent);
-            let filler = columns[3].index();
-            game.state.zones[filler].push(wrong_parent);
-            // Retain every original card identity. Unused fixture cards live
-            // under a filler pile when the profile has no stock.
-            if let Some(stock) = game.spec.first_of(ZoneRole::Stock) {
-                for card in &mut deck {
-                    card.face_up = false;
-                }
-                game.state.zones[stock.index()] = deck;
-            } else {
-                for card in &mut deck {
-                    card.face_up = true;
-                }
-                drop(game.state.zones[filler].splice(0..0, deck));
-            }
-
-            let single = |from, to| Action::Move { from, to, count: 1 };
-            let action = Action::CompoundMove {
-                from: source,
-                to: target,
-                count: 2,
-            };
-            let direct = Action::Move {
-                from: source,
-                to: target,
-                count: 2,
-            };
-            assert!(game.can_lift_compound(source, 2), "{id}");
-            assert!(!game.can_lift(source, 2), "{id}");
-            assert!(!game.can_apply(direct), "{id}");
-            assert!(!game.legal_actions().contains(&action), "{id}");
-            assert!(
-                !game.can_apply(Action::CompoundMove {
-                    from: source,
-                    to: spare,
-                    count: 2
-                }),
-                "{id}"
-            );
-            let mut proof = game.clone();
-            for step in [
-                single(source, spare),
-                single(source, target),
-                single(spare, target),
-            ] {
-                proof
-                    .apply(step)
-                    .unwrap_or_else(|e| panic!("{id}: {step:?}: {e:?}"));
-            }
-            let mut no_spare = game.clone();
-            let wrong_parent = no_spare.state.zones[filler].pop().unwrap();
-            no_spare.state.zones[spare.index()].push(wrong_parent);
-            assert!(!no_spare.can_apply(action), "{id}");
-            let mut wrong_link = game.clone();
-            let wrong_parent = wrong_link.state.zones[filler].pop().unwrap();
-            let original_parent =
-                std::mem::replace(&mut wrong_link.state.zones[target.index()][0], wrong_parent);
-            wrong_link.state.zones[filler].push(original_parent);
-            assert!(!wrong_link.can_apply(action), "{id}");
-            let mut hidden = game.clone();
-            hidden.state.zones[source.index()]
-                .last_mut()
-                .unwrap()
-                .face_up = false;
-            assert!(!hidden.can_apply(action), "{id}");
-
-            let before = game.clone();
-            let events = game.apply(action).unwrap_or_else(|e| panic!("{id}: {e:?}"));
-            assert_eq!(
-                events[0],
-                Event::CardsMoved {
-                    from: source,
-                    to: target,
-                    count: 2
-                },
-                "{id}"
-            );
-            assert_eq!(game.state, proof.state, "{id}");
-            assert_eq!(game.move_count(), 1, "{id}");
-            assert!(game.undo());
-            assert_eq!(game.state, before.state, "{id}");
-            assert!(game.redo());
-            assert_eq!(game.state, proof.state, "{id}");
-        }
-    }
-
-    #[test]
-    fn accordion_wins_when_the_whole_deck_sits_in_one_pile() {
-        use crate::engine::accordion::accordion;
-
-        let mut game = RuleGame::new(accordion(), 5).unwrap();
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        for card in &mut deck {
-            card.face_up = true;
-        }
-        let last = deck.pop().unwrap();
-        // A neighbour of the same suit as the last card, left on top of the big pile.
-        let at = deck
-            .iter()
-            .position(|c| c.card.suit == last.card.suit)
-            .unwrap();
-        let partner = deck.remove(at);
-        deck.push(partner);
-        game.state.zones[0] = deck;
-        game.state.zones[1] = vec![last];
-        assert!(!game.is_won());
-        let events = game
-            .apply(Action::Move {
-                from: ZoneId(1),
-                count: 1,
-                to: ZoneId(0),
-            })
-            .unwrap();
-        assert!(events.contains(&Event::Won));
-        assert_eq!(game.zone(ZoneId(0)).len(), 52);
-        assert!(game.undo());
-        assert!(!game.is_won());
-    }
-
-    use super::*;
-    use crate::engine::spider::{spider_with_profile, SpiderProfile};
-
-    type SpiderFixtureRow<'a> = (usize, &'a [(Rank, Suit)]);
-
-    // Start from real seeded instances; expose only cards named by the fixture.
-    fn arrange_spider(spec: Arc<GameSpec>, rows: &[SpiderFixtureRow<'_>]) -> RuleGame {
-        let mut game = RuleGame::new(spec, 17).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        for &(col, cards) in rows {
-            for &(rank, suit) in cards {
-                let at = deck
-                    .iter()
-                    .position(|state| state.card == (Card { rank, suit }))
-                    .unwrap();
-                let card = deck.swap_remove(at);
-                game.state.zones[columns[col].index()].push(CardState {
-                    face_up: true,
-                    ..card
-                });
-            }
-        }
-        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
-        for card in &mut deck {
-            card.face_up = false;
-        }
-        game.state.zones[stock.index()] = deck;
-        game
-    }
-
-    #[test]
-    fn spider_variants_distinguish_mixed_transfers_and_collection() {
-        use crate::engine::spider::{black_widow, relaxed_spider, tarantula};
-        use Rank::{Eight, Seven, Six};
-        use Suit::{Clubs, Diamonds, Hearts};
-        let rows: &[SpiderFixtureRow<'_>] = &[
-            (0, &[(Seven, Hearts), (Six, Diamonds)]),
-            (1, &[(Seven, Clubs), (Six, Diamonds)]),
-            (2, &[(Eight, Clubs)]),
-        ];
-        for (spec, same_colour, mixed_colour, can_deal_with_gaps) in [
-            (black_widow(), true, true, false),
-            (tarantula(), true, false, false),
-            (relaxed_spider(), false, false, true),
-        ] {
-            let game = arrange_spider(spec, rows);
-            let cols = game.spec.zones_of(ZoneRole::Tableau);
-            for (i, allowed) in [same_colour, mixed_colour].into_iter().enumerate() {
-                assert_eq!(
-                    game.can_apply(Action::Move {
-                        from: cols[i],
-                        count: 2,
-                        to: cols[2]
-                    }),
-                    allowed
-                );
-            }
-            assert_eq!(game.spec.collect.unwrap().link.suit, SuitRule::Same);
-            assert_eq!(game.can_apply(Action::DealRow), can_deal_with_gaps);
-        }
-    }
-
-    #[test]
-    fn relaxed_spider_requires_verified_buffering_for_mixed_runs() {
-        use crate::engine::spider::relaxed_spider;
-        use Rank::{Eight, Nine, Queen, Seven, Six};
-        use Suit::{Clubs, Diamonds, Hearts, Spades};
-        let rows: &[SpiderFixtureRow<'_>] = &[
-            (0, &[(Seven, Hearts), (Six, Diamonds)]),
-            (1, &[(Queen, Spades)]),
-            (2, &[(Eight, Clubs)]),
-            (4, &[(Queen, Clubs)]),
-            (5, &[(Queen, Diamonds)]),
-            (6, &[(Queen, Hearts)]),
-            (7, &[(Nine, Clubs)]),
-            (8, &[(Nine, Hearts)]),
-            (9, &[(Nine, Spades)]),
-        ];
-        let classic = arrange_spider(spider_with_profile(SpiderProfile::FourSuit), rows);
-        let mut relaxed = arrange_spider(relaxed_spider(), rows);
-        let cols = relaxed.spec.zones_of(ZoneRole::Tableau);
-        assert!(relaxed.zone(cols[3]).is_empty());
-        assert_eq!(
-            cols.iter()
-                .filter(|&&col| relaxed.zone(col).is_empty())
-                .count(),
-            1
-        );
-        let compound = Action::CompoundMove {
-            from: cols[0],
-            count: 2,
-            to: cols[2],
-        };
-        assert!(classic.can_apply(compound), "the control may use the spare");
-        let from = cols[0];
-        let to = cols[2];
-        let spare = cols[3];
-        let before = relaxed.clone();
-        assert!(!relaxed.can_apply(Action::Move { from, to, count: 2 }));
-        assert!(!relaxed.legal_actions().contains(&compound));
-        assert!(relaxed.can_apply(compound));
-        assert!(!relaxed.can_apply(Action::CompoundMove {
-            from,
-            count: 2,
-            to: spare,
-        }));
-
-        let mut primitive = before.clone();
-        for (from, to) in [(from, spare), (from, to), (spare, to)] {
-            primitive
-                .apply(Action::Move { from, to, count: 1 })
-                .unwrap();
-        }
-        relaxed.apply(compound).unwrap();
-        assert_eq!(relaxed.view(), primitive.view());
-        assert_eq!(relaxed.move_count(), 1);
-        assert!(relaxed.undo());
-        assert_eq!(relaxed.view(), before.view());
-    }
-
-    #[test]
-    fn wrapped_collection_keeps_suits_and_undoes_as_one_move() {
-        use crate::engine::spider::grounds_for_a_divorce;
-        use Rank::*;
-        let suit = Suit::Spades;
-        let ranks = [
-            Queen, Jack, Ten, Nine, Eight, Seven, Six, Five, Four, Three, Two, Ace,
-        ];
-        let mut run: Vec<_> = ranks.into_iter().map(|rank| (rank, suit)).collect();
-        let king = [(King, suit)];
-        for mixed in [false, true] {
-            if mixed {
-                run[0].1 = Suit::Clubs;
-            }
-            let mut game = arrange_spider(grounds_for_a_divorce(), &[(0, &run), (1, &king)]);
-            let cols = game.spec.zones_of(ZoneRole::Tableau);
-            let home = game.spec.first_of(ZoneRole::Foundation).unwrap();
-            let before = game.clone();
-            let events = game
-                .apply(Action::Move {
-                    from: cols[1],
-                    count: 1,
-                    to: cols[0],
-                })
-                .unwrap();
-            assert_eq!(game.zone(home).len(), if mixed { 0 } else { 13 });
-            assert_eq!(
-                events
-                    .iter()
-                    .any(|e| matches!(e, Event::RunCompleted { .. })),
-                !mixed
-            );
-            let after = game.clone();
-            assert!(game.undo());
-            assert_eq!(game.view(), before.view());
-            assert!(game.redo());
-            assert_eq!(game.view(), after.view());
-        }
-    }
-
-    #[test]
-    fn occupied_stock_rows_skip_gaps_and_fall_back_to_the_leftmost_slot() {
-        use crate::engine::spider::{grounds_for_a_divorce, relaxed_spider};
-        let first = [(Rank::Five, Suit::Spades)];
-        let last = [(Rank::Nine, Suit::Hearts)];
-        for (spec, expected) in [(grounds_for_a_divorce(), 2), (relaxed_spider(), 10)] {
-            let mut game = arrange_spider(spec, &[(1, &first), (8, &last)]);
-            let cols = game.spec.zones_of(ZoneRole::Tableau);
-            let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
-            let before = game.zone(stock).len();
-            game.apply(Action::DealRow).unwrap();
-            assert_eq!(game.zone(stock).len(), before - expected);
-            assert_eq!(game.zone(cols[1]).len(), 2);
-            assert_eq!(game.zone(cols[8]).len(), 2);
-            assert_eq!(game.zone(cols[0]).is_empty(), expected == 2);
-        }
-
-        let mut empty = arrange_spider(grounds_for_a_divorce(), &[]);
-        let cols = empty.spec.zones_of(ZoneRole::Tableau);
-        let stock = empty.spec.first_of(ZoneRole::Stock).unwrap();
-        empty.apply(Action::DealRow).unwrap();
-        assert_eq!(empty.zone(stock).len(), 103);
-        assert_eq!(empty.zone(cols[0]).len(), 1);
-        assert!(cols[1..].iter().all(|&col| empty.zone(col).is_empty()));
-
-        let mut partial = arrange_spider(grounds_for_a_divorce(), &[(1, &first), (8, &last)]);
-        let stock = partial.spec.first_of(ZoneRole::Stock).unwrap();
-        partial.state.zones[stock.index()].truncate(1);
-        let cols = partial.spec.zones_of(ZoneRole::Tableau);
-        partial.apply(Action::DealRow).unwrap();
-        assert!(partial.zone(stock).is_empty());
-        assert_eq!(partial.zone(cols[1]).len(), 2);
-        assert_eq!(partial.zone(cols[8]).len(), 1);
-    }
-
-    #[test]
-    fn forty_thieves_needs_both_identical_kings_to_finish_all_104_cards() {
-        use crate::engine::forty_thieves::forty_thieves;
-
-        let mut game = RuleGame::new(forty_thieves(), 33).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let foundations = game.spec.zones_of(ZoneRole::Foundation);
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        deck.sort_unstable_by_key(|card| card.instance);
-        for card in &mut deck {
-            card.face_up = true;
-        }
-        for (i, &foundation) in foundations.iter().enumerate() {
-            let end = if [0, 4].contains(&i) { 11 } else { 13 };
-            game.state.zones[foundation.index()] = deck[i * 13..i * 13 + end].to_vec();
-        }
-        // Two packs of the same suit leave two distinct Queens and Kings in play.
-        game.state.zones[columns[0].index()] = deck[11..13].iter().rev().copied().collect();
-        game.state.zones[columns[1].index()] = deck[63..65].iter().rev().copied().collect();
-        let before = game.clone();
-        let transfer = |from, to| Action::Move { from, to, count: 1 };
-
-        game.apply(transfer(columns[0], columns[2])).unwrap(); // A Queen fits a gap.
-        game.apply(transfer(columns[2], foundations[0])).unwrap();
-        game.apply(transfer(columns[0], foundations[0])).unwrap();
-        game.apply(transfer(columns[1], foundations[4])).unwrap();
-        assert_eq!(game.outcome(), Outcome::Playing);
-        assert_eq!(
-            foundations
-                .iter()
-                .map(|&z| game.zone(z).len())
-                .sum::<usize>(),
-            103
-        );
-        assert!(!game.can_apply(transfer(columns[1], foundations[0])));
-        let events = game.apply(transfer(columns[1], foundations[4])).unwrap();
-        assert!(events.contains(&Event::Won));
-        assert_eq!(game.outcome(), Outcome::Won);
-        assert!(game.legal_actions().is_empty());
-        assert_eq!(
-            foundations
-                .iter()
-                .map(|&z| game.zone(z).len())
-                .sum::<usize>(),
-            104
-        );
-        let first = game.zone(foundations[0]).last().unwrap();
-        let second = game.zone(foundations[4]).last().unwrap();
-        assert_eq!(first.card, second.card);
-        assert_ne!(first.instance, second.instance);
-        for _ in 0..5 {
-            assert!(game.undo());
-        }
-        assert_eq!(game.view(), before.view());
-        for _ in 0..5 {
-            assert!(game.redo());
-        }
-        assert!(!game.redo());
-        assert_eq!(game.outcome(), Outcome::Won);
-    }
-
-    #[test]
-    fn spiderette_partial_row_still_requires_all_columns_and_collects_under_one_action() {
-        let mut game = RuleGame::new(spider_with_profile(SpiderProfile::Spiderette), 5).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let foundations = game.spec.zones_of(ZoneRole::Foundation);
-        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        deck.sort_unstable_by_key(|card| card.instance);
-        for card in &mut deck {
-            card.face_up = true;
-        }
-        for (i, &foundation) in foundations[..2].iter().enumerate() {
-            game.state.zones[foundation.index()] =
-                deck[i * 13..(i + 1) * 13].iter().rev().copied().collect();
-        }
-        game.state.zones[columns[0].index()] = deck[27..39].iter().rev().copied().collect();
-        for (i, card) in deck[39..50].iter().copied().enumerate() {
-            game.state.zones[columns[1 + i % 6].index()].push(card);
-        }
-        game.state.zones[stock.index()] = [deck[50], deck[51], deck[26]]
-            .into_iter()
-            .map(|card| CardState {
-                face_up: false,
-                ..card
-            })
-            .collect();
-
-        let before = game.clone();
-        let mut gap = before.clone();
-        let removed = std::mem::take(&mut gap.state.zones[columns[6].index()]);
-        gap.state.zones[columns[5].index()].extend(removed);
-        assert_eq!(
-            gap.apply(Action::DealRow),
-            Err(IllegalMove::BlockedByEmptyZone)
-        );
-        game.apply(Action::DealRow).unwrap();
-        assert!(game.zone(columns[0]).is_empty()); // The newly dealt ace was collected.
-        assert_eq!(game.zone(foundations[2]).len(), 13);
-        assert_eq!(
-            game.zone(columns[1]).last().unwrap().instance,
-            deck[51].instance
-        );
-        assert_eq!(
-            game.zone(columns[2]).last().unwrap().instance,
-            deck[50].instance
-        );
-        for &col in &columns[3..] {
-            assert_eq!(game.zone(col), before.zone(col));
-        }
-        assert!(game.undo());
-        assert_eq!(game, before);
-    }
-
-    #[test]
-    fn four_suit_last_run_requires_a_single_suit_and_wins_atomically() {
-        let mut game = RuleGame::new(spider_with_profile(SpiderProfile::FourSuit), 42).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let foundations = game.spec.zones_of(ZoneRole::Foundation);
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        deck.sort_unstable_by_key(|card| card.instance);
-        for card in &mut deck {
-            card.face_up = true;
-        }
-        let ace = deck[91];
-        // Six completed runs, one exposed descending heart run and one
-        // exposed spade run. Their aces are still in separate piles.
-        for (i, &foundation) in foundations[..6].iter().enumerate() {
-            game.state.zones[foundation.index()] =
-                deck[i * 13..(i + 1) * 13].iter().rev().copied().collect();
-        }
-        // Use the two remaining suits' genuine, distinct physical cards.
-        let other_ace = deck[78];
-        game.state.zones[columns[0].index()] = deck[92..104].iter().rev().copied().collect();
-        game.state.zones[columns[1].index()] = vec![other_ace];
-        game.state.zones[columns[2].index()] = deck[79..91].iter().rev().copied().collect();
-        game.state.zones[columns[3].index()] = vec![ace];
-
-        let play = |from: usize, to: usize| Action::Move {
-            from: columns[from],
-            count: 1,
-            to: columns[to],
-        };
-        let before = game.clone();
-        assert!(game.can_apply(play(1, 0)));
-        game.apply(play(1, 0)).unwrap();
-        assert_eq!(game.zone(columns[0]).len(), 13);
-        assert!(game.zone(foundations[6]).is_empty());
-        assert_eq!(game.outcome(), Outcome::Playing);
-        assert!(game.undo());
-        assert_eq!(game, before);
-
-        let events = game.apply(play(1, 2)).unwrap();
-        assert!(events.contains(&Event::RunCompleted {
-            from: columns[2],
-            to: foundations[6],
-            count: 13,
-        }));
-        assert_eq!(game.zone(foundations[6]).len(), 13);
-        assert_eq!(game.outcome(), Outcome::Playing);
-        let before_win = game.clone();
-        let events = game.apply(play(3, 0)).unwrap();
-        assert!(events.contains(&Event::Won));
-        assert_eq!(game.outcome(), Outcome::Won);
-        assert!(game.legal_actions().is_empty());
-        assert_eq!(
-            game.zone(foundations[7]).last().unwrap().instance,
-            ace.instance
-        );
-        assert!(game.undo());
-        assert_eq!(game, before_win);
-    }
-
-    #[test]
-    fn four_suit_stock_row_that_collects_does_not_leave_ten_new_tails() {
-        let mut game = RuleGame::new(spider_with_profile(SpiderProfile::FourSuit), 42).unwrap();
-        let columns = game.spec.zones_of(ZoneRole::Tableau);
-        let foundations = game.spec.zones_of(ZoneRole::Foundation);
-        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
-        let mut deck: Vec<_> = game
-            .state
-            .zones
-            .iter_mut()
-            .flat_map(|pile| pile.drain(..))
-            .collect();
-        deck.sort_unstable_by_key(|card| card.instance);
-        for card in &mut deck {
-            card.face_up = true;
-        }
-        for (i, &foundation) in foundations[..5].iter().enumerate() {
-            game.state.zones[foundation.index()] =
-                deck[i * 13..(i + 1) * 13].iter().rev().copied().collect();
-        }
-        game.state.zones[columns[0].index()] = deck[66..78].iter().rev().copied().collect();
-        for (i, card) in deck[78..95].iter().copied().enumerate() {
-            game.state.zones[columns[1 + i % 9].index()].push(card);
-        }
-        game.state.zones[stock.index()] = deck[95..]
-            .iter()
-            .copied()
-            .chain([deck[65]])
-            .map(|card| CardState {
-                face_up: false,
-                ..card
-            })
-            .collect();
-
-        let before = game.clone();
-        let before_heights: Vec<_> = columns.iter().map(|&id| game.zone(id).len()).collect();
-        let events = game.apply(Action::DealRow).unwrap();
-        assert!(game.zone(stock).is_empty());
-        assert!(game.zone(columns[0]).is_empty()); // no dealt tail to animate here
-        assert!(events.contains(&Event::CardsMoved {
-            from: columns[0],
-            to: foundations[5],
-            count: 13,
-        }));
-        assert_eq!(
-            game.zone(foundations[5]).last().unwrap().instance,
-            CardInstanceId(65)
-        );
-        for (i, &column) in columns.iter().enumerate().skip(1) {
-            assert_eq!(game.zone(column).len(), before_heights[i] + 1);
-        }
-        assert!(game.undo());
-        assert_eq!(game, before);
-    }
-
-    /// Independent model of the waste: the sizes of stock draws still in it.
-    fn fan_model(batches: &mut Vec<usize>, action: Action, game_before: usize, game_after: usize) {
-        match action {
-            Action::Draw if game_after > game_before => batches.push(game_after - game_before),
-            Action::Draw => batches.clear(),
-            _ if game_after < game_before => {
-                let mut left = game_before - game_after;
-                while left > 0 {
-                    let top = batches.last_mut().expect("a played card has a batch");
-                    let taken = left.min(*top);
-                    *top -= taken;
-                    left -= taken;
-                    if *top == 0 {
-                        batches.pop();
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    #[test]
-    fn draw_three_fan_is_the_newest_batch_across_play_undo_redo_and_recycle() {
-        use super::super::klondike::KLONDIKE_DRAW3;
-        let waste_len = |g: &RuleGame| g.zone(g.spec().first_of(ZoneRole::Waste).unwrap()).len();
-        let mut played_from_waste = 0;
-        let mut reached_older_batch = false;
-        for seed in 0..60 {
-            let mut game = crate::engine::registry::lookup_str(KLONDIKE_DRAW3)
-                .unwrap()
-                .start(seed)
-                .unwrap();
-            let mut model: Vec<usize> = Vec::new();
-            let mut applied = Vec::new();
-            let mut past: Vec<Vec<usize>> = Vec::new();
-            for step in 0..120 {
-                assert_eq!(
-                    game.waste_fan(),
-                    model.last().copied().unwrap_or(0),
-                    "seed {seed} step {step}"
-                );
-                let legal = game.legal_actions();
-                if legal.is_empty() {
-                    break;
-                }
-                // Prefer playing the waste top, so batches shrink and reveal older ones.
-                let from_waste = legal.iter().copied().find(|a| {
-                    matches!(a, Action::Move { from, .. }
-                        if game.spec().zones[from.index()].role == ZoneRole::Waste)
-                });
-                let action = if step % 11 == 7 && !past.is_empty() {
-                    // Undo restores the previous batches; redo brings the newer ones back.
-                    let current = model.clone();
-                    assert!(game.undo());
-                    let previous = past.pop().unwrap();
-                    assert_eq!(game.waste_fan(), previous.last().copied().unwrap_or(0));
-                    assert!(game.redo());
-                    model = current;
-                    past.push(previous);
-                    assert_eq!(game.waste_fan(), model.last().copied().unwrap_or(0));
-                    continue;
-                } else if step % 5 == 4 || from_waste.is_none() {
-                    legal
-                        .iter()
-                        .copied()
-                        .find(|a| *a == Action::Draw)
-                        .unwrap_or(legal[0])
-                } else {
-                    from_waste.unwrap()
-                };
-                let before = waste_len(&game);
-                past.push(model.clone());
-                game.apply(action).unwrap();
-                applied.push(action);
-                fan_model(&mut model, action, before, waste_len(&game));
-                if matches!(action, Action::Move { from, .. } if game.spec().zones[from.index()].role == ZoneRole::Waste)
-                {
-                    played_from_waste += 1;
-                    if model.len() >= 2 && game.waste_fan() == *model.last().unwrap() {
-                        reached_older_batch = true;
-                    }
-                }
-            }
-            // A saved game replays to the same fan.
-            let mut replayed = crate::engine::registry::lookup_str(KLONDIKE_DRAW3)
-                .unwrap()
-                .start(seed)
-                .unwrap();
-            for &a in &applied {
-                replayed.apply(a).unwrap();
-            }
-            assert_eq!(replayed.waste_fan(), game.waste_fan());
-            assert_eq!(replayed, game);
-        }
-        assert!(played_from_waste > 20, "the scenario must play waste cards");
-        assert!(reached_older_batch);
-    }
-}
+mod tests;

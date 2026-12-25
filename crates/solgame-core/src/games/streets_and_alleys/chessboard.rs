@@ -1,0 +1,31 @@
+use super::builders::{open_castle, with_suited_homes};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("chessboard", "Chessboard", None);
+pub const CHESSBOARD: &str = IDENTITY.key;
+
+pub fn chessboard() -> Arc<GameSpec> {
+    let mut spec = with_suited_homes(open_castle(
+        IDENTITY,
+        &[6, 6, 5, 5, 5, 5, 5, 5, 5, 5],
+        RankStep::AdjacentWrap,
+        SuitRule::Same,
+    ));
+    let home = &mut spec.rules[1];
+    home.onto.rank = RankStep::AscendingWrap;
+    home.empty = EmptyAccepts::SharedFoundationBase;
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chessboard, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::CastleHomes(10)),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Choose the first foundation rank and build round the ends of the ranks.",
+        layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",
+        tip: "Pick a common foundation start that is within reach in several suits.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["foundations", "open tableau", "single card"],
+});

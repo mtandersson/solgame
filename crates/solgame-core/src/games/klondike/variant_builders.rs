@@ -1,0 +1,197 @@
+//! Two-deck staircase, suited sequence, and reserve-building variants.
+
+use std::sync::Arc;
+
+use super::builders::{allow_takeback, single_pass, tableau_rules, ANY_COLOUR_SUIT};
+use crate::engine::registry::BuiltinIdentity;
+use crate::engine::*;
+use crate::Rank;
+
+pub(super) fn two_deck_staircase(
+    identity: BuiltinIdentity,
+    columns: u8,
+    tableau_empty: EmptyAccepts,
+) -> Arc<GameSpec> {
+    let mut zones = vec![
+        ZoneSpec::stock((0, 0)),
+        ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
+    ];
+    zones.extend(
+        ZoneSpec::row("foundation", ZoneRole::Foundation, Layout::Pile, 8, (2, 0))
+            .map(|home| home.capacity(13)),
+    );
+    zones.extend(ZoneSpec::columns(columns));
+
+    let alternating_down = Link::DOWN_ALTERNATING;
+    let ascending_suit = Link::UP_IN_SUIT;
+    let rules = [
+        (ZoneRole::Tableau, MaxRun::Unlimited),
+        (ZoneRole::Waste, MaxRun::One),
+    ]
+    .into_iter()
+    .flat_map(|(from, max_run)| {
+        [
+            MoveRule {
+                from,
+                to: ZoneRole::Tableau,
+                max_run,
+                run: alternating_down,
+                onto: alternating_down,
+                empty: tableau_empty,
+            },
+            MoveRule {
+                from,
+                to: ZoneRole::Foundation,
+                max_run: MaxRun::One,
+                run: alternating_down,
+                onto: ascending_suit,
+                empty: EmptyAccepts::Rank(Rank::Ace),
+            },
+        ]
+    })
+    .collect();
+    let mut spec = GameSpec {
+        decks: 2,
+        zones,
+        deal: vec![DealStep::Staircase(ZoneRole::Tableau), DealStep::REST],
+        rules,
+        stock: Some(StockPolicy::new(1, Redeals::Limited(1))),
+        flip_exposed: true,
+        ..GameSpec::named(identity)
+    };
+    allow_takeback(&mut spec);
+    spec.finish()
+}
+
+pub(super) fn suited_staircase(
+    mut game: Arc<GameSpec>,
+    identity: BuiltinIdentity,
+) -> Arc<GameSpec> {
+    let spec = Arc::make_mut(&mut game);
+    spec.rename(identity);
+    spec.stock = Some(StockPolicy::new(1, Redeals::Unlimited));
+    let link = Link::DOWN_IN_SUIT;
+    for rule in spec
+        .rules
+        .iter_mut()
+        .filter(|rule| rule.to == ZoneRole::Tableau)
+    {
+        rule.run = link;
+        rule.onto = link;
+    }
+    spec.validate().expect("valid suited staircase");
+    game
+}
+
+pub(super) fn single_use_reserves(
+    identity: BuiltinIdentity,
+    columns: u8,
+    reserves: u8,
+    mut deal: Vec<DealStep>,
+    colour: ColourRule,
+    packed: bool,
+) -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Reserve};
+    let mut spec = tableau_reserve_base(identity, columns, colour, packed);
+    for (i, z) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        let start = if reserves > 9 && !packed { 5 } else { 0 };
+        z.grid = (start + i as u8, 1);
+    }
+    let reserve_width = if packed { 8 } else { 9 };
+    spec.zones.extend((0..reserves).map(|i| {
+        ZoneSpec::new(
+            format!("reserve{}", i + 1),
+            Reserve,
+            Layout::Pile,
+            (i % reserve_width, i / reserve_width),
+        )
+        .capacity(1)
+    }));
+    deal.push(DealStep::one_each(Reserve));
+    spec.deal = deal;
+    spec.finish()
+}
+
+pub(super) fn single_reserve_stack(
+    identity: BuiltinIdentity,
+    writable_capacity: Option<u8>,
+) -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Reserve, Tableau};
+    let mut spec = tableau_reserve_base(identity, 9, ColourRule::Alternating, false);
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        zone.grid = (i as u8 + 5, 0);
+    }
+    spec.zones.push(
+        ZoneSpec::new("reserve", Reserve, Layout::FanDown, (0, 0))
+            .capacity(writable_capacity.unwrap_or(8)),
+    );
+    if writable_capacity.is_some() {
+        spec.rules.extend(
+            [Tableau, Foundation]
+                .map(|from| MoveRule::single(from, Reserve, ANY_COLOUR_SUIT, EmptyAccepts::Any)),
+        );
+    }
+    spec.deal = vec![
+        DealStep::BatchEach {
+            role: Reserve,
+            count: 8,
+            face_up: true,
+        },
+        DealStep::open(Tableau, vec![8, 8, 4, 2, 0, 2, 4, 8, 8]),
+    ];
+    spec.finish()
+}
+
+fn tableau_reserve_base(
+    identity: BuiltinIdentity,
+    columns: u8,
+    colour: ColourRule,
+    packed: bool,
+) -> GameSpec {
+    use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
+    let mut spec = single_pass(identity.key, identity.title);
+    spec.zones
+        .retain(|z| !matches!(z.role, Stock | Waste | Tableau));
+    spec.stock = None;
+    spec.rules.retain(|rule| rule.from != Waste);
+    spec.flip_exposed = true;
+    spec.zones.extend(ZoneSpec::row(
+        "tableau",
+        Tableau,
+        Layout::FanDown,
+        columns,
+        (0, 2),
+    ));
+    for rule in tableau_rules(&mut spec) {
+        rule.empty = EmptyAccepts::Any;
+        if !packed {
+            rule.max_run = MaxRun::One;
+        }
+        rule.onto.colour = colour;
+        rule.run.colour = colour;
+    }
+    let reserve_routes = [Tableau, Foundation].map(|to| {
+        let rule = spec
+            .rules
+            .iter()
+            .find(|r| r.from == Tableau && r.to == to)
+            .expect("Klondike route");
+        MoveRule {
+            from: Reserve,
+            max_run: MaxRun::One,
+            ..*rule
+        }
+    });
+    spec.rules.extend(reserve_routes);
+    spec
+}

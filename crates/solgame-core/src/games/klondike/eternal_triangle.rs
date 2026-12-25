@@ -1,0 +1,27 @@
+use super::table::{open_staircase, Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("eternal-triangle", "Eternal Triangle", None);
+
+pub fn eternal_triangle() -> Arc<GameSpec> {
+    Table {
+        opening: open_staircase(),
+        takeback: true,
+        ..Table::new(2, 10, Feed::Rows)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eternal_triangle, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Everything on the table is in view, but the stock keeps piling on.",
+        layout: "Ten columns hold one to ten open cards. The other 49 cards are the stock.",
+        tip: "You can see every obstacle from the start. Plan for a King before you clear a column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "open tableau", "stock rows"],
+});

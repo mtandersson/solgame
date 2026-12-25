@@ -1,0 +1,21 @@
+use super::variant_builders::single_reserve_stack;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("haystack", "Haystack", None);
+
+pub fn haystack() -> Arc<GameSpec> {
+    single_reserve_stack(IDENTITY, Some(8))
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, haystack, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
+    family: Family::Reserves,
+    rules: RuleText {
+        summary: "Build down by alternating colour with one stacked reserve.",
+        layout: "Nine open columns of 8, 8, 4, 2, 0, 2, 4, 8 and 8 cards. An eight-card reserve sits above them.",
+        tip: "Only the top reserve card can move.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["stacked reserve", "alternating colours"],
+});

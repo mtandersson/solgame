@@ -1,0 +1,22 @@
+use super::builders::with_decks;
+use super::classic::canfield;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-canfield", "Triple Canfield", None);
+
+pub fn triple_canfield() -> Arc<GameSpec> {
+    with_decks(canfield(), IDENTITY, 3, 7, 26).finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_canfield, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Canfield,
+    rules: RuleText {
+        summary: "Canfield with three decks, 7 columns and a reserve of 26 cards.",
+        layout: "26 cards form the reserve with only the top one open. One card starts the first foundation, and seven columns start with one card each. The other 122 cards form the stock.",
+        tip: "Play from the reserve whenever you can; it feeds every column you empty.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["three decks", "reserve", "wrapping", "draw three"],
+});

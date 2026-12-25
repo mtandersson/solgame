@@ -1,0 +1,38 @@
+use super::builders::{builds, suited, ANY};
+use super::waste_heaps::{both_ways, heaps};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("colorado", "Colorado", None);
+
+pub fn colorado() -> Arc<GameSpec> {
+    let mut spec = heaps(IDENTITY, 2, 20, suited(RankStep::Ascending));
+    both_ways(&mut spec);
+    for (i, heap) in spec
+        .zones
+        .iter_mut()
+        .filter(|zone| zone.role == Tableau)
+        .enumerate()
+    {
+        heap.grid = (i as u8 % 10, 1 + i as u8 / 10);
+    }
+    spec.deal[0] = DealStep::one_each(Tableau);
+    spec.rules.retain(|rule| rule.to != Tableau);
+    spec.rules
+        .extend(builds([Waste], Tableau, ANY, EmptyAccepts::None));
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, colorado, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Calculation,
+    rules: RuleText {
+        summary: "Twenty heaps, and foundations that go both up and down.",
+        layout: "Twenty heaps in two rows start with one open card each. The other 84 cards are the stock, and the foundations start empty.",
+        tip: "Put a card on one that must leave later, such as a Six on a Seven for the foundations that go up.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "twenty heaps", "up and down"],
+});

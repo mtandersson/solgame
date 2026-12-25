@@ -1,0 +1,37 @@
+use super::builders::{refill_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("garden-maze", "Garden Maze", None);
+
+pub fn garden_maze() -> Arc<GameSpec> {
+    refill_table(
+        Waste,
+        IDENTITY,
+        TableRules {
+            build: Link::ANY.step(RankStep::Adjacent),
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::None,
+            heights: [3, 3, 1, 1, 3, 3, 1, 1, 3, 3],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 0,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, garden_maze, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up or down regardless of suit. Move ordered runs.",
+        layout: "2 holding cells. Deal across ten columns (3, 3, 1, 1, 3, 3, 1, 1, 3, 3 cards). Expose up to 2 per column.",
+        tip: "Plan the next turn before moving a whole run. Only the waste can reopen a column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "regardless of suit", "runs", "draw 3"],
+});

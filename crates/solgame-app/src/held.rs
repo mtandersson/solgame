@@ -2,7 +2,7 @@
 //! offset kept, above the board, and hidden from the pile they came from.
 //! Presentation only; the move itself is still made by the table on release.
 use crate::appearance::Appearance;
-use crate::art::face_themed;
+use crate::art::stacked_faces;
 use macroquad::prelude::*;
 use solgame_core::engine::ZoneId;
 use solgame_core::Card;
@@ -10,9 +10,6 @@ use std::cell::RefCell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    Column(usize, usize),
-    Waste,
-    Cell(usize),
     /// A shared-engine zone, from this card index up.
     Zone(ZoneId, usize),
 }
@@ -51,6 +48,13 @@ impl Held {
 
     pub fn source(&self) -> Source {
         self.source
+    }
+
+    /// The held card's place in `zone` (holding `len`), if cards lie on it that
+    /// stay on the board.
+    pub fn taken_from_under(&self, zone: ZoneId, len: usize) -> Option<usize> {
+        let Source::Zone(from, index) = self.source;
+        (from == zone && index + self.cards.len() < len).then_some(index)
     }
 
     /// Where each held card is drawn now.
@@ -97,32 +101,23 @@ pub fn current() -> Option<Held> {
     HELD.with(|h| h.borrow().clone())
 }
 
-/// True when the card at `index` of `column` is being held (and so not drawn).
-pub fn hides_column(column: usize, index: usize) -> bool {
-    HELD.with(|h| {
-        matches!(h.borrow().as_ref().map(Held::source), Some(Source::Column(c, from)) if c == column && index >= from)
-    })
-}
-
-/// How many cards of `zone` (holding `len`) stay on the board while some of
-/// them are held.
+/// How many cards of `zone` (holding `len`) stay on the board while the ones
+/// above them are held.
 pub fn zone_shown(zone: ZoneId, len: usize) -> usize {
-    HELD.with(|h| match h.borrow().as_ref().map(Held::source) {
-        Some(Source::Zone(z, from)) if z == zone => from.min(len),
+    HELD.with(|h| match h.borrow().as_ref() {
+        Some(held) if held.taken_from_under(zone, len).is_some() => len,
+        Some(Held {
+            source: Source::Zone(z, from),
+            ..
+        }) if *z == zone => (*from).min(len),
         _ => len,
     })
-}
-
-pub fn hides(source: Source) -> bool {
-    HELD.with(|h| h.borrow().as_ref().map(Held::source) == Some(source))
 }
 
 /// Draw the held cards on top of the board.
 pub fn draw(look: Appearance) {
     if let Some(held) = current() {
-        for (card, rect) in held.rects() {
-            face_themed(rect, card, look.face);
-        }
+        stacked_faces(&held.rects(), look.face);
     }
 }
 
@@ -140,7 +135,7 @@ mod tests {
 
     fn stack() -> Held {
         Held::lift(
-            Source::Column(2, 3),
+            Source::Zone(ZoneId(2), 3),
             vec2(110., 230.),
             &[
                 (card(Rank::Six), Rect::new(100., 200., 80., 100.)),
@@ -163,11 +158,12 @@ mod tests {
     #[test]
     fn a_held_run_hides_itself_from_its_source_pile_only() {
         set(Some(stack()));
-        assert!(hides_column(2, 3) && hides_column(2, 4));
-        assert!(!hides_column(2, 2) && !hides_column(1, 3));
-        assert!(!hides(Source::Waste));
+        assert_eq!(zone_shown(ZoneId(2), 5), 3);
+        assert_eq!(zone_shown(ZoneId(1), 5), 5);
+        // With more cards on top of the held ones, those stay.
+        assert_eq!(zone_shown(ZoneId(2), 9), 9);
         set(None);
-        assert!(!hides_column(2, 3));
+        assert_eq!(zone_shown(ZoneId(2), 5), 5);
     }
 
     #[test]

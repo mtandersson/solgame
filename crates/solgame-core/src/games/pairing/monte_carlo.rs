@@ -1,0 +1,52 @@
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("monte-carlo", "Monte Carlo", None);
+pub const MONTE_CARLO: &str = IDENTITY.key;
+
+pub fn monte_carlo() -> Arc<GameSpec> {
+    let mut zones = (0..25)
+        .map(|i| {
+            ZoneSpec::new(
+                format!("grid{}", i + 1),
+                Tableau,
+                Layout::Pile,
+                (i % 5, i / 5),
+            )
+            .capacity(1)
+        })
+        .collect::<Vec<_>>();
+    zones.push(ZoneSpec::stock((0, 0)));
+    zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (0, 1)));
+    let spec = GameSpec {
+        zones,
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
+        rules: vec![],
+        pair: Some(PairRule {
+            matching: PairMatch::EqualRank,
+            reach: PairReach::Neighbors { diagonal: true },
+            single: SingleRemoval::Never,
+            from: vec![Tableau],
+            to: Discard,
+        }),
+        compaction: Some(CompactionRule {
+            to: Tableau,
+            trigger: CompactionTrigger::ManualFill,
+            order: CompactionOrder::CloseUp,
+        }),
+        win: WinRule::AllCardsIn(Discard),
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, monte_carlo, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::FiveByFive),
+    family: Family::Pairs,
+    rules: RuleText {
+        summary: "Pair neighboring cards of equal rank, and choose when to close the gaps.",
+        layout: "The grid starts with twenty-five open cards across five rows, with twenty-seven more in stock.",
+        tip: "Filling early can create a different set of neighbors. Look at the gaps before clearing them.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["equal ranks", "grid", "pairs", "fill"],
+});

@@ -1,0 +1,34 @@
+use super::table::{Finish, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("chelicera", "Chelicera", None);
+
+pub fn chelicera() -> Arc<GameSpec> {
+    let mut spec = Table {
+        finish: Finish::Columns(SAME_SUIT),
+        ..Table::scorpion(1, [4, 4, 4, 4, 7, 7, 7].map(|n| (n, n)).into())
+    }
+    .spec(IDENTITY);
+    spec.zones.push(ZoneSpec::stock((0, 0)));
+    spec.deal.push(DealStep::REST);
+    spec.refill = Some(RefillRule {
+        count: 3,
+        from: Stock,
+        to: Tableau,
+        fallback: None,
+    });
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chelicera, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Scorpion where the stock only comes to columns that you empty.",
+        layout: "Seven open columns: four of four cards and three of seven. The other 15 cards are the stock.",
+        tip: "Empty the short columns early to bring out the stock, since a card in it may be the one that you are waiting for.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["no foundations", "loose groups", "stock fills gaps"],
+});

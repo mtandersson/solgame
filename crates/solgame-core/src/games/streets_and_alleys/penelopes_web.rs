@@ -1,0 +1,27 @@
+use crate::games::freecell::table::{Table, ANY_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("penelopes-web", "Penelope’s Web", None);
+
+pub fn penelopes_web() -> Arc<GameSpec> {
+    Table {
+        build: ANY_SUIT,
+        empty: EmptyAccepts::Rank(Rank::King),
+        max_run: MaxRun::One,
+        ..Table::new(1, 8, 0)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, penelopes_web, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Beleaguered Castle where only Kings may fill a gap.",
+        layout: "The first four columns hold seven open cards each and the other four hold six. The foundations are empty.",
+        tip: "Do not clear a column before a King can move there.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["kings only", "single cards", "open information"],
+});

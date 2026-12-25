@@ -1,0 +1,37 @@
+use crate::games::klondike::table::{equal, homes_first, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fortunes-favor", "Fortune’s Favor", None);
+
+pub fn fortunes_favor() -> Arc<GameSpec> {
+    Table {
+        opening: homes_first(Rank::Ace, 1, equal(12, 1, 1)),
+        refill: true,
+        onto: SAME_SUIT,
+        run: SAME_SUIT,
+        max_run: MaxRun::One,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            1,
+            12,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fortunes_favor, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "A gentle one-deck patience with twelve columns that never stay empty.",
+        layout: "The four Aces start the foundations. Twelve columns hold one open card each, and the other 36 cards are the stock.",
+        tip: "A gap brings the next card into play, so clear single cards whenever you can.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["one deck", "aces dealt", "automatic refill"],
+});

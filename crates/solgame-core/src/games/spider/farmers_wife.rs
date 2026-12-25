@@ -1,0 +1,27 @@
+use super::table::{Finish, Table, ALTERNATING};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("farmers-wife", "Farmer’s Wife", None);
+
+pub fn farmers_wife() -> Arc<GameSpec> {
+    Table {
+        onto: ALTERNATING,
+        finish: Finish::Runs(ALTERNATING),
+        reserves: 2,
+        ..Table::scorpion(1, [vec![(5, 5); 7], vec![(5, 2); 3]].concat())
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, farmers_wife, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Three Blind Mice in alternating colours.",
+        layout: "Ten columns of five cards. The last three columns hide their bottom three cards; the rest are open. Two more open cards lie in reserve.",
+        tip: "Most cards have two places to go. Keep the second one in mind when the first is buried.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["unordered groups", "alternating colours", "reserve"],
+});

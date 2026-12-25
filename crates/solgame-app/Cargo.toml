@@ -3,24 +3,63 @@ license = "GPL-3.0-only"
 name = "solgame-app"
 version = "0.1.0"
 edition = "2021"
-default-run = "solgame"
 publish = false
 
 [[bin]]
 name = "solgame"
 path = "src/main.rs"
 
+[features]
+default = ["window", "system-text", "screen-reader"]
+# Without it, the program only plays in a terminal and needs `tui`.
+window = ["dep:zbus"]
+# Draw text with the engine of the system, on Linux Pango and Cairo. The bundled
+# font is used without it. The browser always has its own.
+system-text = ["dep:piet-common", "dep:pangocairo"]
+screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit/NSAccessibility", "objc2-app-kit/NSAccessibilityConstants", "objc2-app-kit/NSWindow", "objc2-app-kit/NSWorkspace"]
+accesskit = ["screen-reader"]
+# Play in a terminal with `solgame --tui`.
+tui = ["dep:ratatui"]
+
+[build-dependencies]
+flate2 = "1"
+roxmltree = "0.21"
+
 [dependencies]
-card-table = { default-features = false, features = ["macroquad", "classic-faces","illustrated-faces","neutral-back","crown-back"], path = "../../vendor/card-table" }
+card-table = { path = "../../vendor/card-table", default-features = false, features = ["macroquad", "classic-faces", "illustrated-faces", "neutral-back", "crown-back"] }
 macroquad = { version = "0.4", default-features = false }
+# The version Macroquad uses, so that it is built once.
+image = { version = "0.24", default-features = false, features = ["bmp", "jpeg", "png"] }
+flate2 = "1"
+image-webp = "0.2"
+resvg = { version = "0.51", default-features = false, features = ["raster-images", "text"] }
 solgame-core = { path = "../solgame-core" }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+piet-common = { version = "0.8", optional = true }
+# Only for the time zone of the computer.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+ratatui = { version = "0.30", optional = true, default-features = false, features = ["crossterm"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
-x11rb = { version = "0.13", features = ["randr"] }
+accesskit = { version = "0.25.1", optional = true }
+accesskit_unix = { version = "0.24", optional = true }
+# The version piet-common uses, so that Pango and Cairo are built once.
+pangocairo = { version = "0.21", optional = true }
+# Asks the desktop for a dark or light look. The screen reader needs it too.
+zbus = { version = "5", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
+x11rb = { version = "0.14", features = ["randr", "res"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSScreen"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSDictionary", "NSString", "NSValue"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSResponder", "NSScreen"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

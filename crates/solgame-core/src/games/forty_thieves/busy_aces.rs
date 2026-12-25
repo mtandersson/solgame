@@ -1,0 +1,25 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("busy-aces", "Busy Aces", None);
+
+pub fn busy_aces() -> Arc<GameSpec> {
+    classic_stock_game(IDENTITY, (12, 1), Link::DOWN_IN_SUIT, MaxRun::One, false)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    busy_aces,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::WideStock(12)),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with single cards and build eight suited foundations.",
+            layout: "12 columns start with 1 open card each; 92 cards remain in the stock.",
+            tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

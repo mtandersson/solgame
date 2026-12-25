@@ -1,0 +1,54 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("floradora", "Floradora", None);
+
+pub fn floradora() -> Arc<GameSpec> {
+    let mut game = classic_stock_game(
+        IDENTITY,
+        (6, 6),
+        Link::ANY.step(RankStep::Descending),
+        MaxRun::One,
+        false,
+    );
+    let spec = Arc::make_mut(&mut game);
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        zone.fixed_suit = Some(Suit::ALL[i % 4]);
+        zone.capacity = Some(12);
+    }
+    for column in spec.zones.iter_mut().filter(|z| z.role == Tableau) {
+        column.grid.0 += 3;
+    }
+    spec.zones.push(
+        ZoneSpec::new("kings", Foundation, Layout::Pile, (0, 1))
+            .capacity(8)
+            .empty_override(EmptyAccepts::Rank(Rank::King))
+            .onto_override(Link::ANY.step(RankStep::Equal)),
+    );
+    spec.validate().expect("valid Floradora rules");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    floradora,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with single cards and send the Kings to their own home.",
+            layout: "Six columns of six open cards; 68 cards in the stock.",
+            tip: "Clear a column to make space for a difficult top card.",
+            objective:
+                "Build eight suited Ace-to-Queen foundations and place all eight Kings together.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

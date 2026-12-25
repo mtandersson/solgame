@@ -1,0 +1,43 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("napoleons-square", "Napoleon's Square", None);
+
+pub fn napoleons_square() -> Arc<GameSpec> {
+    let mut game = classic_stock_game(
+        IDENTITY,
+        (12, 4),
+        Link::DOWN_IN_SUIT,
+        MaxRun::Unlimited,
+        false,
+    );
+    let spec = Arc::make_mut(&mut game);
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        zone.fixed_suit = Some(Suit::ALL[i / 2]);
+    }
+    spec.validate().expect("valid Napoleon's Square rules");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    napoleons_square,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::WideStock(12)),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with suited runs and build up suited foundations.",
+            layout: "Twelve columns of four open cards; 56 cards in the stock.",
+            tip: "Keep suited sequences together to move several cards in one turn.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

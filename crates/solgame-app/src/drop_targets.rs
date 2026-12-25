@@ -1,13 +1,14 @@
 //! Only mark destinations the live controller can accept for the held suffix.
 use crate::{
-    column_layout, frame,
-    held::{self, Source},
-    slot, FreeTable, SpiderTable, Spot, Table, Zone,
+    frame,
+    held::{self, Held, Source},
 };
 use macroquad::prelude::*;
-use solgame_core::engine::ZoneRole;
-use solgame_core::freecell::{Move as FreeMove, Pile};
-use solgame_core::{Destination, Move, Suit};
+use solgame_app::{
+    generic_board::GenericBoard,
+    generic_table::{GenericTable, Spot},
+};
+use solgame_core::engine::{Action, Game as _, ZoneId};
 
 pub fn mark(r: Rect) {
     frame(r, BLACK);
@@ -26,125 +27,113 @@ fn landing(r: Rect) {
     }
 }
 
-pub fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
-    let from = match source {
-        Source::Column(column, index) => solgame_core::Source::Tableau { column, index },
-        Source::Waste => solgame_core::Source::Waste,
-        _ => return vec![],
+/// The piles the shared table accepts the cards from `index` of `from` on.
+pub fn shared_targets(active: &GenericTable, from: ZoneId, index: usize) -> Vec<ZoneId> {
+    let game = &active.game;
+    let Ok(count) = u8::try_from(game.zone(from).len().saturating_sub(index)) else {
+        return Vec::new();
     };
-    let game = &table.game;
-    let mut targets = Vec::new();
-    for i in 0..solgame_app::klondike_game::KlondikeGame::COLUMN_COUNT {
-        if game.can_transfer_explicitly(from, Destination::Tableau(i)) {
-            targets.push(Spot::Column(i, game.column(i).len().saturating_sub(1)));
-        }
-    }
-    if let Some(Move::Transfer {
-        to: Destination::Foundation(s),
-        ..
-    }) = game.foundation_move(from)
-    {
-        targets.push(Spot::Base(s));
-    }
-    targets
-}
-
-pub fn klondike(table: &Table) {
-    let Some(src) = held::current() else { return };
-    for spot in klondike_targets(table, src.source()) {
-        let r = match spot {
-            Spot::Column(i, _) => column_layout(&table.game, i)
-                .last()
-                .copied()
-                .unwrap_or_else(|| slot(spot)),
-            _ => slot(spot),
-        };
-        landing(r);
-    }
-}
-
-pub fn free_targets(table: &FreeTable, source: Source) -> Vec<Zone> {
-    let game = &table.game;
-    let (from, count) = match source {
-        Source::Column(i, index) => (
-            Pile::Column(i),
-            game.columns()
-                .get(i)
-                .map_or(0, |p| p.len().saturating_sub(index)),
-        ),
-        Source::Cell(i) => (Pile::Cell(i), 1),
-        _ => return vec![],
-    };
-    (0..game.columns().len())
-        .map(|i| (Pile::Column(i), Zone::Column(i)))
-        .chain((0..game.cells().len()).map(|i| (Pile::Cell(i), Zone::Cell(i))))
-        .chain(Suit::ALL.map(|s| (Pile::Foundation(s), Zone::Foundation(s))))
-        .filter_map(|(to, z)| game.can_apply(FreeMove { from, to, count }).then_some(z))
+    let compound = game.can_lift_compound(from, count.into());
+    let alone = active.lifts_alone(Spot { zone: from, index });
+    (0..game.spec().zones.len())
+        .map(|zone| ZoneId(zone as u16))
+        .filter(|&to| {
+            if alone {
+                let index = index as u16;
+                return game.can_apply(Action::ExtractBuried { from, index, to });
+            }
+            game.can_apply(Action::Move { from, count, to })
+                || (compound && game.can_apply(Action::CompoundMove { from, count, to }))
+        })
         .collect()
 }
-pub fn free(table: &FreeTable) {
-    let Some(src) = held::current() else { return };
-    let layout = table.layout();
-    for zone in free_targets(table, src.source()) {
-        let top = match zone {
-            Zone::Column(i) => layout.column(&table.game, i).last().copied(),
-            _ => None,
-        };
-        if let Some(rect) = top.or_else(|| layout.slot(zone)) {
-            landing(rect);
-        }
-    }
+
+/// The same piles with the place where the cards land.
+fn shared_landings(
+    active: &GenericTable,
+    board: &GenericBoard,
+    held: &Held,
+) -> Vec<(ZoneId, Rect)> {
+    let Source::Zone(from, index) = held.source();
+    shared_targets(active, from, index)
+        .into_iter()
+        .filter_map(|zone| {
+            // A pile the board only counts has nowhere to be marked.
+            let cards = board.card_rects(&active.game, zone);
+            let rect = cards.last().copied().or_else(|| board.slot(zone))?;
+            Some((zone, rect))
+        })
+        .collect()
 }
-pub fn spider(table: &SpiderTable) {
-    let Some(Source::Zone(zone, index)) = held::current().map(|h| h.source()) else {
+
+/// A pile at `point` that takes the held cards. Finds also those that a press
+/// passes by, such as the waste in Golf.
+pub fn shared_at(
+    active: &GenericTable,
+    board: &GenericBoard,
+    held: &Held,
+    point: Vec2,
+) -> Option<ZoneId> {
+    let mut landings = shared_landings(active, board, held).into_iter();
+    landings.find_map(|(zone, rect)| rect.contains(point).then_some(zone))
+}
+
+pub fn shared(active: &GenericTable, board: &GenericBoard) {
+    let Some(held) = held::current() else {
         return;
     };
-    let tableau = table.game.rules().spec().zones_of(ZoneRole::Tableau);
-    let Some(from) = tableau.iter().position(|&z| z == zone) else {
-        return;
-    };
-    let layout = table.layout();
-    for to in spider_targets(table, from, index) {
-        if let Some(rect) = layout
-            .column(&table.game, to)
-            .last()
-            .copied()
-            .or_else(|| layout.slot(Zone::Column(to)))
-        {
-            landing(rect);
-        }
+    for (_, rect) in shared_landings(active, board, &held) {
+        landing(rect);
     }
-}
-pub fn spider_targets(
-    table: &SpiderTable,
-    from: usize,
-    index: usize,
-) -> impl Iterator<Item = usize> + '_ {
-    let compound = table.game.can_lift_compound(from, index);
-    (0..table.game.columns().len()).filter(move |&to| {
-        table.game.can_transfer(from, index, to)
-            || (compound && table.game.can_compound_transfer(from, index, to))
-    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn targets_follow_the_dragged_suffix_and_occupied_cells() {
-        let mut t = FreeTable::new(5);
-        let src = Source::Column(3, 6);
-        assert!(free_targets(&t, src).contains(&Zone::Column(0)));
-        assert!(!free_targets(&t, Source::Column(3, 5)).contains(&Zone::Cell(0)));
-        t.transfer(
-            crate::FreeSpot(Zone::Column(3), 6),
-            crate::FreeSpot(Zone::Cell(0), 0),
-        );
-        assert!(!free_targets(&t, Source::Column(3, 5)).contains(&Zone::Cell(0)));
-        assert!(free_targets(&t, Source::Cell(0)).contains(&Zone::Column(0)));
+    fn shared_targets_follow_the_dragged_suffix_and_occupied_cells() {
+        use solgame_core::engine::ZoneRole::{Cell, Tableau};
+        let mut active = GenericTable::new("freecell", 5).unwrap();
+        let columns = active.game.spec().zones_of(Tableau);
+        let cells = active.game.spec().zones_of(Cell);
+        assert!(shared_targets(&active, columns[3], 6).contains(&columns[0]));
+        assert!(!shared_targets(&active, columns[3], 5).contains(&cells[0]));
+        active
+            .execute(Action::Move {
+                from: columns[3],
+                count: 1,
+                to: cells[0],
+            })
+            .unwrap();
+        assert!(!shared_targets(&active, columns[3], 5).contains(&cells[0]));
+        assert!(shared_targets(&active, cells[0], 0).contains(&columns[0]));
+    }
+    #[test]
+    fn shared_targets_are_the_columns_a_held_run_can_join() {
+        let active = GenericTable::new("spider-4suit", 42).unwrap();
+        let columns = active
+            .game
+            .spec()
+            .zones_of(solgame_core::engine::ZoneRole::Tableau);
+        let targets = shared_targets(&active, columns[1], 5);
+        assert!(targets.contains(&columns[3]));
+        for &zone in &columns {
+            let offered = active.game.can_apply(Action::Move {
+                from: columns[1],
+                count: 1,
+                to: zone,
+            });
+            assert_eq!(targets.contains(&zone), offered);
+        }
     }
     #[test]
     fn no_targets_for_empty_waste() {
-        assert!(klondike_targets(&Table::new(5), Source::Waste).is_empty());
+        let active = GenericTable::new("klondike-draw1", 5).unwrap();
+        let waste = active
+            .game
+            .spec()
+            .first_of(solgame_core::engine::ZoneRole::Waste)
+            .unwrap();
+        assert!(shared_targets(&active, waste, 0).is_empty());
     }
 }

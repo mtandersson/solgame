@@ -1,0 +1,41 @@
+use super::australian_patience::australian_patience;
+use super::builders::{opening, renamed};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("outback", "Outback", None);
+
+pub fn outback() -> Arc<GameSpec> {
+    let mut spec = renamed(australian_patience(), IDENTITY);
+    spec.decks = 2;
+    spec.zones = [(Stock, "stock"), (Waste, "waste")]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (role, name))| ZoneSpec::new(name, role, Layout::Pile, (i as u8, 0)))
+        .collect();
+    spec.zones.extend((0..8).map(|i| {
+        ZoneSpec::new(
+            format!("foundation{}", i + 1),
+            Foundation,
+            Layout::Pile,
+            (2 + i, 0),
+        )
+        .fixed_suit(Suit::ALL[usize::from(i) % 4])
+        .capacity(13)
+    }));
+    spec.zones.extend(ZoneSpec::columns(8));
+    spec.deal[0] = opening([(7, 7); 8]);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, outback, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Australian Patience with two decks.",
+        layout: "Eight columns of seven open cards. The other 48 cards are the stock.",
+        tip: "The waste holds nearly half the cards. Play from it whenever the table does not suffer.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "unordered groups", "single pass"],
+});

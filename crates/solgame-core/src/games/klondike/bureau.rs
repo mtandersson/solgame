@@ -1,0 +1,40 @@
+use super::table::{Feed, Table, ALTERNATING};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bureau", "Bureau", None);
+
+pub fn bureau() -> Arc<GameSpec> {
+    let twice = Feed::Waste {
+        draw: 1,
+        redeals: Redeals::Limited(1),
+    };
+    let row = |face_up| DealStep::OneEach {
+        role: Tableau,
+        face_up,
+    };
+    let mut spec = Table {
+        opening: vec![row(false), row(true), row(false), row(true)],
+        empty: EmptyAccepts::None,
+        ..Table::new(2, 13, twice)
+    }
+    .spec(IDENTITY);
+    for rule in &mut spec.rules {
+        if rule.to == Foundation {
+            rule.onto = ALTERNATING.step(RankStep::Ascending);
+        }
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bureau, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Two decks whose foundations also alternate in colour, and no gap is ever filled.",
+        layout: "Thirteen columns hold four cards each; the first and third are face down, the second and fourth open. The other 52 cards form the stock.",
+        tip: "Any red Two goes on any black Ace, so a card nearly always has more than one way home. Clearing a column gains no space, only its cards.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "alternating foundations", "draw one", "one redeal"],
+});

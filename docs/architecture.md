@@ -1,169 +1,119 @@
-# Solgame architecture: scaling from 5 variants to 800+
+# Solgame architecture
 
-Status: proposed. Supersedes the "do not design a universal rule language" line in `docs/design.md`; everything else in that document (layer boundaries, stable deals, milestones) still stands.
+This describes the code as it is. [Adding a patience](adding-a-patience.md) says
+how to add a game, and [the design document](design.md) holds the original goals.
 
-## Where the code is today
+A game is data: a file that describes the table, the deal and the rules. One
+engine plays all of them and one table draws all of them, so a new game normally
+needs no new code in the app.
 
-Five playable variants (Klondike draw-1/3, FreeCell, one-suit Spider, Pyramid). Each one is hand-written end to end:
+## The two crates
 
-- `solgame-core` has one engine per game (`lib.rs`, `freecell.rs`, `spider.rs`, `pyramid.rs`), each with its own `Move`/`Action`, error type, undo and deal code. `Card`, `Suit`, `Rank` and the SplitMix64 deal RNG are shared.
-- `solgame-app` has one table type per game (`table.rs`, `freecell_table.rs`, `spider_table.rs`, `pyramid_board.rs`), one render function per game in `main.rs` (2,365 lines), and a `variant.rs` enum that every new game must be added to by hand.
-- `resume.rs` encodes each game's actions in a fixed 4-byte record with per-game opcodes. `history.rs` has its own closed `Variant` enum.
+| Crate | Holds | Never does |
+| --- | --- | --- |
+| `solgame-core` | Cards, shuffling, rules, the games, scoring, the save format, hints and Auto's safe moves | Reads the clock, the disk or the screen |
+| `solgame-app` | Window, input, drawing, animation, sound, dialogs, files, history and statistics | Decides whether a move is legal |
 
-That is fine for five games and unworkable for 800: roughly 2,000 lines per game would be 1.6M lines, and each new game touches core, table, renderer, input, catalog, resume and history. Most of the 800 are small variations on a few dozen mechanics, so the cost per game must drop to "write a rule file and fixtures".
+`solgame-app` builds one program, `solgame`, for the desktop and the browser.
 
-## Decision 1: a bounded declarative rule model, with a Rust escape hatch
+## A game is data
 
-Most games are described by:
+Each game has one file, `crates/solgame-core/src/games/<family>/<game>.rs`. It
+holds three things:
 
-- **Zones:** named piles with a layout hint (`fan-down`, `stack`, `row`, `pyramid-cell`), initial face state and a role (stock, waste, tableau, foundation, reserve, cell, discard).
-- **Deal:** deck spec (decks, suits, rank subset, jokers) and a deal script ("column i gets i+1 cards, last face up", "stock gets the rest").
-- **Move rules:** for each source zone kind and destination zone kind, predicates over the moving run and the destination top. Predicates are drawn from a small closed vocabulary: `rank: descending|ascending|wrap|any`, `colour: alternating|same|any`, `suit: same|any`, `empty-accepts: king|any|none`, `max-run: fixed | free-cells-formula | unlimited`, `pair-sum: 13`.
-- **Stock policy:** draw N, deal a row, redeals (count or unlimited), what happens on empty.
-- **Automatic effects:** flip exposed card, remove completed run, refill from reserve.
-- **Win condition:** all cards in foundations, or all zones of a role empty, or N completed runs.
+- its `BuiltinIdentity`: the stable ID and the title;
+- a factory that returns a `GameSpec`: zones, deal, move rules, stock policy and
+  win rule, written from `GameSpec::named(IDENTITY)` or from a similar game;
+- its `DEFINITION`: catalog text, family, difficulty, navigation and the
+  `DesktopProfile` that names its layout.
 
-This is a data structure (RON or TOML) interpreted by one generic engine, not a scripting language. Anything outside the vocabulary (Golf-style adjacency, Accordion merging, Pyramid pairing, Canfield-style rotating foundation base) gets either a new named predicate added to the vocabulary, or a Rust `RuleSet` implementation behind the same trait. Adding a predicate is a normal reviewed code change with its own tests. This keeps the engine auditable and keeps the long tail from forcing a language design.
+`use crate::games::prelude::*;` is the only import most games need. Parts that
+several games share are in the family folder, often in `builders.rs`.
 
-Existing hand-written engines stay as the golden reference: the generic engine must reproduce Klondike seed 5's 127-action replay and the FreeCell, Spider and Pyramid fixtures before the old code is removed.
+`engine/registry.rs` lists every `DEFINITION`. The catalog, search, favourites,
+help, history and statistics are all derived from that list. In the app,
+`SpecGame` is the one type for a game, and wraps its registry entry.
 
-## Decision 2: one engine interface, many rule sets
+The rule vocabulary is in `engine/spec.rs`. It is a closed set of typed choices,
+not a language. A rule that no combination can express gets a new choice there,
+together with its behaviour in `engine/rules`, its sentence in
+`engine/rule_text.rs`, and its place in `engine/dead_end/reach.rs`.
 
-```text
-trait Game {
-    type Action;                       // typed, serializable
-    fn new(spec: &GameSpec, deal: DealId) -> Self;
-    fn view(&self) -> View;            // zones, cards, face state, hints; no rule logic
-    fn legal_actions(&self) -> Vec<Action>;
-    fn apply(&mut self, a: Action) -> Result<Events, IllegalMove>;
-    fn undo(&mut self) -> bool;
-    fn outcome(&self) -> Outcome;      // Playing | Won | Stuck
-}
-```
+## The engine
 
-- `Action` is one shared, zone-addressed enum (`Move{from: ZoneRef, count, to: ZoneRef}`, `Draw`, `DealRow`, `Pair{a,b}`, `Remove`), so the app, resume, replay and history stop having a codec per game. This is the extraction the design doc said to wait for; five games is the evidence.
-- `apply` returns `Events` (card moved, flipped, run completed, win). Animation, sound and the foundation highlight consume events and never decide rules.
-- `View` is a flat list of zones with cards, so renderers do not need game-specific types.
-- Undo stays snapshot or inverse-event based, chosen per engine; it is internal.
-- The core stays headless: no clock, no filesystem, no rendering types.
+`RuleGame` interprets a `GameSpec`. Everything uses it through the `Game` trait in
+`engine/model.rs`:
 
-## Decision 3: one generic table renderer driven by layout hints
+- `Action` is one enum for all games. It names zones, never game-specific piles.
+- `legal_actions`, `check` and `can_apply` answer what is allowed.
+- `apply` changes the board and returns `Events` (cards moved, turned over and so
+  on). Animation and sound follow the events. They never decide a rule.
+- `view` lists the zones with their cards. `outcome` tells if the deal is
+  won, still in play or stuck.
+- `undo` and `redo` step through the timeline.
 
-Replace `render`, `render_free`, `render_spider` and `render_pyramid` with one renderer that draws `View` zones using layout hints from the game spec (position grid, fan direction, overlap, face-down offset). Hit testing, keyboard focus order and selection come from the same zone list, so mouse and keyboard stay identical by construction. Per-variant UI forks remain forbidden. Split `main.rs` into `input`, `layout`, `render`, `screens` (catalog, history, dialogs) and `app` (frame loop and state machine). Responsive sizing (#16), themes (#19), card faces and backs (#14), animation (#8) and victory (#13) all attach to this shared layer, so each is done once for every game.
+Other modules work on any spec:
 
-Typography (#63) and the flipped playfield (#61, fixed by #62) are also shared-layer work.
+- `assist` finds foundation moves, safe ones, and a plan that finishes the deal.
+- `house_rules` builds the player's own variants of a game.
+- `dead_end` tells whether a deal can still be won, judged only by the cards the
+  player has seen. `dead_end/reach.rs` restates the rules as an easier game, so a
+  new kind of rule must be allowed for there. Its tests cover the whole catalog.
 
-## Decision 4: stable game identity and a generic, versioned save format
+## Stable deals and saves
 
-- `GameId`: a stable string such as `klondike-draw3`, owned by the spec file, never an enum discriminant.
-- `DealId = (GameId, rules_revision, shuffle_revision, seed)`. Any rule or shuffle change that alters behaviour bumps a revision and keeps the old spec loadable, so history and resume stay valid.
-- Resume and replay store `DealId` plus the ordered `Action` list in one length-prefixed, versioned format (schema version separate from rule revisions). This replaces the per-game 4-byte opcodes in `resume.rs`. Keep atomic replacement, size caps, and "explain and preserve the original on corrupt or unsupported" behaviour. Provide a one-time reader for `SOLGAME-RESUME-2` files.
-- `history.rs` keys records by `GameId` string instead of a closed enum, so unknown future games and removed games still display. Importing external score tables (#15) is a separate read-only adapter that produces the same records.
-- Storage stays in the app crate, using XDG data directories on Linux.
+`DealId` is the game's ID, its rules revision, the shuffle revision and the seed.
+It always means the same deal. A change that alters the rules or the shuffle of a
+released game must raise the matching revision.
 
-## Decision 5: catalog metadata lives with the spec
+`engine/save.rs` stores a `SaveGame`: the `DealId` and the ordered actions, with a
+version and a checksum. Loading replays the actions. It refuses an unknown game or
+another revision instead of guessing.
 
-Each spec carries title, family, short original rules text, difficulty and tags, deck and zone summary, and keyboard navigation mode. The catalog (F10) is generated from the loaded specs, so adding a game adds it to search, favorites, recents, shortcut help and statistics automatically. Rules text must be original; never copy text or art from other products.
+## The app
 
-## Crate layout
+- `generic_table::GenericTable` holds the deal being played: focus, selection,
+  undo, Auto and saving. Mouse and keyboard end in the same calls.
+- `generic_board::GenericBoard` works out where every pile and card is. Drawing and
+  pointer hits use the same geometry, chosen by the game's `DesktopProfile`.
+- `host.rs` holds what the window shares with the table: the menu commands, the
+  keys, the confirmation dialogs, and `Projection`, which turns window
+  coordinates into board coordinates.
+- `main.rs` holds the window's loop. `open_dialog.rs` says what lies over the table:
+  one dialog at a time, which takes all input. `menu_frame.rs` carries out the menu
+  choices, and `deal_ledger.rs` writes down deals that were lost, given up or won.
+- `board_frame.rs` runs a frame as dispatch, tick and draw. `board_render.rs`
+  draws the board.
+- `toolkit` and `ui` hold the dialogs. They reach Macroquad only through
+  `toolkit/adapter.rs`, and a test guards that.
+- `tui`, behind the Cargo feature of that name, plays on the same `GenericTable` in
+  a terminal. `tui/board.rs` turns the places from `GenericBoard` into character
+  cells, so a new game needs nothing there either.
+- `art` draws cards and text. Text goes through `art::words` and its siblings.
 
-```text
-solgame-core      cards, deal RNG, Game trait, shared Action/Event/View, generic engine, native rule sets
-solgame-games     spec files (data/*.ron), spec loader and validator, spec-to-engine builder
-solgame-app       window, input, layout, renderer, animation, screens, persistence
-solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, print deals, record replays
-```
+### Files
 
-`solgame-games` can be folded into `solgame-core` at first; split it when the spec count makes compile times or ownership matter.
+All player files go through `files.rs`, never `std::fs`. On the desktop it is the
+file system. In the browser it is a copy in memory that the page keeps in browser
+storage. `read_limited` refuses a file that is too large.
 
-## Testing strategy
+`appearance/config_fs.rs` reads and writes the settings files, and replaces each
+in one step. `resume.rs` keeps
+unfinished deals and `history.rs` finished ones. A new player file must also be
+listed in `backup.rs`, or it is missing from backups. Debug builds stop if a
+settings file is not.
 
-- **Per game, required:** spec validates; a seeded deal fixture pins the first deal; a recorded winning or representative replay passes through `apply` and rewinds through `undo`. Specs without a fixture fail CI-style checks in `solgame-tools`.
-- **Engine-level:** property tests that every action from `legal_actions` applies, every illegal one is rejected, undo after any action restores the exact board, and card count is conserved.
-- **Equivalence tests:** generic engine vs the five legacy engines on random playouts until the legacy code is deleted.
-- **Solvability smoke tests** where games promise winnable deals (FreeCell) via a bounded solver in `solgame-tools`.
-- **UI:** the renderer is exercised against `View` snapshots; native interaction checks follow `docs/linux-playtest.md`.
+## Tests
 
-## How to reach 800 games
+- `crates/solgame-core/tests` plays the games: deals, legal and illegal moves,
+  endings and replays, usually one file for a group of related games.
+- `stable_deals.rs` records fingerprints for the oldest games, a few seeds and one
+  line of play each. It catches a changed deal or changed legal actions along those
+  lines only.
+- The registry's own tests check every game's ID, text and layout.
+- `crates/solgame-app` tests the table, the files and the dialogs without a window.
+  Use the [Linux playtest](linux-playtest.md) for what must be seen.
 
-1. Land the generic engine and port Klondike, FreeCell, Spider, Pyramid onto it with equivalence tests (largest single piece of work, serial).
-2. Add the family batches, each mostly spec files plus the occasional new predicate:
-   - Klondike family: Draw-3, Thoughtful, Westcliff, Easthaven, Whitehead, Yukon, Russian
-   - FreeCell family: Baker's, Eight Off, Seahaven, Forty Thieves variants
-   - Spider family: two/four suits, Spiderette, Will o' the Wisp
-   - Canfield, Golf, Pyramid, TriPeaks, Accordion, Clock and similar builders and removers
-3. Parametric expansion (suits, decks, draw counts, redeal limits, empty-column rules) produces many named variants from one rule family, which is how a collection reaches hundreds without hundreds of mechanics. Count only games with a distinct name, rules text and fixtures.
-
-## Mapping of open issues
-
-| Issue | Relation to this architecture |
-| --- | --- |
-| #61 / #62 flipped playfield | Shared renderer and viewport mapping; independent of the engine work, merge first |
-| #63 typography | Shared renderer; independent |
-| #19 table backgrounds, #14 faces and backs | Already shipped for the current shell; must be preserved when the renderer is unified |
-| #16 responsive proportions | Shared layout module; do it against the generic zone layout, ideally after the renderer split |
-| #17 finish button, #7 autoplay | Become engine-level queries (`finish_plan`, `safe_move`) over the generic `View`; define them per rule family |
-| #13 victory animation, #8 animation queue | Consume `Events`; independent of rule sets |
-| #6 statistics, #15 history import | Keyed by `GameId`; do the id migration with the generic save format |
-| #10 catalog epic | Generated from specs; extend after spec metadata exists |
-| #9 variants epic | This document is the plan for it |
-| #5 polish epic, #1 first playable epic | Largely delivered; keep open only for their remaining boxes |
-
-## Progress
-
-- Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)` and verified against the legacy engine by deal, per-position legality, state and undo equivalence tests plus the seed-5 replay (`crates/solgame-core/tests/generic_klondike.rs`). The app still uses the legacy engines.
-- FreeCell is ported too (`engine::freecell::freecell()`, adds cell capacity, `MaxRun::FreeCells`, `DealStep::RoundRobin`), verified by random-playout equivalence tests.
-- Spider (1 and 2 suits) is ported (`engine::spider::spider(two_suit)`; adds `Action::DealRow`, `CollectRule`, `DealStep::Heights`, custom `run_suits`), verified the same way.
-- Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). All four legacy engines now have generic equivalents; a finished game accepts no further actions (`IllegalMove::GameOver`).
-- `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec, matching the legacy advice (Klondike seed-5 replay, FreeCell playouts).
-- `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry. Wiring them into `main.rs` replaces the per-game Klondike and FreeCell tables.
-- The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads both formats and converts legacy Klondike-family files on load.
-- The Klondike family (Klondike, Thoughtful, Whitehead, Easthaven, Yukon, Russian) now runs on the shared engine in the app: `klondike_game::KlondikeGame` adapts `RuleGame` to the old Klondike vocabulary, `table::Table` drives it, and saves are written in the generic format. FreeCell, Spider, Pyramid and Golf tables still use their legacy engines; the unified `View` renderer and retiring the legacy `Game` types are next.
-
-## Order of work
-
-Independent, can start now: #62 merge, #63, #16 measurement.
-Serial core: shared `Action`/`Event`/`View` types, then the generic engine with Klondike ported, then the other three ports, then the unified renderer, then the generic save format and `GameId` migration.
-After that: spec batches run in parallel, one family per thread.
-
-## Risks
-
-- The vocabulary grows without bound. Mitigation: a predicate needs two games that use it, otherwise write a native rule set.
-- Behaviour drift during the port. Mitigation: equivalence tests and pinned replays before deleting legacy engines.
-- Hidden-information and scoring games (Pyramid scoring, Vegas scoring, timed play) are outside the first model. Add scoring as a separate event-driven layer later.
-- Licensing: original names where needed, original rules text and art, no copied assets.
-
-See [Adding a patience with existing mechanics](adding-a-patience.md) for the current registry workflow.
-
-## Desktop host contract
-
-The current executable exercises `solgame_app::host` in its existing event
-loop. Platform adapters own their window, event loop and system dialogs.
-The contract uses Macroquad value types for keys, rectangles and vectors.
-It needs no graphics context. A native adapter translates its own events and
-paints the board in its own view.
-
-1. Build menus from `MENUS`. Supply the active window’s enabled commands and
-   toggle values to `Commands`. Resolve a menu notification and its accelerator
-   together, then dispatch the returned command once. Route table operations
-   through `TableCommand` and keyboard navigation through `shared_keys`.
-2. Allocate one `Dialogs` per owner with a stable, distinct `WindowId`.
-   Call `begin_frame` before events with monotonic time and the frame delta
-   in seconds. Pause the attempt clock and block Auto while the board is
-   disabled. Pass the original request back with Accept or Cancel. Ignore
-   stale results, restore focus to the returned owner and consume dismissal
-   input before the next frame. Only an accepted action may change storage.
-3. Fit the unzoomed client with `Projection::fit` and publish its bounds to
-   the board layout before constructing `GenericBoard`. Apply zoom and pan
-   to the camera. Convert client points to framebuffer units once, then use
-   `logical` for pointer input and `device` for painting. Use the same
-   `BoardView` for hit testing and pile order. The renderer owns artwork,
-   animation and overlays. Respect each card’s face-up flag.
-4. Use the same `GenericTable`, `resume::Store` and history as the existing
-   application. Save with `GenericTable::save` and `Store::save_generic`.
-   Keep the existing application directories, attempt identity and replay
-   checks. Platform-specific preferences must not fork the rules or timeline.
-
-Checkpoint confirmation is the first dialog using this boundary. Other
-dialogs and the existing per-family adapters remain in the current frontend
-until their respective migrations. Native rollout still needs desktop testing.
+To show that a refactoring leaves all games alone, print every
+`registry::entries()` spec and metadata with `{:?}` before and after, and compare
+the two files.

@@ -1,0 +1,38 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spiral-court", "Spiral Court", None);
+
+pub fn spiral_court() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            build: Link::ANY
+                .step(RankStep::DescendingWrap)
+                .suits(SuitRule::Same),
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [2, 2, 2, 3, 3, 3, 3, 2, 2, 2],
+            visible: 3,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spiral_court, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build down (King on Ace allowed) in suit. Move ordered runs.",
+        layout: "3 holding cells. Deal across ten columns (2, 2, 2, 3, 3, 3, 3, 2, 2, 2 cards). All face up.",
+        tip: "Move a suited run through an Ace and onto a King to free space for a row.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "in suit", "runs", "deal rows"],
+});

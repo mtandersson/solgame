@@ -30,7 +30,8 @@ pub(crate) fn applied(game: &RuleGame, events: &[Event]) {
     } else if events.iter().any(|e| match *e {
         Event::RunCompleted { .. } => true,
         Event::CardsMoved { to, .. } => {
-            game.spec().zones[to.index()].role == ZoneRole::Foundation && game.zone(to).len() == 13
+            game.spec().zones[to.index()].role == ZoneRole::Foundation
+                && game.zone(to).len() == game.spec().ranks().count()
         }
         _ => false,
     }) {
@@ -70,4 +71,33 @@ fn events_prioritize_the_final_result() {
     rejected();
     assert_eq!(take(), Some(Cue::Invalid));
     assert_eq!(take(), None);
+}
+
+#[test]
+fn a_foundation_of_a_short_deck_is_full_at_eight_cards() {
+    use solgame_core::engine::{assist::foundation_action, registry, Action, Game as _, ZoneId};
+    let (mut full, mut cues) = (0, 0);
+    for seed in 0..60 {
+        let mut game = registry::lookup_str("junction")
+            .unwrap()
+            .start(seed)
+            .unwrap();
+        loop {
+            let zones = game.spec().zones.len() as u16;
+            let mut home = (0..zones)
+                .map(ZoneId)
+                .filter_map(|from| foundation_action(&game, from));
+            let action = home.next().unwrap_or(Action::Draw);
+            let Ok(events) = game.apply(action) else {
+                break;
+            };
+            applied(&game, &events);
+            let complete = take() == Some(Cue::Complete);
+            let filled = matches!(action, Action::Move { to, .. } if game.zone(to).len() == 8);
+            assert_eq!(complete, filled);
+            full += usize::from(filled);
+            cues += 1;
+        }
+    }
+    assert!(full > 0 && cues > full, "{full} of {cues}");
 }

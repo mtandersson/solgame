@@ -1,0 +1,30 @@
+use super::builders::tableau_rules;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-harp", "Big Harp", None);
+pub const BIG_HARP: &str = IDENTITY.key;
+
+pub fn big_harp() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(crate::engine::double_klondike::double_klondike());
+    spec.rename(IDENTITY);
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(0)));
+    spec.zones
+        .push(ZoneSpec::new("tableau10", Tableau, Layout::FanDown, (9, 1)));
+    for rule in tableau_rules(&mut spec) {
+        rule.empty = EmptyAccepts::Any;
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_harp, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Work through a ten-column staircase with two decks and flexible gaps.",
+        layout: "Ten columns begin with one through ten cards, only the uppermost card showing. There are 49 cards in the stock.",
+        tip: "Clear the shallow columns to open gaps before trying to move the longest stacks.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["foundations", "two decks", "single pass"],
+});

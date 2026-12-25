@@ -1,0 +1,70 @@
+use super::builders::{builds, game, homes, piles, suited, supply, ANY};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("congress", "Congress", None);
+pub const CONGRESS: &str = IDENTITY.key;
+
+pub fn congress() -> Arc<GameSpec> {
+    let mut spec = game(IDENTITY, 2);
+    spec.zones = supply((0, 0), (1, 0));
+    spec.zones.extend(homes(
+        [
+            (4, 0),
+            (4, 1),
+            (4, 2),
+            (4, 3),
+            (5, 0),
+            (5, 1),
+            (5, 2),
+            (5, 3),
+        ],
+        true,
+    ));
+    spec.zones.extend(piles(
+        Tableau,
+        "tableau",
+        [
+            (3, 0),
+            (6, 0),
+            (3, 1),
+            (6, 1),
+            (3, 2),
+            (6, 2),
+            (3, 3),
+            (6, 3),
+        ],
+        None,
+    ));
+    spec.deal = vec![
+        DealStep::one_each(Tableau),
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
+    spec.rules = builds(
+        [Tableau, Waste],
+        Tableau,
+        ANY.step(RankStep::Descending),
+        EmptyAccepts::None,
+    );
+    spec.rules.extend(builds(
+        [Tableau, Waste],
+        Foundation,
+        suited(RankStep::Ascending),
+        EmptyAccepts::Rank(Rank::Ace),
+    ));
+    spec.refill = Some(RefillRule::one(Waste, Tableau).or(Stock));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, congress, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
+    family: Family::ShortPiles,
+    rules: RuleText {
+        summary: "Keep eight single-card starts moving as the supply repairs gaps.",
+        layout: "Two decks deal one card to each tableau pile and one to the waste. Eight suited foundations start empty.",
+        tip: "The next refill takes the waste top before touching the stock.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "priority refill", "single moves"],
+}).also_called(&["President’s Cabinet"]);

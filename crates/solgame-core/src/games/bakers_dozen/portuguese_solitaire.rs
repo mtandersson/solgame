@@ -1,0 +1,37 @@
+use super::classic::bakers_dozen;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("portuguese-solitaire", "Portuguese Solitaire", None);
+
+pub fn portuguese_solitaire() -> Arc<GameSpec> {
+    let mut game = bakers_dozen();
+    let spec = Arc::make_mut(&mut game);
+    spec.rename(IDENTITY);
+    spec.deal.truncate(1);
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
+        rule.empty = EmptyAccepts::Rank(Rank::King);
+    }
+    let mut return_to_tableau = spec.rules[0];
+    return_to_tableau.from = Foundation;
+    spec.rules.push(return_to_tableau);
+    spec.validate().expect("valid Portuguese Solitaire");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    portuguese_solitaire,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::ThirteenHomes),
+        family: Family::BakersDozen,
+        rules: RuleText {
+            summary: "Build down by rank and reserve vacancies for Kings.",
+            layout: "Thirteen open columns of four cards, dealt without rearranging Kings.",
+            tip: "An empty column gives an exposed King somewhere to go.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["open tableau", "one card at a time"],
+    },
+);

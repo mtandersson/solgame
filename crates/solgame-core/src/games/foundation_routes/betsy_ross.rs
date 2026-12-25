@@ -1,0 +1,27 @@
+use super::builders::arithmetic;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("betsy-ross", "Betsy Ross", None);
+pub const BETSY_ROSS: &str = IDENTITY.key;
+
+pub fn betsy_ross() -> Arc<GameSpec> {
+    arithmetic(IDENTITY, true)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, betsy_ross, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
+    family: Family::Calculation,
+    rules: RuleText {
+        summary: "Use the waste to complete four progressions with no holding piles.",
+        layout: "The immovable A, 2, 3 and 4 mark each foundation's step. The four playable foundations begin at 2, 4, 6 and 8.",
+        tip: "Check all four needs before turning the next card over.",
+        objective: "Reach King in all four playable foundations, with twelve cards in each. Leave the indicators in place.",
+        moves: &[
+            "Only the waste's top card can move. Build the foundations by 1, 2, 3 and 4 from left to right, wrapping past King.",
+            "Ignore suit. The indicator cards are not playable cards.",
+        ],
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["arithmetic", "two redeals", "one deck"],
+}).also_called(&["Musical", "Fairest", "Four Kings", "Plus Belle", "Quadruple Alliance"]);

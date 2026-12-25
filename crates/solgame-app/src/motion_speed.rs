@@ -1,12 +1,8 @@
 //! Player-chosen animation speed (#498): how long card glides, turns, deals
-//! and foundation pulses take (the win celebration is not included). Purely visual - rules, the clock and Auto
-//! scheduling never read it - and reduced motion still wins over any speed.
-use crate::appearance::{atomic_save, user_config};
-use std::{
-    cell::Cell,
-    io::{self, Read},
-    path::Path,
-};
+//! and foundation pulses take (the win celebration is not included). Purely visual - rules and the clock never
+//! read it, and Auto only does in Clock, which it plays through - and reduced motion still wins over any speed.
+use crate::appearance::{atomic_save, read_choice, user_config};
+use std::{cell::Cell, io, path::Path};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Speed {
@@ -110,21 +106,10 @@ pub fn cycle() -> Speed {
 }
 
 fn read(path: &Path) -> Option<Speed> {
-    let mut text = String::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(64)
-        .read_to_string(&mut text)
-        .ok()?;
-    let mut lines = text.lines();
-    (lines.next()? == HEADER).then_some(())?;
-    Speed::from_key(lines.next()?)
+    Speed::from_key(&read_choice(path, HEADER)?)
 }
 
 fn write(path: &Path, speed: Speed) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     atomic_save(path, format!("{HEADER}\n{}\n", speed.key()).as_bytes())
 }
 
@@ -159,12 +144,5 @@ mod tests {
         std::fs::write(&path, "other\nfast\n")?;
         assert_eq!(read(&path), None);
         std::fs::remove_dir_all(dir)
-    }
-
-    #[test]
-    fn labels_name_the_speed() {
-        assert!(Speed::ALL
-            .iter()
-            .all(|s| s.label().starts_with("Animation speed: ")));
     }
 }

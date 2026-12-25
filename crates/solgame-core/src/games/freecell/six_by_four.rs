@@ -1,0 +1,21 @@
+use super::table::Table;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("six-by-four", "Six by Four", None);
+
+pub fn six_by_four() -> Arc<GameSpec> {
+    Table::new(1, 6, 4).build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, six_by_four, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "FreeCell with two columns fewer.",
+        layout: "All 52 cards lie open in six columns: nine cards in the first four and eight in the last two. The four cells start empty.",
+        tip: "Low cards lie deep here. Plan the way to all four Aces before the first move.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["six columns", "four cells", "open information"],
+});

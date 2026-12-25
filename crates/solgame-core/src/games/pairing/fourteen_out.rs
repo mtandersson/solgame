@@ -1,0 +1,40 @@
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fourteen-out", "Fourteen Out", None);
+pub const FOURTEEN_OUT: &str = IDENTITY.key;
+
+pub fn fourteen_out() -> Arc<GameSpec> {
+    let mut zones = ZoneSpec::columns(12).collect::<Vec<_>>();
+    zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (0, 0)));
+
+    let spec = GameSpec {
+        zones,
+        deal: vec![DealStep::open(
+            Tableau,
+            vec![5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4],
+        )],
+        rules: Vec::new(),
+        pair: Some(PairRule {
+            matching: PairMatch::Sum(14),
+            reach: PairReach::Any,
+            single: SingleRemoval::Never,
+            from: vec![Tableau],
+            to: Discard,
+        }),
+        win: WinRule::AllCardsIn(Discard),
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fourteen_out, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::TwelveDiscard),
+    family: Family::Pyramid,
+    rules: RuleText {
+        summary: "Clear an open deck by pairing cards whose ranks add to 14.",
+        layout: "Twelve open piles hold the whole deck. The four leftmost piles each have one more card than the other eight.",
+        tip: "Either pair two Sevens or use complementary ranks, such as Ace and King. Suits are irrelevant.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["pairs", "sum 14", "no stock", "all visible"],
+}).also_called(&["Fourteen Off", "Fourteen Puzzle", "Take Fourteen"]);

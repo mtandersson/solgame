@@ -1,0 +1,57 @@
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("scorpion", "Scorpion", None);
+pub const SCORPION: &str = IDENTITY.key;
+
+pub fn scorpion() -> Arc<GameSpec> {
+    let mut zones = vec![ZoneSpec::stock((0, 0))];
+    zones.extend(
+        ZoneSpec::row("completed", Foundation, Layout::Pile, 4, (1, 0))
+            .map(|pile| pile.capacity(13)),
+    );
+    zones.extend(ZoneSpec::columns(7));
+    let suited_down = Link::DOWN_IN_SUIT;
+    let spec = GameSpec {
+        zones,
+        deal: vec![
+            DealStep::Heights {
+                role: Tableau,
+                heights: vec![3, 3, 3, 3, 0, 0, 0],
+                face_up_tail: 0,
+            },
+            DealStep::open(Tableau, vec![4, 4, 4, 4, 7, 7, 7]),
+            DealStep::REST,
+        ],
+        rules: vec![MoveRule {
+            from: Tableau,
+            to: Tableau,
+            max_run: MaxRun::Unlimited,
+            run: Link::ANY,
+            onto: suited_down,
+            empty: EmptyAccepts::Rank(Rank::King),
+        }],
+        deal_row: Some(DealRowRule::to(Tableau)),
+        collect: Some(CollectRule {
+            from: Tableau,
+            to: Foundation,
+            len: 13,
+            link: suited_down,
+            across: false,
+        }),
+        flip_exposed: true,
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scorpion, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenNumbered),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Carry any exposed tail, even when the cards in it are out of order.",
+        layout: "Seven columns hold seven cards each. Only the first four columns hide their bottom three cards.",
+        tip: "Uncover a hidden card when you can; a misplaced card can pin a whole column.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["unordered groups", "same suit", "single stock row", "auto collection"],
+});

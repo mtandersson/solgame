@@ -4,11 +4,13 @@
 //! more in multi-deck games) and, when focused, the board outlines them and a
 //! line says which piles they are in. Face-down and stock cards appear only as
 //! one aggregate count: this never says where an unseen card is, or what it is.
+use crate::screen_reader::scene;
+use crate::toolkit::*;
 use crate::{
     art::{centered, pip, plate, rgb, words},
+    dialog_style,
     palette::palette,
 };
-use macroquad::prelude::*;
 use solgame_app::announcer::{card_name, zone_phrase};
 use solgame_core::engine::{RuleGame, ZoneId};
 use solgame_core::{Card, Rank, Suit};
@@ -42,7 +44,6 @@ pub fn locating() -> Option<Card> {
 
 #[derive(Default)]
 pub struct Overview {
-    open: bool,
     rank: usize,
     suit: usize,
     /// The panel sits at the bottom, or at the top when Tab moves it away
@@ -66,7 +67,9 @@ pub fn census(game: &RuleGame) -> Census {
     for index in 0..game.spec().zones.len() {
         let zone = ZoneId(index as u16);
         for state in game.zone(zone) {
-            if state.face_up {
+            if state.card.is_joker() && state.face_up {
+                // It has no place in a table of ranks and suits.
+            } else if state.face_up {
                 let rank = (state.card.rank as usize).saturating_sub(1).min(12);
                 let suit = row(state.card.suit);
                 census.spots[rank][suit].push(zone);
@@ -125,6 +128,7 @@ fn cell(panel: Rect, rank: usize, suit: usize) -> Rect {
 pub fn describe(game: &RuleGame, census: &Census, rank: usize, suit: usize) -> String {
     let card = card_at(rank, suit);
     let zones = &census.spots[rank.min(12)][suit.min(3)];
+    let missing = game.spec().left_out.contains(&card.rank);
     let mut places: Vec<String> = Vec::new();
     for &zone in zones {
         let phrase = zone_phrase(game, zone);
@@ -132,7 +136,9 @@ pub fn describe(game: &RuleGame, census: &Census, rank: usize, suit: usize) -> S
             places.push(phrase);
         }
     }
-    let said = if zones.is_empty() {
+    let said = if missing {
+        format!("{}: not in this deck", card_name(card))
+    } else if zones.is_empty() {
         format!("{}: not visible", card_name(card))
     } else {
         let copies = if zones.len() > 1 {
@@ -150,18 +156,7 @@ pub fn describe(game: &RuleGame, census: &Census, rank: usize, suit: usize) -> S
 }
 
 impl Overview {
-    pub fn open(&self) -> bool {
-        self.open
-    }
-
-    /// Open when `allowed` (no modal, deal animation or victory).
-    pub fn request(&mut self, allowed: bool) -> bool {
-        self.open |= allowed;
-        self.open
-    }
-
-    pub fn close(&mut self) {
-        self.open = false;
+    pub fn close(&self) {
         LOCATE.set(None);
     }
 
@@ -211,7 +206,7 @@ impl Overview {
 
     /// Mark the card to outline on the board for this frame, then the panel.
     pub fn locate(&self) {
-        LOCATE.set(self.open.then(|| card_at(self.rank, self.suit)));
+        LOCATE.set(Some(card_at(self.rank, self.suit)));
     }
 
     pub fn draw(&self, game: &RuleGame) {
@@ -222,7 +217,7 @@ impl Overview {
 
     fn paint(&self, game: &RuleGame, panel: Rect) {
         let census = census(game);
-        plate(panel, 8., Color::new(0.97, 0.98, 0.99, 0.96));
+        dialog_style::panel(panel);
         words(
             "Card overview",
             panel.x + 8.,
@@ -240,7 +235,7 @@ impl Overview {
         for (index, &suit) in SUITS.iter().enumerate() {
             let y = panel.y + 38. + index as f32 * CELL_H;
             let ink = if matches!(suit, Suit::Hearts | Suit::Diamonds) {
-                rgb(0xb3261e)
+                rgb(dialog_style::red(palette()))
             } else {
                 rgb(palette().ink)
             };
@@ -271,9 +266,12 @@ impl Overview {
                     rgb(palette().button)
                 } else if here > 0 {
                     rgb(palette().selected)
+                } else if game.spec().left_out.contains(&Rank::ALL[rank]) {
+                    continue;
                 } else {
                     rgb(palette().bar)
                 };
+                scene::named(r, focused, || describe(game, &census, rank, suit));
                 plate(Rect::new(r.x + 1., r.y + 1., r.w - 2., r.h - 2.), 3., fill);
                 if here > 0 {
                     centered(
@@ -311,6 +309,7 @@ fn rank_label(rank: Rank) -> &'static str {
         Rank::Jack => "J",
         Rank::Queen => "Q",
         Rank::King => "K",
+        Rank::Joker => "Joker",
     }
 }
 

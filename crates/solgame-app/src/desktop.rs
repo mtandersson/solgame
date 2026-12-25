@@ -1,11 +1,18 @@
 //! Resolve declarative catalog capabilities without storing them in saves.
 use solgame_core::engine::{
+    klondike,
     registry::{self, Activation, DesktopProfile, FocusPolicy},
     GameSpec, ZoneRole,
 };
 
 pub(crate) fn profile(spec: &GameSpec) -> DesktopProfile {
-    registry::lookup(&spec.id)
+    // Vegas is Klondike with a redeal limit, and the catalog does not list it.
+    let id = match spec.id.as_str() {
+        klondike::VEGAS_DRAW1 => klondike::KLONDIKE_DRAW1,
+        klondike::VEGAS_DRAW3 => klondike::KLONDIKE_DRAW3,
+        id => id,
+    };
+    registry::lookup_str(id)
         .map(|entry| entry.metadata().desktop)
         .unwrap_or_default()
 }
@@ -33,8 +40,17 @@ pub(crate) fn accepts(policy: FocusPolicy, spec: &GameSpec, role: ZoneRole) -> b
     }
     match policy {
         FocusPolicy::ColumnsAndStock => role == ZoneRole::Tableau,
-        FocusPolicy::Automatic if spec.gap_redeals().is_some() => role == ZoneRole::Tableau,
+        FocusPolicy::Automatic if spec.gap_grid().is_some() => role == ZoneRole::Tableau,
         FocusPolicy::Automatic if spec.pair.is_none() => true,
+        // Some games move cards besides removing them.
+        FocusPolicy::Automatic
+            if spec
+                .rules
+                .iter()
+                .any(|rule| rule.from == role || rule.to == role) =>
+        {
+            true
+        }
         FocusPolicy::PairParticipants | FocusPolicy::Automatic => {
             spec.pair.as_ref().is_some_and(|rule| {
                 rule.from.contains(&role)
@@ -74,7 +90,11 @@ mod tests {
                         ZoneRole::Discard => false,
                         _ => true,
                     };
-                    assert_eq!(visited.contains(&zone), interactive, "{id} {pile:?}");
+                    // Keyboard focus skips what cannot be pressed (covered pyramid cards).
+                    let top = table.game.zone(zone).len().saturating_sub(1);
+                    let focusable = interactive
+                        && table.is_available(crate::generic_table::Spot { zone, index: top });
+                    assert_eq!(visited.contains(&zone), focusable, "{id} {pile:?}");
                     let area = board
                         .card_rects(&table.game, zone)
                         .last()

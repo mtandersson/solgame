@@ -1,0 +1,33 @@
+use super::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pantagruel", "Pantagruel", None);
+
+pub fn pantagruel() -> Arc<GameSpec> {
+    Table {
+        empty: EmptyAccepts::Any,
+        takeback: true,
+        ..Table::new(
+            2,
+            9,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pantagruel, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::NineCompact),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Clear two decks in one pass, with any card welcome in a gap.",
+        layout: "Nine columns hold one to nine cards, each with only its last card open. The other 59 cards are the stock.",
+        tip: "With a single pass, a buried waste card may be out of reach for long. Play it to a column while you can.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "draw one", "single pass"],
+});

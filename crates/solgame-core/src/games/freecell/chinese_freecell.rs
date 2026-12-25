@@ -1,0 +1,38 @@
+use super::table::{Table, OTHER_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("chinese-freecell", "Chinese FreeCell", None);
+
+pub fn chinese_freecell() -> Arc<GameSpec> {
+    let mut spec = Table {
+        homes: 6,
+        build: OTHER_SUIT,
+        ..Table::new(2, 11, 4)
+    }
+    .kings_only()
+    .spec(IDENTITY);
+    // Two decks without their clubs.
+    let suits = [Suit::Spades, Suit::Hearts, Suit::Diamonds].repeat(2);
+    let homes = spec.zones.iter_mut().filter(|zone| zone.role == Foundation);
+    for (home, &suit) in homes.zip(&suits) {
+        home.fixed_suit = Some(suit);
+        home.capacity = Some(13);
+    }
+    spec.run_suits = Some(suits);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chinese_freecell, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Two decks without clubs, built down on any other suit.",
+        layout: "The spades, hearts and diamonds of two decks lie open in eleven columns: eight cards in the first and seven in each of the others. The four cells start empty.",
+        tip: "Four of the six next cards fit on any card. Choose the one that opens a King.",
+        objective: "Build six suited foundations from Ace through King, two in each of the three suits.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["three suits", "kings only", "78 cards"],
+});

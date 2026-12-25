@@ -1,0 +1,33 @@
+use crate::games::klondike::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("thieves-of-egypt", "Thieves of Egypt", None);
+
+pub fn thieves_of_egypt() -> Arc<GameSpec> {
+    Table {
+        opening: vec![DealStep::open(Tableau, vec![1, 3, 5, 7, 9, 10, 8, 6, 4, 2])],
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, thieves_of_egypt, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "An open pyramid of ten columns.",
+        layout: "Ten open columns hold 1, 3, 5, 7, 9, 10, 8, 6, 4 and 2 cards. The other 49 cards are the stock.",
+        tip: "The short columns at the edges empty first. Have a King ready for each.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "pyramid", "kings only"],
+});

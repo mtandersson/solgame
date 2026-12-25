@@ -150,11 +150,6 @@ impl DealMotion {
     }
 
     #[cfg(test)]
-    pub fn landed(self, rank: usize, total: usize) -> bool {
-        self.place(Rect::default(), rank, total, Rect::default()) == Dealt::Landed
-    }
-
-    #[cfg(test)]
     pub fn place(self, origin: Rect, rank: usize, total: usize, rect: Rect) -> Dealt {
         self.sample(origin, &vec![rect; total])
             .get(rank)
@@ -361,7 +356,7 @@ mod tests {
 
     #[test]
     fn animation_speed_stretches_or_skips_the_deal_but_never_beats_reduced_motion() {
-        use crate::motion_speed::{Speed, set_for_test};
+        use crate::motion_speed::{set_for_test, Speed};
         let frames_until_done = |speed: Speed| {
             set_for_test(speed);
             let mut motion = DealMotion::default();

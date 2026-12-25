@@ -1,0 +1,33 @@
+use super::interchange::interchange;
+use crate::games::large::{empty_columns_take, enlarge};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("quadruple-interchange", "Quadruple Interchange", None);
+
+pub fn quadruple_interchange() -> Arc<GameSpec> {
+    let mut spec = enlarge(interchange(), IDENTITY, 4, 11);
+    spec.deal = (0..11)
+        .map(|row| DealStep::OneEach {
+            role: Tableau,
+            face_up: row % 2 == 0,
+        })
+        .chain([DealStep::REST])
+        .collect();
+    spec.stock = Some(StockPolicy::new(1, Redeals::Unlimited));
+    empty_columns_take(&mut spec, EmptyAccepts::Any);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_interchange, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Interchange with four decks: every second card in the columns is hidden.",
+        layout: "Eleven columns hold eleven cards each. Every second card is face down; the first and the last are open. The other 87 cards form the stock.",
+        tip: "One move is often enough to turn up the next hidden card, so spread the work over several columns.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["four decks", "alternating facing", "same suit", "unlimited redeals"],
+});

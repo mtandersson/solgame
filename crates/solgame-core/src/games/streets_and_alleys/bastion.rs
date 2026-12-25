@@ -1,0 +1,31 @@
+use crate::games::freecell::table::{columns_then_cells, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bastion", "Bastion", None);
+
+pub fn bastion() -> Arc<GameSpec> {
+    Table {
+        build: SAME_SUIT.step(RankStep::Adjacent),
+        deal: columns_then_cells(vec![5; 10]),
+        ..Table::new(1, 10, 2)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    bastion,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::Castles,
+        rules: RuleText {
+            summary: "Fortress with two cells that start full.",
+            layout:
+                "Ten columns hold five open cards each, and the last two cards fill the two cells.",
+            tip: "Empty the two cells first. They are worth more than any single move.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two cells", "same suit", "up or down"],
+    },
+);

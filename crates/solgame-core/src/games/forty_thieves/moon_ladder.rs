@@ -1,0 +1,41 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("moon-ladder", "Moon Ladder", None);
+
+pub fn moon_ladder() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [5, 4, 3, 2, 2, 3, 4, 5, 6, 6],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, moon_ladder, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build up by matching colour. Move ordered runs.",
+        layout: "Deal across ten columns (5, 4, 3, 2, 2, 3, 4, 5, 6, 6 cards). Expose up to 2 per column.",
+        tip: "Reserve an Ace for the first space. Reveal the deepest stacks early.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "by matching colour", "runs", "draw 2"],
+});

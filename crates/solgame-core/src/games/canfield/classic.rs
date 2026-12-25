@@ -1,0 +1,35 @@
+use super::builders::{build, HomeOpening, Profile};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("canfield", "Canfield", None);
+
+pub fn canfield() -> Arc<GameSpec> {
+    build(
+        IDENTITY,
+        Profile {
+            columns: 4,
+            reserve: 13,
+            tableau: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            run: MaxRun::Unlimited,
+            homes: HomeOpening::Seeded,
+            stock: StockPolicy::new(3, Redeals::Unlimited),
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, canfield, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::ReserveColumns),
+    family: Family::Canfield,
+    rules: RuleText {
+        summary: "Build four foundations from a random base rank, fed by a 13-card reserve.",
+        layout: "Thirteen cards form the reserve, one card starts the first foundation and sets the base rank for all four, and four cards start the tableau. The other 34 cards form the stock.",
+        tip: "Empty the reserve early: an empty tableau column refills from it automatically.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["reserve", "wrapping", "draw three", "redeals"],
+}).also_called(&["Demon"]);

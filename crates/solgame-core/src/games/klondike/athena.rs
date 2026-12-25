@@ -1,0 +1,38 @@
+use super::table::{Feed, Table};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("athena", "Athena", None);
+
+pub fn athena() -> Arc<GameSpec> {
+    Table {
+        opening: [false, true, false, true]
+            .map(|face_up| DealStep::OneEach {
+                role: Tableau,
+                face_up,
+            })
+            .into(),
+        takeback: true,
+        ..Table::new(
+            1,
+            7,
+            Feed::Waste {
+                draw: 3,
+                redeals: Redeals::Unlimited,
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, athena, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Hidden and open cards take turns in a rectangular table.",
+        layout: "Seven columns hold four cards each: hidden, open, hidden, open. The other 24 cards are the stock.",
+        tip: "You can see the second card of each column. Use it to decide which column to dig out.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["alternating faces", "draw three", "unlimited redeals"],
+});

@@ -1,6 +1,6 @@
 //! The desktop controller (`GenericTable`, driven by the same gestures the
 //! window turns clicks and drags into) must play every registry game exactly
-//! like the headless engine (`RuleGame`, as used by `solgame-play`).
+//! like the headless engine (`RuleGame`).
 //!
 //! For each game and seed, a deterministic policy picks one of the engine's
 //! legal actions; the headless game applies it directly while the table
@@ -10,14 +10,6 @@
 use solgame_app::generic_table::{GenericTable, Spot};
 use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{registry, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole};
-
-/// Games the window plays on dedicated native tables rather than `GenericTable`.
-const OWN_TABLE: [&str; 4] = [
-    "spider-1suit",
-    "spider-2suit",
-    "spider-4suit",
-    "pyramid-single-pass",
-];
 
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 
@@ -75,7 +67,7 @@ fn gesture(table: &mut GenericTable, action: Action) {
             });
             table.activate(spot(table, to, 0));
         }
-        Action::TurnLastReserve(z) => table.activate(spot(table, z, 1)),
+        Action::TurnUp(z) | Action::TurnLastReserve(z) => table.activate(spot(table, z, 1)),
         Action::RemoveGroup(group) => {
             for &zone in group.as_slice() {
                 table.activate(spot(table, zone, 1));
@@ -95,8 +87,10 @@ fn gesture(table: &mut GenericTable, action: Action) {
                 .zones
                 .iter()
                 .position(|zone| zone.role == ZoneRole::Discard);
-            // Discard-target games (Aces Up) need a second press on the discard.
-            if let Some(d) = discard.filter(|_| table.selected.is_some()) {
+            // Discard-target games (Aces Up) and groups (Nines) need a second press on the discard.
+            if let Some(d) =
+                discard.filter(|_| table.selected.is_some() || !table.group_selection().is_empty())
+            {
                 let s = spot(table, ZoneId(d as u16), 0);
                 table.activate(s);
             }
@@ -120,12 +114,9 @@ fn play(id: &str, seed: u64, steps: usize, differences: &mut Vec<String>) {
     let entry = registry::lookup_str(id).unwrap();
     let mut head = entry.start(seed).unwrap();
     let Ok(mut gui) = GenericTable::new(id, seed) else {
-        // These play on their own tables, not the shared one (see gui_native_parity).
-        if !OWN_TABLE.contains(&id) {
-            differences.push(format!(
-                "{id}: the desktop controller cannot open this game"
-            ));
-        }
+        differences.push(format!(
+            "{id}: the desktop controller cannot open this game"
+        ));
         return;
     };
     let mut rng = Lcg(seed ^ 0x9e37_79b9);
@@ -146,7 +137,7 @@ fn play(id: &str, seed: u64, steps: usize, differences: &mut Vec<String>) {
                 "step {step}: gesture for {action:?} did not match the engine"
             ));
         }
-        if step % 7 == 6 {
+        if step % 7 == 6 && !head.spec().is_memory() {
             // Undo then redo through the window's controls.
             let before = board(&head);
             assert!(head.undo());

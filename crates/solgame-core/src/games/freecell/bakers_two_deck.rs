@@ -1,0 +1,25 @@
+use super::table::{Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bakers-two-deck", "Baker’s Two-Deck", None);
+
+pub fn bakers_two_deck() -> Arc<GameSpec> {
+    Table {
+        build: SAME_SUIT,
+        ..Table::new(2, 10, 8)
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bakers_two_deck, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Baker’s Game with two decks, ten columns and eight cells.",
+        layout: "All 104 cards lie open: eleven in each of the first four columns and ten in the other six. The eight cells start empty.",
+        tip: "With two of every card, a buried one may have a twin that is easier to reach.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "same suit", "eight cells"],
+});

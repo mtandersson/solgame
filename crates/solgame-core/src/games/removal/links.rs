@@ -1,0 +1,44 @@
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("links", "Links", None);
+pub const LINKS: &str = IDENTITY.key;
+
+pub fn links() -> Arc<GameSpec> {
+    let mut zones = vec![
+        ZoneSpec::stock((0, 0)),
+        ZoneSpec::new("waste", Waste, Layout::Pile, (1, 0)),
+        ZoneSpec::new("discard", Discard, Layout::Pile, (2, 0)),
+    ];
+    zones.extend(ZoneSpec::columns(7));
+    let spec = GameSpec {
+        zones,
+        deal: vec![
+            DealStep::open(Tableau, vec![4, 5, 5, 5, 5, 5, 4]),
+            DealStep::REST,
+        ],
+        rules: Vec::new(),
+        stock: Some(StockPolicy::new(1, Redeals::Limited(0))),
+        pair: Some(PairRule {
+            matching: PairMatch::Sum(13),
+            reach: PairReach::Any,
+            single: SingleRemoval::Rank(Rank::King),
+            from: vec![Tableau, Waste],
+            to: Discard,
+        }),
+        win: WinRule::AllCardsIn(Discard),
+        ..GameSpec::named(IDENTITY)
+    };
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, links, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::SevenDiscard),
+    family: Family::Pyramid,
+    rules: RuleText {
+        summary: "Pair the top cards of piles to make 13. Kings go alone.",
+        layout: "Seven open columns hold 33 cards, with one fewer card in each outside column. The other 19 cards become the stock.",
+        tip: "Pair the top of the waste with a column when you can; uncovering the previous waste card can give you another match.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["pairs", "sum 13", "draw one", "no redeal"],
+});

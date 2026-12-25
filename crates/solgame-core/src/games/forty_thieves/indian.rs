@@ -1,0 +1,57 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("indian", "Indian", None);
+
+pub fn indian() -> Arc<GameSpec> {
+    let layout = Link::ANY
+        .step(RankStep::Descending)
+        .suits(SuitRule::Different);
+    let mut game = classic_stock_game(IDENTITY, (10, 3), layout, MaxRun::One, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.flip_exposed = true;
+    spec.deal = vec![
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![3; 10],
+            face_up_tail: 2,
+        },
+        DealStep::one_each(Waste),
+        DealStep::REST,
+    ];
+    for (i, home) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        home.fixed_suit = Some(Suit::ALL[i / 2]);
+    }
+    let takebacks = [Tableau, Foundation].map(|to| {
+        let template = spec
+            .rules
+            .iter()
+            .find(|r| r.from == Tableau && r.to == to)
+            .expect("stock family route");
+        MoveRule {
+            from: Foundation,
+            ..*template
+        }
+    });
+    spec.rules.extend(takebacks);
+    spec.validate().expect("valid Indian");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, indian, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build down across different suits and clear the hidden cards.",
+        layout: "Ten columns start with a hidden card under two open cards. One open card starts in the waste.",
+        tip: "A card of the same colour can fit, provided its suit is different.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["foundation building", "single cards"],
+});

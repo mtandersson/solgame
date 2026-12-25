@@ -1,0 +1,38 @@
+//! Patiences that play exposed cards onto a neighbouring rank.
+
+pub(crate) mod all_in_a_row;
+pub(crate) mod all_in_a_row_ii;
+pub(crate) mod ants;
+pub(crate) mod beacon;
+pub(crate) mod binary_star;
+pub(crate) mod black_hole;
+pub(crate) mod bobby;
+mod builders;
+pub(crate) mod classic;
+pub(crate) mod dolphin;
+pub(crate) mod double_dolphin;
+pub(crate) mod double_golf;
+pub(crate) mod double_putt;
+pub(crate) mod double_uintah;
+pub(crate) mod elevator;
+pub(crate) mod eliminator;
+pub(crate) mod escalator;
+pub(crate) mod flake;
+pub(crate) mod flake_two_decks;
+pub(crate) mod four_leaf_clovers;
+pub(crate) mod golf_rush;
+pub(crate) mod kings_way;
+pub(crate) mod lincoln_greens;
+pub(crate) mod panther_creek;
+pub(crate) mod putt_putt;
+pub(crate) mod ricochet;
+pub(crate) mod robert;
+pub(crate) mod sticko;
+pub(crate) mod striptease;
+mod table;
+pub(crate) mod take_away_8;
+pub(crate) mod thieves;
+pub(crate) mod three_fir_trees;
+pub(crate) mod tripeaks;
+pub(crate) mod uintah;
+pub(crate) mod wasatch;

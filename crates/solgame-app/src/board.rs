@@ -1,5 +1,4 @@
 //! Shared board geometry. Rule commands and card selection stay in controllers.
-use crate::klondike_game::KlondikeGame as Game;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::Suit;
 
@@ -18,18 +17,105 @@ pub enum Zone {
 
 /// Width of the nominal board that the layout constants are written for.
 const BOARD_WIDTH: f32 = 1000.;
-/// Piles never spread beyond this multiple of their nominal pitch.
-const MAX_GAP_GROWTH: f32 = 1.6;
+/// In a wide window the piles spread until they are this many card widths apart,
+/// so a quarter of a card is left between them. The rest becomes margins.
+pub(crate) const MAX_PITCH: f32 = 1.25;
+/// Stacks never spread beyond this multiple of the chosen card spacing.
+const MAX_STEP_GROWTH: f32 = 1.4;
 
 thread_local! {
     static EXTRA_HEIGHT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
     static SPAN: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0., BOARD_WIDTH)) };
 }
 
+thread_local! {
+    static CARDS_FILL_TABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the table being shown sizes its cards by the room it has
+/// (Clock, Pyramid and the other grid games). Zoom has to magnify such a table as a whole: with less room in board
+/// units, its cards would only shrink again.
+pub fn set_cards_fill_table(fill: bool) {
+    CARDS_FILL_TABLE.set(fill);
+}
+
+pub fn cards_fill_table() -> bool {
+    CARDS_FILL_TABLE.get()
+}
+
+/// Widest card, in board units, whose ordinary corner index is too small to read
+/// at the default window size.
+pub const NARROW_CARD: f32 = 64.;
+
+/// The same limit in screen pixels: a corner index is about 12 pixels high here.
+const NARROW_CARD_PIXELS: f32 = 75.;
+
+thread_local! {
+    static NARROW_LIMIT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
+}
+
+/// Tell the faces how many screen pixels a board unit takes, if the table being
+/// shown may have cards too narrow for ordinary faces (the three- and four-deck
+/// games). In a large window even their cards are large enough.
+pub fn set_narrow_cards(pixels_per_unit: Option<f32>) {
+    NARROW_LIMIT.set(pixels_per_unit.map_or(0., |scale| {
+        NARROW_CARD.min(NARROW_CARD_PIXELS / scale.max(0.01))
+    }));
+}
+
+/// The distance between open cards at which each shows its corner, if a stack of
+/// covered cards fits in `room` that way. Compact spacing keeps the labels, and
+/// Roomy spends what is left.
+pub(crate) fn corner_step(visible: usize, hidden: usize, room: f32, card: Vec2) -> Option<f32> {
+    /// Backs close up to this before the faces give way to labels.
+    const LEAST_BACK: f32 = 8.;
+    let spacing = crate::card_spacing::factor();
+    let step = index_strip(card).filter(|_| spacing >= 1.)?;
+    let most = (room - hidden as f32 * LEAST_BACK) / visible.max(1) as f32;
+    (visible > 0 && step <= most).then(|| (step * spacing).min(most))
+}
+
+/// Whether a card this wide needs the face with the large label.
+pub fn is_narrow_card(width: f32) -> bool {
+    width <= NARROW_LIMIT.get()
+}
+
+thread_local! {
+    static INDEX_STRIP: std::cell::Cell<Option<(f32, f32)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tell the layouts which share of a card's height the deck in play needs to
+/// show its corner rank and suit, and how many screen pixels a board unit takes.
+pub fn set_index_strip(share: f32, pixels_per_unit: f32) {
+    INDEX_STRIP.set(Some((
+        share,
+        NARROW_CARD_PIXELS / pixels_per_unit.max(0.01),
+    )));
+}
+
+#[cfg(test)]
+pub(crate) fn clear_index_strip() {
+    INDEX_STRIP.set(None);
+}
+
+/// How much of a covered card must show for its own face to be readable. None
+/// if the corner is too small for that at any spacing.
+pub fn index_strip(card: Vec2) -> Option<f32> {
+    INDEX_STRIP
+        .get()
+        .filter(|&(_, narrowest)| card.x > narrowest)
+        .map(|(share, _)| card.y * share)
+}
+
 /// Tell the layouts which horizontal span of board space is on screen. Wider
 /// than the nominal board, the piles spread apart (up to a limit) and stay centred.
 pub fn set_visible_span(x: f32, width: f32) {
     SPAN.with(|span| span.set((x, width.max(BOARD_WIDTH))));
+}
+
+/// The horizontal span of board space on screen, as `(x, width)`.
+pub fn visible_span() -> (f32, f32) {
+    SPAN.with(std::cell::Cell::get)
 }
 
 /// Additional logical board height made available by a taller client.
@@ -39,6 +125,25 @@ pub fn set_extra_height(extra: f32) {
 
 pub fn extra_height() -> f32 {
     EXTRA_HEIGHT.get()
+}
+
+/// Run `f` as if the window showed exactly the nominal board, for diagrams of a
+/// table that must not depend on the window or the deck they are drawn with.
+pub fn at_nominal_size<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore((f32, f32), f32, Option<(f32, f32)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SPAN.set(self.0);
+            EXTRA_HEIGHT.set(self.1);
+            INDEX_STRIP.set(self.2);
+        }
+    }
+    let _restore = Restore(
+        SPAN.replace((0., BOARD_WIDTH)),
+        EXTRA_HEIGHT.replace(0.),
+        INDEX_STRIP.take(),
+    );
+    f()
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -102,44 +207,18 @@ pub trait TableauView {
     fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_;
 }
 
-impl TableauView for Game {
+#[cfg(test)]
+impl TableauView for solgame_core::engine::RuleGame {
     fn column_count(&self) -> usize {
-        Self::COLUMN_COUNT
+        self.spec()
+            .zones_of(solgame_core::engine::ZoneRole::Tableau)
+            .len()
     }
     fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        self.column(column).iter().map(|card| card.face_up)
-    }
-}
-
-impl TableauView for crate::freecell_game::FreecellGame {
-    fn column_count(&self) -> usize {
-        self.columns().len()
-    }
-    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        std::iter::repeat_n(true, self.columns().get(column).map_or(0, Vec::len))
-    }
-}
-
-impl TableauView for crate::spider_game::SpiderGame {
-    fn column_count(&self) -> usize {
-        self.columns().len()
-    }
-    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        self.columns()
-            .get(column)
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-            .iter()
-            .map(|card| card.face_up)
-    }
-}
-
-impl TableauView for crate::golf_game::GolfGame {
-    fn column_count(&self) -> usize {
-        self.view().columns.len()
-    }
-    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        std::iter::repeat_n(true, self.view().columns.get(column).map_or(0, Vec::len))
+        let zone = self
+            .spec()
+            .zones_of(solgame_core::engine::ZoneRole::Tableau)[column];
+        self.zone(zone).iter().map(|card| card.face_up)
     }
 }
 
@@ -512,11 +591,8 @@ impl BoardLayout {
     }
 
     pub fn card_rect(self, column: usize, y: f32) -> Rect {
-        let (span_x, span_w) = SPAN.with(std::cell::Cell::get);
-        let spread = (self.columns.max(2) - 1) as f32;
-        let gap = (self.gap + (span_w - BOARD_WIDTH) / spread).min(self.gap * MAX_GAP_GROWTH);
-        // Centre the grown row: with no extra width this is exactly `left`.
-        let left = span_x + self.left + (span_w - BOARD_WIDTH - (gap - self.gap) * spread) / 2.;
+        let (left, growth) = self.spread();
+        let gap = self.gap + growth / (self.columns.max(2) - 1) as f32;
         Rect::new(
             left + column as f32 * gap,
             y,
@@ -525,22 +601,30 @@ impl BoardLayout {
         )
     }
 
+    /// Where the columns start in the visible span, and how much wider than on
+    /// the nominal board they are together.
+    fn spread(self) -> (f32, f32) {
+        let (span_x, span_w) = SPAN.with(std::cell::Cell::get);
+        let extra = span_w - BOARD_WIDTH;
+        let gaps = (self.columns.max(2) - 1) as f32;
+        let room = (self.card_width * MAX_PITCH - self.gap).max(0.) * gaps;
+        let growth = extra.min(room);
+        // Centre the grown row: with no extra width this is exactly `left`.
+        (span_x + self.left + (extra - growth) / 2., growth)
+    }
+
     pub fn slot(self, zone: Zone) -> Option<Rect> {
         if let Zone::Column(col) = zone {
             return (col < self.columns).then(|| self.card_rect(col, self.row));
         }
         let index = self.top_zones.iter().position(|&slot| slot == zone)?;
         if let Some(strip) = self.top_strip {
-            return Some(
-                Self {
-                    card_width: strip.width,
-                    card_height: strip.height,
-                    gap: strip.pitch,
-                    columns: self.top_zones.len(),
-                    ..self
-                }
-                .card_rect(index, self.top),
-            );
+            // It grows with the columns, so that it stays in line with them.
+            let (left, growth) = self.spread();
+            let most = self.top_zones.len().max(self.columns).max(2);
+            let pitch = strip.pitch + growth / (most - 1) as f32;
+            let x = left + index as f32 * pitch;
+            return Some(Rect::new(x, self.top, strip.width, strip.height));
         }
         // Klondike leaves space between waste and foundations for controls.
         let column = index + usize::from(self.columns == 7 && index >= 2);
@@ -548,6 +632,16 @@ impl BoardLayout {
     }
 
     pub fn column(self, view: &impl TableauView, column: usize) -> Vec<Rect> {
+        self.spaced_column(view, column, true)
+    }
+
+    /// The cards of a column, which may lie further apart to show their corners.
+    pub(crate) fn spaced_column(
+        self,
+        view: &impl TableauView,
+        column: usize,
+        corners: bool,
+    ) -> Vec<Rect> {
         if column >= self.columns || column >= view.column_count() {
             return Vec::new();
         }
@@ -557,7 +651,9 @@ impl BoardLayout {
         let hidden = covered - visible;
         let last_y = self.bottom + extra_height() - self.card_height;
         let room = last_y - self.row;
-        let (open_step, hidden_step) = self.overlap_steps(visible, hidden, room);
+        let card = Vec2::new(self.card_width, self.card_height);
+        let (open_step, hidden_step) =
+            self.overlap_steps(visible, hidden, room, corners.then_some(card));
         let mut y = self.row;
         view.face_up(column)
             .map(|face_up| {
@@ -575,17 +671,38 @@ impl BoardLayout {
             .collect()
     }
 
-    fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
+    /// How far apart the face-up and face-down cards of a stack lie when its
+    /// top card may start at most `room` below its first. Covered cards show
+    /// their own corner if a card size is given and the whole stack has room for
+    /// that; otherwise they lie closer, with labels.
+    pub(crate) fn overlap_steps(
+        self,
+        visible: usize,
+        hidden: usize,
+        room: f32,
+        card: Option<Vec2>,
+    ) -> (f32, f32) {
+        let (open, back) = self.label_steps(visible, hidden, room);
+        match card.and_then(|card| corner_step(visible, hidden, room, card)) {
+            Some(corner) if corner > open => {
+                let left = room - visible as f32 * corner;
+                (corner, back.min(left / hidden.max(1) as f32))
+            }
+            _ => (open, back),
+        }
+    }
+
+    fn label_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
         let spacing = crate::card_spacing::factor();
         let fits = |spacing: f32| (visible as f32 * 25. + hidden as f32 * 13.) * spacing <= room;
         // Roomy only spends spare room: a stack that no longer fits is laid out
         // exactly as at Standard, never tighter than the default.
-        self.steps_at(
-            spacing.min(if fits(spacing) { spacing } else { 1. }),
-            visible,
-            hidden,
-            room,
-        )
+        let base = spacing.min(if fits(spacing) { spacing } else { 1. });
+        // A taller table lets a stack show more of every card, as far as this
+        // stack still fits.
+        let looser = spacing * (1. + extra_height() / 500.).min(MAX_STEP_GROWTH);
+        let most = room / (visible as f32 * 25. + hidden as f32 * 13.).max(1.);
+        self.steps_at(looser.min(most).max(base), visible, hidden, room)
     }
 
     fn steps_at(self, spacing: f32, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
@@ -661,6 +778,41 @@ mod tests {
     }
 
     #[test]
+    fn a_top_row_with_its_own_cards_stays_in_line_with_the_columns() {
+        for board in [
+            BoardLayout::EIGHT_OFF,
+            BoardLayout::DOUBLE_KLONDIKE,
+            BoardLayout::BATSFORD,
+            BoardLayout::CORNER_SUITE,
+            BoardLayout::FORTRESS,
+            BoardLayout::TWO_CELLS_SEVEN,
+        ] {
+            // The last pile of each row, or of the shorter one when it is the top row.
+            let last = board.top_zones().len() - 1;
+            let below = if last < board.columns {
+                last
+            } else {
+                board.columns - 1
+            };
+            let offsets = || {
+                let top = |i: usize| board.slot(board.top_zones()[i]).unwrap().x;
+                [
+                    top(0) - board.card_rect(0, 0.).x,
+                    top(last) - board.card_rect(below, 0.).x,
+                ]
+            };
+            let nominal = offsets();
+            for width in [1100., 1217., 1700.] {
+                set_visible_span((1000. - width) / 2., width);
+                for (wide, nominal) in offsets().iter().zip(nominal) {
+                    assert!((wide - nominal).abs() < 0.01, "{board:?}");
+                }
+            }
+            set_visible_span(0., 1000.);
+        }
+    }
+
+    #[test]
     fn wide_spans_spread_piles_symmetrically_and_reset() {
         let board = BoardLayout::KLONDIKE;
         let nominal = board.card_rect(0, 0.).x;
@@ -672,7 +824,7 @@ mod tests {
             "centred"
         );
         assert!(board.card_rect(1, 0.).x - first.x > board.gap);
-        assert!(board.card_rect(1, 0.).x - first.x <= board.gap * MAX_GAP_GROWTH + 0.01);
+        assert!(board.card_rect(1, 0.).x - first.x <= board.card_width * MAX_PITCH + 0.01);
         set_visible_span(0., 1000.);
         assert_eq!(board.card_rect(0, 0.).x, nominal);
     }
@@ -686,6 +838,17 @@ mod tests {
             ys,
             [board.row, board.row + 13., board.row + 26., board.row + 51.]
         );
+    }
+
+    #[test]
+    fn only_cards_that_are_small_on_the_screen_get_the_large_label() {
+        // Quadruple Klondike's waste in a small and in a large window.
+        set_narrow_cards(Some(1.17));
+        assert!(is_narrow_card(56.) && !is_narrow_card(66.));
+        set_narrow_cards(Some(2.06));
+        assert!(!is_narrow_card(56.));
+        set_narrow_cards(None);
+        assert!(!is_narrow_card(30.));
     }
 
     #[test]
@@ -750,10 +913,16 @@ mod tests {
     #[test]
     fn both_tableaux_use_same_topmost_hit_testing() {
         let k = BoardLayout::KLONDIKE;
-        let klondike = Game::new(42);
+        let deal = |id| {
+            solgame_core::engine::registry::lookup_str(id)
+                .unwrap()
+                .start(42)
+                .unwrap()
+        };
+        let klondike = deal("klondike-draw1");
         assert_eq!(k.column(&klondike, 6)[1].y, k.row + 13.);
         let f = BoardLayout::FREECELL;
-        let freecell = crate::freecell_game::FreecellGame::new(42);
+        let freecell = deal("freecell");
         let rects = f.column(&freecell, 7);
         assert_eq!(rects.len(), 6);
         assert_eq!(rects[1].y, f.row + 25.);
@@ -837,5 +1006,46 @@ mod tests {
             let room = l.bottom - l.row - l.card_height;
             assert!(room >= 7. * 25., "{name} stack room {room}");
         }
+    }
+
+    #[test]
+    fn covered_cards_show_their_corner_while_the_stack_has_room() {
+        const FACES: [bool; 14] = [true; 14];
+        let step = |cards: usize| {
+            let rects = BoardLayout::KLONDIKE.column(&Sample(&FACES[..cards]), 0);
+            rects[1].y - rects[0].y
+        };
+        let labels: Vec<f32> = (2..=14).map(step).collect();
+        set_index_strip(0.45, 2.);
+        let card = BoardLayout::KLONDIKE.card_rect(0, 0.).size();
+        let corner = index_strip(card).unwrap();
+        let steps: Vec<f32> = (2..=14).map(step).collect();
+        assert!((steps[0] - corner).abs() < 0.01);
+        let turn = steps.iter().position(|&s| s < corner - 0.01).unwrap();
+        assert!((2..12).contains(&turn), "{turn}");
+        assert_eq!(steps[turn..], labels[turn..], "then labels, as without");
+        at_nominal_size(|| assert_eq!(step(3), labels[1], "a diagram ignores the deck"));
+        assert!((step(3) - corner).abs() < 0.01);
+        // A corner too small to read is no use, however much of it shows.
+        set_index_strip(0.45, 0.5);
+        assert_eq!(step(3), labels[1]);
+        clear_index_strip();
+    }
+
+    #[test]
+    fn roomy_spacing_also_loosens_cards_that_show_their_corner() {
+        use crate::card_spacing::{set, Spacing};
+        let step = |spacing| {
+            set(spacing);
+            let rects = BoardLayout::KLONDIKE.column(&Sample(&[true; 2]), 0);
+            set(Spacing::Standard);
+            rects[1].y - rects[0].y
+        };
+        let labels = step(Spacing::Compact);
+        set_index_strip(0.3, 2.);
+        let standard = step(Spacing::Standard);
+        assert!((step(Spacing::Roomy) - 1.3 * standard).abs() < 0.01);
+        assert_eq!(step(Spacing::Compact), labels, "Compact keeps the labels");
+        clear_index_strip();
     }
 }

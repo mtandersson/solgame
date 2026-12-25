@@ -34,7 +34,9 @@ pub const SCHEMA: u16 = 1;
 /// Saving an unscored deal still emits byte-for-byte schema 1.
 const SCORED_SCHEMA: u16 = 2;
 const STANDARD_SCORE_TAG: u8 = 1;
-pub const MAX_ACTIONS: usize = 2048;
+/// Far more than any game needs, so that a damaged file cannot ask for much. A
+/// win with four decks takes some 500 moves without a detour or a wasted draw.
+pub const MAX_ACTIONS: usize = 8192;
 const MAX_ID: usize = 64;
 pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;
@@ -99,7 +101,7 @@ impl fmt::Display for SaveError {
 }
 impl std::error::Error for SaveError {}
 
-fn crc32(data: &[u8]) -> u32 {
+pub fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &b in data {
         crc ^= u32::from(b);
@@ -173,6 +175,10 @@ impl SaveGame {
                 Action::Draw => body.push(2),
                 Action::TurnLastReserve(zone) => {
                     body.push(10);
+                    body.extend(zone.0.to_le_bytes());
+                }
+                Action::TurnUp(zone) => {
+                    body.push(12);
                     body.extend(zone.0.to_le_bytes());
                 }
                 Action::DealRow => body.push(3),
@@ -306,6 +312,7 @@ impl SaveGame {
                     }
                     Action::RemoveGroup(GroupSlots::new(selected).expect("validated slots"))
                 }
+                12 => Action::TurnUp(ZoneId(r.u16()?)),
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }

@@ -1,0 +1,50 @@
+use super::builders::{builds, game, homes, piles, suited, ANY};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("board-patience", "Board Patience", None);
+
+pub fn board_patience() -> Arc<GameSpec> {
+    let mut spec = game(IDENTITY, 1);
+    spec.stock = None;
+    spec.zones.extend(homes((3..7).map(|x| (x, 0)), true));
+    spec.zones
+        .extend(piles(Tableau, "tableau", (0..10).map(|x| (x, 1)), None));
+    spec.deal = vec![
+        DealStep::FirstCardToSuitPile { role: Foundation },
+        DealStep::Heights {
+            role: Tableau,
+            heights: [vec![6], vec![5; 9]].concat(),
+            face_up_tail: 6,
+        },
+    ];
+    spec.rules = builds(
+        [Tableau, Foundation],
+        Tableau,
+        Link {
+            rank: RankStep::AdjacentWrap,
+            colour: ColourRule::Alternating,
+            ..ANY
+        },
+        EmptyAccepts::Any,
+    );
+    spec.rules.extend(builds(
+        [Tableau],
+        Foundation,
+        suited(RankStep::AscendingWrap),
+        EmptyAccepts::InitialFoundationBase,
+    ));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, board_patience, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "Build up or down by alternating colour; all homes start on the opening rank.",
+        layout: "The first card is dealt to its suited home. The first column holds six open cards; nine more hold five each.",
+        tip: "Look for moves between King and Ace in either direction.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["open tableau", "wrapping ranks", "seeded foundation"],
+});

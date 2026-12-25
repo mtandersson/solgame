@@ -1,0 +1,64 @@
+use crate::games::prelude::*;
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("aces-up", "Aces Up", None);
+pub const ACES_UP: &str = IDENTITY.key;
+
+pub fn aces_up() -> Arc<GameSpec> {
+    aces(IDENTITY, 4).finish()
+}
+
+/// Aces Up on this many columns.
+pub(super) fn aces(identity: BuiltinIdentity, columns: u8) -> GameSpec {
+    let mut zones = vec![
+        ZoneSpec::stock((0, 0)),
+        ZoneSpec::new("discard", Discard, Layout::Pile, (1, 0)),
+    ];
+    zones.extend(ZoneSpec::columns(columns));
+    GameSpec {
+        zones,
+        deal: vec![DealStep::one_each(Tableau), DealStep::REST],
+        rules: vec![MoveRule::single(
+            Tableau,
+            Tableau,
+            Link::ANY.step(RankStep::Never),
+            EmptyAccepts::Any,
+        )],
+        deal_row: Some(DealRowRule {
+            to: Tableau,
+            require_no_empty: false,
+            width: DealRowWidth::Full,
+            per_pile: 1,
+            redeals: 0,
+        }),
+        pair: Some(PairRule {
+            matching: PairMatch::Never,
+            reach: PairReach::Any,
+            single: SingleRemoval::Dominated { ace_high: true },
+            from: vec![Tableau],
+            to: Discard,
+        }),
+        win: WinRule::CountIn {
+            role: Discard,
+            count: 48,
+        },
+        ..GameSpec::named(identity)
+    }
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aces_up, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::FourDiscard),
+    family: Family::Other,
+    rules: RuleText {
+        summary: "Thin the columns by discarding lower cards of suits already showing.",
+        layout: "Four open cards start the columns. The stock holds twelve four-card rows.",
+        tip: "A lower card can be worth moving to an empty column instead of discarding it immediately.",
+        objective: "Discard 48 cards so only the four Aces remain.",
+        moves: &[
+            "A top card may go to the discard pile if another exposed top of its suit ranks higher. Ace ranks above King.",
+            "Select a card and then the discard pile, or drag it there. No card is discarded automatically.",
+            "Move a single top card to an empty column if you want to free the card below it. You cannot build onto an occupied column.",
+        ],
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["same suit", "discard", "ace high", "stock rows"],
+}).also_called(&["Aces High", "Idiot’s Delight", "Firing Squad", "Drivel"]);

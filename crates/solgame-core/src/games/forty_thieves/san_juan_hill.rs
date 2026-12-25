@@ -1,0 +1,43 @@
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("san-juan-hill", "San Juan Hill", None);
+
+pub fn san_juan_hill() -> Arc<GameSpec> {
+    Table {
+        opening: [
+            vec![DealStep::RanksToPiles {
+                role: Foundation,
+                ranks: vec![Rank::Ace; 8],
+            }],
+            equal(10, 4, 4),
+        ]
+        .concat(),
+        onto: SAME_SUIT,
+        run: SAME_SUIT,
+        max_run: MaxRun::OneWithEmptyBuffers,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, san_juan_hill, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Forty Thieves with all eight Aces home from the start.",
+        layout: "The eight Aces start the foundations. Ten columns hold four open cards each, and the other 56 cards are the stock.",
+        tip: "Every Two can go home at once, so note where they lie.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "aces dealt", "single pass"],
+});

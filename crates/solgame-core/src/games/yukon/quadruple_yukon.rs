@@ -1,0 +1,36 @@
+use crate::games::klondike::yukon::yukon;
+use crate::games::large::enlarge;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quadruple-yukon", "Quadruple Yukon", None);
+
+pub fn quadruple_yukon() -> Arc<GameSpec> {
+    let mut spec = enlarge(yukon(), IDENTITY, 4, 16);
+    spec.deal = vec![DealStep::OpenTails {
+        role: Tableau,
+        columns: (0..16)
+            .map(|hidden| {
+                let open = match hidden {
+                    0 => 1,
+                    1..=12 => 6,
+                    _ => 5,
+                };
+                (hidden + open, open)
+            })
+            .collect(),
+    }];
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_yukon, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Yukon with four decks: lift any open card with everything on it.",
+        layout: "The first column is a single open card. The next fifteen hide one through fifteen cards below six open ones, or five in the last three columns.",
+        tip: "The first column empties quickly: have a King ready that frees a hidden card when it moves there.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["four decks", "unordered groups", "alternating colors", "no stock"],
+});

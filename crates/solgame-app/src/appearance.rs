@@ -1,11 +1,20 @@
+mod config_fs;
+mod preferences_codec;
+#[cfg(test)]
+pub(crate) use config_fs::test_folder::TestFolder;
+pub(crate) use config_fs::{atomic_save, read_choice, read_game_keys, save_config, user_config};
+use preferences_codec::uses_legacy_contrast;
+
 use crate::{
     art::{BackTheme, FaceTheme},
+    own_picture::Showing,
     table_theme::TableTheme,
 };
-use std::path::PathBuf;
+
+const FILE: &str = "appearance.conf";
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::palette::Style;
+use crate::palette::{Mode, Style};
 use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 thread_local! {static DEFAULT_DRAW:std::cell::Cell<DrawProfile>=const{std::cell::Cell::new(DrawProfile::One)};}
 pub fn default_draw() -> DrawProfile {
@@ -22,7 +31,9 @@ pub fn four_colour_suits() -> bool {
 impl Appearance {
     /// Publish the setting that command handlers read without threading `Appearance` through.
     pub fn publish(self) {
-        self.style.publish();
+        crate::palette::publish(self.style, self.mode);
+        self.table.publish();
+        crate::own_picture::publish(self.picture);
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
         FOUR_COLOUR.store(self.four_colour, Ordering::Relaxed);
@@ -49,6 +60,7 @@ pub struct Appearance {
     pub input: InputStyle,
     pub single: bool,
     pub style: Style,
+    pub mode: Mode,
     pub draw: DrawProfile,
     pub table: TableTheme,
     pub face: FaceTheme,
@@ -71,14 +83,21 @@ pub struct Appearance {
     /// Classic Klondike only, taking effect on the next deal.
     pub scoring: ScoringMode,
     pub show_stuck: bool,
+    /// With `show_stuck`, also say when the deal can no longer be won (#1041).
+    pub warn_lost: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
+    /// How their own table picture is shown.
+    pub picture: Showing,
+    /// Themes that the player has put together.
+    pub own: crate::themes::Own,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            style: Style::Light,
+            style: Style::default(),
+            mode: Mode::default(),
             draw: DrawProfile::One,
             table: TableTheme::default(),
             face: FaceTheme::default(),
@@ -97,98 +116,31 @@ impl Default for Appearance {
             show_timer: true,
             scoring: ScoringMode::None,
             show_stuck: true,
+            warn_lost: false,
             four_colour: false,
+            picture: Showing::default(),
+            own: [None; crate::themes::OWN],
         }
     }
 }
 
 impl Appearance {
-    fn parse(input: &str) -> Self {
-        let mut result = Self::default();
-        for line in input.lines() {
-            match line {
-                "style=Classic" => result.style = Style::Classic,
-                "style=Dark" => result.style = Style::Dark,
-                "draw=3" => result.draw = DrawProfile::Three,
-                "table=felt" => result.table = TableTheme::Felt,
-                "table=midnight" => result.table = TableTheme::Midnight,
-                "table=walnut" => result.table = TableTheme::Walnut,
-                "table=classic-green" => result.table = TableTheme::ClassicGreen,
-                line if line.starts_with("face=") => {
-                    if let Some(theme) = FaceTheme::from_key(&line[5..]) {
-                        result.face = theme;
-                    }
-                }
-                "back=crown" => result.back = BackTheme::Crown,
-                "back=lattice" => result.back = BackTheme::Lattice,
-                "back=beacon" => result.back = BackTheme::Beacon,
-                "back=blue-diagonal" => result.back = BackTheme::BlueDiagonal,
-                "back=red-diagonal" => result.back = BackTheme::RedDiagonal,
-                "back=green-dots" => result.back = BackTheme::GreenDots,
-                "back=violet-plaid" => result.back = BackTheme::VioletPlaid,
-                "motion=reduced" => result.reduced_motion = true,
-                "suits=four-colour" => result.four_colour = true,
-                "auto-move=on" => result.auto_move = true,
-                "forced-reveals=on" => result.forced_reveals = true,
-                "right-foundation=on" => result.right_foundation = Some(true),
-                "right-foundation=off" => result.right_foundation = Some(false),
-                "double-foundation=on" => result.double_foundation = Some(true),
-                "double-foundation=off" => result.double_foundation = Some(false),
-                "input=click" => result.input = InputStyle::Click,
-                "input=drag" => result.input = InputStyle::Drag,
-                "single=on" => result.single = true,
-                "double-tableau=on" => result.double_tableau = true,
-                "right-tableau=on" => result.right_tableau = true,
-                "drop-hints=on" => result.drop_hints = true,
-                "stuck=off" => result.show_stuck = false,
-                "timer=off" => result.show_timer = false,
-                "klondike-score=none" => result.scoring = ScoringMode::None,
-                "klondike-score=standard" => result.scoring = ScoringMode::Standard,
-                "klondike-score=vegas" => result.scoring = ScoringMode::Vegas,
-                "confirm-abandon=off" => result.confirm_abandon = false,
-                _ => {}
+    /// Use the usual faces where a set of the player's own was, since it is gone.
+    pub fn forget_faces(&mut self, place: u8) {
+        let own = self.own.iter_mut().flatten().map(|theme| &mut theme.face);
+        for face in own.chain([&mut self.face]) {
+            if *face == FaceTheme::Own(place) {
+                *face = FaceTheme::default();
             }
         }
-        result
-    }
-
-    fn encode(self) -> String {
-        let table = match self.table {
-            TableTheme::Felt => "felt",
-            TableTheme::Midnight => "midnight",
-            TableTheme::Walnut => "walnut",
-            TableTheme::ClassicGreen => "classic-green",
-        };
-        let face = self.face.key();
-        let back = match self.back {
-            BackTheme::Lattice => "lattice",
-            BackTheme::Crown => "crown",
-            BackTheme::Beacon => "beacon",
-            BackTheme::BlueDiagonal => "blue-diagonal",
-            BackTheme::RedDiagonal => "red-diagonal",
-            BackTheme::GreenDots => "green-dots",
-            BackTheme::VioletPlaid => "violet-plaid",
-        };
-        let motion = if self.reduced_motion {
-            "reduced"
-        } else {
-            "full"
-        };
-        let on = |v: bool| if v { "on" } else { "off" };
-        format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\ninput={}\nsingle={}\n",
-            on(self.auto_move),on(self.forced_reveals),
-            self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
-        )
     }
 
     pub fn load() -> Self {
         use std::io::Read;
         let mut input = String::new();
-        if path()
-            .and_then(|path| std::fs::File::open(path).ok())
-            .is_some_and(|file| file.take(1024).read_to_string(&mut input).is_ok())
+        if user_config(FILE)
+            .and_then(|path| solgame_app::files::File::open(path).ok())
+            .is_some_and(|file| file.take(4096).read_to_string(&mut input).is_ok())
         {
             // The old 'Contrast' window style is now the High contrast setting.
             if uses_legacy_contrast(&input) {
@@ -205,59 +157,8 @@ impl Appearance {
     }
 
     pub fn save(self) -> std::io::Result<()> {
-        let path = path().ok_or_else(|| std::io::Error::other("No user data directory"))?;
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        atomic_save(&path, self.encode().as_bytes())
+        save_config(FILE, &self.encode())
     }
-}
-
-/// Whether the file still holds the retired 'Contrast' window style.
-fn uses_legacy_contrast(input: &str) -> bool {
-    input.lines().any(|line| line.trim() == "style=Contrast")
-}
-
-pub(crate) fn atomic_save(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
-    use std::{fs, io::Write, time::SystemTime};
-
-    let nonce = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let scratch = path.with_extension(format!("{}.{}.tmp", std::process::id(), nonce));
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&scratch)?;
-    let result = file.write_all(contents).and_then(|_| file.sync_all());
-    drop(file);
-    let result = result.and_then(|_| fs::rename(&scratch, path));
-    if result.is_err() {
-        let _ = fs::remove_file(scratch);
-    }
-    result
-}
-
-fn absolute_env(key: &str) -> Option<PathBuf> {
-    std::env::var_os(key)
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-}
-
-fn path() -> Option<PathBuf> {
-    user_config("appearance.conf")
-}
-
-pub(crate) fn user_config(name: &str) -> Option<PathBuf> {
-    let dir = if cfg!(target_os = "windows") {
-        absolute_env("APPDATA")
-    } else if cfg!(target_os = "macos") {
-        absolute_env("HOME").map(|p| p.join("Library/Application Support"))
-    } else {
-        absolute_env("XDG_CONFIG_HOME").or_else(|| absolute_env("HOME").map(|p| p.join(".config")))
-    }?;
-    Some(dir.join("solgame").join(name))
 }
 
 #[cfg(test)]
@@ -308,9 +209,21 @@ mod tests {
         assert!(!uses_legacy_contrast("style=Dark\n"));
         assert_eq!(
             Appearance::parse("style=Contrast\ntable=walnut").style,
-            Style::Light
+            Style::Modern
         );
         assert!(Style::ALL.iter().all(|s| s.name() != "Contrast"));
+    }
+
+    #[test]
+    fn styles_saved_before_there_was_a_mode_keep_a_dark_window_dark() {
+        let look = |text: &str| {
+            let look = Appearance::parse(text);
+            (look.style, look.mode)
+        };
+        assert_eq!(look("style=Dark"), (Style::Modern, Mode::Dark));
+        assert_eq!(look("style=Light"), (Style::Modern, Mode::System));
+        assert_eq!(look("style=Classic"), (Style::Classic, Mode::System));
+        assert_eq!(look(""), (Style::Modern, Mode::System));
     }
 
     #[test]
@@ -325,7 +238,8 @@ mod tests {
     #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
-            style: Style::Dark,
+            style: Style::Classic,
+            mode: Mode::Dark,
             draw: DrawProfile::Three,
             table: TableTheme::Walnut,
             face: FaceTheme::LargeIndex,
@@ -344,15 +258,29 @@ mod tests {
             confirm_abandon: false,
             show_timer: false,
             show_stuck: false,
+            warn_lost: true,
             four_colour: true,
+            picture: Showing {
+                fit: crate::own_picture::Fit::Tiles,
+                shade: 60,
+            },
+            own: [
+                None,
+                Some(crate::themes::READY[11].1),
+                None,
+                Some(crate::themes::READY[2].1),
+            ],
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         for style in Style::ALL {
-            let styled = Appearance {
-                style,
-                ..appearance
-            };
-            assert_eq!(Appearance::parse(&styled.encode()), styled);
+            for mode in Mode::ALL {
+                let styled = Appearance {
+                    style,
+                    mode,
+                    ..appearance
+                };
+                assert_eq!(Appearance::parse(&styled.encode()), styled);
+            }
         }
         let all = Appearance {
             table: TableTheme::ClassicGreen,
@@ -361,15 +289,36 @@ mod tests {
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&all.encode()), all);
-        let crown = Appearance {
-            back: BackTheme::Crown,
-            ..all
-        };
-        assert_eq!(Appearance::parse(&crown.encode()), crown);
         for face in FaceTheme::ALL {
             let themed = Appearance { face, ..all };
             assert_eq!(Appearance::parse(&themed.encode()), themed);
         }
+        let mut own = Appearance {
+            face: FaceTheme::Own(2),
+            ..all
+        };
+        own.own[1] = Some(crate::themes::Theme::of(&own));
+        assert_eq!(Appearance::parse(&own.encode()), own);
+        own.forget_faces(1);
+        assert_eq!(own.face, FaceTheme::Own(2));
+        own.forget_faces(2);
+        assert!([own.face, own.own[1].unwrap().face] == [FaceTheme::Classic; 2]);
+        for back in BackTheme::ALL {
+            let themed = Appearance { back, ..all };
+            assert_eq!(Appearance::parse(&themed.encode()), themed);
+        }
+        // Names in files from older versions must keep their meaning.
+        assert_eq!(
+            BackTheme::ALL.map(BackTheme::key)[..6],
+            [
+                "lattice",
+                "beacon",
+                "blue-diagonal",
+                "red-diagonal",
+                "green-dots",
+                "violet-plaid"
+            ]
+        );
         assert_eq!(
             FaceTheme::ALL.map(FaceTheme::key),
             [
@@ -380,7 +329,8 @@ mod tests {
                 "woodcut",
                 "ornamental",
                 "retro-pixel",
-                "cartoon"
+                "cartoon",
+                "english-pattern"
             ]
         );
         // Files from before these settings existed keep the old behaviour.

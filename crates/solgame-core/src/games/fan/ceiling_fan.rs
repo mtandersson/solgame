@@ -1,0 +1,21 @@
+use super::builders::playable_fan;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("ceiling-fan", "Ceiling Fan", None);
+
+pub fn ceiling_fan() -> Arc<GameSpec> {
+    playable_fan(IDENTITY, false)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ceiling_fan, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
+    family: Family::Fans,
+    rules: RuleText {
+        summary: "Build four suited foundations from the exposed fans.",
+        layout: "Seventeen open fans of three cards plus a final one-card fan. Foundations start empty.",
+        tip: "Save a vacant fan for a King.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["fans", "foundation building"],
+});

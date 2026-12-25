@@ -1,0 +1,37 @@
+use super::cell_builders::{cell, common, homes, routes, UP_SUITED};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("headquarters", "Headquarters", None);
+pub const HEADQUARTERS: &str = IDENTITY.key;
+
+pub fn headquarters() -> Arc<GameSpec> {
+    let mut spec = common(IDENTITY, 2, 8);
+    spec.zones.extend((0..6).map(|i| cell(i, true)));
+    spec.zones.extend(homes(8, true, 13, 0));
+    spec.deal = vec![DealStep::open(Tableau, vec![13; 8])];
+    spec.rules = routes(
+        EmptyAccepts::None,
+        true,
+        UP_SUITED,
+        EmptyAccepts::Rank(Rank::Ace),
+    );
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, headquarters, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::LayeredCells),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Park whole alternating runs in six holding fans.",
+        layout: "Two decks start open in eight columns of thirteen. Six holding fans and eight foundations are empty.",
+        tip: "Keep a spare holding fan: an empty tableau column cannot be refilled by a move.",
+        moves: &[
+            "Move descending, alternating-colour tails between occupied tableau columns.",
+            "An empty holding fan accepts an entire valid tail. An occupied one cannot receive cards.",
+            "Pick a card depth in a holding fan to move that card and all cards above it. Only the top card can go home.",
+        ],
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "multi-card cells", "closed gaps"],
+});

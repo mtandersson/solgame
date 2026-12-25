@@ -1,0 +1,35 @@
+use super::monte_carlo::monte_carlo;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-carlo", "Simple Carlo", None);
+
+pub fn simple_carlo() -> Arc<GameSpec> {
+    let mut game = monte_carlo();
+    let spec = Arc::make_mut(&mut game);
+    spec.rename(IDENTITY);
+    spec.pair.as_mut().expect("Monte Carlo pairs").reach = PairReach::Any;
+    spec.compaction
+        .as_mut()
+        .expect("Monte Carlo compacts")
+        .trigger = CompactionTrigger::AfterRemoval;
+    spec.validate().expect("valid Simple Carlo");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    simple_carlo,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::FiveByFive),
+        family: Family::Pairs,
+        rules: RuleText {
+            summary: "Pair equal ranks anywhere on the board.",
+            layout:
+                "Twenty-five open cards form a five-by-five grid; twenty-seven more are in stock.",
+            tip: "There is no need to wait for matching cards to touch.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["equal ranks", "grid", "pairs"],
+    },
+);

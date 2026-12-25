@@ -1,0 +1,36 @@
+use super::builders::{build_table, Supply, TableRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sunrise-ridge", "Sunrise Ridge", None);
+
+pub fn sunrise_ridge() -> Arc<GameSpec> {
+    build_table(
+        IDENTITY.key,
+        IDENTITY.title,
+        TableRules {
+            build: Link::UP_IN_SUIT,
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sunrise_ridge, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::CellsAndStock,
+    rules: RuleText {
+        summary: "Build up in suit. Move ordered runs.",
+        layout: "3 holding cells. Deal across ten columns (1, 2, 3, 4, 5, 5, 4, 3, 2, 1 cards). Expose up to 2 per column.",
+        tip: "Move low cards out of the cells to fill gaps before the next row.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["holding cells", "in suit", "runs", "deal rows"],
+});

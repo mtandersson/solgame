@@ -1,0 +1,27 @@
+use super::table::KINGS_ONLY;
+use super::trillium::trillium;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lily", "Lily", None);
+
+pub fn lily() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(trillium());
+    spec.rename(IDENTITY);
+    for rule in &mut spec.rules {
+        rule.empty = KINGS_ONLY;
+    }
+    Arc::new(spec)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lily, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Large),
+    family: Family::Spider,
+    rules: RuleText {
+        summary: "Trillium with gaps for Kings alone.",
+        layout: "Thirteen columns of four cards: hidden, open, hidden, open. The other 52 cards are the stock.",
+        tip: "A King at the bottom of a column is already where it belongs. Build on those first.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["alternating colours", "kings only", "thirteen columns"],
+});

@@ -1,0 +1,35 @@
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mcclellan", "McClellan", None);
+
+pub fn mcclellan() -> Arc<GameSpec> {
+    Table {
+        opening: equal(8, 4, 1),
+        onto: SAME_SUIT,
+        run: SAME_SUIT,
+        empty: EmptyAccepts::Any,
+        ..Table::new(
+            2,
+            8,
+            Feed::Waste {
+                draw: 1,
+                redeals: Redeals::Limited(0),
+            },
+        )
+    }
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mcclellan, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Little Napoleon with columns built in suit.",
+        layout: "Eight columns hold four cards each, with only the last one open. The other 72 cards are the stock.",
+        tip: "Few cards fit, so an empty column is worth waiting for.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "suited runs", "single pass"],
+});

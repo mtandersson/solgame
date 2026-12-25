@@ -1,0 +1,39 @@
+use super::builders::open_stock_runs;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("single-rail", "Single Rail", None);
+
+pub fn single_rail() -> Arc<GameSpec> {
+    let mut game = open_stock_runs(IDENTITY, (4, 1), 1, ColourRule::Any, Redeals::Limited(0));
+    let spec = Arc::make_mut(&mut game);
+    spec.deal.insert(1, DealStep::one_each(Waste));
+    let takeback = spec
+        .rules
+        .iter()
+        .find(|r| r.from == Tableau && r.to == Tableau)
+        .expect("stock family tableau rule");
+    spec.rules.push(MoveRule {
+        from: Foundation,
+        max_run: MaxRun::One,
+        ..*takeback
+    });
+    spec.validate().expect("valid Single Rail");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    single_rail,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down by rank on four columns.",
+            layout: "Four columns start with one open card each; the waste already holds one card.",
+            tip: "Keep a vacancy free for the next waste card or a descending run.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["packed runs", "foundation building"],
+    },
+);

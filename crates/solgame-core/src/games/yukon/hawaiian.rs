@@ -1,0 +1,40 @@
+use super::builders::{opening, single_card_feed, wide_yukon};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hawaiian", "Hawaiian", None);
+pub const HAWAIIAN: &str = IDENTITY.key;
+
+pub fn hawaiian() -> Arc<GameSpec> {
+    let mut spec = wide_yukon(IDENTITY);
+    spec.zones
+        .push(ZoneSpec::new("reserve", Reserve, Layout::Pile, (0, 0)));
+    spec.deal = vec![
+        DealStep::BatchEach {
+            role: Reserve,
+            count: 54,
+            face_up: true,
+        },
+        opening([(5, 5); 10]),
+    ];
+    spec.flip_exposed = false;
+    spec.rules
+        .iter_mut()
+        .filter(|rule| rule.to == Tableau)
+        .for_each(|rule| rule.empty = EmptyAccepts::Any);
+    let feed = single_card_feed(&spec, Reserve, EmptyAccepts::Any);
+    spec.rules.extend(feed);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hawaiian, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::TenReserve),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Work through an open reserve while building ten columns from two decks.",
+        layout: "Ten columns receive five open cards each. A single open reserve holds the other 54 cards, with eight empty foundations.",
+        tip: "An open column is a useful parking place for the next reserve card.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["Yukon", "two decks", "reserve"],
+});

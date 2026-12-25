@@ -1,0 +1,36 @@
+use super::builders::alternating_ten_columns;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("westcliff", "Westcliff", None);
+pub const WESTCLIFF: &str = IDENTITY.key;
+
+pub fn westcliff() -> Arc<GameSpec> {
+    let mut game = alternating_ten_columns(IDENTITY, MaxRun::Unlimited, 3);
+    let spec = Arc::make_mut(&mut game);
+    spec.decks = 1;
+    spec.zones
+        .retain(|zone| zone.role != Foundation || zone.grid.0 < 6);
+    for (zone, suit) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .zip(Suit::ALL)
+    {
+        zone.fixed_suit = Some(suit);
+    }
+    spec.validate().expect("built-in Westcliff rules are valid");
+    game
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, westcliff, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::TenSuited),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Build four suited foundations from ten short columns that accept any run in a gap.",
+        layout: "Each column begins with two hidden cards and one open card. Turn a hidden card up as soon as its cover moves.",
+        tip: "Save a gap for a move that uncovers a buried card or frees several cards at once.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Easy,
+    tags: &["ten columns", "alternating colors", "draw one", "no redeal"],
+});

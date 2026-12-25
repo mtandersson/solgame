@@ -2,7 +2,7 @@
 
 Research for issue #15 (supports #6). Scope: the personal high-score table and the completed-game log only. In-progress saves are out of scope and neither table may depend on them. No game code changes here.
 
-Status of evidence: PySolFC and AisleRiot findings come from reading upstream source. SolSuite and Microsoft Solitaire Collection findings come from vendor or Microsoft support pages and are location-only; no sample file was inspected, so every format claim for those two is **unverified**.
+Status of evidence: PySolFC and AisleRiot findings come from reading upstream source. Microsoft Solitaire Collection findings come from Microsoft support pages and are location-only; no sample file was inspected, so every format claim for it is **unverified**.
 
 ## Summary
 
@@ -10,7 +10,6 @@ Status of evidence: PySolFC and AisleRiot findings come from reading upstream so
 | --- | --- | --- | --- | --- | --- |
 | PySolFC | `statistics.dat` in the PySolFC config directory (`~/.config/PySolFC` on Linux) | Python pickle of a `Statistics` object | Yes, per player | Aggregates only (best/average time, moves, score) | Best candidate, but pickle needs a safe reader |
 | AisleRiot | GConf key `/apps/aisleriot/statistics`, or one config group per game (non-GNOME builds), later GSettings/dconf builds differ by version | Plain strings and integers | No | No (counters only) | Aggregate counters only |
-| SolSuite | A "Store Folder" (`%APPDATA%\SolSuite` on Windows 7+), shown in Tools > Options > Settings | Unknown, not documented | Unknown | Unknown | Blocked on a user-supplied sample |
 | Microsoft Solitaire Collection | `%LOCALAPPDATA%\Packages\Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe\LocalState\UserData\<Guest or account>\Statistic\Statistic.ark` | Unknown `.ark`, not documented | Unknown | Unknown | Blocked, and stats may be re-synced from the account |
 
 Short answer: only PySolFC exposes enough to fill both tables, and only partly. Nothing documented provides a source deal identifier that maps onto our deal tuple, so imported records must never claim to be replayable.
@@ -36,12 +35,6 @@ Source read: `src/conf.c` (3.22).
 - Current GNOME releases use GSettings, but the source read does not use it for statistics, and no current on-disk location was verified. Treat as needs a sample from a recent release before promising anything.
 - Contents are counters only: no dates, no per-game results, no scores. Importable at most as an imported-summary row per variant (wins, played, best time), never as game-log entries.
 
-## SolSuite
-
-- Public support documentation says all configuration and statistics files are in one Store Folder, backed up and restored by copying every file. No file names or formats are published.
-- SolSuite is the product that motivates #6, so this is the highest-value target. Without a sample we cannot say what it records (per-game history, per-game best scores, deal numbers). Do not reverse engineer any protected or online-leaderboard data; read only user-chosen local copies, read-only.
-- Next step: Martin supplies a sanitized copy of a Store Folder (or a few files), then we write down the format.
-
 ## Microsoft Solitaire Collection
 
 - Statistics sit in `Statistic.ark` under the app's `LocalState\UserData` per account (or `Guest`). Daily challenge and award data are separate `.ark` files; the Star Club has its own folder.
@@ -59,6 +52,5 @@ Source read: `src/conf.c` (3.22).
 
 ## Open questions
 
-1. Can Martin provide a sanitized SolSuite Store Folder sample? This unblocks the most useful importer.
-2. Is a PySolFC-only first importer, with a restricted unpickler, worth building before SolSuite is understood?
-3. Should AisleRiot counters appear as summary rows or be left out?
+1. Is a PySolFC-only first importer, with a restricted unpickler, worth building?
+2. Should AisleRiot counters appear as summary rows or be left out?

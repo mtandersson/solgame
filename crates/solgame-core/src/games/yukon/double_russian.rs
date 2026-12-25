@@ -1,0 +1,25 @@
+use crate::games::prelude::*;
+use crate::games::spider::table::Table;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-russian", "Double Russian", None);
+
+pub fn double_russian() -> Arc<GameSpec> {
+    Table::russian(
+        2,
+        [vec![(5, 5)], (7..=15).map(|height| (height, 6)).collect()].concat(),
+    )
+    .build(IDENTITY)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_russian, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
+    family: Family::Yukon,
+    rules: RuleText {
+        summary: "Russian Solitaire with two decks and ten columns.",
+        layout: "The first column holds five open cards. The other nine hold seven to fifteen cards, each with its last six open.",
+        tip: "The columns on the right hide up to nine cards. Start there while you have many moves.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "unordered groups", "same suit"],
+});

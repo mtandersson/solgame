@@ -1,0 +1,32 @@
+use super::builders::{add_rows, pairing, Supply};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-pyramid", "Double Pyramid", None);
+
+pub fn double_pyramid() -> Arc<GameSpec> {
+    pairing(
+        IDENTITY,
+        2,
+        PairMatch::Sum(13),
+        Supply::Waste {
+            draw: 1,
+            redeals: Redeals::Limited(2),
+            open: true,
+        },
+        |zones| add_rows(zones, "pyramid", 9, (0, 1)),
+    )
+    .finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_pyramid, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::Pyramids),
+    family: Family::Pyramid,
+    rules: RuleText {
+        summary: "Pyramid with two decks and nine rows.",
+        layout: "Forty-five open cards form a pyramid of nine rows. The other 59 cards are the stock.",
+        tip: "Pairs within the pyramid are worth most. Use the stock for what they leave behind.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Hard,
+    tags: &["two decks", "sum 13", "two redeals"],
+}).exposed_cards();

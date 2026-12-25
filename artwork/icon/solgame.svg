@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Solgame</title>
+  <!-- The winning cascade: cards that trail off behind a heart. -->
+  <linearGradient id="table" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#34507d"/>
+    <stop offset="1" stop-color="#1a2740"/>
+  </linearGradient>
+  <rect width="128" height="128" rx="28" fill="url(#table)"/>
+  <!-- Edges lie on multiples of 8, so they are sharp at 16 pixels. Solid
+       colours and wide dark edges keep the cards apart there. -->
+  <g stroke="#16213a" stroke-width="16" paint-order="stroke">
+    <rect x="16" y="8" width="56" height="72" rx="8" fill="#7f9ac4"/>
+    <rect x="32" y="24" width="56" height="72" rx="8" fill="#b9c8df"/>
+    <rect x="48" y="40" width="64" height="80" rx="8" fill="#fffaf0"/>
+  </g>
+  <path transform="translate(48 48) scale(.64)" fill="#cf2f3a" d="M50 86C22 62 16 50 16 38C16 18 42 14 50 34C58 14 84 18 84 38C84 50 78 62 50 86Z"/>
+</svg>

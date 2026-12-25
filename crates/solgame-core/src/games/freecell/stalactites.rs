@@ -1,0 +1,45 @@
+use super::cell_builders::ANY;
+use super::table::{Table, ALL_TO_COLUMNS};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stalactites", "Stalactites", None);
+
+pub fn stalactites() -> Arc<GameSpec> {
+    build(IDENTITY, RankStep::AscendingWrap)
+}
+
+/// Four cards of any rank start the homes, which build by `step` whatever the suit.
+pub(super) fn build(identity: BuiltinIdentity, step: RankStep) -> Arc<GameSpec> {
+    let first_homes = DealStep::one_each(Foundation);
+    let mut spec = Table {
+        deal: vec![first_homes, ALL_TO_COLUMNS],
+        max_run: MaxRun::One,
+        home_link: ANY.step(step),
+        home_empty: EmptyAccepts::None,
+        ..Table::new(1, 8, 2)
+    }
+    .spec(identity);
+    for home in spec.zones.iter_mut().filter(|zone| zone.role == Foundation) {
+        home.fixed_suit = None;
+        home.grid.0 += 2;
+    }
+    // Nothing is built on the columns, and a card in a cell can only go home.
+    spec.rules
+        .retain(|rule| rule.to == Foundation || (rule.from, rule.to) == (Tableau, Cell));
+    spec.finish()
+}
+
+pub(super) const LAYOUT: &str = "Four cards of any rank start the four foundations. The other 48 cards lie open in eight columns of six, and the two cells start empty.";
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stalactites, CatalogDetails {
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Four foundations in any suit, two cells, and nothing else to help you.",
+        layout: LAYOUT,
+        tip: "Suits do not matter, so follow the ranks: look for columns where the cards already lie in the order that a foundation needs.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["any suit", "two cells", "no building"],
+}).also_called(&["Old Mole", "Grampus"]);

@@ -1,0 +1,30 @@
+use super::builders::open_reserves;
+use super::classic::canfield;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("superior-canfield", "Superior Canfield", None);
+
+pub fn superior_canfield() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(canfield());
+    spec.rename(IDENTITY);
+    open_reserves(&mut spec, 1, 13);
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    superior_canfield,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::Large),
+        family: Family::Canfield,
+        rules: RuleText {
+            summary: "Canfield with an open reserve, where you fill the empty columns yourself.",
+            layout: "Thirteen open cards form the reserve, one card sets the base rank and four cards start the columns. The other 34 cards are the stock.",
+            tip: "You can see what the reserve hides. Fill an empty column with the card that frees the next useful one there.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["open reserve", "wrapping", "draw three"],
+    },
+);

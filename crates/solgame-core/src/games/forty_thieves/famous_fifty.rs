@@ -1,0 +1,25 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("famous-fifty", "Famous Fifty", None);
+
+pub fn famous_fifty() -> Arc<GameSpec> {
+    classic_stock_game(IDENTITY, (10, 5), Link::DOWN_IN_SUIT, MaxRun::One, false)
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    famous_fifty,
+    CatalogDetails {
+        desktop: DesktopProfile::columns(Strip::WideStock(10)),
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with single cards and build eight suited foundations.",
+            layout: "10 columns start with 5 open cards each; 54 cards remain in the stock.",
+            tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+    },
+);

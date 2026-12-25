@@ -1,11 +1,8 @@
 //! Saving the card spacing (#499) in `card-spacing.conf`. The choice itself
 //! lives in `solgame_app::card_spacing`, where the board layouts read it.
-use crate::appearance::{atomic_save, user_config};
+use crate::appearance::{atomic_save, read_choice, user_config};
 use solgame_app::card_spacing::{self, Spacing};
-use std::{
-    io::{self, Read},
-    path::Path,
-};
+use std::{io, path::Path};
 
 const HEADER: &str = "solgame-spacing-v1";
 const FILE: &str = "card-spacing.conf";
@@ -31,21 +28,10 @@ pub fn cycle() -> Spacing {
 }
 
 fn read(path: &Path) -> Option<Spacing> {
-    let mut text = String::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(64)
-        .read_to_string(&mut text)
-        .ok()?;
-    let mut lines = text.lines();
-    (lines.next()? == HEADER).then_some(())?;
-    Spacing::from_key(lines.next()?)
+    Spacing::from_key(&read_choice(path, HEADER)?)
 }
 
 fn write(path: &Path, spacing: Spacing) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     atomic_save(path, format!("{HEADER}\n{}\n", spacing.key()).as_bytes())
 }
 

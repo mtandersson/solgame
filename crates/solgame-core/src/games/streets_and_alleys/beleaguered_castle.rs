@@ -1,0 +1,23 @@
+use super::builders::suited_castle;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("beleaguered-castle", "Beleaguered Castle", None);
+pub const BELEAGUERED_CASTLE: &str = IDENTITY.key;
+
+pub fn beleaguered_castle() -> Arc<GameSpec> {
+    suited_castle(IDENTITY).finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beleaguered_castle, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::CastleHomes(8)),
+    family: Family::Castles,
+    rules: RuleText {
+        summary: "The four Aces start at home, leaving a fully open board.",
+        layout: "Four suited foundations start with their Aces. The other 48 cards form eight columns of six, all face up.",
+        tip: "An empty column gives you room to set aside a card that blocks a useful sequence.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["foundations", "open tableau", "single card"],
+}).also_called(&["Laying Siege", "Sham Battle"]);

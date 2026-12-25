@@ -1,0 +1,45 @@
+use super::builders::base;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("deuces", "Deuces", None);
+pub const DEUCES: &str = IDENTITY.key;
+
+pub fn deuces() -> Arc<GameSpec> {
+    let mut spec = base(IDENTITY.key, IDENTITY.title);
+    for (foundation, suit) in spec
+        .zones
+        .iter_mut()
+        .filter(|zone| zone.role == Foundation)
+        .zip(Suit::ALL.into_iter().cycle())
+    {
+        foundation.fixed_suit = Some(suit);
+    }
+    spec.deal = vec![
+        DealStep::RankToSuitPiles {
+            role: Foundation,
+            rank: Rank::Two,
+        },
+        DealStep::one_each(Tableau),
+        DealStep::REST,
+    ];
+    for rule in &mut spec.rules {
+        if rule.to == Foundation {
+            rule.onto.rank = RankStep::AscendingWrap;
+            rule.empty = EmptyAccepts::Rank(Rank::Two);
+        }
+    }
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, deuces, CatalogDetails {
+    desktop: DesktopProfile::DEFAULT,
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build eight suited foundations from Two through King, then Ace.",
+        layout: "Two decks. Each suit has two home piles, each seeded with a Two. Ten tableau columns start with one card each.",
+        tip: "There are two home piles for each suit. Both are available when they show the same next rank.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["le deux", "two decks", "twos home", "draw one", "no redeal"],
+});

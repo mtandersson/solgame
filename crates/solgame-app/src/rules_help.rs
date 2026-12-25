@@ -2,7 +2,8 @@
 
 use crate::art::{plate, rgb, text_width, words};
 use crate::palette::palette;
-use macroquad::prelude::{is_key_pressed, mouse_wheel, KeyCode, Rect};
+use crate::toolkit::{is_key_pressed, mouse_wheel, KeyCode, Rect};
+use solgame_app::spec_game::SpecGame;
 use solgame_core::engine::registry::RuleText;
 
 const SIZE: f32 = 18.;
@@ -10,6 +11,7 @@ const ROW: f32 = 24.;
 
 #[derive(Default)]
 pub struct RulesScroll {
+    pub(crate) wikipedia_failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     start: usize,
     help: bool,
     map: Option<crate::help_map::Map>,
@@ -35,7 +37,12 @@ struct Line {
     text: String,
 }
 
-fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Line> {
+fn document(
+    rule: RuleText,
+    score: &'static str,
+    width: f32,
+    measure: impl Fn(&str) -> f32,
+) -> Vec<Line> {
     let sections = [
         (
             "Objective",
@@ -45,6 +52,7 @@ fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Li
         ("Layout", std::slice::from_ref(&rule.layout), Style::Body),
         ("Moves", rule.moves, Style::Move),
         ("Stock", std::slice::from_ref(&rule.stock), Style::Body),
+        ("Score", std::slice::from_ref(&score), Style::Body),
         ("Tip", std::slice::from_ref(&rule.tip), Style::Body),
     ];
     let mut output = Vec::new();
@@ -65,7 +73,7 @@ fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Li
     output
 }
 
-fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
+pub fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
     wrap_rows(text, |_| width, measure)
 }
 
@@ -110,6 +118,7 @@ struct Layout {
 
 fn layout(
     rule: RuleText,
+    score: &'static str,
     rect: Rect,
     wide: bool,
     map_rows: usize,
@@ -165,7 +174,7 @@ fn layout(
                 .map(|(i, text)| Row::Bullet(text, i == 0)),
         );
     }
-    for (title, text) in [("Stock", rule.stock), ("Tip", rule.tip)] {
+    for (title, text) in [("Stock", rule.stock), ("Score", score), ("Tip", rule.tip)] {
         rows.push(Row::Title(title));
         let start = rows.len();
         rows.extend(
@@ -214,8 +223,9 @@ fn scroll_input() -> Option<ScrollBy> {
 }
 
 impl RulesScroll {
-    pub fn for_help(variant: crate::variant::Variant) -> Self {
+    pub fn for_help(variant: SpecGame) -> Self {
         Self {
+            wikipedia_failed: Default::default(),
             start: 0,
             help: true,
             map: crate::help_map::Map::opening(variant),
@@ -226,11 +236,12 @@ impl RulesScroll {
         self.help && self.map.is_some()
     }
 
-    fn help_layout(&self, rule: RuleText, rect: Rect) -> Layout {
+    fn help_layout(&self, rule: RuleText, score: &'static str, rect: Rect) -> Layout {
         let mut doc = layout(
             rule,
+            score,
             rect,
-            macroquad::prelude::screen_width() >= 1050.,
+            crate::toolkit::screen_width() >= 1050.,
             self.map.as_ref().map_or(0, |m| m.rows()),
             |s| text_width(s, SIZE),
         );
@@ -271,7 +282,7 @@ impl RulesScroll {
                 Row::Text(text) => words(text, x, y + 18., SIZE, rgb(p.ink)),
                 Row::Bullet(text, first) => {
                     if *first {
-                        macroquad::prelude::draw_circle(x + 7., y + 12., 3., rgb(p.accent));
+                        crate::toolkit::draw_circle(x + 7., y + 12., 3., rgb(p.accent));
                     }
                     words(text, x + 22., y + 18., SIZE, rgb(p.ink));
                 }
@@ -293,12 +304,12 @@ impl RulesScroll {
         .min(limit);
     }
 
-    pub fn input(&mut self, rule: RuleText, rect: Rect) {
+    pub fn input(&mut self, rule: RuleText, score: &'static str, rect: Rect) {
         if let Some(action) = scroll_input() {
             let total = if self.help {
-                self.help_layout(rule, rect).rows.len()
+                self.help_layout(rule, score, rect).rows.len()
             } else {
-                body(rule, rect).len()
+                body(rule, score, rect).len()
             };
             self.shift(action, total, capacity(rect));
         }
@@ -315,12 +326,12 @@ impl RulesScroll {
             .min(total.saturating_sub(shortcut_capacity(rect)))
     }
 
-    pub fn draw(&self, rule: RuleText, rect: Rect) {
-        let help = self.help.then(|| self.help_layout(rule, rect));
+    pub fn draw(&self, rule: RuleText, score: &'static str, rect: Rect) {
+        let help = self.help.then(|| self.help_layout(rule, score, rect));
         let rows = if self.help {
             Vec::new()
         } else {
-            body(rule, rect)
+            body(rule, score, rect)
         };
         let total = help.as_ref().map_or(rows.len(), |d| d.rows.len());
         let visible = capacity(rect);
@@ -349,8 +360,8 @@ impl RulesScroll {
     }
 }
 
-fn body(rule: RuleText, rect: Rect) -> Vec<Line> {
-    document(rule, rect.w - 24., |text| text_width(text, SIZE))
+fn body(rule: RuleText, score: &'static str, rect: Rect) -> Vec<Line> {
+    document(rule, score, rect.w - 24., |text| text_width(text, SIZE))
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -378,25 +389,40 @@ mod tests {
     use super::*;
     use solgame_core::engine::registry;
 
+    const SCORE: &str = "Each card on a foundation earns 5 points.";
+
+    #[test]
+    fn lines_break_at_spaces() {
+        let measure = |text: &str| text.len() as f32;
+        assert_eq!(wrap("one two three", 8., measure), ["one two", "three"]);
+        assert_eq!(wrap("unbroken", 3., measure), ["unbroken"]);
+    }
+
     #[test]
     fn compact_help_scrolls_emperor_rules_and_shortcuts_independently() {
-        let variant = crate::variant::VARIANTS
+        let variant = SpecGame::all()
             .iter()
             .copied()
             .find(|v| v.title() == "Emperor")
             .unwrap();
-        let body = crate::HelpFrame::new(macroquad::prelude::vec2(640., 360.)).body();
+        let body = crate::HelpFrame::new(crate::toolkit::vec2(640., 360.)).body();
         let map_rows = crate::help_map::Map::opening(variant).unwrap().rows();
-        let doc = layout(variant.metadata().rules, body, false, map_rows, |s| {
-            s.chars().count() as f32 * 9.
-        });
+        let doc = layout(
+            variant.metadata().rules,
+            SCORE,
+            body,
+            false,
+            map_rows,
+            |s| s.chars().count() as f32 * 9.,
+        );
         let mut rules = RulesScroll::for_help(variant);
         assert!(doc.rows.len() > capacity(body));
         rules.shift(ScrollBy::End, doc.rows.len(), capacity(body));
         assert_eq!(rules.start, doc.rows.len() - capacity(body));
 
         let mut shortcuts = RulesScroll::default();
-        let shortcut_count = variant.common_shortcuts().len() + variant.specific().len();
+        let shortcut_count = crate::shortcut_help::common(variant).len()
+            + crate::shortcut_help::specific(variant).len();
         let lines = shortcut_capacity(body);
         assert_eq!(shortcuts.shortcut_start(shortcut_count, body), 0);
         shortcuts.shift(ScrollBy::End, shortcut_count, lines);
@@ -413,10 +439,10 @@ mod tests {
         let measure = |s: &str| s.chars().count() as f32 * 8.;
         for entry in registry::entries() {
             let rule = entry.metadata().rules;
-            let rows = document(rule, width, measure);
+            let rows = document(rule, SCORE, width, measure);
             assert!(rows.iter().all(|line| measure(&line.text)
                 <= width - if line.style == Style::Move { 18. } else { 0. }));
-            for heading in ["Objective", "Layout", "Moves", "Stock", "Tip"] {
+            for heading in ["Objective", "Layout", "Moves", "Stock", "Score", "Tip"] {
                 assert!(rows
                     .iter()
                     .any(|row| row.style == Style::Heading && row.text == heading));
@@ -435,11 +461,13 @@ mod tests {
 
     #[test]
     fn layout_wraps_bullets_and_places_diagram_above_or_beside_layout() {
-        let rect = crate::HELP_BODY;
-        for &v in crate::variant::VARIANTS.iter() {
+        let rect = crate::ui::help_dialog::HELP_BODY;
+        for &v in SpecGame::all().iter() {
             let rule = v.metadata().rules;
             for wide in [false, true] {
-                let doc = layout(rule, rect, wide, 6, |s| s.chars().count() as f32 * 10.);
+                let doc = layout(rule, SCORE, rect, wide, 6, |s| {
+                    s.chars().count() as f32 * 10.
+                });
                 let area = doc.diagram.unwrap();
                 assert!(area.x >= rect.x && area.right() <= rect.right() - 24.);
                 let heading = doc
@@ -488,17 +516,17 @@ mod tests {
 
     #[test]
     fn evening_star_moves_begin_next_to_the_real_diagram_without_blank_rows() {
-        let variant = crate::variant::VARIANTS
+        let variant = SpecGame::all()
             .iter()
             .copied()
             .find(|v| v.title() == "Evening Star")
             .unwrap();
         let map = crate::help_map::Map::opening(variant).unwrap();
-        let rect = crate::HELP_BODY;
+        let rect = crate::ui::help_dialog::HELP_BODY;
         let measure = |s: &str| s.chars().count() as f32 * 9.;
         let rule = variant.metadata().rules;
         for wide in [false, true] {
-            let doc = layout(rule, rect, wide, map.rows(), measure);
+            let doc = layout(rule, SCORE, rect, wide, map.rows(), measure);
             let area = doc.diagram.unwrap();
             let title = |label| {
                 doc.rows
@@ -559,8 +587,10 @@ mod tests {
             stock: "Stock.",
             tip: "Tip.",
         };
-        let rect = crate::HELP_BODY;
-        let doc = layout(rule, rect, true, 5, |s| s.chars().count() as f32 * 10.);
+        let rect = crate::ui::help_dialog::HELP_BODY;
+        let doc = layout(rule, SCORE, rect, true, 5, |s| {
+            s.chars().count() as f32 * 10.
+        });
         let first = doc
             .rows
             .iter()

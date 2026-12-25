@@ -1,0 +1,24 @@
+use super::batsford::batsford;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("batsford-again", "Batsford Again", None);
+
+pub fn batsford_again() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(batsford());
+    spec.rename(IDENTITY);
+    spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, batsford_again, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::TenReserve),
+    family: Family::Klondike,
+    rules: RuleText {
+        summary: "Batsford's King reserve with a second chance at the waste.",
+        layout: "Ten columns hold one to ten cards, each with only its last card open. A reserve for three Kings starts empty, and the other 49 cards are the stock.",
+        tip: "Park a King to open a column, but only when another King is ready to take it.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "king reserve", "one redeal"],
+});

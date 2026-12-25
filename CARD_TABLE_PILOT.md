@@ -12,13 +12,28 @@ pile stack geometry. The game still owns allowed faces, flip choreography,
 table policy, input locks and game rules. Both games use one card-table dependency. Its default build is graphics-free; the macroquad and artwork features are independent. Games can use its clipping and picking APIs for future
 pile UI without switching away from Macroquad.
 
+In Solgame the library now drives these parts, in every game, since all games
+are played on one table:
+
+- `deal_motion.rs`: when each card of a deal leaves and where it is on its way.
+- `card_flight.rs`: the path and timing of a card that moves or is taken back.
+- `board_render.rs`: the shrinking deck that an opening is dealt from.
+
 The library demonstrates a downstream `Easing` implementation:
 `cargo run --manifest-path vendor/card-table/Cargo.toml --locked --example deal`.
 
-Run the desktop game with `nix develop -c cargo run --locked -p solgame-app`.
-Start FreeCell or Klondike and watch the source stack shrink as the opening
-cards land. Also try Spider’s separate stock-row deal; it does not show the
-opening source stack.
-
 ## Shared card rendering
-Run `nix develop -c cargo run --locked -p solgame-app -- --shared-card-art` and select FreeCell. In Appearance select Classic or Illustrated faces, and independently select Lattice (neutral B-1) or Palace crown backs. Try all four combinations. Other face/back themes retain their original paths; four-colour and high-contrast rendering are not overridden. Existing preferences still work without the pilot flag. Palace crown is a new explicit back choice and is available outside the pilot as well. Compact bands and other boards have not migrated to the shared face painter.
+Run `nix develop -c cargo run --locked -p solgame-app -- --shared-card-art`.
+The Classic and Illustrated faces and the Lattice back (then the neutral B-1)
+are drawn by the library in every game. The Palace crown back always is, also
+without the flag. All other faces and backs, four suit colours, high contrast,
+jokers, very narrow cards and the labels of tightly covered cards keep
+Solgame's own drawing.
+
+The library draws from PNG atlases only. Solgame also draws English Pattern and
+six backs from SVG when cards are enlarged, takes the player's own faces and has
+jokers. The library needs the same before it can draw all cards of Solgame.
+
+## Bringing in main
+Merge main into this branch; do not rebase it, so that the first pilot stays in
+the history (its last commit is f2ae9f3b).

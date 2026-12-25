@@ -1,0 +1,38 @@
+use super::builders::{build_fan, FanHomes, FanOpening, FanRules};
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fan", "Fan", None);
+pub const FAN: &str = IDENTITY.key;
+
+pub fn fan() -> Arc<GameSpec> {
+    build_fan(
+        IDENTITY,
+        FanRules {
+            rank: RankStep::Descending,
+            suit: SuitRule::Same,
+            empty: EmptyAccepts::Rank(Rank::King),
+            capacity: None,
+            opening_bottom: None,
+            redeal: None,
+            opening: FanOpening::FullDeck,
+            homes: FanHomes::Suited,
+        },
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    fan,
+    CatalogDetails {
+        desktop: DesktopProfile::grid(Grid::Fans(9)),
+        family: Family::Fans,
+        rules: RuleText {
+            summary: "Build four foundations from eighteen open fans, without redeals.",
+            layout: "Seventeen fans start with three cards and the last starts with one.",
+            tip: "A freed fan can hold a King and expose the card beneath it in its old fan.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["fans", "open tableau", "same suit", "no redeal"],
+    },
+);

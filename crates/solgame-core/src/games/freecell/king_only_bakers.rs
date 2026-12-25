@@ -1,0 +1,35 @@
+use super::bakers::bakers;
+use super::cell_builders::to_cell;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("king-only-bakers-game", "King Only Baker’s Game", None);
+pub const KING_ONLY_BAKERS: &str = IDENTITY.key;
+
+pub fn king_only_bakers() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(bakers());
+    spec.rename(IDENTITY);
+    for rule in &mut spec.rules {
+        if rule.to == Tableau {
+            rule.empty = EmptyAccepts::Rank(Rank::King);
+            if rule.from == Tableau {
+                rule.max_run = MaxRun::FreeCellsOnly;
+            }
+        }
+    }
+    spec.rules.push(to_cell(Cell, false));
+    spec.finish()
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, king_only_bakers, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::Cells),
+    family: Family::FreeCell,
+    rules: RuleText {
+        summary: "Build suited runs and save empty columns for Kings.",
+        layout: "Eight open columns receive seven or six cards each; all four cells and foundations start empty.",
+        tip: "The number of empty cells, plus one, is your longest carry. Empty columns don't increase it.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["suited building", "King-only gaps", "four cells"],
+});

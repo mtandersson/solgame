@@ -1,0 +1,28 @@
+use super::builders::classic_stock_game;
+use crate::games::prelude::*;
+
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("maria", "Maria", None);
+pub const MARIA: &str = IDENTITY.key;
+
+pub fn maria() -> Arc<GameSpec> {
+    classic_stock_game(
+        IDENTITY,
+        (9, 4),
+        Link::DOWN_ALTERNATING,
+        MaxRun::OneWithEmptyBuffers,
+        false,
+    )
+}
+
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, maria, CatalogDetails {
+    desktop: DesktopProfile::columns(Strip::NineCompact),
+    family: Family::FortyThieves,
+    rules: RuleText {
+        summary: "Build down on the tableau of the opposite colour and build suited foundations.",
+        layout: "Nine columns of four open cards.",
+        tip: "Spare columns let you move a linked stack when every card could make the trip separately.",
+        ..RuleText::FROM_SPEC
+    },
+    difficulty: Difficulty::Moderate,
+    tags: &["two decks", "draw one", "foundation building"],
+});

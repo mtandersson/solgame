@@ -5,7 +5,7 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("northwest-territory", "Northwest Territory", None);
 
 pub fn northwest_territory() -> Arc<GameSpec> {
-    territory(IDENTITY, 8)
+    territory(IDENTITY, 8, EmptyAccepts::Any)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, northwest_territory, CatalogDetails {

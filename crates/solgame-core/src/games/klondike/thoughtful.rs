@@ -37,4 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ||
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "draw three"],
-});
+}).also_called(&["Saratoga"]);

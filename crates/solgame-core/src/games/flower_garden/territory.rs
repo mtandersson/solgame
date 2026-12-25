@@ -6,7 +6,11 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::games::klondike::table::{open_staircase, Feed, Table};
 
-pub(super) fn territory(identity: BuiltinIdentity, columns: u8) -> Arc<GameSpec> {
+pub(super) fn territory(
+    identity: BuiltinIdentity,
+    columns: u8,
+    empty: EmptyAccepts,
+) -> Arc<GameSpec> {
     let flowers = 52 - columns * (columns + 1) / 2;
     let feed = Feed::Reserves {
         count: flowers,
@@ -14,7 +18,7 @@ pub(super) fn territory(identity: BuiltinIdentity, columns: u8) -> Arc<GameSpec>
     };
     let mut spec = Table {
         opening: open_staircase(),
-        empty: EmptyAccepts::Any,
+        empty,
         ..Table::new(1, columns, feed)
     }
     .spec(identity);

@@ -133,10 +133,11 @@ fn is_beyond(game: &RuleGame) -> bool {
             .is_some_and(|limit| game.redeals_used() < limit);
     redeals
         || game.remaining_buried_draw()
+        || spec.loose_reserves
         || spec.jokers > 0
         || spec.reach.is_some()
         || spec.clock.is_some()
-        || spec.course == Some(Course::Captures)
+        || matches!(spec.course, Some(Course::Captures | Course::TopsUp))
         || spec
             .rules
             .iter()

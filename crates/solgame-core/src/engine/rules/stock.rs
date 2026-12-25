@@ -133,6 +133,15 @@ impl RuleGame {
         let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
         self.call_next(self.zone(stock).is_empty());
         let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
+        let short = self.columns_to_top_up();
+        if !short.is_empty() {
+            for to in short {
+                if !self.zone(stock).is_empty() {
+                    self.deal_open(to, true, events);
+                }
+            }
+            return;
+        }
         let zones = &mut self.state.zones;
         if zones[stock.index()].is_empty() {
             let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
@@ -249,6 +258,22 @@ impl RuleGame {
         if rule.width == DealRowWidth::FirstOnly {
             targets.truncate(1);
         }
+        if let DealRowWidth::GapsThenRow(length) = rule.width {
+            let in_use = self.zones_in_use(rule.to);
+            let next = targets.split_off(in_use.len());
+            targets.retain(|&zone| self.zone(zone).is_empty());
+            if targets.is_empty() {
+                targets.extend(next.into_iter().take(length.into()));
+            }
+            if targets.is_empty() {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
+        if rule.width == DealRowWidth::BetweenReserves && self.redeal_is_left() {
+            let reserves = self.spec.zones_of(ZoneRole::Reserve);
+            targets.splice(0..0, reserves.first().copied());
+            targets.extend(reserves.last());
+        }
         if let DealRowWidth::SkipKingRuns(link) = rule.width {
             targets.retain(|&zone| !self.ends_in_king_run(zone, link));
         }
@@ -293,7 +318,10 @@ impl RuleGame {
         }
         for to in targets {
             let mut c = self.state.zones[stock.index()].pop().expect("checked");
-            c.face_up = true;
+            let hidden = self.spec.deal_row.map(|row| row.width)
+                == Some(DealRowWidth::BetweenReserves)
+                && self.role(to) == Some(ZoneRole::Reserve);
+            c.face_up = !hidden;
             self.state.zones[to.index()].push(c);
             events.push(Event::CardsMoved {
                 from: stock,
@@ -301,5 +329,32 @@ impl RuleGame {
                 count: 1,
             });
         }
+        if self.spec.loose_reserves && self.zone(stock).is_empty() {
+            for reserve in self.spec.zones_of(ZoneRole::Reserve) {
+                for card in &mut self.state.zones[reserve.index()] {
+                    card.face_up = true;
+                }
+            }
+        }
+    }
+
+    fn redeal_is_left(&self) -> bool {
+        let limit = self.spec.manual_redeal_limit();
+        limit.is_none_or(|limit| self.state.redeals_used < limit)
+    }
+
+    /// The columns that the stock has to fill up before it turns a card, in the order
+    /// in which they get cards.
+    fn columns_to_top_up(&self) -> Vec<ZoneId> {
+        const HEIGHT: usize = 3;
+        if !self.follows_course(Course::TopsUp) {
+            return Vec::new();
+        }
+        let columns = self.spec.zones_of(ZoneRole::Tableau);
+        let rows = (0..HEIGHT).flat_map(|round| {
+            let short = move |&&zone: &&ZoneId| self.zone(zone).len() + round < HEIGHT;
+            columns.iter().filter(short).copied().collect::<Vec<_>>()
+        });
+        rows.collect()
     }
 }

@@ -1,8 +1,10 @@
 //! Validation and execution of manual redeals for gap rows and fans.
 
-use super::super::spec::{DealStep, GatherFaces, GatherOrder, GatherRule, Rotation, Turned};
+use super::super::spec::{
+    DealRowWidth, DealStep, GatherFaces, GatherOrder, GatherRule, Rotation, Turned,
+};
 use super::opening::shuffle;
-use super::{CardState, IllegalMove, RuleGame, ZoneRole};
+use super::{CardState, Events, IllegalMove, RuleGame, ZoneRole};
 
 impl RuleGame {
     pub(super) fn check_redeal(&self) -> Result<(), IllegalMove> {
@@ -108,7 +110,7 @@ impl RuleGame {
         }
     }
 
-    pub(super) fn redeal_gathered(&mut self, rule: &GatherRule) {
+    pub(super) fn redeal_gathered(&mut self, rule: &GatherRule, events: &mut Events) {
         if rule.order == GatherOrder::UnderStock {
             return self.redeal_under_stock();
         }
@@ -129,6 +131,11 @@ impl RuleGame {
             GatherOrder::RowsFromRight | GatherOrder::RowsFromTop
         ) {
             picked.reverse();
+        }
+        let hides = self.spec.deal_row.map(|row| row.width) == Some(DealRowWidth::BetweenReserves);
+        if hides {
+            let reserves = self.spec.zones_of(ZoneRole::Reserve);
+            picked.splice(0..0, reserves.into_iter().rev());
         }
         for &pile in cells.iter().chain(&picked) {
             if rule.order == GatherOrder::RowsFromTop {
@@ -195,6 +202,9 @@ impl RuleGame {
             face_up: false,
             ..card
         }));
+        if hides {
+            self.apply_checked_deal_row(events);
+        }
     }
 
     /// Deal one column out over the others, from its own place on.

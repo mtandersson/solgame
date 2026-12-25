@@ -1671,7 +1671,11 @@ impl GenericTable {
                 self.message = "Press this fan again to bring the card to the top. Esc cancels.";
             } else if self.buried_draw_index(spot).is_some() {
                 self.selected = Some(spot);
-                self.message = "Buried draw: choose a destination. Esc cancels.";
+                self.message = if self.game.spec().loose_reserves {
+                    "Choose a destination."
+                } else {
+                    "Buried draw: choose a destination. Esc cancels."
+                };
             } else if self.place_next_card(spot.zone) {
                 self.message = "Card placed.";
             } else {
@@ -1712,10 +1716,14 @@ impl GenericTable {
             }) {
                 self.selected = None;
                 self.refocus(spot);
-                self.message = "Buried draw used.";
+                self.message = if self.game.spec().loose_reserves {
+                    "Card played."
+                } else {
+                    "Buried draw used."
+                };
             } else {
                 crate::feedback::rejected();
-                self.message = "No draw used. Choose another destination or press Esc.";
+                self.message = "Choose another destination or press Esc.";
             }
             return;
         }

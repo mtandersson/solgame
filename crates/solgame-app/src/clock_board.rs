@@ -11,6 +11,8 @@ use std::f32::consts::TAU;
 const FACE: f32 = 0.46;
 /// And in a game without columns.
 const FACE_ALONE: f32 = 0.6;
+/// Share of the width for the stock and waste, where there are columns too.
+const STRIP: f32 = 0.1;
 /// Widest card for the height of the clock: the four on each side must not touch.
 const CARD_OF_HEIGHT: f32 = 0.145;
 
@@ -21,16 +23,31 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     };
     let columns = spec.zones_of(ZoneRole::Tableau);
     let share = if columns.is_empty() { FACE_ALONE } else { FACE };
-    let face = Rect::new(area.x, area.y, area.w * share, area.h);
-    let beside = Rect::new(face.right(), area.y, area.w - face.w, area.h);
+    let supply = [ZoneRole::Stock, ZoneRole::Waste];
+    let has_supply = supply.iter().any(|&role| spec.first_of(role).is_some());
+    // Beside columns the stock and the waste need a strip of their own.
+    let strip = if has_supply && !columns.is_empty() {
+        area.w * STRIP
+    } else {
+        0.
+    };
+    let face = Rect::new(area.x + strip, area.y, (area.w - strip) * share, area.h);
+    let beside = Rect::new(face.right(), area.y, area.right() - face.right(), area.h);
     let widest = (area.h * CARD_OF_HEIGHT)
-        .min(face.w * if columns.is_empty() { 0.145 } else { 0.17 })
+        .min(if strip > 0. { strip / 1.2 } else { f32::MAX })
+        .min(face.w * if columns.is_empty() { 0.145 } else { 0.14 })
         .min(MAX_CARD_WIDTH);
     let mut w = widest;
     if !columns.is_empty() {
-        let row = Row::fit(beside, columns.len() as f32, widest);
+        // More than eight would be too narrow in one row.
+        let rows = columns.len().div_ceil(8);
+        let per_row = columns.len().div_ceil(rows);
+        let row = Row::fit(beside, per_row as f32, widest);
+        let height = area.h / rows as f32;
         for (i, zone) in columns.into_iter().enumerate() {
-            piles.slots[zone.index()] = row.at(i as f32, area.y);
+            let top = area.y + (i / per_row) as f32 * height;
+            piles.slots[zone.index()] = row.at((i % per_row) as f32, top);
+            piles.floors[zone.index()] = top + height;
         }
         w = row.card;
     }
@@ -56,13 +73,12 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             h,
         );
     }
-    let supply = [ZoneRole::Stock, ZoneRole::Waste];
     for (i, zone) in supply
         .iter()
         .flat_map(|&role| spec.zones_of(role))
         .enumerate()
     {
-        let x = face.x - 2. * w;
+        let x = if strip > 0. { area.x } else { face.x - 2. * w };
         piles.slots[zone.index()] = Rect::new(x, area.y + margin / 2. + i as f32 * h * 1.2, w, h);
     }
     // The clock's sides are rounder than its half of the table.
@@ -82,7 +98,7 @@ mod tests {
 
     #[test]
     fn no_pile_touches_another_at_any_window_shape() {
-        let games = ["grandfathers-clock", "dial"];
+        let games = ["grandfathers-clock", "dial", "big-ben"];
         let shapes = [(1000., 547.), (1700., 547.), (1000., 1100.), (1300., 600.)];
         for (id, (w, h)) in games.iter().flat_map(|&id| shapes.map(|shape| (id, shape))) {
             let spec = registry::lookup_str(id).unwrap().spec();

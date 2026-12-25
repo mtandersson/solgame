@@ -493,6 +493,8 @@ impl Hints {
             "Hint: Redeal the loose cards (D)."
         } else if matches!(hint, EngineAction::ExtractBuried { from, to, .. } if from == to) {
             "Hint: once in the game, bring the marked card to the top of its fan."
+        } else if matches!(hint, EngineAction::ExtractBuried { .. }) && game.spec().loose_reserves {
+            "Hint: select the marked card in the reserve, then its foundation."
         } else if matches!(hint, EngineAction::ExtractBuried { .. }) {
             "Hint: select the buried card, then its destination to use your draw."
         } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {

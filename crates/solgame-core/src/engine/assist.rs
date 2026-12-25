@@ -481,6 +481,8 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
             | DealRowWidth::FirstOnly
             | DealRowWidth::EmptyFirst
             | DealRowWidth::AllowFinalPartial
+            | DealRowWidth::GapsThenRow(_)
+            | DealRowWidth::BetweenReserves
             | DealRowWidth::SkipKingRuns(_) => false,
         };
         (by_vacancy || (row.require_no_empty && row.to == role)) && holds_cards(ZoneRole::Stock)
@@ -1280,6 +1282,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                     1
                 }
             }
+            Action::ExtractBuried { .. } if spec.loose_reserves => 88,
             Action::ExtractBuried { .. } => 12,
             Action::Pair(..) | Action::RemoveGroup(_) => 95,
             Action::Remove(_) => 90,

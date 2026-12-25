@@ -36,6 +36,12 @@ pub(super) const WITH_ACES: GapGrid = GapGrid {
     ..WITHOUT_ACES
 };
 
+/// Eight rows for two decks.
+pub(super) const DESKTOP_FOR_EIGHT: DesktopProfile = DesktopProfile {
+    board: BoardProfile::Grid(Grid::Even),
+    ..DESKTOP
+};
+
 /// The `vacant` column gets no cards in the deal.
 pub(super) fn gap_rows(
     identity: BuiltinIdentity,
@@ -54,26 +60,33 @@ pub(super) fn gap_rows(
         .capacity(1)
     };
     let mut zones: Vec<_> = (0..slots).map(place).collect();
+    let decks = if grid.rows == 8 { 2 } else { 1 };
     if grid.redeals > 0 {
         // The button for the redeal, which never holds cards.
         zones.push(ZoneSpec::new(
             "redeal",
             ZoneRole::Stock,
             Layout::Pile,
-            (0, grid.rows),
+            // Eight rows leave no room below them.
+            if decks > 1 {
+                (grid.columns, 0)
+            } else {
+                (0, grid.rows)
+            },
         ));
     }
     if let Some(rank) = grid.aside {
         let name = if rank == Rank::Ace { "aces" } else { "kings" };
         // Beside a grid that fills the height of the table, or else below it.
-        let at = if grid.ring {
-            (grid.columns, 0)
+        let at = if grid.ring || decks > 1 {
+            (grid.columns, decks - 1)
         } else {
             (grid.columns - 1, grid.rows)
         };
         zones.push(ZoneSpec::new(name, ZoneRole::Discard, Layout::Pile, at));
     }
     let spec = GameSpec {
+        decks,
         zones,
         deal: vec![DealStep::Slots {
             role: ZoneRole::Tableau,

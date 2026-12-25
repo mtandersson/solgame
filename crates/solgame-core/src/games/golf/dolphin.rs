@@ -3,14 +3,25 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dolphin", "Dolphin", None);
 
 pub fn dolphin() -> Arc<GameSpec> {
-    let mut spec = GameSpec::named(IDENTITY);
-    spec.zones = ZoneSpec::row("cell", Cell, Layout::Pile, 4, (0, 0))
+    with_cells(IDENTITY, 1, 4, vec![7, 7, 7, 7, 6, 6, 6, 6])
+}
+
+/// Open columns and cells that play to one foundation, up and round.
+pub(super) fn with_cells(
+    identity: BuiltinIdentity,
+    decks: u8,
+    cells: u8,
+    heights: Vec<u8>,
+) -> Arc<GameSpec> {
+    let mut spec = GameSpec::named(identity);
+    spec.decks = decks;
+    spec.zones = ZoneSpec::row("cell", Cell, Layout::Pile, cells, (0, 0))
         .map(|cell| cell.capacity(1))
         .collect();
-    spec.zones
-        .push(ZoneSpec::new("foundation1", Foundation, Layout::Pile, (6, 0)).capacity(52));
-    spec.zones.extend(ZoneSpec::columns(8));
-    spec.deal = vec![DealStep::open(Tableau, vec![7, 7, 7, 7, 6, 6, 6, 6])];
+    let home = ZoneSpec::new("foundation1", Foundation, Layout::Pile, (cells + 2, 0));
+    spec.zones.push(home.capacity(52 * decks));
+    spec.zones.extend(ZoneSpec::columns(heights.len() as u8));
+    spec.deal = vec![DealStep::open(Tableau, heights)];
     let rule = |from, to, rank| MoveRule::single(from, to, Link::ANY.step(rank), EmptyAccepts::Any);
     spec.rules = vec![
         rule(Tableau, Foundation, RankStep::AscendingWrap),

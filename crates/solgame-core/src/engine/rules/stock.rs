@@ -147,7 +147,7 @@ impl RuleGame {
         if deals_itself {
             return Err(IllegalMove::NoRedeals);
         }
-        if self.cells_come_first() {
+        if self.cells_come_first() || self.waits_for_set() {
             return Err(IllegalMove::DoesNotFit);
         }
         let draw = usize::from(self.cards_per_draw()).min(self.zone(stock).len());
@@ -160,13 +160,23 @@ impl RuleGame {
             }
             return Ok(());
         }
-        if self.zone(waste).is_empty() {
+        if self.next_stock(waste) == 0 {
             return Err(IllegalMove::Empty);
         }
         match self.redeal_limit() {
             _ if self.called_in_vain() => Err(IllegalMove::NoRedeals),
             Some(limit) if self.state.redeals_used >= limit => Err(IllegalMove::NoRedeals),
             _ => Ok(()),
+        }
+    }
+
+    /// How many cards of the waste, from the bottom, make the next stock.
+    fn next_stock(&self, waste: ZoneId) -> usize {
+        let cards = self.zone(waste).len();
+        if self.follows_course(Course::BuysBack) {
+            cards.min(self.cards_in(ZoneRole::Reserve))
+        } else {
+            cards
         }
     }
 
@@ -203,9 +213,10 @@ impl RuleGame {
         if self.spec.stock.map(|policy| policy.redeals) == Some(Redeals::OneMoreEachPass) {
             return self.draw_past_the_turn(stock, waste, draw, events);
         }
+        let again = self.next_stock(waste);
         let zones = &mut self.state.zones;
         if zones[stock.index()].is_empty() {
-            let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
+            let cards: Vec<_> = zones[waste.index()].drain(..again).rev().collect();
             // A stock whose top card can be paired lies open.
             let open = self
                 .spec

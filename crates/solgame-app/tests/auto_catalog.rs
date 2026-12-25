@@ -215,7 +215,9 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "trapdoor-spider",
             "the-jolly-roger",
             "eight-packs",
-            "four-packs"
+            "four-packs",
+            "the-lucky-number",
+            "triple-alliance-two-decks"
         ]
     );
     for id in [
@@ -244,7 +246,11 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "galary",
             "jungle",
             "spaces-and-aces",
-            "maze"
+            "maze",
+            "double-montana",
+            "double-blue-moon",
+            "double-red-moon",
+            "paganini-ii"
         ]
     );
     assert_eq!(
@@ -263,7 +269,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "the-bogey",
             "devils-grip",
             "german-patience",
-            "bavarian-patience"
+            "bavarian-patience",
+            "kings-way",
+            "eiffel-tower",
+            "pas-de-deux"
         ]
     );
     for (route, ids) in &groups {

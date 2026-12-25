@@ -153,6 +153,8 @@ fn is_beyond(game: &RuleGame) -> bool {
                     | Course::SetsAside
                     | Course::TopsUp
                     | Course::OpenCard
+                    | Course::Exchanges
+                    | Course::SetFirst
             )
         )
         || spec
@@ -166,6 +168,7 @@ fn is_beyond(game: &RuleGame) -> bool {
                 | WinRule::AllFaceUp
                 | WinRule::FoursInColumns
                 | WinRule::Gallery(_)
+                | WinRule::InPlace
         )
 }
 

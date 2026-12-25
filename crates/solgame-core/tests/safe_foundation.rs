@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 92] = [
+const WAITS: [(&str, &str); 95] = [
     (
         "imaginary-thirteen",
         "a card fits homes that count in different steps",
@@ -270,13 +270,19 @@ const WAITS: [(&str, &str); 92] = [
     ),
     ("striptease", "the homes go up and down"),
     ("dolphin", "cards of one rank compete for the only home"),
+    (
+        "double-dolphin",
+        "cards of one rank compete for the only home",
+    ),
     ("flake", "the only home goes up and down"),
+    ("flake-two-decks", "the only home goes up and down"),
     (
         "four-leaf-clovers",
         "cards of one rank compete for the only home",
     ),
     ("wasatch", "the only home goes up and down"),
     ("uintah", "the homes go up and down"),
+    ("double-uintah", "the homes go up and down"),
     ("bobby", "the homes go up and down"),
     ("sticko", "the only home goes up and down"),
     ("carousel", "the Aces share a home, red and black in turn"),

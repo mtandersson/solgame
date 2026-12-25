@@ -20,8 +20,8 @@ finish; the games added since are not in its counts. During play it also sends
 | Shared target route | 3 | Golf, Golf Rush, and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
 | Shared collection route | 34 | Prove a complete visible, empty-stock finish of runs that leave when they are whole or stay as the finished columns, by moves that each join cards belonging together. Runs may be in suit or alternate in colour, and cards may come from cells and reserves. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
-| Shared gap-grid route | 6 | Gaps, Free Parking, Galary, Jungle, Spaces and Aces, Maze: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
-| Shared, no safe route | 5 | Clock is played through turn by turn (see below). Trusty Twelve has no default action that avoids exposing a hidden card. PileOn, German Patience and Bavarian Patience have no foundations, and the player sorts the piles. |
+| Shared gap-grid route | 10 | Gaps, Free Parking, Galary, Jungle, Spaces and Aces, Maze, Paganini II, and Montana, Blue Moon and Red Moon with two decks: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
+| Shared, no safe route | 17 | Clock is played through turn by turn (see below). Trusty Twelve has no default action that avoids exposing a hidden card. PileOn, German Patience and Bavarian Patience have no foundations, and the player sorts the piles. In Pas de Deux every exchange is a choice. |
 
 The shared test derives families from the registry and checks the actual
 controller's first tick on one seeded opening per game. These are structural
@@ -72,13 +72,13 @@ fails when Auto leaves the first or second card of a home lying, except here:
 
 | Games | Why |
 | --- | --- |
-| Black Hole, Robert, Wasatch, All in a Row, Flake, Sticko | The only home goes up and down, so each card is a choice. |
+| Black Hole, Robert, Wasatch, All in a Row, Flake (one or two decks), Sticko | The only home goes up and down, so each card is a choice. |
 | All in a Row II | You choose when a row is complete. |
 | Ace of Hearts | The four Twos compete for the only home. |
-| Measure, Double Measure, Circle Nine, Dolphin, Four Leaf Clovers, Napoleon’s Tomb | Cards of one rank compete for the only home, or for the one in the middle. |
+| Measure, Double Measure, Circle Nine, Dolphin, Double Dolphin, Four Leaf Clovers, Napoleon’s Tomb | Cards of one rank compete for the only home, or for the one in the middle. |
 | Dimensions | A card fits several homes. |
 | Vague, Anno Domini | You choose the card that starts a suit, or which suit starts where. |
-| Binary Star, Eliminator, Ants, Striptease, Uintah, Bobby, Dutch Solitaire | The homes go up and down, so each card is a choice. |
+| Binary Star, Eliminator, Ants, Striptease, Uintah, Double Uintah, Bobby, Dutch Solitaire | The homes go up and down, so each card is a choice. |
 | Calculation, One234, Appreciate, Betsy Ross, Royal Rendezvous, Imaginary Thirteen, Senior Wrangler | The homes count in different steps, and a card fits several. |
 | Castle’s End, Chessboard, Double Fives, Dutchess, Lasker, Morphy, Nine Across, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman, Terrace, Queen of Italy, General’s Patience, Madame, Big Terrace, Admiral’s Patience, Empress of Italy | You choose the rank the homes start at. |
 | Carousel, Great Wheel, Greater Wheel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste is too short to fill the column again. |

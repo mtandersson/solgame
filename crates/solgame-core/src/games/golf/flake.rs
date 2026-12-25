@@ -15,8 +15,11 @@ pub(super) fn up_and_down(
 ) -> GameSpec {
     let columns = heights.len() as u8;
     let mut spec = GameSpec::named(identity);
-    spec.zones =
-        vec![ZoneSpec::new("foundation1", Foundation, Layout::Pile, (columns / 2, 0)).capacity(52)];
+    spec.decks = heights.iter().sum::<u8>() / 52;
+    spec.zones = vec![
+        ZoneSpec::new("foundation1", Foundation, Layout::Pile, (columns / 2, 0))
+            .capacity(52 * spec.decks),
+    ];
     spec.zones.extend(ZoneSpec::columns(columns));
     spec.deal = vec![DealStep::Heights {
         role: Tableau,

@@ -287,7 +287,7 @@ impl RuleGame {
                 return count == 1 && self.check_move(from, 1, home).is_ok();
             }
         }
-        if self.spec.gap_grid().is_some() {
+        if self.spec.gap_grid().is_some() || self.follows_course(Course::Exchanges) {
             return role == ZoneRole::Tableau && count == 1 && pile[0].face_up;
         }
         let run = &pile[pile.len() - count..];
@@ -728,6 +728,9 @@ impl RuleGame {
             return self.check_clock(clock, from, count, to);
         }
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
+        if self.follows_course(Course::Exchanges) {
+            return self.check_exchange(from, count, to);
+        }
         if self.follows_course(Course::Captures) && from_role == ZoneRole::Tableau {
             return match self.role(to) {
                 Some(ZoneRole::Tableau) if count == 1 => self.check_capture(from, to),
@@ -1394,6 +1397,11 @@ impl RuleGame {
         self.state.active.filter(|_| self.spec.open_pack_row())
     }
 
+    /// Whether the first card of this column stays there.
+    fn keeps_head(&self, zone: ZoneId) -> bool {
+        self.is_head(zone, self.zone(zone).len())
+    }
+
     /// Whether the last `count` cards of a column include the first one, which stays.
     fn is_head(&self, zone: ZoneId, count: usize) -> bool {
         let pile = self.zone(zone);
@@ -1503,7 +1511,9 @@ impl RuleGame {
         let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more(events)) else {
             return;
         };
-        if self.follows_course(Course::HandByHand) && self.cards_in(rule.to) > 0 {
+        if self.follows_course(Course::HandByHand) && self.cards_in(rule.to) > 0
+            || self.waits_for_set()
+        {
             return;
         }
         for to in self.zones_in_use(rule.to) {
@@ -1783,7 +1793,10 @@ impl RuleGame {
     /// What must still go in games won by clearing something away.
     fn left_to_clear(&self) -> usize {
         match self.spec.win {
-            WinRule::ZonesEmpty(role) => self.cards_in(role),
+            WinRule::ZonesEmpty(role) => {
+                let heads = self.spec.zones_of(role).into_iter();
+                self.cards_in(role) - heads.filter(|&zone| self.keeps_head(zone)).count()
+            }
             WinRule::PilesLeft { role, .. } => {
                 let piles = self.piles_of(role).filter(|pile| !pile.is_empty()).count();
                 piles + self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste)
@@ -1816,6 +1829,10 @@ impl RuleGame {
                 .flatten()
                 .filter(|card| card.face_up)
                 .count(),
+            WinRule::InPlace => {
+                let tableau = self.spec.zones_of(ZoneRole::Tableau).into_iter();
+                tableau.filter(|&zone| self.is_in_place(zone)).count()
+            }
             WinRule::ColoursApart(role) => {
                 let half = self.spec.zones_of(role).len() / 2;
                 let right = |(i, pile): (usize, &Vec<CardState>)| {
@@ -1843,12 +1860,7 @@ impl RuleGame {
 
     pub fn is_won(&self) -> bool {
         match self.spec.win {
-            WinRule::ZonesEmpty(role) => self
-                .spec
-                .zones
-                .iter()
-                .zip(&self.state.zones)
-                .all(|(z, cards)| z.role != role || cards.is_empty()),
+            WinRule::ZonesEmpty(_) => self.left_to_clear() == 0,
             WinRule::SuitedGapRows(grid) => self.gap_runs().iter().all(|&run| run == grid.length()),
             WinRule::HandPoints(goal) => {
                 self.hands_are_full() && self.hand_points() >= u32::from(goal)
@@ -1860,6 +1872,7 @@ impl RuleGame {
             | WinRule::Gallery(_) => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
             }
+            WinRule::InPlace => self.cards_home() == self.spec.zones_of(ZoneRole::Tableau).len(),
             WinRule::RestInPlace { role, count } => {
                 self.cards_in(role) == usize::from(count) && self.rest_is_in_place()
             }

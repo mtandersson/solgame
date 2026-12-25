@@ -1,6 +1,7 @@
 //! Games in which rows of cards earn points as hands.
 
 use super::super::hands::{cribbage_points, HandPoints, PokerHand};
+use super::super::spec::Course;
 use super::super::spec::HandRule;
 use super::{Action, CardState, Event, Events, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole};
 use crate::{Card, Rank};
@@ -124,7 +125,7 @@ impl RuleGame {
     /// Whether a card put on this place changes places with the one that lies there.
     pub(super) fn swaps(&self, from: ZoneId, to: ZoneId) -> bool {
         let place = |zone| self.role(zone) == Some(ZoneRole::Tableau);
-        self.spec.hands.is_some_and(|rule| rule.swaps)
+        (self.spec.hands.is_some_and(|rule| rule.swaps) || self.follows_course(Course::Exchanges))
             && place(from)
             && place(to)
             && !self.zone(to).is_empty()

@@ -354,6 +354,9 @@ fn every_free_cell_game_shows_a_run_card_by_card() {
             continue;
         }
         let id = entry.id().as_str();
+        if id == "antares" {
+            continue; // Its right half moves any cards at once.
+        }
         let found = (1..200).find_map(|seed| {
             let mut table = GenericTable::new(id, seed).unwrap();
             for step in 0..90_usize {

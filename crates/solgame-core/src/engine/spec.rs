@@ -131,6 +131,8 @@ pub struct ZoneSpec {
     pub runs_only: bool,
     /// The first card on this foundation has this colour.
     pub first_colour: Option<CardColour>,
+    /// A cell that is gone once its first card has left it.
+    pub vanishes: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +208,7 @@ impl ZoneSpec {
             blocked_by: Vec::new(),
             freed_by_any: false,
             stays_open: false,
+            vanishes: false,
             leaves_after: None,
             opens_after: None,
             sleeps_until: None,
@@ -846,6 +849,8 @@ pub enum DealRowWidth {
     /// Deal one card, under the target zone of its rank. Every card of that zone can
     /// be played until the next one is dealt.
     UnderItsRank,
+    /// All but the last card that a pile gets lie face down (Wave).
+    LastOneOpen,
 }
 
 impl DealRowWidth {
@@ -1233,6 +1238,14 @@ pub enum Course {
     /// Diamonds go straight home. No column takes one, and no card is put on one
     /// (Diamond Mine).
     DiamondsHome,
+    /// Jokers stand for nothing. They only go to the cells, and no card is put on one
+    /// (Obstruction).
+    JokersBlock,
+    /// Any card goes on a joker, and a joker on any card (Wildcards, Thieves).
+    JokersMatchAll,
+    /// No foundation takes a card, and no card goes from one column to another, before
+    /// the stock and the waste are empty (Zodiac).
+    StockFirst,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2042,6 +2055,8 @@ impl GameSpec {
             }
             Some(Course::SetFirst) => !has(ZoneRole::Cell),
             Some(Course::Totals) => !has(ZoneRole::Discard),
+            Some(Course::JokersBlock | Course::JokersMatchAll) => self.jokers == 0,
+            Some(Course::StockFirst) => self.stock.is_none() || !has(ZoneRole::Foundation),
             Some(Course::BothEnds | Course::DiamondsHome | Course::BuildsOnCovered) => {
                 !has(ZoneRole::Foundation)
             }
@@ -2198,7 +2213,10 @@ impl GameSpec {
                 || self.reach.is_some()
                 || self.gap_grid().is_some()
                 || self.shuffled_fans().is_some()
-                || !self.zones.iter().any(|zone| {
+                || !matches!(
+                    self.course,
+                    Some(Course::JokersBlock | Course::JokersMatchAll)
+                ) && !self.zones.iter().any(|zone| {
                     zone.role == ZoneRole::Discard
                         && zone.empty_override == Some(EmptyAccepts::Rank(Rank::Joker))
                 })
@@ -2207,7 +2225,7 @@ impl GameSpec {
                     WinRule::CountIn {
                         role: ZoneRole::Foundation,
                         ..
-                    }
+                    } | WinRule::ZonesEmpty(ZoneRole::Tableau)
                 ))
         {
             return err(

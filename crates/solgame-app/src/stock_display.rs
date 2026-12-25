@@ -302,7 +302,9 @@ impl StockAmounts {
                         recycles,
                     };
                 }
-                DealRowWidth::AllowFinalPartial => !cards.is_multiple_of(width),
+                DealRowWidth::AllowFinalPartial | DealRowWidth::LastOneOpen => {
+                    !cards.is_multiple_of(width)
+                }
                 DealRowWidth::DivertFinalPartial { to } => {
                     let remainder = cards % width;
                     remainder != 0

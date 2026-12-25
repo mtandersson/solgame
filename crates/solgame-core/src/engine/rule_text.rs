@@ -1554,6 +1554,11 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
                 "Each of the {} cells holds one card of its own suit from {from}, {until}.",
                 number(zones.len())
             ),
+            (Cell, 1, EmptyAccepts::Any) if zones.iter().any(|zone| zone.vanishes) => format!(
+                "Each of the {} cells holds any one card from {from}, {until}. The last cell is gone \
+                 once its first card has left it.",
+                number(zones.len())
+            ),
             (Cell, 1, EmptyAccepts::Any) => format!(
                 "Each of the {} cells holds any one card from {from}, {until}.",
                 number(zones.len())
@@ -1910,6 +1915,7 @@ fn stock(spec: &GameSpec) -> Option<String> {
             | DealRowWidth::EmptyFirst
             | DealRowWidth::GapsThenRow(_)
             | DealRowWidth::BetweenReserves
+            | DealRowWidth::LastOneOpen
             | DealRowWidth::SkipKingRuns(_),
         ) => return None,
         (Tableau, _) if row.require_no_empty => {

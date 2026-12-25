@@ -494,7 +494,7 @@ impl RuleGame {
                 self.empty_onto(from, to, events);
             }
         }
-        for to in targets {
+        for (at, &to) in targets.iter().enumerate() {
             if let Some(DealRowWidth::RankSentHome(rank)) = width {
                 self.send_home(stock, rank, events);
             }
@@ -502,7 +502,8 @@ impl RuleGame {
                 break;
             };
             let hidden = width == Some(DealRowWidth::BetweenReserves)
-                && self.role(to) == Some(ZoneRole::Reserve);
+                && self.role(to) == Some(ZoneRole::Reserve)
+                || width == Some(DealRowWidth::LastOneOpen) && targets.get(at + 1) == Some(&to);
             c.face_up = !hidden;
             if self.spec.open_pack_row() {
                 self.state.zones[to.index()].insert(0, c);

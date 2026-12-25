@@ -107,6 +107,10 @@ fn games() -> Vec<Written> {
         double("two-demons", 8, 40, Dealt, &[3], true),
         double("variegated-canfield", 5, 13, AcesDealt, &[3, 3, 3], false),
         Written {
+            build: Suit,
+            ..double("double-storehouse", 4, 19, TwosDealt, &[1, 1, 1], false)
+        },
+        Written {
             gap: Gap::NotFromColumns,
             ..double("american-toad", 8, 20, Dealt, &[1, 1], false)
         },
@@ -443,6 +447,7 @@ fn every_game_can_be_won() {
         ("double-canfield", 1, 20),
         ("two-demons", 12, 20),
         ("variegated-canfield", 826, 20),
+        ("double-storehouse", 10, 20),
         ("american-toad", 1, 20),
         ("lafayette", 4, 20),
         ("minerva", 8, 20),

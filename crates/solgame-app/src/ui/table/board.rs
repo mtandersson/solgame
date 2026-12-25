@@ -370,6 +370,8 @@ pub(crate) fn render_generic(
                             }
                         }
                         ZoneRole::Cell if game.spec().hands.is_some() => "Crib",
+                        ZoneRole::Cell if !game.is_open(zone) => "Gone",
+                        ZoneRole::Cell if game.spec().zones[zone.index()].vanishes => "Once",
                         ZoneRole::Cell => "Cell",
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",

@@ -22,6 +22,7 @@ pub(crate) mod lucky_fan;
 pub(crate) mod lucky_piles;
 pub(crate) mod lucky_thirteen;
 pub(crate) mod midnight_clover;
+pub(crate) mod open_proils;
 pub(crate) mod perseverance;
 pub(crate) mod perseverance_by_rows;
 pub(crate) mod quads;

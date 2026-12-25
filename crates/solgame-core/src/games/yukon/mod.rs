@@ -37,6 +37,8 @@ pub(crate) mod ten_across;
 pub(crate) mod triple_russian;
 pub(crate) mod triple_yukon;
 pub(crate) mod tvetes_grandfather;
+pub(crate) mod wave;
+pub(crate) mod yakutat_bay;
 pub(crate) mod yukon_cells;
 pub(crate) mod yukon_kings;
 pub(crate) mod yukon_one_suit;

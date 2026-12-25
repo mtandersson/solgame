@@ -4,15 +4,20 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("roaming-proils", "Roaming Proils", None);
 
 pub fn roaming_proils() -> Arc<GameSpec> {
+    proils(IDENTITY, 1)
+}
+
+/// The last `open` of the three cards in each fan lie face up.
+pub(super) fn proils(identity: BuiltinIdentity, open: u8) -> Arc<GameSpec> {
     let deal = vec![
         DealStep::Heights {
             role: Tableau,
             heights: vec![3; 17],
-            face_up_tail: 1,
+            face_up_tail: open,
         },
         DealStep::one_each(Reserve),
     ];
-    let mut spec = same_rank(IDENTITY, 17, 2, None, EmptyAccepts::None, deal);
+    let mut spec = same_rank(identity, 17, 2, None, EmptyAccepts::None, deal);
     spec.longest_run = Some(3);
     spec.flip_exposed = true;
     spec.zones

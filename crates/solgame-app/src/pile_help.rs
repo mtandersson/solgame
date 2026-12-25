@@ -307,6 +307,10 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             "cards",
             count,
             match spec.capacity {
+                _ if !game.is_open(zone) => "This cell is gone.".to_owned(),
+                Some(1) if spec.vanishes => {
+                    "Holds one card, and is gone when that has left.".to_owned()
+                }
                 Some(1) => "Holds one card.".to_owned(),
                 Some(limit) => format!("Holds up to {limit} cards."),
                 None => "Holds cards temporarily.".to_owned(),

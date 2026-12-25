@@ -10,6 +10,27 @@ use ZoneRole::{Cell, Discard, Foundation, Tableau, Waste};
 
 const JOKERS: u8 = 2;
 
+/// The game with two jokers that never leave the table, and stand for no card.
+pub(crate) fn with_loose_jokers(
+    game: Arc<GameSpec>,
+    identity: BuiltinIdentity,
+    course: Course,
+) -> GameSpec {
+    let mut spec = Arc::unwrap_or_clone(game);
+    spec.rename(identity);
+    spec.rules_revision = 1;
+    spec.shuffle_revision = 1;
+    spec.jokers = JOKERS;
+    spec.course = Some(course);
+    if spec.win == WinRule::AllCardsIn(Foundation) {
+        spec.win = WinRule::CountIn {
+            role: Foundation,
+            count: 52 * u16::from(spec.decks),
+        };
+    }
+    spec
+}
+
 /// The game with two jokers and a place at `grid` for the ones no longer needed.
 /// They are not part of the win.
 pub(crate) fn with_jokers(

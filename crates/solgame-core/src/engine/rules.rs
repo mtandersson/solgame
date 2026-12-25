@@ -53,6 +53,8 @@ struct Snapshot {
     vain_rounds: u8,
     /// Drawn cards on the columns, where they are counted by twenties. `None` before the first.
     placed: Option<u8>,
+    /// Whether the cell that vanishes has done so.
+    cell_gone: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,6 +175,7 @@ impl RuleGame {
                 answered: false,
                 vain_rounds: 1,
                 placed: None,
+                cell_gone: false,
             },
             history: crate::History::new(),
         };
@@ -340,6 +343,7 @@ impl RuleGame {
         let at = zones[from.index()].len() - usize::from(count);
         let run: Vec<_> = zones[from.index()].drain(at..).collect();
         zones[to.index()].extend(run);
+        self.state.cell_gone |= self.spec.zones[from.index()].vanishes;
         events.push(Event::CardsMoved { from, to, count });
         self.flip_top(from, events);
         self.flip_uncovered(events);
@@ -803,6 +807,8 @@ impl RuleGame {
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
             MaxRun::OneToEmpty if self.zone(to).is_empty() => 1,
             MaxRun::OneToEmpty => usize::MAX,
+            // Cards that need not be in sequence are not carried one by one.
+            MaxRun::FreeCells if self.run_link(from, rule).rank == RankStep::Any => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly if self.drops_onto(from, count, to) => usize::MAX,
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
@@ -863,7 +869,11 @@ impl RuleGame {
 
     /// Whether each of these cards may lie on the one before it.
     fn is_run(&self, run: &[CardState], link: Link) -> bool {
-        if self.spec.jokers > 0 && link.rank != RankStep::Any {
+        let apart = matches!(
+            self.spec.course,
+            Some(Course::JokersBlock | Course::JokersMatchAll)
+        );
+        if self.spec.jokers > 0 && !apart && link.rank != RankStep::Any {
             return jokers::linked(run, link);
         }
         let equal = |p: &[CardState]| p[1].card.rank == p[0].card.rank;
@@ -908,6 +918,9 @@ impl RuleGame {
         let Some(spec) = self.spec.zones.get(zone.index()) else {
             return true;
         };
+        if spec.vanishes && self.state.cell_gone {
+            return false;
+        }
         let under = spec.starts_over.map(|over| over.column);
         let opened = |by: ZoneId| match self.spec.zones[by.index()].role {
             ZoneRole::Foundation => self.is_full(by),
@@ -927,11 +940,18 @@ impl RuleGame {
         first.is_some_and(|home| self.is_full(home))
     }
 
+    /// Whether the foundations are still closed because cards are left to turn.
+    fn homes_are_closed(&self) -> bool {
+        self.follows_course(Course::StockFirst)
+            && self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste) > 0
+    }
+
     /// What a move may put on `zone` when it holds no card. `None` when no move can
     /// land there: piles filled only by a deal, a refill or a completed run.
     pub fn vacancy(&self, zone: ZoneId) -> Option<Vacancy> {
         let home = self.spec.zones.get(zone.index()).filter(|home| {
             !home.runs_only
+                && (home.role != ZoneRole::Foundation || !self.homes_are_closed())
                 && self.is_open(zone)
                 && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
         })?;
@@ -1224,6 +1244,11 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
+        if (dest_spec.role == ZoneRole::Foundation || self.role(from) == Some(ZoneRole::Tableau))
+            && self.homes_are_closed()
+        {
+            return Err(IllegalMove::NotPlayable);
+        }
         if dest_spec.runs_only || (self.zone(to).is_empty() && !starts_in_colour(dest_spec, base)) {
             return Err(IllegalMove::DoesNotFit);
         }
@@ -1300,7 +1325,12 @@ impl RuleGame {
                 Err(IllegalMove::DoesNotFit)
             };
         }
-        let fits = match self.zone(to).last() {
+        let on_top = self.zone(to).last();
+        let joker = base.is_joker() || on_top.is_some_and(|top| top.card.is_joker());
+        let to_cards = matches!(dest_spec.role, ZoneRole::Tableau | ZoneRole::Waste);
+        let fits = match on_top {
+            _ if joker && to_cards && self.follows_course(Course::JokersBlock) => false,
+            Some(_) if joker && to_cards && self.follows_course(Course::JokersMatchAll) => true,
             Some(_) if dest_spec.role == ZoneRole::Tableau && self.is_head(to, 1) => true,
             None if dest_spec.foundation_indicator.is_some() => {
                 self.indicator_start_rank(to) == Some(base.rank)
@@ -1576,14 +1606,20 @@ impl RuleGame {
             .iter()
             .enumerate()
             .filter(|(index, zone)| {
-                zone.role == ZoneRole::Cell && self.state.zones[*index].is_empty()
+                zone.role == ZoneRole::Cell
+                    && self.state.zones[*index].is_empty()
+                    && !(zone.vanishes && self.state.cell_gone)
             })
             .count()
     }
 
     /// Longest run movable to `target` with the empty cells and spare empty zones of its role.
     fn free_cell_capacity(&self, target: ZoneId) -> usize {
-        let empty = |id: ZoneId| self.zone(id).is_empty();
+        // A column that waits for a King can hold no other card for a while.
+        let empty = |id: ZoneId| {
+            let picky = self.spec.zones[id.index()].empty_override;
+            self.zone(id).is_empty() && !matches!(picky, Some(EmptyAccepts::Rank(_)))
+        };
         let role = self.spec.zones[target.index()].role;
         let spare = self
             .spec
@@ -1806,10 +1842,10 @@ impl RuleGame {
     }
 
     /// What else decides how play can go on: the draws used, whether cards may be
-    /// removed now, and how many drawn cards were placed.
+    /// removed now or the last cell is gone, and how many drawn cards were placed.
     pub(super) fn flags(&self) -> [u8; 2] {
         [
-            self.state.draws_used << 1 | u8::from(self.state.clearing),
+            self.state.draws_used << 1 | u8::from(self.state.clearing || self.state.cell_gone),
             self.state.placed.map_or(0, |placed| placed + 1),
         ]
     }

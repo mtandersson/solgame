@@ -4,6 +4,7 @@ pub(crate) mod accordion;
 pub(crate) mod belvedere;
 pub(crate) mod bristol;
 pub(crate) mod bunker;
+pub(crate) mod castile;
 pub(crate) mod circle_eight;
 pub(crate) mod clock;
 pub(crate) mod corner_suite;

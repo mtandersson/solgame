@@ -4,13 +4,21 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("somerset", "Somerset", None);
 
 pub fn somerset() -> Arc<GameSpec> {
+    on_stairs(IDENTITY, 8)
+}
+
+/// Ten open columns, each one longer than the one before but none above `most`.
+pub(super) fn on_stairs(identity: BuiltinIdentity, most: u8) -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
         max_run: MaxRun::OneWithEmptyBuffers,
-        opening: vec![DealStep::open(Tableau, vec![1, 2, 3, 4, 5, 6, 7, 8, 8, 8])],
+        opening: vec![DealStep::open(
+            Tableau,
+            (1..=10).map(|height: u8| height.min(most)).collect(),
+        )],
         ..Table::new(1, 10, Feed::Nothing)
     }
-    .build(IDENTITY)
+    .build(identity)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, somerset, CatalogDetails {

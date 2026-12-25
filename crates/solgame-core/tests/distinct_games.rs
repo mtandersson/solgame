@@ -32,7 +32,8 @@ fn fingerprint(entry: &registry::Entry) -> String {
                     zone.runs_only,
                     zone.sleeps_until.is_some(),
                     zone.ranks,
-                    zone.one_way
+                    zone.one_way,
+                    zone.vanishes
                 )
             )
         })

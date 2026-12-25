@@ -24,3 +24,4 @@ pub(crate) mod step_up;
 pub(crate) mod sultan;
 pub(crate) mod twelve_sleeping_maids;
 pub(crate) mod well;
+pub(crate) mod zodiac;

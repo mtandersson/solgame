@@ -15,6 +15,8 @@ mod builders;
 pub(crate) mod can_can;
 pub(crate) mod cascade;
 pub(crate) mod chinese_klondike;
+pub(crate) mod choice;
+pub(crate) mod club;
 pub(crate) mod darwin;
 pub(crate) mod doorway;
 pub(crate) mod double_gold_mine;
@@ -114,6 +116,7 @@ pub(crate) mod usk;
 pub(crate) mod westhaven;
 pub(crate) mod whitehead;
 pub(crate) mod whitehorse;
+pub(crate) mod wildcards;
 pub(crate) mod willow;
 pub(crate) mod yukon;
 

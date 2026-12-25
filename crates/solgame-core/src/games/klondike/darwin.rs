@@ -29,10 +29,7 @@ pub fn darwin() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, darwin, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Australian Patience with three decks.",
@@ -42,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, da
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "unordered groups", "same suit", "one pass"],
-    navigation: Navigation::Piles,
 });

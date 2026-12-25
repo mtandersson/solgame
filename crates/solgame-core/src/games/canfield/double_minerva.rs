@@ -11,10 +11,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     double_minerva,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Minerva with two decks and nine columns.",
@@ -24,6 +21,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "open reserve", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

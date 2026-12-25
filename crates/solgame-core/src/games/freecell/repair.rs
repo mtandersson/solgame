@@ -12,10 +12,7 @@ pub fn repair() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, repair, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Two decks of FreeCell that begin with all four cells full.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "filled cells", "four cells"],
-    navigation: Navigation::Piles,
 });

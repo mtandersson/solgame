@@ -21,7 +21,7 @@ pub fn fechters_game() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fechters_game, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Lily on twelve columns, and new rows leave runs from a King alone.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fe
     },
     difficulty: Difficulty::Moderate,
     tags: &["alternating colours", "two decks", "twelve columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

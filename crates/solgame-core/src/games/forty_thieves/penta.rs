@@ -47,10 +47,7 @@ pub fn penta() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, penta, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Half of the table builds up from Five and the other half builds down.",
@@ -68,5 +65,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "building up and down", "any suit"],
-    navigation: Navigation::Piles,
 });

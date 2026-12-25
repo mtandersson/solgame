@@ -52,10 +52,7 @@ pub fn black_hole() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, black_hole, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::CentralTarget),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::CentralTarget),
     family: Family::Golf,
     rules: RuleText {
         summary: "Send each fan's exposed card into a single target pile.",
@@ -65,5 +62,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     },
     difficulty: Difficulty::Moderate,
     tags: &["adjacent ranks", "wrapping", "all visible", "no stock"],
-    navigation: Navigation::Piles,
 });

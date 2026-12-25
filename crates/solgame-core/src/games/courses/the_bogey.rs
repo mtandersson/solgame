@@ -55,10 +55,7 @@ pub fn the_bogey() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, the_bogey, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Play from a hand of five, and keep a place for the card the Bogey gives you.",
@@ -75,5 +72,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Moderate,
     tags: &["hand of five", "unlimited redeals", "twelve columns"],
-    navigation: Navigation::Piles,
 });

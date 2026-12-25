@@ -26,7 +26,7 @@ pub fn dieppe() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dieppe, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Congress with three rows, where runs move and any card fills a gap.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, di
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "runs", "one pass"],
-    navigation: Navigation::Piles,
 });

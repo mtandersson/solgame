@@ -12,10 +12,7 @@ pub fn deep() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, deep, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Two decks in only eight deep columns, with eight cells and free runs.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "eight columns", "eight cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

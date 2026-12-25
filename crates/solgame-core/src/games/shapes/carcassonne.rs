@@ -30,10 +30,7 @@ pub fn carcassonne() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, carcassonne, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "All cards are in sight, and an empty column stays empty.",
@@ -49,5 +46,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "open", "both ways", "foundation transfers", "no stock"],
-    navigation: Navigation::Piles,
 });

@@ -36,7 +36,7 @@ pub fn buffalo_bill() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, buffalo_bill, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Twenty-six fans of four, eight cells and foundations that go both ways.",
@@ -46,5 +46,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bu
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "eight cells", "up and down"],
-    navigation: Navigation::Piles,
 });

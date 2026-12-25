@@ -21,7 +21,7 @@ pub fn czarina() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, czarina, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 128 }),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Four Seasons with gaps that the stock fills at once.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cz
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundation building", "single cards", "automatic refill"],
-    navigation: Navigation::Piles,
 });

@@ -16,10 +16,7 @@ pub fn nationale() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nationale, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Twelve open columns that build both ways, on foundations that do the same.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, na
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "up or down", "same suit", "all cards open"],
-    navigation: Navigation::Piles,
 });

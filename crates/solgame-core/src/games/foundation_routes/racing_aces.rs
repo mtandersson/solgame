@@ -49,7 +49,7 @@ pub fn racing_aces() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, racing_aces, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four kinds of foundations race to take the cards of three decks.",
@@ -65,5 +65,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ra
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "bidirectional homes", "foundation transfers"],
-    navigation: Navigation::Piles,
 });

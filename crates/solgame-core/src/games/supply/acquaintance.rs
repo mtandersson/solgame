@@ -25,7 +25,7 @@ pub fn acquaintance() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, acquaintance, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Auld Lang Syne with two redeals.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     },
     difficulty: Difficulty::Hard,
     tags: &["rows", "two redeals", "any suit"],
-    navigation: Navigation::Piles,
 });

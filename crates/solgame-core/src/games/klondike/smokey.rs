@@ -21,7 +21,7 @@ pub fn smokey() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, smokey, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Pack red on red and black on black, but only one suit travels together.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sm
     },
     difficulty: Difficulty::Moderate,
     tags: &["same colour", "suited runs", "two redeals"],
-    navigation: Navigation::Piles,
 });

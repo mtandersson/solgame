@@ -8,7 +8,7 @@ pub fn lexington_harp() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lexington_harp, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Also called Old Carlton. Move exposed tails and add more cards a row at a time.",
@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, le
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "Yukon", "stock rows"],
-    navigation: Navigation::Piles,
 }).also_called(&["Old Carlton"]);

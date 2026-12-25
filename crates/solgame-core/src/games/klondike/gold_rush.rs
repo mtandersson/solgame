@@ -22,10 +22,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     gold_rush,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::SevenSuited),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::SevenSuited),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Klondike in three passes: by threes, by twos and one card at a time.",
@@ -35,6 +32,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["draw three", "three passes"],
-        navigation: Navigation::Piles,
     },
 );

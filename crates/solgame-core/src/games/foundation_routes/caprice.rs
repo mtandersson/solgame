@@ -17,10 +17,7 @@ pub fn caprice() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, caprice, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Rows of twelve fall on columns that build both ways in suit.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up or down", "same suit", "stock rows"],
-    navigation: Navigation::Piles,
 });

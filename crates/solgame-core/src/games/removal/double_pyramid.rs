@@ -19,10 +19,7 @@ pub fn double_pyramid() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_pyramid, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Pyramids),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Pyramids),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Pyramid with two decks and nine rows.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "sum 13", "two redeals"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

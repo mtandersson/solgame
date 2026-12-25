@@ -34,10 +34,7 @@ pub fn binary_star() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, binary_star, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Golf,
     rules: RuleText {
         summary: "Black Hole with two decks and two targets.",
@@ -47,5 +44,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "two targets", "wrapping"],
-    navigation: Navigation::Piles,
 });

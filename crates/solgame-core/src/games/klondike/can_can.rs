@@ -28,10 +28,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     can_can,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Raglan with thirteen short columns and three reserve cards.",
@@ -41,6 +38,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["open tableau", "three reserve cards", "Kings in gaps"],
-        navigation: Navigation::Piles,
     },
 );

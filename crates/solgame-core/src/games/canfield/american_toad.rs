@@ -23,10 +23,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     american_toad,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "A friendly two-deck Canfield with eight columns and two passes, one card at a time.",
@@ -36,6 +33,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["two decks", "reserve", "draw one", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

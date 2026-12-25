@@ -14,10 +14,7 @@ pub fn phantom_blockade() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, phantom_blockade, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Thirteen short open columns and five rows to come.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ph
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open tableau", "thirteen columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

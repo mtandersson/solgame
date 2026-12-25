@@ -44,10 +44,7 @@ pub fn mamy_susan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mamy_susan, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "A French Forty Thieves with five cards kept aside.",
@@ -57,5 +54,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "alternating colours"],
-    navigation: Navigation::Piles,
 });

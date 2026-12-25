@@ -64,10 +64,7 @@ pub fn eagle_wing() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eagle_wing, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 160 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 160 }),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Refill the wings from a hidden reserve while you build home around a dealt rank.",
@@ -83,5 +80,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ea
     },
     difficulty: Difficulty::Moderate,
     tags: &["hidden reserve", "three-card capacity", "two recycles"],
-    navigation: Navigation::Piles,
 });

@@ -25,7 +25,7 @@ pub fn soother() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, soother, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Four decks and one cell that holds a pile of eight cards.",
@@ -35,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, so
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "any suit", "one deep cell", "kings in gaps"],
-    navigation: Navigation::Piles,
 });

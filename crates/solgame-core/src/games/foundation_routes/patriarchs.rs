@@ -10,7 +10,7 @@ pub fn patriarchs() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, patriarchs, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Nine open cards, foundations that go both ways, and twice through the stock.",
@@ -20,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up and down", "one redeal"],
-    navigation: Navigation::Piles,
 });

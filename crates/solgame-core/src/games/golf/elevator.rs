@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     },
     difficulty: Difficulty::Moderate,
     tags: &["pyramid", "wrapping", "hidden cards"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

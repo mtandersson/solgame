@@ -18,7 +18,7 @@ pub fn boudoir() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, boudoir, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four Queens hold court with four Jacks beside them, and three passes to fill the room.",
@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "no columns", "two redeals"],
-    navigation: Navigation::Piles,
 });

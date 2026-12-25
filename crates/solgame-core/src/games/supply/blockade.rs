@@ -25,10 +25,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     blockade,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Twelve columns in suit, covered row by row from the stock.",
@@ -39,6 +36,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "same suit", "stock rows"],
-        navigation: Navigation::Piles,
     },
 );

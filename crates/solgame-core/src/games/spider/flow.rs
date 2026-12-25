@@ -9,10 +9,7 @@ pub fn flow() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, flow, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Wave Motion where runs flow between the reserves too.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     },
     difficulty: Difficulty::Easy,
     tags: &["open reserves", "built reserves", "same suit", "sorted columns"],
-    navigation: Navigation::Piles,
 });

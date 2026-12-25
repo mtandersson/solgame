@@ -31,7 +31,7 @@ pub fn demon_fan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, demon_fan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Eighteen small fans with hidden cards and six redeals.",
@@ -42,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Easy,
     tags: &["fans", "hidden cards", "six redeals"],
-    navigation: Navigation::Piles,
 });

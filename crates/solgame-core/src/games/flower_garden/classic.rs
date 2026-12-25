@@ -9,10 +9,7 @@ pub fn flower_garden() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, flower_garden, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ReserveRows),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Build four foundations with help from a bouquet of sixteen open cards.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     },
     difficulty: Difficulty::Moderate,
     tags: &["bouquet", "open tableau", "single cards", "no stock"],
-    navigation: Navigation::Piles,
 }).also_called(&["The Bouquet", "The Garden", "Le Parterre"]);

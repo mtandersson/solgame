@@ -9,7 +9,7 @@ pub fn lady_betty() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lady_betty, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sir Tommy with six heaps and foundations in suit.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Hard,
     tags: &["six heaps", "same suit", "no redeal"],
-    navigation: Navigation::Piles,
 });

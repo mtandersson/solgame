@@ -42,10 +42,7 @@ pub fn abacus() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, abacus, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Every suit counts in steps of its own.",
@@ -56,5 +53,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ab
     },
     difficulty: Difficulty::Hard,
     tags: &["yukon family", "counting", "stock rows"],
-    navigation: Navigation::Piles,
 });

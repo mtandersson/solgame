@@ -27,10 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     corona,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Twelve short columns, and gaps that fill themselves.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "twelve columns", "automatic refill"],
-        navigation: Navigation::Piles,
     },
 );

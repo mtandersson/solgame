@@ -38,10 +38,7 @@ pub fn les_quatre_coins() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, les_quatre_coins, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four corners serve every foundation, but the piles between them only their neighbour.",
@@ -57,6 +54,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, le
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "corners", "two redeals"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Four Corners", "Cornerstones", "Corner Patience"]);

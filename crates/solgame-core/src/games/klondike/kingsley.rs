@@ -13,7 +13,7 @@ pub fn kingsley() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kingsley, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike turned around: foundations go down from the King, and columns go up from the Ace.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations down", "alternating colours", "draw one", "single pass"],
-    navigation: Navigation::Piles,
 });

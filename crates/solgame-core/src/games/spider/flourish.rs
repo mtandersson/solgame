@@ -9,10 +9,7 @@ pub fn flourish() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, flourish, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Wave Motion with alternating colours and one column fewer.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     },
     difficulty: Difficulty::Moderate,
     tags: &["open reserves", "empty columns", "alternating colours", "sorted columns"],
-    navigation: Navigation::Piles,
 });

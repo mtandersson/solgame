@@ -16,10 +16,7 @@ pub fn will_o_the_wisp() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, will_o_the_wisp, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenRuns),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenRuns),
     family: Family::Spider,
     rules: RuleText {
         summary: "Make four suited runs from seven equally deep columns.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wi
     },
     difficulty: Difficulty::Moderate,
     tags: &["runs", "one deck", "stock rows"],
-    navigation: Navigation::Piles,
 });

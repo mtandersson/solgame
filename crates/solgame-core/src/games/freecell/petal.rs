@@ -19,10 +19,7 @@ pub fn petal() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, petal, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::Cells),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::Cells),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with full cells and foundations that start on any rank.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     },
     difficulty: Difficulty::Hard,
     tags: &["dealt base rank", "full cells", "open tableau"],
-    navigation: Navigation::Piles,
 });

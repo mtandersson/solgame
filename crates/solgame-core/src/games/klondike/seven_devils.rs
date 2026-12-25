@@ -45,10 +45,7 @@ pub fn seven_devils() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seven_devils, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Seven cards lie aside until their foundation is ready for them.",
@@ -64,5 +61,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "single cards", "reserves", "no redeal"],
-    navigation: Navigation::Piles,
 });

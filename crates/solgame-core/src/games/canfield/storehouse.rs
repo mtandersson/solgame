@@ -28,10 +28,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     storehouse,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::ReserveColumns),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::ReserveColumns),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Build in suit from the four Twos, with the Aces last.",
@@ -41,6 +38,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["reserve", "same suit", "draw one", "two redeals"],
-        navigation: Navigation::Piles,
     },
 );

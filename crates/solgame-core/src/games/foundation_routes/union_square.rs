@@ -18,10 +18,7 @@ pub fn union_square() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, union_square, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sixteen small piles that each go up or down, and foundations that do first one and then the other.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, un
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up or down", "foundations up and down", "one pass"],
-    navigation: Navigation::Piles,
 });

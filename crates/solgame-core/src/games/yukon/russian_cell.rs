@@ -15,10 +15,7 @@ pub fn russian_cell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, russian_cell, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Russian Solitaire with two cells to help you along.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ru
     },
     difficulty: Difficulty::Hard,
     tags: &["unordered groups", "same suit", "two cells"],
-    navigation: Navigation::Piles,
 });

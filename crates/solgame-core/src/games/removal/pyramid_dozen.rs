@@ -47,5 +47,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, py
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 12", "no stock", "side piles"],
-    navigation: Navigation::Piles,
 });

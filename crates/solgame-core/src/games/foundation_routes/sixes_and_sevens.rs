@@ -25,7 +25,7 @@ pub fn sixes_and_sevens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sixes_and_sevens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Foundations go down from the Sixes and up from the Sevens, with nine places for cards that wait.",
@@ -35,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up and down", "single pass"],
-    navigation: Navigation::Piles,
 });

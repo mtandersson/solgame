@@ -8,10 +8,7 @@ pub fn three_up() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_up, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Virginia Reel with three decks and twelve piles in each row.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "rank steps", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

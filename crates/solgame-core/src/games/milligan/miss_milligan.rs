@@ -15,7 +15,7 @@ pub fn miss_milligan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, miss_milligan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Every deal buries your work, until a pocket opens at the end.",
@@ -25,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

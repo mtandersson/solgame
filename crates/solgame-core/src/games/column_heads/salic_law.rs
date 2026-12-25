@@ -13,10 +13,7 @@ pub fn salic_law() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, salic_law, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Every King starts a column, and the Queens stand aside.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "no redeal"],
-    navigation: Navigation::Piles,
 });

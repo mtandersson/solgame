@@ -8,10 +8,7 @@ pub fn knockout() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, knockout, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Find the eight clubs among the rows of three before the shuffles run out.",
@@ -26,6 +23,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kn
     },
     difficulty: Difficulty::Hard,
     tags: &["32 cards", "one suit", "quick", "luck"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Hope Deferred"]);

@@ -39,10 +39,7 @@ pub fn forest_glade() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forest_glade, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Fans,
     rules: RuleText {
         summary: "Foundations that take every other rank, and gaps that you can fill with three new cards.",
@@ -53,5 +50,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "fans", "every second rank", "two redeals"],
-    navigation: Navigation::Piles,
 });

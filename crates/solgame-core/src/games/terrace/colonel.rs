@@ -17,7 +17,7 @@ pub fn colonel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, colonel, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Signora in one suit, with runs that move together and a second pass.",
@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "one redeal"],
-    navigation: Navigation::Piles,
 });

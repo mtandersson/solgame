@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, os
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations in any order", "hidden cards", "draw three", "unlimited redeals"],
-    navigation: Navigation::Piles,
 }).also_called(&["Treasure Trove"]);

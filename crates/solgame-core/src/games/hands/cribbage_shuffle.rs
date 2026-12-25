@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Easy,
     tags: &["cribbage hands", "open cards", "points"],
-    navigation: Navigation::Piles,
 });

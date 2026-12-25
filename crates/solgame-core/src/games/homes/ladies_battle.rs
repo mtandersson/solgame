@@ -43,10 +43,7 @@ pub fn ladies_battle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ladies_battle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "The Queens start the foundations, and the Jacks wait beside them to finish.",
@@ -62,5 +59,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Hard,
     tags: &["queens first", "jacks last", "six columns"],
-    navigation: Navigation::Piles,
 });

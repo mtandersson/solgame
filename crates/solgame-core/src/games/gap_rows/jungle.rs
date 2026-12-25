@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ju
     },
     difficulty: Difficulty::Moderate,
     tags: &["montana", "spaces", "grid", "any suit", "one redeal"],
-    navigation: Navigation::Piles,
 });

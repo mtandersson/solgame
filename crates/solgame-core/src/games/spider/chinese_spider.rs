@@ -16,10 +16,7 @@ pub fn chinese_spider() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chinese_spider, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "A large Spider with four decks and no clubs.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Hard,
     tags: &["three suits", "twelve columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

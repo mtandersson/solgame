@@ -16,7 +16,7 @@ pub fn tens_out() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tens_out, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::TwelveDiscard), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::TwelveDiscard),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Clear an open deck in pairs that add up to ten, or in equal high cards.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, te
     },
     difficulty: Difficulty::Hard,
     tags: &["pairs", "sum 10", "no stock", "all visible"],
-    navigation: Navigation::Piles,
 });

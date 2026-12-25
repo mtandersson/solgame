@@ -13,10 +13,7 @@ pub fn laggard_lady() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, laggard_lady, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Intrigue where each foundation has to wait for its Queen.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "both ways", "no redeal"],
-    navigation: Navigation::Piles,
 });

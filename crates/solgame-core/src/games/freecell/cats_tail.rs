@@ -32,10 +32,7 @@ pub fn cats_tail() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cats_tail, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "All cards are dealt in one go, and every King starts a new column.",
@@ -45,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "uneven columns", "eight cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

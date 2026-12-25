@@ -22,7 +22,7 @@ pub fn acme() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, acme, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ReserveColumns),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Build four suited homes from predealt Aces.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     },
     difficulty: Difficulty::Moderate,
     tags: &["reserve refill", "draw one", "four foundations"],
-    navigation: Navigation::Piles,
 });

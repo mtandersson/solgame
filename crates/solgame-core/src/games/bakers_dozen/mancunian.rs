@@ -15,10 +15,7 @@ pub fn mancunian() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mancunian, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Realm with columns that build whatever the suit.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     },
     difficulty: Difficulty::Easy,
     tags: &["open tableau", "two foundation directions", "any suit"],
-    navigation: Navigation::Piles,
 });

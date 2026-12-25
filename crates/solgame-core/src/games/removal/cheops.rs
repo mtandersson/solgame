@@ -33,6 +33,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["equal or next rank", "single pass", "pyramid"],
-        navigation: Navigation::ExposedCards,
     },
-);
+).exposed_cards();

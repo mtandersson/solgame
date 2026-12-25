@@ -19,10 +19,7 @@ pub fn diavolo() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, diavolo, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Rouge et Noir with a waste that comes round three times.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, di
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "by colour", "two redeals", "runs home"],
-    navigation: Navigation::Piles,
 });

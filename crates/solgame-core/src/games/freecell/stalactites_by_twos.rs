@@ -9,10 +9,7 @@ pub fn stalactites_by_twos() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stalactites_by_twos, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Stalactites with foundations that skip every other rank.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["any suit", "two cells", "no building", "by twos"],
-    navigation: Navigation::Piles,
 });

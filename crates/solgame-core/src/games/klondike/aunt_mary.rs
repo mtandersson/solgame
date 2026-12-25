@@ -15,10 +15,7 @@ pub fn aunt_mary() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aunt_mary, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SixSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SixSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Read an uneven pattern of exposed cards across six equally deep columns.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "six columns", "single pass"],
-    navigation: Navigation::Piles,
 });

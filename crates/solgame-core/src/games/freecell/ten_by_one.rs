@@ -8,10 +8,7 @@ pub fn ten_by_one() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ten_by_one, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Ten short columns and a single cell.",
@@ -21,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, te
     },
     difficulty: Difficulty::Hard,
     tags: &["one cell", "ten columns", "open information"],
-    navigation: Navigation::Piles,
 });

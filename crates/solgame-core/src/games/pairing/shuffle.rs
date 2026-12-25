@@ -15,7 +15,7 @@ pub fn shuffle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, shuffle, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Remove every card in pairs of neighbouring ranks, with King and Ace as neighbours.",
@@ -25,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sh
     },
     difficulty: Difficulty::Moderate,
     tags: &["next rank", "pairs", "automatic refill"],
-    navigation: Navigation::Piles,
 });

@@ -20,10 +20,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     simple_carlo,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::FiveByFive),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::FiveByFive),
         family: Family::Pairs,
         rules: RuleText {
             summary: "Pair equal ranks anywhere on the board.",
@@ -34,6 +31,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["equal ranks", "grid", "pairs"],
-        navigation: Navigation::Piles,
     },
 );

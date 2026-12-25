@@ -14,10 +14,7 @@ pub fn double_sea_towers() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_sea_towers, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Two decks, eleven towers and nine cells, five of them taken.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "same suit", "nine cells"],
-    navigation: Navigation::Piles,
 });

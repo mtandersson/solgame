@@ -29,7 +29,7 @@ pub fn even_and_odd() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, even_and_odd, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Boulevard with one deck, where suits do not matter.",
@@ -39,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ev
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "rank steps", "any suit"],
-    navigation: Navigation::Piles,
 });

@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "regardless of suit", "single card", "draw 1"],
-    navigation: Navigation::Piles,
 });

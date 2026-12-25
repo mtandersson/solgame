@@ -21,10 +21,7 @@ pub fn big_apple() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_apple, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Gotham with three cells in place of the side piles.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "three cells", "any suit", "dealt base rank"],
-    navigation: Navigation::Piles,
 });

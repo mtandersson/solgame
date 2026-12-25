@@ -22,10 +22,7 @@ pub fn exiled_kings() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, exiled_kings, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Citadel where only Kings may fill a gap.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ex
     },
     difficulty: Difficulty::Hard,
     tags: &["kings only", "aces dealt", "single cards"],
-    navigation: Navigation::Piles,
 });

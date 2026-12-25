@@ -43,10 +43,7 @@ pub fn glacier() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, glacier, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "The stock comes in pairs, and both cards must be played before the next pair.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gl
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "any suit", "pairs from the stock", "long foundations"],
-    navigation: Navigation::Piles,
 });

@@ -27,10 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     pluto,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Deuces on twelve columns, and the Twos are not dealt first.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "twelve columns", "twos first", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

@@ -24,10 +24,7 @@ pub fn penguin() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, penguin, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Free the first card of the deal, the last of its rank, from under a whole column.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     },
     difficulty: Difficulty::Easy,
     tags: &["same suit", "free runs", "seven cells"],
-    navigation: Navigation::Piles,
 });

@@ -30,7 +30,7 @@ pub fn royal_aids() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_aids, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Alternating colours on the foundations too, and as many passes as you like.",
@@ -41,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colours", "reserves", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

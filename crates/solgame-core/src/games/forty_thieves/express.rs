@@ -26,10 +26,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     express,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Forty Thieves with three decks on fourteen short columns.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["three decks", "fourteen columns", "same suit", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

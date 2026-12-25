@@ -80,10 +80,7 @@ pub fn australian_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, australian_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Move open packets even when the cards inside them are out of sequence.",
@@ -93,5 +90,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations", "unordered groups", "same suit", "one pass"],
-    navigation: Navigation::Piles,
 });

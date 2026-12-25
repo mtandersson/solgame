@@ -63,5 +63,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gi
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 13", "open tableau", "pyramid", "no stock"],
-    navigation: Navigation::Piles,
 });

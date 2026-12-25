@@ -12,7 +12,7 @@ pub fn brazilian() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brazilian, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "A ten-column staircase that grows by a row at a time.",
@@ -22,6 +22,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "no redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Hypotenuse"]);

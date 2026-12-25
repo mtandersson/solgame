@@ -98,10 +98,7 @@ pub fn tripeaks() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tripeaks, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Peaks),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Peaks),
     family: Family::Golf,
     rules: RuleText {
         summary: "Clear three overlapping peaks by playing cards one rank from the waste.",
@@ -112,5 +109,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],
-    navigation: Navigation::ExposedCards,
-}).also_called(&["Three Peaks", "Tri Towers", "Triple Peaks"]);
+}).exposed_cards().also_called(&["Three Peaks", "Tri Towers", "Triple Peaks"]);

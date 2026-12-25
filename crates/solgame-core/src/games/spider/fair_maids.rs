@@ -19,10 +19,7 @@ pub fn fair_maids() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fair_maids, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "A small Spider where runs of alternating colours move and go home.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fa
     },
     difficulty: Difficulty::Moderate,
     tags: &["alternating colours", "one deck", "stock rows"],
-    navigation: Navigation::Piles,
 });

@@ -21,10 +21,7 @@ pub fn triple_left() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_left, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Moving Left with three decks and twelve columns.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "alternating colors", "draw one", "one pass"],
-    navigation: Navigation::Piles,
 });

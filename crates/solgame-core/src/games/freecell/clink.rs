@@ -38,10 +38,7 @@ pub fn clink() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, clink, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build red-black alternation at home as well as on the tableau.",
@@ -52,5 +49,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     },
     difficulty: Difficulty::Moderate,
     tags: &["alternating homes", "two rank cycles", "two cells"],
-    navigation: Navigation::Piles,
 });

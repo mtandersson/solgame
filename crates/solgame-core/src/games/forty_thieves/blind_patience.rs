@@ -32,10 +32,7 @@ pub fn blind_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, blind_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "All columns are hidden, and you choose when to turn up a card.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "alternating colours", "hidden cards", "no redeal"],
-    navigation: Navigation::Piles,
 });

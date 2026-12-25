@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "by matching colour", "runs", "draw 2"],
-    navigation: Navigation::Piles,
 });

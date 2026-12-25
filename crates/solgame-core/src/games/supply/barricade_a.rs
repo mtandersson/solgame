@@ -29,7 +29,7 @@ pub fn barricade_a() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, barricade_a, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Suits never matter, but each card of the stock must find a place before the next.",
@@ -39,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "any suit", "one-card waste"],
-    navigation: Navigation::Piles,
 });

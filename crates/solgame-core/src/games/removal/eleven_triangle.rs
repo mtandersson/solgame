@@ -21,10 +21,7 @@ pub fn eleven_triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eleven_triangle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Pyramids),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Pyramids),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Triangle with pairs that add up to eleven.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     },
     difficulty: Difficulty::Hard,
     tags: &["sum 11", "upside down", "two wastes"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

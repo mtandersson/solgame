@@ -35,7 +35,7 @@ pub fn intelligence() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, intelligence, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "La Belle Lucie with two decks, building both up and down.",
@@ -46,5 +46,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "fans", "two redeals"],
-    navigation: Navigation::Piles,
 });

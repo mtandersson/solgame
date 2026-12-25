@@ -26,7 +26,7 @@ pub fn double_dot() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_dot, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "One deck by twos: up on the foundations and down on the columns.",
@@ -37,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Easy,
     tags: &["one deck", "rank steps", "stock rows"],
-    navigation: Navigation::Piles,
 });

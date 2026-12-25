@@ -23,10 +23,7 @@ pub fn bim_bom() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bim_bom, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Australian Patience with two decks, where any card fills a gap.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "Yukon", "build in suit", "one pass"],
-    navigation: Navigation::Piles,
 });

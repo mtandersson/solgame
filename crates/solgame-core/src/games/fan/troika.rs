@@ -13,10 +13,7 @@ pub fn troika() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, troika, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Gather cards of the same rank on eighteen fans of three.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Hard,
     tags: &["fans", "same rank", "aces home"],
-    navigation: Navigation::Piles,
 });

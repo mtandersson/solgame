@@ -21,10 +21,7 @@ pub fn super_challenge_freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, super_challenge_freecell, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Aces and Twos at the bottom, and only Kings may fill a gap.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     },
     difficulty: Difficulty::Hard,
     tags: &["buried aces", "kings only", "four cells"],
-    navigation: Navigation::Piles,
 });

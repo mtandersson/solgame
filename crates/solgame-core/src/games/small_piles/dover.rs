@@ -17,10 +17,7 @@ pub fn dover() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dover, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Bristol with two decks, foundations in suit, and gaps that the wastes can fill.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "three wastes", "any suit", "single cards"],
-    navigation: Navigation::Piles,
 });

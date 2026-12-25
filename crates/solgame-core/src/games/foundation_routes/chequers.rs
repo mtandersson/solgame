@@ -27,10 +27,7 @@ pub fn chequers() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chequers, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Twenty-five small piles that build both ways, and eight foundations that wait for Aces and Kings.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "up or down", "same suit", "25 piles"],
-    navigation: Navigation::Piles,
 });

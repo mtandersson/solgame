@@ -11,10 +11,7 @@ pub fn greater_wheel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, greater_wheel, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Great Wheel with four decks and twelve columns.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "rank steps", "no kings", "single pass"],
-    navigation: Navigation::Piles,
 });

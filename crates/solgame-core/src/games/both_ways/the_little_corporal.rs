@@ -13,10 +13,7 @@ pub fn the_little_corporal() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, the_little_corporal, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "One heap takes any number of cards, but only its top card comes back.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Moderate,
     tags: &["both ways", "one heap", "all cards open"],
-    navigation: Navigation::Piles,
 });

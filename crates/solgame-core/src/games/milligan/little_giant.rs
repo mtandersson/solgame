@@ -11,10 +11,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     little_giant,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Giant with one deck and six columns.",
@@ -24,6 +21,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["one deck", "stock rows", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

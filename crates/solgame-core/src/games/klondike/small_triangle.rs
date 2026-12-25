@@ -12,10 +12,7 @@ pub fn small_triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, small_triangle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike whose stock is dealt in rows.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sm
     },
     difficulty: Difficulty::Hard,
     tags: &["alternating colours", "stock rows", "staircase"],
-    navigation: Navigation::Piles,
 });

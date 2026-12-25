@@ -38,10 +38,7 @@ pub fn links() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, links, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenDiscard),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenDiscard),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Pair the top cards of piles to make 13. Kings go alone.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, li
     },
     difficulty: Difficulty::Hard,
     tags: &["pairs", "sum 13", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 });

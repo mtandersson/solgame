@@ -20,10 +20,7 @@ pub fn muse() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, muse, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Reserves,
     rules: RuleText {
         summary: "King Albert with seven cells instead of a reserve.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mu
     },
     difficulty: Difficulty::Easy,
     tags: &["seven cells", "alternating runs", "staircase"],
-    navigation: Navigation::Piles,
 });

@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     },
     difficulty: Difficulty::Moderate,
     tags: &["klondike style", "overlapping", "drop down", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

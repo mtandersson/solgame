@@ -9,10 +9,7 @@ pub fn gloaming() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gloaming, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Empty three long open piles over five heaps.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gl
     },
     difficulty: Difficulty::Hard,
     tags: &["open cards", "five heaps", "same suit"],
-    navigation: Navigation::Piles,
 });

@@ -27,10 +27,7 @@ pub fn strategerie() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, strategerie, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sir Tommy with four cells for cards that have no good heap yet.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Easy,
     tags: &["four heaps", "four cells", "any suit"],
-    navigation: Navigation::Piles,
 });

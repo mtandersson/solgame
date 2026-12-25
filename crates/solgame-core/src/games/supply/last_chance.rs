@@ -40,10 +40,7 @@ pub fn last_chance() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, last_chance, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Seven heaps, and one hidden card that turns up when the stock is gone.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Hard,
     tags: &["seven heaps", "same suit", "hidden card"],
-    navigation: Navigation::Piles,
 });

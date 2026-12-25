@@ -9,10 +9,7 @@ pub fn double_klondike() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_klondike, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::NineCompact),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::NineCompact),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Play with two decks, building eight foundations in suit.",
@@ -22,6 +19,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colors", "draw one", "one redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Gargantua"]);

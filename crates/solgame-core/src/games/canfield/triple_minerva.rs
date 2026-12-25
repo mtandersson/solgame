@@ -8,10 +8,7 @@ pub fn triple_minerva() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_minerva, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Minerva with three decks and twelve columns.",
@@ -21,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "open reserve", "one redeal"],
-    navigation: Navigation::Piles,
 });

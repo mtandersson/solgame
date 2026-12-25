@@ -16,10 +16,7 @@ pub fn generals_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, generals_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Terrace with foundations in suit and a longer reserve.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ge
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

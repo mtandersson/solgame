@@ -14,7 +14,7 @@ pub fn freecell_four_deck() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, freecell_four_deck, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with four decks, 14 columns and 14 free cells.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fr
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "open information", "fourteen cells"],
-    navigation: Navigation::Piles,
 });

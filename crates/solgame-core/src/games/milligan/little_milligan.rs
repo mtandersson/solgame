@@ -12,10 +12,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     little_milligan,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Klondike,
         rules: RuleText {
             summary: "A short and strict Miss Milligan with one deck.",
@@ -26,6 +23,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["one deck", "stock rows", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

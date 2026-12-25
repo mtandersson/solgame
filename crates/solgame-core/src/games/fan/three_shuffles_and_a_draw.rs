@@ -13,10 +13,7 @@ pub fn three_shuffles_and_a_draw() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_shuffles_and_a_draw, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Play the open fans and use one draw to free a buried card.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "two redeals", "buried-card draw"],
-    navigation: Navigation::Piles,
 });

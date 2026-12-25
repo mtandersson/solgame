@@ -25,10 +25,7 @@ pub fn hit_or_miss() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hit_or_miss, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Call Ace, Two, Three as you turn the cards, and keep those that match.",
@@ -43,6 +40,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hi
     },
     difficulty: Difficulty::Hard,
     tags: &["luck", "counting", "unlimited redeals"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Treize", "Roll Call"]);

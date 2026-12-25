@@ -8,7 +8,7 @@ pub fn ceiling_fan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ceiling_fan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Fans(9)), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build four suited foundations from the exposed fans.",
@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ce
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "foundation building"],
-    navigation: Navigation::Piles,
 });

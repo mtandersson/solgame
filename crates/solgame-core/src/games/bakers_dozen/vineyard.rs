@@ -11,10 +11,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     vineyard,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::BakersDozen,
         rules: RuleText {
             summary: "Ten open columns in alternating colours and no cells.",
@@ -24,6 +21,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["ten columns", "alternating colours", "open information"],
-        navigation: Navigation::Piles,
     },
 );

@@ -15,7 +15,7 @@ pub fn imperial_guards() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, imperial_guards, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Miss Milligan with empty columns open to every card.",
@@ -25,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, im
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "stock rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

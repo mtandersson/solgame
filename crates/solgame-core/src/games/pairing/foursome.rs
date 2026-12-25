@@ -24,10 +24,7 @@ pub fn foursome() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, foursome, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Quartets with six columns that grow from the stock.",
@@ -44,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Hard,
     tags: &["same rank", "four cells", "rows from stock"],
-    navigation: Navigation::Piles,
 });

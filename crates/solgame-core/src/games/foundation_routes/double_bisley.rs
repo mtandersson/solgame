@@ -25,10 +25,7 @@ pub fn double_bisley() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_bisley, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Bisley with two decks: sixteen foundations close in on every suit from both ends.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "two way homes", "same suit", "24 columns"],
-    navigation: Navigation::Piles,
 });

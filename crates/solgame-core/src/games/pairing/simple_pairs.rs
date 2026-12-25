@@ -16,10 +16,7 @@ pub fn simple_pairs() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simple_pairs, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ThreeByThree),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ThreeByThree),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Find two cards of the same rank anywhere in the nine-card grid.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Moderate,
     tags: &["jamestown", "same rank", "pair matching", "automatic refill"],
-    navigation: Navigation::Piles,
 });

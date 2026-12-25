@@ -14,7 +14,7 @@ pub fn double_signora() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_signora, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Signora with four decks, sixteen foundations and a reserve of 21.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

@@ -16,7 +16,7 @@ pub fn spider_3x3() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spider_3x3, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Three decks, three suits.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sp
     },
     difficulty: Difficulty::Moderate,
     tags: &["three suits", "three decks", "thirteen columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

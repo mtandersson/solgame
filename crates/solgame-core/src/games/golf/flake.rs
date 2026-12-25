@@ -40,10 +40,7 @@ pub(super) fn up_and_down(
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, flake, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Golf,
     rules: RuleText {
         summary: "Order six columns until all 52 cards can go home in one long chain.",
@@ -54,5 +51,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     },
     difficulty: Difficulty::Easy,
     tags: &["one foundation", "up or down", "open cards"],
-    navigation: Navigation::Piles,
 });

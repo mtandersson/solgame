@@ -24,10 +24,7 @@ pub fn cruel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cruel, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(6)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(6)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build down in suit, and redeal the twelve fans without changing the order of the cards.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "open tableau", "aces home", "ordered redeal"],
-    navigation: Navigation::Piles,
 });

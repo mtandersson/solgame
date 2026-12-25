@@ -33,10 +33,7 @@ pub fn lady_of_the_manor() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lady_of_the_manor, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Half the cards are sorted by rank in an arch. The other half has to be dug out.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "reserve", "any suit", "no stock"],
-    navigation: Navigation::Piles,
 });

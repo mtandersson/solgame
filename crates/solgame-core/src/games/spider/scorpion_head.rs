@@ -12,10 +12,7 @@ pub fn scorpion_head() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scorpion_head, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Scorpion with four free cells in place of the stock.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "four cells"],
-    navigation: Navigation::Piles,
 });

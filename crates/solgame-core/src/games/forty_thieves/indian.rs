@@ -50,7 +50,7 @@ pub fn indian() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, indian, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down across different suits and clear the hidden cards.",
@@ -60,5 +60,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundation building", "single cards"],
-    navigation: Navigation::Piles,
 });

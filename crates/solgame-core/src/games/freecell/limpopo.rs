@@ -33,10 +33,7 @@ pub fn limpopo() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, limpopo, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Deep with two stacks of four in place of the cells.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, li
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "side stacks", "eight columns", "all cards open"],
-    navigation: Navigation::Piles,
 });

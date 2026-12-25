@@ -19,10 +19,7 @@ pub fn grandee() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, grandee, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Fourteen piles in suit, and a new card on every one of them when you are stuck.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "fourteen columns", "same suit", "stock rows"],
-    navigation: Navigation::Piles,
 });

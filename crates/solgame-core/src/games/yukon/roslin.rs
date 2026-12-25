@@ -15,10 +15,7 @@ pub fn roslin() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, roslin, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Yukon where columns build up as well as down.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Easy,
     tags: &["yukon family", "up or down", "mixed exposed tails"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Roslyn"]);

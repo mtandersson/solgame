@@ -114,5 +114,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ri
     },
     difficulty: Difficulty::Hard,
     tags: &["four walls", "wrapping", "hidden cards"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

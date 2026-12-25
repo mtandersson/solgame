@@ -21,10 +21,7 @@ pub fn scotch_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scotch_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build down by rank in the fans and switch colours as you build up at home.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "alternating homes", "single card"],
-    navigation: Navigation::Piles,
 });

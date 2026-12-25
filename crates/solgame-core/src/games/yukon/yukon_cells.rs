@@ -31,10 +31,7 @@ pub fn yukon_cells() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yukon_cells, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TwoCellsSeven),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TwoCellsSeven),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Give a trapped top card a temporary home in one of two cells.",
@@ -44,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "two cells", "open suffix"],
-    navigation: Navigation::Piles,
 });

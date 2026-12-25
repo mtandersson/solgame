@@ -13,10 +13,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     forecell,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::Cells),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::Cells),
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Build four foundations with all four holding cells occupied at the start.",
@@ -31,6 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             "alternating colors",
             "no stock",
         ],
-        navigation: Navigation::Piles,
     },
 );

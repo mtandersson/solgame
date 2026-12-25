@@ -29,10 +29,7 @@ pub fn solid_square() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, solid_square, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Union Square with twenty piles that may turn round, and gaps that fill themselves.",
@@ -43,5 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, so
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "up or down", "foundations up and down", "one pass"],
-    navigation: Navigation::Piles,
 });

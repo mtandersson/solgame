@@ -23,10 +23,7 @@ pub fn forty_nine() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_nine, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "A square of seven by seven, built down in any suit.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "seven columns", "single cards"],
-    navigation: Navigation::Piles,
 });

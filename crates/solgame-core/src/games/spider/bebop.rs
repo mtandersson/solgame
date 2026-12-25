@@ -20,10 +20,7 @@ pub fn bebop() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bebop, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Clear the open cards of a column, and its hidden cards rain down on the others.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "hidden cards"],
-    navigation: Navigation::Piles,
 });

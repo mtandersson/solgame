@@ -49,10 +49,7 @@ pub fn frames() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, frames, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Calculation,
     rules: RuleText {
         summary: "A picture of twelve cards in a frame of fourteen piles. Only the frame plays to the foundations.",
@@ -69,5 +66,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fr
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "picture and frame", "up or down", "foundations up and down"],
-    navigation: Navigation::Piles,
 });

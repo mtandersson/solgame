@@ -38,7 +38,7 @@ pub fn deuces_and_queens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, deuces_and_queens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Aces and Kings with a third reserve and columns that build up or down.",
@@ -48,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "foundation transfers"],
-    navigation: Navigation::Piles,
 });

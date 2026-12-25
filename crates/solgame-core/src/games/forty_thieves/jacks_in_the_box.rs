@@ -27,10 +27,7 @@ pub fn jacks_in_the_box() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, jacks_in_the_box, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Six columns, four cells, and foundations that begin with Jacks.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ja
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "four cells", "jacks dealt"],
-    navigation: Navigation::Piles,
 });

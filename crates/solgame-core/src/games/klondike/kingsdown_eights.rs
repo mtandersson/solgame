@@ -19,7 +19,7 @@ pub fn kingsdown_eights() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kingsdown_eights, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Eight reserves, fed four cards at a time, and eight columns to sort them on.",
@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserves", "stock"],
-    navigation: Navigation::Piles,
 });

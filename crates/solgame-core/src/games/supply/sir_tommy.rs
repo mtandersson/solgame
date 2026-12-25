@@ -67,10 +67,7 @@ pub fn sir_tommy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sir_tommy, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ReserveAndHomes),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ReserveAndHomes),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Place the next card in one of four parking piles or send it straight home.",
@@ -86,5 +83,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Hard,
     tags: &["parking", "mixed foundations", "one-pass feed"],
-    navigation: Navigation::Piles,
 }).also_called(&["Old Patience", "Try Again", "Numerica"]);

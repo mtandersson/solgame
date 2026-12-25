@@ -8,7 +8,7 @@ pub fn indefatigable() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, indefatigable, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Royal Family built up from the Aces, with two redeals.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     },
     difficulty: Difficulty::Easy,
     tags: &["open tableau", "in suit", "two redeals"],
-    navigation: Navigation::Piles,
 });

@@ -39,10 +39,7 @@ pub fn robert() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, robert, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SingleTarget),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SingleTarget),
     family: Family::Golf,
     rules: RuleText {
         summary: "Build a single pile up or down from the top of the waste.",
@@ -52,5 +49,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Hard,
     tags: &["adjacent ranks", "wrapping", "two redeals", "no tableau"],
-    navigation: Navigation::Piles,
 });

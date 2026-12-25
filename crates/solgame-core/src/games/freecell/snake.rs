@@ -21,10 +21,7 @@ pub fn snake() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, snake, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Uneven columns that begin with Kings, seven cells, and the Aces out of the way.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sn
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "uneven columns", "seven cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

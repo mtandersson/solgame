@@ -23,10 +23,7 @@ pub fn footling() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, footling, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Send all four cards of a rank home before advancing to the next rank.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Moderate,
     tags: &["four of each rank", "one foundation", "four cells"],
-    navigation: Navigation::Piles,
 });

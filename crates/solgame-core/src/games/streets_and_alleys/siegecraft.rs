@@ -10,10 +10,7 @@ pub fn siegecraft() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, siegecraft, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::CastleCell),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::CastleCell),
     family: Family::Castles,
     rules: RuleText {
         summary: "Beleaguered Castle with a cell to help you.",
@@ -23,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Moderate,
     tags: &["aces home", "open tableau", "one cell"],
-    navigation: Navigation::Piles,
 });

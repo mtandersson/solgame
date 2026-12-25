@@ -11,7 +11,7 @@ pub fn khedive() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, khedive, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Twenty-five open cards that can only go home, and a single pass.",
@@ -21,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kh
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "single cards", "single pass"],
-    navigation: Navigation::Piles,
 });

@@ -17,10 +17,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     titan,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Giant with three cards in each column from the start.",
@@ -31,6 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "stock rows", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

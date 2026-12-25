@@ -44,10 +44,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     realm,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::BakersDozen,
         rules: RuleText {
             summary: "Build in both directions and send cards to either end of each suit.",
@@ -57,6 +54,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["open tableau", "two foundation directions"],
-        navigation: Navigation::Piles,
     },
 );

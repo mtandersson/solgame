@@ -39,7 +39,7 @@ pub fn alternate() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alternate, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sir Tommy with two foundations up from the red Aces and two down from the black Kings.",
@@ -50,5 +50,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     },
     difficulty: Difficulty::Hard,
     tags: &["four heaps", "alternating colours", "up and down"],
-    navigation: Navigation::Piles,
 });

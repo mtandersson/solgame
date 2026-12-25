@@ -27,10 +27,7 @@ pub fn ace_of_hearts() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ace_of_hearts, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "All 52 cards go on a single foundation.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     },
     difficulty: Difficulty::Hard,
     tags: &["yukon family", "one foundation", "stock rows"],
-    navigation: Navigation::Piles,
 });

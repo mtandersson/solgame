@@ -16,7 +16,7 @@ pub fn suits_up() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, suits_up, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::FourDiscard), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::FourDiscard),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Remove pairs of the same suit until only four cards are left.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     },
     difficulty: Difficulty::Easy,
     tags: &["same suit", "pairs", "stock rows"],
-    navigation: Navigation::Piles,
 });

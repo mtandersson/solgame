@@ -23,10 +23,7 @@ pub fn waning_moon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, waning_moon, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Forty Thieves spread over thirteen columns.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "thirteen columns", "single cards"],
-    navigation: Navigation::Piles,
 });

@@ -9,7 +9,7 @@ pub fn betsy_ross() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, betsy_ross, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Use the waste to complete four progressions with no holding piles.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Hard,
     tags: &["arithmetic", "two redeals", "one deck"],
-    navigation: Navigation::Piles,
 }).also_called(&["Musical", "Fairest", "Four Kings", "Plus Belle", "Quadruple Alliance"]);

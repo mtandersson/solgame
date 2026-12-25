@@ -34,10 +34,7 @@ pub fn cringle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cringle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Half of the columns are built down and the other half up.",
@@ -53,5 +50,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open tableau", "both ways", "one pass"],
-    navigation: Navigation::Piles,
 });

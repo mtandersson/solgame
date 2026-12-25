@@ -23,7 +23,7 @@ pub fn grandfather() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, grandfather, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Twenty piles of at most two cards, and foundations that go both ways.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "two-card columns", "one redeal"],
-    navigation: Navigation::Piles,
 });

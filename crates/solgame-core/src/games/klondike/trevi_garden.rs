@@ -26,10 +26,7 @@ pub fn trevi_garden() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trevi_garden, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 240 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 240 }),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Stonewall with two cells.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two cells", "open reserve", "hidden cards"],
-    navigation: Navigation::Piles,
 });

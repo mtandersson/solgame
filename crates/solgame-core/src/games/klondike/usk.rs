@@ -30,7 +30,7 @@ pub fn usk() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, usk, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Somerset with movable runs, only Kings in gaps, and one redeal.",
@@ -41,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, us
     },
     difficulty: Difficulty::Moderate,
     tags: &["open", "one redeal", "no stock"],
-    navigation: Navigation::Piles,
 });

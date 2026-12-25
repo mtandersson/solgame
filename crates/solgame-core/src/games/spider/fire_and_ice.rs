@@ -33,10 +33,7 @@ pub fn fire_and_ice() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fire_and_ice, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Part fire from ice: the red cards to the left, the black ones to the right.",
@@ -52,5 +49,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fi
     },
     difficulty: Difficulty::Moderate,
     tags: &["red and black", "two sides", "all cards open"],
-    navigation: Navigation::Piles,
 });

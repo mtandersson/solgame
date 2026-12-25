@@ -80,10 +80,7 @@ pub fn bristol() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bristol, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::EightMultiWaste),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::EightMultiWaste),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build four mixed-suit foundations using the tops of three separate waste piles.",
@@ -93,5 +90,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Moderate,
     tags: &["three wastes", "any suit", "single cards", "no redeal"],
-    navigation: Navigation::Piles,
 });

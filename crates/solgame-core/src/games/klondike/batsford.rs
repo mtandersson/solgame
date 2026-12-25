@@ -53,10 +53,7 @@ pub fn batsford() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, batsford, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TenReserve),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TenReserve),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build with two decks and park extra Kings in a three-card reserve.",
@@ -66,5 +63,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "alternating colors", "king reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

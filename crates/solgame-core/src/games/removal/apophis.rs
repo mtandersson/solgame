@@ -18,10 +18,7 @@ pub fn apophis() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, apophis, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Pyramids),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Pyramids),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Pyramid with three wastes and two redeals.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ap
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 13", "three wastes", "two redeals"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

@@ -13,10 +13,7 @@ pub fn rachel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rachel, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Six single cards, a waste, and runs that move whatever their suits.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ra
     },
     difficulty: Difficulty::Hard,
     tags: &["waste pile", "mixed runs", "no redeal"],
-    navigation: Navigation::Piles,
 });

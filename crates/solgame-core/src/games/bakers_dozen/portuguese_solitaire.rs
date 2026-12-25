@@ -27,10 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     portuguese_solitaire,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::ThirteenHomes),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::ThirteenHomes),
         family: Family::BakersDozen,
         rules: RuleText {
             summary: "Build down by rank and reserve vacancies for Kings.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["open tableau", "one card at a time"],
-        navigation: Navigation::Piles,
     },
 );

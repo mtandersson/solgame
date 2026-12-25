@@ -16,10 +16,7 @@ pub fn four_leaf_clovers() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, four_leaf_clovers, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Golf,
     rules: RuleText {
         summary: "Thirteen short columns, and one foundation that goes from Ace to King four times.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Easy,
     tags: &["one foundation", "up or down", "thirteen columns"],
-    navigation: Navigation::Piles,
 });

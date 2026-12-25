@@ -29,10 +29,7 @@ pub fn matriarchy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, matriarchy, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "The stock turns two cards at a time, then three, then four.",
@@ -47,5 +44,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "both ways", "many redeals", "foundation transfers"],
-    navigation: Navigation::Piles,
 });

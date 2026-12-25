@@ -15,10 +15,7 @@ pub fn ants() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ants, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Golf,
     rules: RuleText {
         summary: "Four small games of Golf side by side.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, an
     },
     difficulty: Difficulty::Hard,
     tags: &["four foundations", "stock rows", "wrapping"],
-    navigation: Navigation::Piles,
 });

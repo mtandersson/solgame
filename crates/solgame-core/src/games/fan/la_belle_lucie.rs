@@ -9,10 +9,7 @@ pub fn la_belle_lucie() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la_belle_lucie, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Uncover Aces from eighteen open fans and shuffle the remaining fans when stuck.",
@@ -23,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "two redeals", "suited building"],
-    navigation: Navigation::Piles,
 }).also_called(&["Lovely Lucy", "Clover Leaves", "Alexander the Great", "Midnight Oil"]);

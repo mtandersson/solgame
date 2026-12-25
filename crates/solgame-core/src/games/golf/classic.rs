@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     },
     difficulty: Difficulty::Easy,
     tags: &["adjacent ranks", "single pass", "no wrapping"],
-    navigation: Navigation::ExposedCards,
-}).also_called(&["One Foundation"]);
+}).exposed_cards().also_called(&["One Foundation"]);

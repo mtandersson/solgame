@@ -26,10 +26,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     rows_of_four,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Diplomat with two redeals, but gaps are filled only from the waste.",
@@ -39,6 +36,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "two redeals", "gaps from the waste"],
-        navigation: Navigation::Piles,
     },
 );

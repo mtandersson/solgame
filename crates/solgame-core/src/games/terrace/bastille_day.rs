@@ -55,10 +55,7 @@ pub fn bastille_day() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bastille_day, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "All Kings sit in the Bastille until you have cleared the reserve.",
@@ -75,5 +72,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "hidden cards", "no redeal"],
-    navigation: Navigation::Piles,
 });

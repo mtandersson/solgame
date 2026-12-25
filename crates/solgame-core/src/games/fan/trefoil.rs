@@ -25,10 +25,7 @@ pub fn trefoil() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trefoil, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(8)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(8)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build down in suit across sixteen open fans, starting with the Aces at home.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "open tableau", "aces home", "two redeals"],
-    navigation: Navigation::Piles,
 });

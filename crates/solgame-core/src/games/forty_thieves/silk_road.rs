@@ -37,7 +37,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "in suit", "runs", "draw 1"],
-        navigation: Navigation::Piles,
     },
 )
 .also_called(&["Josephine", "Forty Bandits"]);

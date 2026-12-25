@@ -23,7 +23,7 @@ pub fn agnes_sorel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, agnes_sorel, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "The first card sets the starting rank, and columns pack red on red and black on black.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
     },
     difficulty: Difficulty::Hard,
     tags: &["dealt base rank", "same colour", "stock rows"],
-    navigation: Navigation::Piles,
 });

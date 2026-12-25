@@ -16,7 +16,7 @@ pub fn frog() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, frog, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sir Tommy with two decks, five heaps and a reserve that must be played home.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "five heaps", "reserve"],
-    navigation: Navigation::Piles,
 }).also_called(&["Toad", "Toad in the Hole"]);

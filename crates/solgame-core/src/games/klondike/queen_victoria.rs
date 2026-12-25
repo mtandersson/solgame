@@ -21,10 +21,7 @@ pub fn queen_victoria() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, queen_victoria, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 300 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 300 }),
     family: Family::Reserves,
     rules: RuleText {
         summary: "King Albert where runs move as one.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Easy,
     tags: &["open reserve", "alternating runs", "staircase"],
-    navigation: Navigation::Piles,
 });

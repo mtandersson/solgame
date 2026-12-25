@@ -25,10 +25,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     coyote,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::ReserveColumns),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::ReserveColumns),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Acme where whole runs may move.",
@@ -38,6 +35,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["reserve", "same suit", "draw one", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

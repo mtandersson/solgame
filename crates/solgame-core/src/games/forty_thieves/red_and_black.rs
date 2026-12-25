@@ -38,10 +38,7 @@ pub fn red_and_black() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, red_and_black, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Everything alternates between red and black, even the foundations.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating homes", "single pass"],
-    navigation: Navigation::Piles,
 });

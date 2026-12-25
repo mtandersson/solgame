@@ -22,10 +22,7 @@ pub fn twelve_sleeping_maids() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twelve_sleeping_maids, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "An empty column wakes the first of twelve sleeping piles.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tw
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "hidden cards", "two redeals"],
-    navigation: Navigation::Piles,
 });

@@ -9,7 +9,7 @@ pub fn joker_freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, joker_freecell, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 430 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 430 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with two jokers that stand in for the cards you miss.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, jo
     },
     difficulty: Difficulty::Easy,
     tags: &["jokers", "open information", "temporary cells"],
-    navigation: Navigation::Piles,
 });

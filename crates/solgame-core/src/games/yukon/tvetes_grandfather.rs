@@ -24,10 +24,7 @@ pub fn tvetes_grandfather() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tvetes_grandfather, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Russian Solitaire in a hill, with two redeals.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tv
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "same suit", "two redeals"],
-    navigation: Navigation::Piles,
 });

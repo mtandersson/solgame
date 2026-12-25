@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations in any order", "no columns", "draw three", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

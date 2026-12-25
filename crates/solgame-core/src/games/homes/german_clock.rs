@@ -10,10 +10,7 @@ pub fn german_clock() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, german_clock, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ClockFace),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ClockFace),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Dial in which every hour gets its suits in the same order.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ge
     },
     difficulty: Difficulty::Hard,
     tags: &["clock face", "one redeal", "same order"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Die Uhr"]);

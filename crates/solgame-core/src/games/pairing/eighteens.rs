@@ -22,7 +22,7 @@ pub fn eighteens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eighteens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Remove a court card with three number cards that add up to eighteen.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Hard,
     tags: &["group selection", "sum 18", "automatic refill"],
-    navigation: Navigation::Piles,
 }).also_called(&["Ferris Wheel", "The Wheel"]);

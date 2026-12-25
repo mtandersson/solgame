@@ -20,10 +20,7 @@ pub(super) fn freecell_columns() -> Vec<(u8, u8)> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spidercells, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell without foundations: sort the whole deck on the columns.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sp
     },
     difficulty: Difficulty::Moderate,
     tags: &["no foundations", "free runs", "four cells"],
-    navigation: Navigation::Piles,
 });

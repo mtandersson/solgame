@@ -20,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Hard,
     tags: &["free cells", "foundations", "same suit"],
-    navigation: Navigation::Piles,
 });

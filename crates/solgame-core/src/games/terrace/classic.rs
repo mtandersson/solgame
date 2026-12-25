@@ -12,10 +12,7 @@ pub fn terrace() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, terrace, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Choose the first foundation from four cards, then work free a long reserve.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, te
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

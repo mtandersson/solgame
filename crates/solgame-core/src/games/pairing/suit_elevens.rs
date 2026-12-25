@@ -22,7 +22,7 @@ pub fn suit_elevens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, suit_elevens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Elevens in suits: both cards of a pair, or all three court cards, must be of one suit.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "sum 11", "automatic refill"],
-    navigation: Navigation::Piles,
 });

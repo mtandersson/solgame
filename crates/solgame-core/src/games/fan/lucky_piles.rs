@@ -16,10 +16,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     lucky_piles,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Fans,
         rules: RuleText {
             summary: "Thirteen columns of four, built up or down in suit.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["columns of four", "open tableau", "up or down"],
-        navigation: Navigation::Piles,
     },
 );

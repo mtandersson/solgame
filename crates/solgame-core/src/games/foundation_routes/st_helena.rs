@@ -55,10 +55,7 @@ pub fn st_helena() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st_helena, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Exiled piles around two rows of foundations, where each side serves its own row at first.",
@@ -73,6 +70,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up or down", "two redeals", "all cards dealt"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Napoleon's Favorite", "Washington's Favorite"]);

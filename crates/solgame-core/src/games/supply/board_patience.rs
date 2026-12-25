@@ -38,7 +38,7 @@ pub fn board_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, board_patience, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Build up or down by alternating colour; all homes start on the opening rank.",
@@ -48,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "wrapping ranks", "seeded foundation"],
-    navigation: Navigation::Piles,
 });

@@ -20,10 +20,7 @@ pub fn moosehide() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, moosehide, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Carry exposed tails as in Yukon, but build on a different suit.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "different suits", "mixed tails"],
-    navigation: Navigation::Piles,
 });

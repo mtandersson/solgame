@@ -50,10 +50,7 @@ pub fn hurricane() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hurricane, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(5)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(5)),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Pair cards that add up to 14 from ten small piles and three single cards.",
@@ -68,5 +65,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hu
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 14", "pairs", "piles"],
-    navigation: Navigation::Piles,
 });

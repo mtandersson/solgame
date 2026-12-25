@@ -26,10 +26,7 @@ pub fn hospital_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hospital_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Turn three cards at a time and send them up from the Aces or down from the Kings.",
@@ -44,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ho
     },
     difficulty: Difficulty::Moderate,
     tags: &["one waste", "draw three", "unlimited redeals", "up and down"],
-    navigation: Navigation::Piles,
 });

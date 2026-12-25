@@ -24,10 +24,7 @@ pub fn scuffle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scuffle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Auld Lang Syne with squared piles that are shuffled and dealt twice more.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     },
     difficulty: Difficulty::Easy,
     tags: &["four piles", "two shuffles", "any suit"],
-    navigation: Navigation::Piles,
 });

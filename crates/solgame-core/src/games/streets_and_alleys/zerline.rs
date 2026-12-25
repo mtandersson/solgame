@@ -36,10 +36,7 @@ pub fn zerline() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, zerline, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Castles,
     rules: RuleText {
         summary: "Queens are high, Kings start the foundations, and a small stack takes what is in the way.",
@@ -55,5 +52,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ze
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "any suit", "Kings first", "single pass"],
-    navigation: Navigation::Piles,
 });

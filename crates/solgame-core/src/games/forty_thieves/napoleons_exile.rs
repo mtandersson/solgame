@@ -23,7 +23,7 @@ pub fn napoleons_exile() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleons_exile, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Forty Thieves where suits do not matter in the columns.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, na
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "single cards", "no redeal"],
-    navigation: Navigation::Piles,
 });

@@ -33,10 +33,7 @@ pub fn fourteen_out() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fourteen_out, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TwelveDiscard),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TwelveDiscard),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Clear an open deck by pairing cards whose ranks add to 14.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Moderate,
     tags: &["pairs", "sum 14", "no stock", "all visible"],
-    navigation: Navigation::Piles,
 }).also_called(&["Fourteen Off", "Fourteen Puzzle", "Take Fourteen"]);

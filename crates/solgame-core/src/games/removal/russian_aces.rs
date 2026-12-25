@@ -19,10 +19,7 @@ pub fn russian_aces() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, russian_aces, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::FourDiscard),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::FourDiscard),
     family: Family::Other,
     rules: RuleText {
         summary: "Aces Up in which the stock fills the empty columns before all others.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ru
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "discard", "ace high"],
-    navigation: Navigation::Piles,
 });

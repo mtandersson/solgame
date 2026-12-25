@@ -62,10 +62,7 @@ pub fn congress() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, congress, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Keep eight single-card starts moving as the supply repairs gaps.",
@@ -75,5 +72,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "priority refill", "single moves"],
-    navigation: Navigation::Piles,
 }).also_called(&["President’s Cabinet"]);

@@ -21,7 +21,7 @@ pub fn gold_mine() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gold_mine, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Start with a bare table and dig everything out of the stock.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     },
     difficulty: Difficulty::Hard,
     tags: &["empty tableau", "draw three", "single pass"],
-    navigation: Navigation::Piles,
 });

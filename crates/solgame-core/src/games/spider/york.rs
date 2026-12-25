@@ -27,7 +27,7 @@ pub fn york() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, york, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Every card open from the start, and runs that go round from Ace to King.",
@@ -37,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yo
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "two decks", "round the corner"],
-    navigation: Navigation::Piles,
 });

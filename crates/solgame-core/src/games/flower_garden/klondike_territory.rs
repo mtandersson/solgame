@@ -9,7 +9,7 @@ pub fn klondike_territory() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, klondike_territory, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Northwest Territory with one column less and a larger reserve.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kl
     },
     difficulty: Difficulty::Easy,
     tags: &["bouquet", "open tableau", "runs", "no stock"],
-    navigation: Navigation::Piles,
 });

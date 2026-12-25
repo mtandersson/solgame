@@ -58,7 +58,7 @@ pub fn beehive() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beehive, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Other,
     rules: RuleText {
         summary: "Gather the four cards of each rank on six columns and send them home together.",
@@ -68,5 +68,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Easy,
     tags: &["same rank", "draw three", "reserve"],
-    navigation: Navigation::Piles,
 });

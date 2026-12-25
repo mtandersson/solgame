@@ -25,7 +25,7 @@ pub fn windmill() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, windmill, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Half of all the cards go on one foundation in the middle of the mill.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "foundation transfers", "single pass"],
-    navigation: Navigation::Piles,
 }).also_called(&["Propeller"]);

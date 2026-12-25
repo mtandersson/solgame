@@ -19,10 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     three_pirates,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Forty Thieves with three waste piles.",
@@ -32,6 +29,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "three wastes", "single pass"],
-        navigation: Navigation::Piles,
     },
 );

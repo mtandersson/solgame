@@ -14,7 +14,7 @@ pub fn toni() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, toni, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Twelve piles that are gathered twice, and foundations that share their cards.",
@@ -25,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, to
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up and down", "foundation transfers", "two redeals"],
-    navigation: Navigation::Piles,
 });

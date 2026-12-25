@@ -24,10 +24,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     lower_48,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Forty and Eight in alternating colours.",
@@ -37,6 +34,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "one redeal", "single cards"],
-        navigation: Navigation::Piles,
     },
 );

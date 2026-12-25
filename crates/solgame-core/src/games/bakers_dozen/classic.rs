@@ -60,10 +60,7 @@ pub fn bakers_dozen() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bakers_dozen, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::ThirteenHomes),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::ThirteenHomes),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Build four suited foundations from thirteen columns with no spare cells.",
@@ -73,5 +70,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Moderate,
     tags: &["thirteen columns", "open tableau", "singles", "no stock"],
-    navigation: Navigation::Piles,
 });

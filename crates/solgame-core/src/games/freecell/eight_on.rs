@@ -22,10 +22,7 @@ pub fn eight_on() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_on, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Eight Off with every cell taken and the Aces at the bottom.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "filled cells", "buried aces"],
-    navigation: Navigation::Piles,
 });

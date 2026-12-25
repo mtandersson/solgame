@@ -19,10 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     bastion,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::Castles,
         rules: RuleText {
             summary: "Fortress with two cells that start full.",
@@ -33,6 +30,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two cells", "same suit", "up or down"],
-        navigation: Navigation::Piles,
     },
 );

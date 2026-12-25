@@ -17,10 +17,7 @@ pub fn algerian_patience_three_decks() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, algerian_patience_three_decks, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Algerian Patience with three decks, and all Aces at home.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "both ways", "no redeal"],
-    navigation: Navigation::Piles,
 });

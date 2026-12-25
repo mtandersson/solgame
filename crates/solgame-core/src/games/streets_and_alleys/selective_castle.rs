@@ -15,10 +15,7 @@ pub fn selective_castle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, selective_castle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Beleaguered Castle where you choose how the foundations begin.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
     },
     difficulty: Difficulty::Moderate,
     tags: &["selectable base", "eight columns", "open information"],
-    navigation: Navigation::Piles,
 });

@@ -87,10 +87,7 @@ pub fn rosamunds_bower() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rosamunds_bower, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Lead every guard away before the King and Fair Rosamund can meet.",
@@ -107,6 +104,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Moderate,
     tags: &["one foundation", "three piles", "three redeals", "story"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Rosamund"]);

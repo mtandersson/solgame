@@ -24,7 +24,7 @@ pub fn clover_leaf() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, clover_leaf, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Sixteen fans that build up or down in suit, with red suits going up and black ones down.",
@@ -35,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     },
     difficulty: Difficulty::Easy,
     tags: &["one deck", "up or down", "same suit"],
-    navigation: Navigation::Piles,
 });

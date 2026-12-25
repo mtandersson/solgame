@@ -14,7 +14,7 @@ pub fn milligan_yukon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, milligan_yukon, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Lexington Harp with empty columns for Kings only.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "Yukon", "stock rows"],
-    navigation: Navigation::Piles,
 });

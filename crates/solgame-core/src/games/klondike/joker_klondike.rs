@@ -9,7 +9,7 @@ pub fn joker_klondike() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, joker_klondike, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 430 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 430 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike with two jokers that stand in for the cards you miss.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, jo
     },
     difficulty: Difficulty::Easy,
     tags: &["jokers", "stock", "alternating colours"],
-    navigation: Navigation::Piles,
 });

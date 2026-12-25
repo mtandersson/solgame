@@ -23,10 +23,7 @@ pub fn eight_by_eight() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_by_eight, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build whatever the suit, and turn fewer cards in each round.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "any suit", "three passes"],
-    navigation: Navigation::Piles,
 });

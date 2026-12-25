@@ -17,10 +17,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     british_canister,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::Castles,
         rules: RuleText {
             summary: "Canister with single cards, where only Kings may fill a gap.",
@@ -31,6 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["open information", "kings only", "single cards"],
-        navigation: Navigation::Piles,
     },
 );

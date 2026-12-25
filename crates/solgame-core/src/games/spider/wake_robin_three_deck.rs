@@ -17,7 +17,7 @@ pub fn wake_robin_three_deck() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wake_robin_three_deck, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Wake-Robin with three decks and thirteen columns.",
@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     },
     difficulty: Difficulty::Moderate,
     tags: &["any suit", "three decks", "thirteen columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

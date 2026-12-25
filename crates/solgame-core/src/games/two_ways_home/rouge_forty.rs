@@ -13,10 +13,7 @@ pub fn rouge_forty() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rouge_forty, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Rouge et Noir with ten equal columns.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "by colour", "stock rows", "runs home"],
-    navigation: Navigation::Piles,
 });

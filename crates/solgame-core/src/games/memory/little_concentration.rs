@@ -29,6 +29,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["memory", "pairs", "short", "children", "hidden cards"],
-        navigation: Navigation::Piles,
     },
 );

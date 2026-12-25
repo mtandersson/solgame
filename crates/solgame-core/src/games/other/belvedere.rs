@@ -15,10 +15,7 @@ pub fn belvedere() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, belvedere, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::EightMultiWaste),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::EightMultiWaste),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Bristol with one Ace already in place.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Easy,
     tags: &["three wastes", "any suit", "single cards", "no redeal"],
-    navigation: Navigation::Piles,
 });

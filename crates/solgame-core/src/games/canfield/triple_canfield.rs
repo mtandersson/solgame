@@ -9,7 +9,7 @@ pub fn triple_canfield() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_canfield, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Canfield with three decks, 7 columns and a reserve of 26 cards.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Easy,
     tags: &["three decks", "reserve", "wrapping", "draw three"],
-    navigation: Navigation::Piles,
 });

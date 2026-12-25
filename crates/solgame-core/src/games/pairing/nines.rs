@@ -22,7 +22,7 @@ pub fn nines() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nines, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Remove pairs that add up to nine, single Nines, and a Ten, Jack, Queen and King together.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ni
     },
     difficulty: Difficulty::Hard,
     tags: &["group selection", "sum 9", "automatic refill"],
-    navigation: Navigation::Piles,
 });

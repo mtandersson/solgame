@@ -9,10 +9,7 @@ pub fn grand_duchess() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, grand_duchess, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four open piles between two hidden reserves that open at the end of each round.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "hidden reserves", "three redeals"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Duchess de Luynes"]);

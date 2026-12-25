@@ -43,10 +43,7 @@ pub fn five_piles() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, five_piles, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::FiveAcross),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::FiveAcross),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Discard matching pairs from five columns, with two reserve cards at the end.",
@@ -57,5 +54,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fi
     },
     difficulty: Difficulty::Hard,
     tags: &["baroness", "sum 13", "grace cards", "stock rows"],
-    navigation: Navigation::Piles,
 });

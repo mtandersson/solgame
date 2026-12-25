@@ -9,10 +9,7 @@ pub fn cribbage_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cribbage_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Hands,
     rules: RuleText {
         summary: "Play five rounds of cribbage alone, with every crib your own.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Moderate,
     tags: &["cribbage hands", "five rounds", "points"],
-    navigation: Navigation::Piles,
 });

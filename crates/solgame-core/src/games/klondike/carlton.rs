@@ -13,7 +13,7 @@ pub fn carlton() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, carlton, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Eight columns that every stock row makes longer.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "no redeal"],
-    navigation: Navigation::Piles,
 }).also_called(&["Milligan Harp"]);

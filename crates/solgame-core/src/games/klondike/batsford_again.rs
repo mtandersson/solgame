@@ -14,7 +14,7 @@ pub fn batsford_again() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, batsford_again, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::TenReserve), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::TenReserve),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Batsford's King reserve with a second chance at the waste.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "king reserve", "one redeal"],
-    navigation: Navigation::Piles,
 });

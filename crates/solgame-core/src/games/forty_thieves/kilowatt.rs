@@ -21,7 +21,7 @@ pub fn kilowatt() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kilowatt, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Two waste piles take three cards each at a time.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "two wastes", "kings dealt", "no redeal"],
-    navigation: Navigation::Piles,
 });

@@ -11,10 +11,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     minerva,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Hidden and open cards take turns in the columns, beside an open reserve.",
@@ -24,6 +21,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["open reserve", "draw one", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

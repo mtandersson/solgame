@@ -23,10 +23,7 @@ pub fn four_colours() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, four_colours, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Start with the suits separated, then build across colours.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Moderate,
     tags: &["suit opening", "suit cells", "no transport limit"],
-    navigation: Navigation::Piles,
 });

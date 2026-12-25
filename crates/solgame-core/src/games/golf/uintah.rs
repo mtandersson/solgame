@@ -31,10 +31,7 @@ pub fn uintah() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, uintah, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Golf,
     rules: RuleText {
         summary: "Four foundations up and down in one colour, with three cards at a time.",
@@ -49,5 +46,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ui
     },
     difficulty: Difficulty::Moderate,
     tags: &["four foundations", "draw three", "same colour"],
-    navigation: Navigation::Piles,
 });

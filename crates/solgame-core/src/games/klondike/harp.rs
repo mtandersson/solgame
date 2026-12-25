@@ -20,7 +20,7 @@ pub fn harp() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, harp, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::NineCompact), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::NineCompact),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Two decks and three redeals, but cards only move one by one.",
@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "single cards", "three redeals"],
-    navigation: Navigation::Piles,
 });

@@ -10,10 +10,7 @@ pub fn beleaguered_castle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beleaguered_castle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::CastleHomes(8)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::CastleHomes(8)),
     family: Family::Castles,
     rules: RuleText {
         summary: "The four Aces start at home, leaving a fully open board.",
@@ -23,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "single card"],
-    navigation: Navigation::Piles,
 }).also_called(&["Laying Siege", "Sham Battle"]);

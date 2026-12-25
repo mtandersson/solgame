@@ -12,7 +12,7 @@ pub fn picture_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, picture_patience, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Patriarchs with empty foundations and only one pass. It is seldom won.",
@@ -22,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "up and down", "single pass"],
-    navigation: Navigation::Piles,
 });

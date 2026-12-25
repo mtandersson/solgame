@@ -16,10 +16,7 @@ pub fn thirteens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, thirteens, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TenDiscard),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TenDiscard),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Make 13 with two cards, or remove a King by itself.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Easy,
     tags: &["pairs", "sum 13", "automatic refill"],
-    navigation: Navigation::Piles,
 });

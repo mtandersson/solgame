@@ -14,10 +14,7 @@ pub fn queen_of_italy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, queen_of_italy, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Terrace where you choose what goes to an empty column.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

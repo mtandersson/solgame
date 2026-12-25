@@ -16,10 +16,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     american_canister,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::Castles,
         rules: RuleText {
             summary: "Canister in alternating colours.",
@@ -30,6 +27,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["open information", "alternating colours", "eight columns"],
-        navigation: Navigation::Piles,
     },
 );

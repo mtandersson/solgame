@@ -24,7 +24,7 @@ pub fn eight_sages() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_sages, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::EightCompact),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down from the waste only; tableau tops may go to foundations.",
@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "draw one", "one redeal", "waste only"],
-    navigation: Navigation::Piles,
 });

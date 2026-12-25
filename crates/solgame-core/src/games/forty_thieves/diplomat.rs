@@ -22,10 +22,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     diplomat,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::EightCompact),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::EightCompact),
         family: Family::FortyThieves,
         rules: RuleText {
             summary:
@@ -36,6 +33,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

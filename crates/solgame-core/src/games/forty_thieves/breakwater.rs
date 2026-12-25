@@ -17,10 +17,7 @@ pub fn breakwater() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, breakwater, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build eight foundations from two decks and seven partly hidden columns.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating facing", "no redeal"],
-    navigation: Navigation::Piles,
 });

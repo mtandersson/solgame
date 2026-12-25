@@ -40,6 +40,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Moderate,
     tags: &["one row", "rank or suit", "removal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Betrothal", "Coquette"]);

@@ -45,10 +45,7 @@ pub fn nestor() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nestor, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ReserveStrip),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ReserveStrip),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Find equal ranks among eight columns and four independent reserve cards.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ne
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal ranks", "open tableau", "reserves", "no stock"],
-    navigation: Navigation::Piles,
 });

@@ -22,7 +22,7 @@ pub fn gilbert() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gilbert, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike with foundations from both ends, where only Sevens fill empty columns.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gi
     },
     difficulty: Difficulty::Hard,
     tags: &["one deck", "up and down", "Sevens only"],
-    navigation: Navigation::Piles,
 });

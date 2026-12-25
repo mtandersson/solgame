@@ -19,7 +19,7 @@ pub fn endless_harp() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, endless_harp, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Ten columns and a stock you may turn over as often as you like.",
@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, en
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "draw three", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

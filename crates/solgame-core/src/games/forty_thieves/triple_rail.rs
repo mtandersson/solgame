@@ -26,10 +26,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     triple_rail,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Double Rail with three decks on nine columns.",
@@ -39,6 +36,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["three decks", "any suit", "runs move", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

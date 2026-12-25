@@ -13,7 +13,7 @@ pub fn irmgard() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, irmgard, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Nine short columns, stock rows, and gaps kept for Kings.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ir
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "stock rows", "foundation takeback"],
-    navigation: Navigation::Piles,
 });

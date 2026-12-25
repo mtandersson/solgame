@@ -21,10 +21,7 @@ pub fn forty_and_eight() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_and_eight, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::EightCompact),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::EightCompact),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build suited foundations with eight open columns and one stock recycle.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "same suit", "single cards", "one redeal"],
-    navigation: Navigation::Piles,
 });

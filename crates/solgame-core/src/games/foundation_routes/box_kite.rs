@@ -17,7 +17,7 @@ pub fn box_kite() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, box_kite, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Castles,
     rules: RuleText {
         summary: "Twelve deep columns that build up or down, and foundations that go both ways.",
@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "up or down", "hidden cards"],
-    navigation: Navigation::Piles,
 });

@@ -10,7 +10,7 @@ pub fn quadruple_canfield() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_canfield, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Canfield with four decks, 8 columns and a reserve of 39 cards.",
@@ -20,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Easy,
     tags: &["four decks", "reserve", "wrapping", "draw three"],
-    navigation: Navigation::Piles,
 });

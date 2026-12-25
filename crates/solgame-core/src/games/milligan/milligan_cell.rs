@@ -11,7 +11,7 @@ pub fn milligan_cell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, milligan_cell, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Miss Milligan with four free cells from the first card.",
@@ -21,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "free cells", "stock rows"],
-    navigation: Navigation::Piles,
 });

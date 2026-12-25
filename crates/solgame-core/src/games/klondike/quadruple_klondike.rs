@@ -17,7 +17,7 @@ pub fn quadruple_klondike() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_klondike, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike with four decks, 16 columns and 16 foundations.",
@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "alternating colors", "draw three", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

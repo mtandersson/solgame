@@ -22,6 +22,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["memory", "pairs", "two decks", "identical cards", "hidden cards"],
-        navigation: Navigation::Piles,
     },
 );

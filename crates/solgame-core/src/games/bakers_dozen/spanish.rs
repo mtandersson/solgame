@@ -15,10 +15,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     spanish,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::BakersDozen,
         rules: RuleText {
             summary: "Baker’s Dozen where gaps can be filled.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["thirteen columns", "open information", "any suit"],
-        navigation: Navigation::Piles,
     },
 );

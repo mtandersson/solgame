@@ -39,6 +39,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Hard,
     tags: &["one row", "arithmetic", "removal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Ten Twenty Thirty"]);

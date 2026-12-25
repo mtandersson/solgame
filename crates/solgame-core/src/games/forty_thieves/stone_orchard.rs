@@ -37,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "runs", "deal rows"],
-    navigation: Navigation::Piles,
 });

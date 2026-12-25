@@ -34,10 +34,7 @@ pub fn octave() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, octave, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "In the last round, eight cards of the stock are open to you at a time.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, oc
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colours", "open", "one redeal"],
-    navigation: Navigation::Piles,
 });

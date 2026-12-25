@@ -23,10 +23,7 @@ pub fn yukonic_plague() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yukonic_plague, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Yukon with thirteen cards waiting in a reserve.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "alternating colours", "reserve"],
-    navigation: Navigation::Piles,
 });

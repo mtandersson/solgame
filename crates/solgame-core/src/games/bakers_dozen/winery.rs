@@ -15,10 +15,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     winery,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::BakersDozen,
         rules: RuleText {
             summary: "Vineyard with two cells that start full.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two cells", "alternating colours", "ten columns"],
-        navigation: Navigation::Piles,
     },
 );

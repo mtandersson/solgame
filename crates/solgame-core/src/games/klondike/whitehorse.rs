@@ -33,10 +33,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     whitehorse,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::SevenSuited),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::SevenSuited),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Seven single cards, and gaps that fill themselves.",
@@ -47,6 +44,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["automatic refill", "draw three", "unlimited redeals"],
-        navigation: Navigation::Piles,
     },
 );

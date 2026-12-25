@@ -11,7 +11,7 @@ pub fn inverted_freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, inverted_freecell, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::Cells), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::Cells),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell turned around: foundations go down from the King, and columns go up.",
@@ -21,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations down", "open information", "temporary cells"],
-    navigation: Navigation::Piles,
 });

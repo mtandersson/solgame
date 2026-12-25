@@ -14,10 +14,7 @@ pub fn farmers_wife() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, farmers_wife, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Three Blind Mice in alternating colours.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fa
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "alternating colours", "reserve"],
-    navigation: Navigation::Piles,
 });

@@ -17,7 +17,7 @@ pub fn captive_queens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, captive_queens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Three times through the stock, with the four Queens in the middle of it all.",
@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "no columns", "two redeals"],
-    navigation: Navigation::Piles,
 }).also_called(&["Quadrille", "Captured Queens"]);

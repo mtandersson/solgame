@@ -38,10 +38,7 @@ pub fn napoleons_tomb() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleons_tomb, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Low cards go four times round in the middle, high cards go up in the corners.",
@@ -56,5 +53,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, na
     },
     difficulty: Difficulty::Moderate,
     tags: &["one pass", "four cells", "any suit"],
-    navigation: Navigation::Piles,
 });

@@ -40,10 +40,7 @@ pub fn agnes_two() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, agnes_two, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Agnes Bernauer with two decks, ten columns and ten reserves.",
@@ -54,5 +51,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "dealt base rank", "open", "reserves", "stock rows"],
-    navigation: Navigation::Piles,
 });

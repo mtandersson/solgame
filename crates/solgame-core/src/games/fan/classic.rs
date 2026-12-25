@@ -24,10 +24,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     fan,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Fans(9)),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Fans(9)),
         family: Family::Fans,
         rules: RuleText {
             summary: "Build four foundations from eighteen open fans, without redeals.",
@@ -37,6 +34,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["fans", "open tableau", "same suit", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

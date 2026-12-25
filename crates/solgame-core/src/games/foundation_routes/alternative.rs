@@ -36,7 +36,7 @@ pub fn alternative() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alternative, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Clover Leaf where empty fans stay empty, but with one redeal.",
@@ -48,5 +48,4 @@ stock: "There is no stock. Once, whenever you like, you may gather the cards of 
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "up or down", "one redeal"],
-    navigation: Navigation::Piles,
 });

@@ -11,7 +11,7 @@ pub fn eighty_thieves() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eighty_thieves, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Forty Thieves with four decks and columns twice as deep.",
@@ -21,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "same suit", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 });

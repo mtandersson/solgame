@@ -15,7 +15,7 @@ pub fn chateau() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chateau, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Castles,
     rules: RuleText {
         summary: "A two-deck castle where runs of any suits move together.",
@@ -25,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open tableau", "runs"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Lightweight"]);

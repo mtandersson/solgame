@@ -17,7 +17,7 @@ pub fn idle_aces() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, idle_aces, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Twos go up, Kings go down, and four Aces have places of their own.",
@@ -27,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, id
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "no columns", "two redeals"],
-    navigation: Navigation::Piles,
 });

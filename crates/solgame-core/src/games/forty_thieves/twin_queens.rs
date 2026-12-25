@@ -25,7 +25,7 @@ pub fn twin_queens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twin_queens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Foundations that begin with a King and end with a Queen.",
@@ -35,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tw
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "kings first", "automatic refill", "one redeal"],
-    navigation: Navigation::Piles,
 });

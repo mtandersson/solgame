@@ -33,10 +33,7 @@ pub fn turncoats() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, turncoats, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Twelve columns that build both ways, and a stock that only fills gaps.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tu
     },
     difficulty: Difficulty::Moderate,
     tags: &["up or down", "automatic refill", "single cards"],
-    navigation: Navigation::Piles,
 });

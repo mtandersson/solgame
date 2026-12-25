@@ -41,10 +41,7 @@ pub fn cleopatra() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cleopatra, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "A pyramid where every second card is hidden.",
@@ -54,5 +51,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "pyramid", "thirteen columns"],
-    navigation: Navigation::Piles,
 });

@@ -93,5 +93,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 10", "grid", "court cards"],
-    navigation: Navigation::Piles,
 });

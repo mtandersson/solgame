@@ -9,7 +9,7 @@ pub fn double_fourteens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_fourteens, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Fourteen Out with two decks: clear 18 piles in pairs that add up to 14.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "pairs", "sum 14", "all visible"],
-    navigation: Navigation::Piles,
 });

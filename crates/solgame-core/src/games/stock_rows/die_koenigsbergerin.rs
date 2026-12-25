@@ -22,10 +22,7 @@ pub fn die_koenigsbergerin() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, die_koenigsbergerin, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Gypsy with open cards, where the Aces go home while you deal.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, di
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open tableau", "stock rows"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Die Konigsbergerin"]);

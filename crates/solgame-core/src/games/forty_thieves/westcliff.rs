@@ -23,10 +23,7 @@ pub fn westcliff() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, westcliff, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build four suited foundations from ten short columns that accept any run in a gap.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, we
     },
     difficulty: Difficulty::Easy,
     tags: &["ten columns", "alternating colors", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 });

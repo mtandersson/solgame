@@ -9,10 +9,7 @@ pub fn zeus() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, zeus, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Mount Olympus with four cards in each column, where only Kings and Queens start a new one.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ze
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rank steps", "stock rows"],
-    navigation: Navigation::Piles,
 });

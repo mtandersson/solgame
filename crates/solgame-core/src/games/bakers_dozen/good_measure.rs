@@ -35,10 +35,7 @@ pub fn good_measure() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, good_measure, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Baker’s Dozen with ten columns of five.",
@@ -48,5 +45,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     },
     difficulty: Difficulty::Hard,
     tags: &["ten columns", "kings at the bottom", "single cards"],
-    navigation: Navigation::Piles,
 });

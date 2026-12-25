@@ -32,10 +32,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     single_rail,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down by rank on four columns.",
@@ -45,6 +42,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["packed runs", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

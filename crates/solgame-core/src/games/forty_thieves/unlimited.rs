@@ -26,10 +26,7 @@ pub fn unlimited() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, unlimited, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Same-suit building with hidden cards in every other row and endless redeals.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, un
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating faces", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

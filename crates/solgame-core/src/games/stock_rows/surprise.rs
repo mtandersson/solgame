@@ -20,10 +20,7 @@ pub fn surprise() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, surprise, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "A pocket for three cards opens when the stock has run out.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "hidden cards", "stock rows", "pocket"],
-    navigation: Navigation::Piles,
 });

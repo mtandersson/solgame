@@ -19,10 +19,7 @@ pub fn zingara() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, zingara, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Xerxes with the Sevens and Eights in play.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, zi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "short deck", "any suit", "open", "no stock"],
-    navigation: Navigation::Piles,
 });

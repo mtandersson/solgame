@@ -9,7 +9,7 @@ pub fn northwest_territory() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, northwest_territory, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Klondike columns with every card open, and a bouquet for a stock.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, no
     },
     difficulty: Difficulty::Easy,
     tags: &["bouquet", "open tableau", "runs", "no stock"],
-    navigation: Navigation::Piles,
 });

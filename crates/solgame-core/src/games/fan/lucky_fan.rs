@@ -23,7 +23,7 @@ pub fn lucky_fan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lucky_fan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Free Fan where no fan may hold more than three cards.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lu
     },
     difficulty: Difficulty::Hard,
     tags: &["fans", "free cells", "three-card capacity"],
-    navigation: Navigation::Piles,
 });

@@ -37,10 +37,7 @@ pub fn leprechaun() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, leprechaun, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Gypsy with eight hidden pots, one for each foundation.",
@@ -56,5 +53,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, le
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserves", "hidden cards", "stock rows"],
-    navigation: Navigation::Piles,
 });

@@ -8,7 +8,7 @@ pub fn juvenile() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, juvenile, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Clear 17 open piles with two decks in pairs that add up to 14.",
@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ju
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "pairs", "sum 14", "all visible"],
-    navigation: Navigation::Piles,
 });

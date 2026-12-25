@@ -19,7 +19,7 @@ pub fn phoenix() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, phoenix, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveRows), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Arizona with columns that build in alternating colours.",
@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ph
     },
     difficulty: Difficulty::Moderate,
     tags: &["bouquet", "open tableau", "runs", "no stock"],
-    navigation: Navigation::Piles,
 });

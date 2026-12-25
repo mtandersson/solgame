@@ -13,10 +13,7 @@ pub fn westhaven() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, westhaven, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Westcliff dealt out in rows.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, we
     },
     difficulty: Difficulty::Easy,
     tags: &["ten columns", "alternating colours", "stock rows"],
-    navigation: Navigation::Piles,
 });

@@ -17,7 +17,7 @@ pub fn twenty_three_skidoo() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twenty_three_skidoo, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::PackedRows), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::PackedRows),
     family: Family::Row,
     rules: RuleText {
         summary: "Accordion without the neighbours: fold the row two or three places at a time.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tw
     },
     difficulty: Difficulty::Hard,
     tags: &["matching", "two piles", "no stock"],
-    navigation: Navigation::Piles,
 });

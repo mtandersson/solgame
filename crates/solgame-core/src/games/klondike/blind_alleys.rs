@@ -9,10 +9,7 @@ pub fn blind_alleys() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, blind_alleys, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SixSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SixSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Work through short columns with one chance to recycle the stock.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "six columns", "one redeal"],
-    navigation: Navigation::Piles,
 });

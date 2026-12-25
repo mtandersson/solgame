@@ -9,7 +9,7 @@ pub fn joker_scorpion() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, joker_scorpion, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 430 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 430 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Scorpion with two jokers that stand in for the cards you miss.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, jo
     },
     difficulty: Difficulty::Moderate,
     tags: &["jokers", "unordered groups", "same suit"],
-    navigation: Navigation::Piles,
 });

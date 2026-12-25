@@ -86,6 +86,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Moderate,
     tags: &["court cards", "pairs", "antechamber", "no redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Queen's Audience"]);

@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     },
     difficulty: Difficulty::Moderate,
     tags: &["wrapping", "no stock", "open information"],
-    navigation: Navigation::Piles,
 });

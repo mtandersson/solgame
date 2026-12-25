@@ -22,10 +22,7 @@ pub fn arabella() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, arabella, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Lady Jane with three decks, where only Kings fill the gaps.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ar
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "suited runs", "open tableau", "one pass"],
-    navigation: Navigation::Piles,
 });

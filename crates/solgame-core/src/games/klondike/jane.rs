@@ -45,10 +45,7 @@ pub fn jane() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, jane, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Agnes Bernauer with hidden cards, and an open card beside the stock.",
@@ -59,5 +56,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ja
     },
     difficulty: Difficulty::Moderate,
     tags: &["dealt base rank", "reserves", "stock rows"],
-    navigation: Navigation::Piles,
 });

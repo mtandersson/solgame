@@ -59,10 +59,7 @@ pub fn scorpion() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scorpion, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenNumbered),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenNumbered),
     family: Family::Spider,
     rules: RuleText {
         summary: "Carry any exposed tail, even when the cards in it are out of order.",
@@ -72,5 +69,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "single stock row", "auto collection"],
-    navigation: Navigation::Piles,
 });

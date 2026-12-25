@@ -13,10 +13,7 @@ pub fn morphy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, morphy, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::CastleHomes(10)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::CastleHomes(10)),
     family: Family::Castles,
     rules: RuleText {
         summary: "Chessboard with columns in alternating colours.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "up or down"],
-    navigation: Navigation::Piles,
 });

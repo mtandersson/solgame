@@ -18,10 +18,7 @@ pub fn chessboard() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chessboard, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::CastleHomes(10)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::CastleHomes(10)),
     family: Family::Castles,
     rules: RuleText {
         summary: "Choose the first foundation rank and build round the ends of the ranks.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "single card"],
-    navigation: Navigation::Piles,
 });

@@ -28,7 +28,7 @@ pub fn corners() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, corners, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 128 }),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Czarina without building, but three times through the stock.",
@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Moderate,
     tags: &["no building", "two redeals", "automatic refill"],
-    navigation: Navigation::Piles,
 });

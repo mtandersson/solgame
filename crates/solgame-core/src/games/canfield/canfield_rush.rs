@@ -17,10 +17,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     canfield_rush,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::ReserveColumns),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::ReserveColumns),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Canfield in three passes: by threes, by twos and one card at a time.",
@@ -30,6 +27,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["reserve", "wrapping", "three passes"],
-        navigation: Navigation::Piles,
     },
 );

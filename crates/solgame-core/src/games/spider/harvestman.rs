@@ -18,10 +18,7 @@ pub fn harvestman() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, harvestman, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Arachnida where you build down in suit only.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "same suit or rank", "ten columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

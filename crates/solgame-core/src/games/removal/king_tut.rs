@@ -25,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 13", "draw three", "unlimited redeals"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

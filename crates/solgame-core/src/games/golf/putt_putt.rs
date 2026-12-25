@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pu
     },
     difficulty: Difficulty::Easy,
     tags: &["wrapping", "single pass", "seven columns"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

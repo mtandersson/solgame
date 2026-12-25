@@ -30,7 +30,7 @@ pub fn perseverance_by_rows() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, perseverance_by_rows, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Perseverance with two redeals that spread the cards widely.",
@@ -41,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "suited runs", "two redeals"],
-    navigation: Navigation::Piles,
 });

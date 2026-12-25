@@ -42,10 +42,7 @@ pub fn matrimony() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, matrimony, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "The Jack and the Queen of diamonds open the ball, and at the end each pile is dealt out once.",
@@ -60,5 +57,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "no building", "sixteen piles"],
-    navigation: Navigation::Piles,
 });

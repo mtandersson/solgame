@@ -51,7 +51,7 @@ pub fn little_billie() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, little_billie, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Twenty-four fans, eight cells that start full, and two redeals.",
@@ -62,5 +62,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, li
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "eight cells", "two redeals"],
-    navigation: Navigation::Piles,
 }).also_called(&["Little Billee"]);

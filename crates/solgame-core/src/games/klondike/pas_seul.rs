@@ -21,7 +21,7 @@ pub fn pas_seul() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pas_seul, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SixSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SixSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Six short columns and only one walk through the stock.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Hard,
     tags: &["six columns", "draw one", "single pass"],
-    navigation: Navigation::Piles,
 });

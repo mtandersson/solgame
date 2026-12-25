@@ -28,7 +28,7 @@ pub fn swiss() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, swiss, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike with a mountain of nine columns, where the Ace is the highest card.",
@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sw
     },
     difficulty: Difficulty::Hard,
     tags: &["aces high", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 });

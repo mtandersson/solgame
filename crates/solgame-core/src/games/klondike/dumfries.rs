@@ -55,10 +55,7 @@ pub(super) fn equal_or_lower(identity: BuiltinIdentity, columns: u8) -> Arc<Game
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dumfries, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Equal cards of the other colour fit too, and the stock comes one card at a time.",
@@ -68,5 +65,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, du
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal ranks", "whole columns", "alternating colours"],
-    navigation: Navigation::Piles,
 });

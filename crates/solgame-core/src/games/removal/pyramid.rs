@@ -49,5 +49,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, py
     },
     difficulty: Difficulty::Easy,
     tags: &["pairing", "single pass", "sum 13"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

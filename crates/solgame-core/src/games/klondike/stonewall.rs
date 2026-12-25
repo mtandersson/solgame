@@ -14,7 +14,7 @@ pub fn stonewall() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stonewall, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveRows), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["one-way reserve", "foundation building"],
-    navigation: Navigation::Piles,
 });

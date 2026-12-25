@@ -20,7 +20,7 @@ pub fn pantagruel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pantagruel, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::NineCompact), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::NineCompact),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Clear two decks in one pass, with any card welcome in a gap.",
@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "draw one", "single pass"],
-    navigation: Navigation::Piles,
 });

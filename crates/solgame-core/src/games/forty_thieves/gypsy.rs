@@ -8,7 +8,7 @@ pub fn gypsy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gypsy, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build alternating-colour runs and deal rows from the stock.",
@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gy
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colours", "stock rows"],
-    navigation: Navigation::Piles,
 });

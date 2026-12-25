@@ -21,10 +21,7 @@ pub(super) fn lucky(identity: BuiltinIdentity, onto: Link, empty: EmptyAccepts) 
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lucky_thirteen, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Baker's Dozen without its Kings moved out of the way. Simple rules, rare wins.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lu
     },
     difficulty: Difficulty::Hard,
     tags: &["columns of four", "open tableau", "any suit"],
-    navigation: Navigation::Piles,
 });

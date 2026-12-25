@@ -2,7 +2,7 @@
 
 pub(crate) use crate::engine::registry::{
     Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, FocusPolicy, Grid, Navigation, RuleText, Strip,
+    Difficulty, Family, FocusPolicy, Grid, RuleText, Strip,
 };
 pub(crate) use crate::engine::*;
 pub(crate) use crate::{Card, DrawProfile, KlondikeLayout, Rank, Suit};

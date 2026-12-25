@@ -42,10 +42,7 @@ pub(super) fn gate_posts(identity: BuiltinIdentity, columns: u8) -> Arc<GameSpec
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gate, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Eight rails between two gate posts, which fill every gap.",
@@ -55,5 +52,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ga
     },
     difficulty: Difficulty::Moderate,
     tags: &["two reserves", "automatic refill", "single pass"],
-    navigation: Navigation::Piles,
 });

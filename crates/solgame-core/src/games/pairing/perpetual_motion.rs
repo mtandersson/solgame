@@ -42,10 +42,7 @@ pub fn perpetual_motion() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, perpetual_motion, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Other,
     rules: RuleText {
         summary: "Deal four cards at a time, again and again, until four alike come together.",
@@ -56,5 +53,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     },
     difficulty: Difficulty::Easy,
     tags: &["same rank", "four columns", "endless redeals"],
-    navigation: Navigation::Piles,
 });

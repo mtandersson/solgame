@@ -13,10 +13,7 @@ pub fn cell_11() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cell_11, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with three decks and eleven cells, two of them already taken.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ce
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "twelve columns", "eleven cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

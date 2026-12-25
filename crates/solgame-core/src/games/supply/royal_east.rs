@@ -41,10 +41,7 @@ pub fn royal_east() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_east, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Use a cross of five piles and read the dealt rank on the homes.",
@@ -54,5 +51,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Moderate,
     tags: &["cross layout", "shared base", "rank wrap"],
-    navigation: Navigation::Piles,
 });

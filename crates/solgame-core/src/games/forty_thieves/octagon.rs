@@ -23,7 +23,7 @@ pub fn octagon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, octagon, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Only four columns, but four passes through the stock.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, oc
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "four columns", "aces dealt", "three redeals"],
-    navigation: Navigation::Piles,
 });

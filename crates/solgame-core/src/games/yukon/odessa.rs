@@ -20,10 +20,7 @@ pub fn odessa() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, odessa, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Uncover cards from a mirrored tableau by moving exposed tails in the same suit.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, od
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "suit building", "mirrored opening"],
-    navigation: Navigation::Piles,
 });

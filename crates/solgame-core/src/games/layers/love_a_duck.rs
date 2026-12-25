@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lo
     },
     difficulty: Difficulty::Hard,
     tags: &["yukon style", "overlapping", "drop down", "all cards open"],
-    navigation: Navigation::Piles,
 });

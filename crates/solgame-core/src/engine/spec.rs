@@ -109,6 +109,8 @@ pub struct ZoneSpec {
     /// A pocket: a cell that takes cards only once this stock has run out. Or a
     /// foundation that waits until this stock or waste is empty.
     pub opens_after: Option<ZoneId>,
+    /// Its hidden cards stay down until this foundation has been started.
+    pub sleeps_until: Option<ZoneId>,
     /// A foundation that has been started takes no cards from some piles at first.
     pub closed_to: Option<ClosedTo>,
     /// A foundation that can only be started once a column has been.
@@ -196,6 +198,7 @@ impl ZoneSpec {
             stays_open: false,
             leaves_after: None,
             opens_after: None,
+            sleeps_until: None,
             closed_to: None,
             starts_over: None,
             refilled_by: Vec::new(),
@@ -705,6 +708,15 @@ pub enum DealStep {
         rows: u8,
         sent: SentHome,
     },
+    /// `rows` open cards to each zone of the role, one row at a time. A card of `rank`
+    /// starts a foundation instead, and its zone gets the next card.
+    RowsWithoutRank {
+        role: ZoneRole,
+        rows: u8,
+        rank: Rank,
+    },
+    /// The packs are not mixed: all cards of one are dealt before the next pack.
+    PackByPack,
     /// The whole deck in open piles of `size` cards, one pile after the other. A card
     /// of `rank` goes to a foundation instead, which leaves its pile short.
     PilesWithoutRank {
@@ -764,6 +776,11 @@ pub enum DealRowWidth {
     /// Once the stock holds only one card for each zone of this role, deal it to
     /// those instead (Algerian Patience).
     LastRowTo(ZoneRole),
+    /// First each target zone's cards go to the zone of this role with the same number
+    /// (Trapdoor).
+    DropsOnto(ZoneRole),
+    /// A card of this rank starts a foundation, and its column gets the next card.
+    RankSentHome(Rank),
     /// Deal one card, under the target zone of its rank. Every card of that zone can
     /// be played until the next one is dealt.
     UnderItsRank,
@@ -1119,6 +1136,10 @@ pub enum Course {
     /// The next card of the stock lies open in the cell. Only that one can be played,
     /// and a draw puts it on the waste (Twilight Zone).
     OpenCard,
+    /// Before each row, the cards left on the wastes are set aside on the discards.
+    /// These come back once, one at a time to the first waste. Nothing is dealt before
+    /// a foundation has been started (Double Fives).
+    SetsAside,
     /// The first round goes to the first waste. In the last one the stock keeps every
     /// waste filled instead (Octave).
     OpensWastes,
@@ -1664,6 +1685,11 @@ impl GameSpec {
             }) {
                 return err("only a cell or a foundation can open, and only after a stock");
             }
+            if z.sleeps_until.is_some_and(|home| {
+                self.zones.get(home.index()).map(|zone| zone.role) != Some(ZoneRole::Foundation)
+            }) {
+                return err("a pile can only sleep until a foundation has been started");
+            }
             if (z.runs_only || z.first_colour.is_some()) && z.role != ZoneRole::Foundation
                 || z.runs_only && self.collect.is_none()
             {
@@ -1815,6 +1841,8 @@ impl GameSpec {
                         row.width,
                         DealRowWidth::OccupiedOnly
                             | DealRowWidth::EmptyFirst
+                            | DealRowWidth::DropsOnto(_)
+                            | DealRowWidth::RankSentHome(_)
                             | DealRowWidth::FirstOnly
                             | DealRowWidth::OneFewerEachPass
                             | DealRowWidth::NextAtRank(_)
@@ -1877,6 +1905,12 @@ impl GameSpec {
             Some(Course::Captures) => !has(ZoneRole::Reserve) || !has(ZoneRole::Foundation),
             Some(Course::ForcedCard) => {
                 self.stock.is_none() || !has(ZoneRole::Cell) || !has(ZoneRole::Discard)
+            }
+            Some(Course::SetsAside) => {
+                !has(ZoneRole::Discard)
+                    || self
+                        .deal_row
+                        .is_none_or(|row| (row.to, row.redeals) != (ZoneRole::Waste, 1))
             }
             Some(Course::Replaces) => !has(ZoneRole::Stock),
             Some(Course::StepsUp | Course::OpenCard) => {
@@ -2199,7 +2233,7 @@ impl GameSpec {
                 }
             }
             let role = match step {
-                DealStep::CardToDeckEnd { .. } => continue,
+                DealStep::CardToDeckEnd { .. } | DealStep::PackByPack => continue,
                 DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
                 | DealStep::OpenStaircase(r)
@@ -2227,6 +2261,7 @@ impl GameSpec {
                 | DealStep::SwapMiddleOfRank { role: r, .. }
                 | DealStep::RowsSendingHome { role: r, .. }
                 | DealStep::PilesWithoutRank { role: r, .. }
+                | DealStep::RowsWithoutRank { role: r, .. }
                 | DealStep::RankOverOthers { role: r, .. }
                 | DealStep::PilesByRank { role: r, .. }
                 | DealStep::PacksByRank { role: r }

@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 81] = [
+const WAITS: [(&str, &str); 83] = [
     ("rouge-et-noir", "a card may be wanted for a whole run"),
     ("rouge-forty", "a card may be wanted for a whole run"),
     ("diavolo", "a card may be wanted for a whole run"),
@@ -164,11 +164,16 @@ const WAITS: [(&str, &str); 81] = [
         "the player chooses the rank the homes start at",
     ),
     ("morphy", "the player chooses the rank the homes start at"),
+    (
+        "double-fives",
+        "the player chooses the rank the homes start at",
+    ),
     ("dutchess", "the player chooses the rank the homes start at"),
     (
         "selective-freecell",
         "the player chooses the rank the homes start at",
     ),
+    ("cone", "a gap must be filled before the next row"),
     ("river-junction", "a gap must be filled before the next row"),
     ("spiral-court", "a gap must be filled before the next row"),
     (

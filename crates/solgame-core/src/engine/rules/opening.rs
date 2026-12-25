@@ -353,6 +353,27 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 let zone = spec.zones_of(*role).pop().expect("validated");
                 zones[zone.index()] = pile;
             }
+            DealStep::RowsWithoutRank { role, rows, rank } => {
+                let homes = spec.zones_of(ZoneRole::Foundation);
+                for _ in 0..*rows {
+                    for column in spec.zones_of(*role) {
+                        while let Some(mut card) = deck.pop() {
+                            card.face_up = true;
+                            let starts = card.card.rank == *rank;
+                            let home = homes.iter().find(|home| zones[home.index()].is_empty());
+                            let home = home.filter(|_| starts);
+                            zones[home.unwrap_or(&column).index()].push(card);
+                            if home.is_none() {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            DealStep::PackByPack => {
+                let pack = 4 * spec.ranks().count();
+                deck.sort_by_key(|card| std::cmp::Reverse(card.instance.0 / pack));
+            }
             DealStep::PilesWithoutRank { role, size, rank } => {
                 let homes = spec.zones_of(ZoneRole::Foundation);
                 for column in spec.zones_of(*role) {

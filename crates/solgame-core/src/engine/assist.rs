@@ -484,6 +484,8 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
             | DealRowWidth::FirstOnly
             | DealRowWidth::OneFewerEachPass
             | DealRowWidth::LastRowTo(_)
+            | DealRowWidth::DropsOnto(_)
+            | DealRowWidth::RankSentHome(_)
             | DealRowWidth::NextAtRank(_)
             | DealRowWidth::UnderItsRank
             | DealRowWidth::EmptyFirst

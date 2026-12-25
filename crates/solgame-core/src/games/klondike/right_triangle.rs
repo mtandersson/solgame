@@ -1,4 +1,4 @@
-use crate::games::klondike::table::{Feed, Table, ANY_SUIT, SAME_SUIT};
+use crate::games::klondike::table::{pocket, Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("right-triangle", "Right Triangle", None);
@@ -9,34 +9,7 @@ pub fn right_triangle() -> Arc<GameSpec> {
         ..Table::new(2, 10, Feed::Rows)
     }
     .spec(IDENTITY);
-    let stock = spec.zones_of(ZoneRole::Stock)[0];
-    let pocket = ZoneSpec::new("pocket", ZoneRole::Cell, Layout::FanDown, (10, 1))
-        .capacity(104)
-        .opens_after(stock);
-    spec.zones.push(pocket);
-    let exits = spec
-        .rules
-        .iter()
-        .filter(|rule| rule.from == ZoneRole::Tableau);
-    let exits: Vec<_> = exits
-        .map(|rule| MoveRule {
-            from: ZoneRole::Cell,
-            max_run: MaxRun::One,
-            ..*rule
-        })
-        .collect();
-    spec.rules.extend(exits);
-    spec.rules.push(MoveRule {
-        from: ZoneRole::Tableau,
-        to: ZoneRole::Cell,
-        max_run: MaxRun::One,
-        run: SAME_SUIT,
-        onto: Link {
-            rank: RankStep::Any,
-            ..ANY_SUIT
-        },
-        empty: EmptyAccepts::Any,
-    });
+    pocket(&mut spec, 104);
     spec.finish()
 }
 

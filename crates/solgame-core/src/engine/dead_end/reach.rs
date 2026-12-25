@@ -147,7 +147,7 @@ fn is_beyond(game: &RuleGame) -> bool {
         || spec.clock.is_some()
         || matches!(
             spec.course,
-            Some(Course::Captures | Course::TopsUp | Course::OpenCard)
+            Some(Course::Captures | Course::SetsAside | Course::TopsUp | Course::OpenCard)
         )
         || spec
             .rules
@@ -458,7 +458,14 @@ impl<'a> Reach<'a> {
                 let source =
                     |other: &ZoneSpec| other.refilled_by.iter().any(|from| from.index() == zone);
                 self.spec.zones.iter().any(source)
-            });
+            })
+            // The next row drops it onto a column.
+            || role == ZoneRole::Reserve
+                && self.spec.first_of(ZoneRole::Stock).is_some_and(|stock| {
+                    let row = self.spec.deal_row.map(|row| row.width);
+                    matches!(row, Some(DealRowWidth::DropsOnto(_)))
+                        && !self.game.zone(stock).is_empty()
+                });
         self.home[i]
             || (role == ZoneRole::Waste && self.waste_open)
             || (supplies && self.is_open(i))

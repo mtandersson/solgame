@@ -28,6 +28,13 @@ pub(crate) fn column(count: u8, (x, y): At) -> impl Iterator<Item = At> {
     (0..count).map(move |i| (x, y + f32::from(i)))
 }
 
+/// Put the piles of one kind in these places.
+pub(crate) fn lay_out(spec: &mut GameSpec, role: ZoneRole, places: impl Iterator<Item = At>) {
+    for (zone, (x, y)) in spec.zones_of(role).into_iter().zip(places) {
+        spec.zones[zone.index()].grid = ((x * 2.) as u8, (y * 4.) as u8);
+    }
+}
+
 /// A table that is put together pile by pile.
 pub(crate) struct Shape(pub(crate) GameSpec);
 

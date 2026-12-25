@@ -607,7 +607,8 @@ impl RuleGame {
     }
 
     fn flip_top(&mut self, zone: ZoneId, events: &mut Events) {
-        let sleeps = self.spec.wakes_reserves && self.role(zone) == Some(ZoneRole::Reserve);
+        let sleeps = self.spec.wakes_reserves && self.role(zone) == Some(ZoneRole::Reserve)
+            || self.sleeps(zone);
         let by_hand = self.turns_by_hand(zone);
         if !self.spec.flip_exposed || sleeps || by_hand {
             return;
@@ -810,6 +811,11 @@ impl RuleGame {
         let whole = rule.max_run == MaxRun::WholePile;
         let link = self.run_link(from, rule);
         if !whole && !self.is_run(run, link) {
+            return Err(IllegalMove::BrokenRun);
+        }
+        // Between columns that build in ways of their own, a run must suit both.
+        let own = |zone: ZoneId| self.spec.zones[zone.index()].run_override;
+        if own(from).is_some() && own(to).is_some_and(|link| !self.is_run(run, link)) {
             return Err(IllegalMove::BrokenRun);
         }
         // A whole pile is matched by the card on top of it, not the one underneath.
@@ -2035,6 +2041,7 @@ impl Game for RuleGame {
         self.turn_crib(&mut events);
         self.refill(&mut events);
         self.wake_reserve(&mut events);
+        self.wake_sleepers(&mut events);
         self.track_waste_batches(&before);
         if self.spec.removes_when_full {
             let used_up = [ZoneRole::Stock, ZoneRole::Waste]

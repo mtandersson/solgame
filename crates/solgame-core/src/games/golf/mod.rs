@@ -3,6 +3,7 @@
 pub(crate) mod all_in_a_row;
 pub(crate) mod all_in_a_row_ii;
 pub(crate) mod ants;
+pub(crate) mod beacon;
 pub(crate) mod binary_star;
 pub(crate) mod black_hole;
 pub(crate) mod bobby;
@@ -29,6 +30,7 @@ pub(crate) mod robert;
 pub(crate) mod sticko;
 pub(crate) mod striptease;
 mod table;
+pub(crate) mod take_away_8;
 pub(crate) mod three_fir_trees;
 pub(crate) mod tripeaks;
 pub(crate) mod uintah;

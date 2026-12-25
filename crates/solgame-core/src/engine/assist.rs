@@ -578,6 +578,14 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     if spec.gallery().is_some() {
         return ace_to_set_aside(game);
     }
+    if spec.course == Some(Course::DiamondsHome) {
+        // The first diamond is a choice. The others can go nowhere else.
+        let home = spec.first_of(Foundation)?;
+        let mut actions = game.legal_actions().into_iter();
+        return actions
+            .find(|action| matches!(action, Action::Move { to, .. } if *to == home))
+            .filter(|_| !game.zone(home).is_empty());
+    }
     if game.is_won() || !wins_by_homes(spec) || gap_wants_a_card(game) {
         return None;
     }

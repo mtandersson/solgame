@@ -176,6 +176,8 @@ impl RuleGame {
             },
             history: crate::History::new(),
         };
+        // The deal itself can hold a first set.
+        game.take_totals(&mut Events::new());
         game.opening_goal = game.left_to_clear();
         if game.spec.names_last_card {
             let rows = game.spec.zones_of(ZoneRole::Tableau);
@@ -1225,6 +1227,17 @@ impl RuleGame {
         if !self.is_open(to) || self.is_closed_to(to, from) {
             return Err(IllegalMove::NotPlayable);
         }
+        if self.follows_course(Course::DiamondsHome) && dest_spec.role == ZoneRole::Tableau {
+            let pile = self.zone(from);
+            let moved = &pile[pile.len().saturating_sub(count)..];
+            if moved
+                .iter()
+                .chain(self.zone(to).last())
+                .any(|c| c.card.suit == Suit::Diamonds)
+            {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
         if let Some(marker) = dest_spec.foundation_indicator {
             let correct_source = if self.zone(to).len() == 12 {
                 from == marker.source
@@ -1378,7 +1391,9 @@ impl RuleGame {
     pub fn can_extract_buried(&self, from: ZoneId, index: u16) -> bool {
         let may_leave = match self.role(from) {
             Some(ZoneRole::Tableau) => {
-                self.remaining_buried_draw() || self.open_pack() == Some(from)
+                self.remaining_buried_draw()
+                    || self.open_pack() == Some(from)
+                    || index == 0 && self.follows_course(Course::BothEnds)
             }
             Some(ZoneRole::Reserve) => self.spec.loose_reserves,
             _ => false,
@@ -1844,11 +1859,13 @@ impl RuleGame {
             // Points are not cards.
             WinRule::HandPoints(_) => 0,
             WinRule::SuitedGapRows(_) => self.gap_runs().into_iter().sum(),
-            WinRule::SortedColumns(link) => self
-                .piles_of(ZoneRole::Tableau)
-                .filter(|pile| is_whole_run(pile, link))
-                .map(Vec::len)
-                .sum(),
+            WinRule::SortedColumns(link) => {
+                self.piles_of(ZoneRole::Tableau)
+                    .filter(|pile| is_whole_run(pile, link))
+                    .map(Vec::len)
+                    .sum::<usize>()
+                    + self.cards_in(ZoneRole::Foundation)
+            }
             WinRule::FoursInColumns => self
                 .piles_of(ZoneRole::Tableau)
                 .filter(|pile| pile.len() == 4)
@@ -1974,7 +1991,10 @@ impl Game for RuleGame {
             out.push(Action::Redeal);
         }
         // The optional privilege is not an ordinary move and never blocks a redeal.
-        if self.remaining_buried_draw() || self.spec.loose_reserves || self.open_pack().is_some() {
+        if self.remaining_buried_draw()
+            || self.spec.plays_buried_freely() && !self.spec.open_pack_row()
+            || self.open_pack().is_some()
+        {
             let fans = if self.spec.loose_reserves {
                 self.spec.zones_of(ZoneRole::Reserve)
             } else {
@@ -2116,6 +2136,7 @@ impl Game for RuleGame {
             Action::DealRow => self.apply_checked_deal_row(&mut events),
         }
         self.settle(&mut events);
+        self.take_totals(&mut events);
         self.turn_crib(&mut events);
         self.refill(&mut events);
         self.wake_reserve(&mut events);

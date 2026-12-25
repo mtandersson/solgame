@@ -3,23 +3,21 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trusty-twelve", "Trusty 
 pub const TRUSTY_TWELVE: &str = IDENTITY.key;
 
 pub fn trusty_twelve() -> Arc<GameSpec> {
-    let mut zones = ZoneSpec::columns(12).collect::<Vec<_>>();
+    trusty(IDENTITY, 12, Link::ANY.step(RankStep::Descending)).finish()
+}
+
+/// Piles of one card that are built with single cards. The stock only fills the gaps.
+pub(super) fn trusty(identity: BuiltinIdentity, piles: u8, link: Link) -> GameSpec {
+    let mut zones = ZoneSpec::columns(piles).collect::<Vec<_>>();
     zones.push(ZoneSpec::stock((0, 0)));
-    let any = Link::ANY;
-    let spec = GameSpec {
+    GameSpec {
         zones,
         deal: vec![DealStep::one_each(Tableau), DealStep::REST],
-        rules: vec![MoveRule::single(
-            Tableau,
-            Tableau,
-            any.step(RankStep::Descending),
-            EmptyAccepts::None,
-        )],
+        rules: vec![MoveRule::single(Tableau, Tableau, link, EmptyAccepts::None)],
         refill: Some(RefillRule::one(Stock, Tableau)),
         win: WinRule::ZonesEmpty(Stock),
-        ..GameSpec::named(IDENTITY)
-    };
-    spec.finish()
+        ..GameSpec::named(identity)
+    }
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trusty_twelve, CatalogDetails {

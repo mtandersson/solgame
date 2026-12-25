@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 95] = [
+const WAITS: [(&str, &str); 98] = [
     (
         "imaginary-thirteen",
         "a card fits homes that count in different steps",
@@ -175,6 +175,12 @@ const WAITS: [(&str, &str); 95] = [
     ("all-in-a-row-ii", "the player ends each row"),
     ("binary-star", "the homes go up and down"),
     ("eliminator", "the homes go up and down"),
+    ("take-away-8", "the homes go up and down"),
+    ("beacon", "cards of one rank compete for the only home"),
+    (
+        "diamond-mine",
+        "the player chooses the rank the home starts at",
+    ),
     ("ants", "the homes go up and down"),
     ("robert", "the only home goes up and down"),
     (

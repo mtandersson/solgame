@@ -509,6 +509,8 @@ pub(crate) fn render_generic(
             Some(("Cards left", cards - home))
         } else if let solgame_core::engine::WinRule::HandPoints(goal) = game.spec().win {
             Some(("Goal", goal.into()))
+        } else if let Some(total) = game.total() {
+            Some(("Total", total as usize))
         } else if pyramid || amounts.current.is_some() {
             None // The same finite amount is already shown at the control.
         } else if game.spec().has_unlimited_redeal() {

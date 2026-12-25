@@ -6,11 +6,11 @@ On Linux start Orca, or on macOS enable VoiceOver. From the repository root
 run the following command (inside `nix develop` on Linux).
 
 ```sh
-cargo run --locked --features screen-reader --bin solgame
+cargo run --locked --bin solgame
 ```
 
-The desktop feature is off by default. The original `accesskit` flag remains
-an alias. For a disposable Klondike Draw 1 deal append `-- --seed 5`.
+The feature `screen-reader` is on by default. The original `accesskit` flag
+remains an alias. For a disposable Klondike Draw 1 deal append `-- --seed 5`.
 Without a seed, the opening chooser announces the selected game. Press
 Enter to start it. When a saved deal is offered, Enter continues it and N
 replaces it with a new deal.

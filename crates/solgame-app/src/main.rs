@@ -1,3 +1,12 @@
+// A terminal shares these modules with the window but not all they do. What only
+// the window uses is then left out of the program.
+#![cfg_attr(
+    not(feature = "window"),
+    allow(dead_code, unused_imports, clippy::needless_return)
+)]
+#[cfg(not(any(feature = "window", feature = "tui")))]
+compile_error!("turn on the feature `window`, `tui` or both");
+
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
 use solgame_core::engine::{
@@ -1131,13 +1140,14 @@ fn keep_for_next_start(table: &GenericTable) {
 
 fn main() {
     #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
-    if std::env::args().skip(1).any(|arg| arg == "--tui") {
+    if cfg!(not(feature = "window")) || std::env::args().skip(1).any(|arg| arg == "--tui") {
         if let Err(error) = tui::run() {
             eprintln!("{error}");
             std::process::exit(1);
         }
         return;
     }
+    #[cfg(feature = "window")]
     macroquad::Window::from_config(settings(), window());
 }
 

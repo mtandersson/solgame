@@ -33,9 +33,33 @@ The flake supplies Cargo, rustc, rustfmt, Clippy, pkg-config, and Linux
 X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. On Linux, Pango and Cairo
 draw the text, with the font of the system. They have to be installed: most
 desktops have them, and a build outside the shell needs their development files
-(`libpango1.0-dev` on Debian and Ubuntu). This is a development
+(`libpango1.0-dev` on Debian and Ubuntu). [Leave them out](#choose-what-to-build)
+if you don't want them. This is a development
 shell, not a system-wide Rust installation. Playing still requires a graphical
 Linux desktop and working graphics drivers; the rules tests need no display.
+
+### Choose what to build
+
+A normal build has everything except [play in a terminal](#in-a-terminal). These
+Cargo features of `solgame-app` decide:
+
+| Feature | On by default | What it adds |
+| --- | --- | --- |
+| `window` | yes | The game in a window |
+| `system-text` | yes | Text drawn by the system, on Linux with Pango and Cairo. Without it, the bundled DejaVu Sans draws all text, and has no Chinese or Japanese, for example |
+| `screen-reader` | yes | [Screen reader support](docs/accessibility-screen-reader.md) on Linux and macOS |
+| `tui` | no | Play in a terminal |
+
+To leave something out, turn off the defaults and name what to keep:
+
+```sh
+# A window, without Pango and Cairo
+cargo build --locked --release -p solgame-app --no-default-features --features window,screen-reader
+# Only the terminal: a small program that needs no graphics, Pango or Cairo
+cargo build --locked --release -p solgame-app --no-default-features --features tui
+```
+
+The browser always draws text and supports screen readers in its own way.
 
 ### Browser version
 
@@ -69,7 +93,9 @@ cargo run --locked -p solgame-app --features tui -- --tui
 It plays every game, with keyboard or mouse, and shares its saved deals, history
 and settings with the window. Press **?** for the keys. The terminal needs 256
 colours and UTF-8, and 80 by 24 characters or more. Large tables scroll. Without
-the feature, nothing of this is built.
+the feature, nothing of this is built. A program
+[built without the window](#choose-what-to-build) starts in the terminal by itself,
+without `--tui`.
 
 ### Window name in development builds
 
@@ -116,6 +142,8 @@ cargo build --locked -p solgame-app
 cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
 cargo clippy --locked -p solgame-app --features tui --all-targets -- -D warnings
 cargo test --locked -p solgame-app --features tui --bin solgame tui::
+cargo clippy --locked -p solgame-app --no-default-features --features tui -- -D warnings
+cargo clippy --locked -p solgame-app --no-default-features --features window --all-targets -- -D warnings
 ```
 
 While you work, leave out the slowest tests, which play every game or search for

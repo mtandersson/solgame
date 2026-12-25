@@ -12,7 +12,7 @@ path = "src/main.rs"
 [features]
 default = ["window", "system-text", "screen-reader"]
 # Without it, the program only plays in a terminal and needs `tui`.
-window = []
+window = ["dep:zbus"]
 # Draw text with the engine of the system, on Linux Pango and Cairo. The bundled
 # font is used without it. The browser always has its own.
 system-text = ["dep:piet-common", "dep:pangocairo"]
@@ -43,8 +43,10 @@ ratatui = { version = "0.30", optional = true, default-features = false, feature
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit = { version = "0.25.1", optional = true }
 accesskit_unix = { version = "0.24", optional = true }
-pangocairo = { version = "0.22", optional = true }
-rustbus = "0.19"
+# The version piet-common uses, so that Pango and Cairo are built once.
+pangocairo = { version = "0.21", optional = true }
+# Asks the desktop for a dark or light look. The screen reader needs it too.
+zbus = { version = "5", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
 x11rb = { version = "0.14", features = ["randr", "res"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

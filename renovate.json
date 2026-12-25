@@ -9,6 +9,12 @@
       "matchManagers": ["cargo"],
       "matchPackageNames": ["image"],
       "allowedVersions": "<0.25"
+    },
+    {
+      "description": "Stay on the version piet-common uses, or Pango, Cairo and GLib are built twice.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["pangocairo"],
+      "allowedVersions": "<0.22"
     }
   ]
 }

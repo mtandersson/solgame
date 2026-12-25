@@ -13,6 +13,7 @@ out=target/web
 rm -rf "$out"
 mkdir -p "$out/licenses"
 cp web/index.html "$miniquad/js/gl.js" "${CARGO_TARGET_DIR:-target}/$target/release/solgame.wasm" "$out/"
+cp artwork/icon/solgame.svg "$out/icon.svg"
 cp LICENSE "$out/licenses/solgame.txt"
 python3 scripts/library-licenses.py <<< "$metadata" > "$out/licenses/libraries.txt"
 cp web/licenses.html "$out/licenses/index.html"

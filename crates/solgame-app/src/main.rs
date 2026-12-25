@@ -3,6 +3,7 @@ use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
 use solgame_core::engine::{
     Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
 };
+mod app_icon;
 #[cfg(test)]
 mod app_tests;
 mod appearance;
@@ -830,6 +831,7 @@ fn settings() -> Conf {
         window_height,
         window_resizable: true,
         high_dpi: true,
+        icon: Some(app_icon::for_window()),
         platform: macroquad::miniquad::conf::Platform {
             // X11 WM_CLASS and Wayland app_id: what panels, docks and task switchers
             // show and group by. Miniquad's default is "miniquad-application".
@@ -1151,6 +1153,8 @@ async fn window() {
         .map(backup_dialog::report);
     art::load_fonts();
     view_options::load();
+    #[cfg(target_os = "linux")]
+    std::thread::spawn(|| app_icon::show(APP_ID));
     let monitor = window_size::Monitor::watch(APP_ID);
     motion_speed::load();
     spacing_setting::load();

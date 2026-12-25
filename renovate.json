@@ -15,6 +15,12 @@
       "matchManagers": ["cargo"],
       "matchPackageNames": ["pangocairo"],
       "allowedVersions": "<0.22"
+    },
+    {
+      "description": "Stay on the version accesskit_unix uses, or zbus is built twice. 6 also drops the blocking API that system_theme.rs uses.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["zbus"],
+      "allowedVersions": "<6"
     }
   ]
 }

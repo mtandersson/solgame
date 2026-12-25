@@ -29,7 +29,7 @@ pub fn brisbane() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brisbane, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Move any exposed tail onto the next higher rank.",
@@ -39,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "mixed exposed tails"],
-    navigation: Navigation::Piles,
 });

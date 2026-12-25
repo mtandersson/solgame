@@ -28,10 +28,7 @@ pub fn phalanx() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, phalanx, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Fifteen open cards, whose places take new ones from the waste.",
@@ -45,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ph
     },
     difficulty: Difficulty::Hard,
     tags: &["fifteen places", "same suit", "one pass"],
-    navigation: Navigation::Piles,
 });

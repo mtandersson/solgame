@@ -65,10 +65,7 @@ pub fn interregnum() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, interregnum, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 280 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 280 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Each foundation follows the rank of the indicator above it.",
@@ -84,5 +81,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "paired foundations", "stock rows"],
-    navigation: Navigation::Piles,
 }).also_called(&["Constitution"]);

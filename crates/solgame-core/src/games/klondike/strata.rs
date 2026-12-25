@@ -29,7 +29,7 @@ pub fn strata() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, strata, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Two short decks lie open in a square of eight by eight, and can be dealt again twice.",
@@ -40,5 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["short deck", "two decks", "all cards open", "two redeals"],
-    navigation: Navigation::Piles,
 });

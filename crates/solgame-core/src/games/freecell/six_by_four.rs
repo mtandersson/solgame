@@ -8,10 +8,7 @@ pub fn six_by_four() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, six_by_four, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with two columns fewer.",
@@ -21,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Hard,
     tags: &["six columns", "four cells", "open information"],
-    navigation: Navigation::Piles,
 });

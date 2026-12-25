@@ -11,7 +11,7 @@ pub fn double_limited() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_limited, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Limited doubled to four decks and sixteen short columns.",
@@ -21,6 +21,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "same suit", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Carnation"]);

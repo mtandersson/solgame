@@ -21,10 +21,7 @@ pub fn quatorze() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quatorze, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::FiveByFive),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::FiveByFive),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Pair cards that add up to 14 along the rows and columns of a square.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 14", "grid", "pairs"],
-    navigation: Navigation::Piles,
 });

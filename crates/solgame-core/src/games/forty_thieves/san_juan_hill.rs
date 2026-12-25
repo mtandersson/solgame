@@ -30,10 +30,7 @@ pub fn san_juan_hill() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, san_juan_hill, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Forty Thieves with all eight Aces home from the start.",
@@ -43,5 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "aces dealt", "single pass"],
-    navigation: Navigation::Piles,
 });

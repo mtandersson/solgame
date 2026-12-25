@@ -17,10 +17,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     streets,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::WideStock(10)),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::WideStock(10)),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down with single cards and build eight suited foundations.",
@@ -30,6 +27,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

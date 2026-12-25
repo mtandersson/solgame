@@ -21,10 +21,7 @@ pub fn arachnida() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, arachnida, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Spider where cards of one rank can be stacked and moved together.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ar
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "same suit or rank", "ten columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

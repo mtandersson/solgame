@@ -24,7 +24,7 @@ pub fn qc() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qc, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Six columns that fill themselves from the waste.",
@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qc
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "six columns", "automatic refill", "one redeal"],
-    navigation: Navigation::Piles,
 });

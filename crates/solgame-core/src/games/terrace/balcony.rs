@@ -31,7 +31,7 @@ pub fn balcony() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, balcony, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "A small one-deck game where the reserve waits for the foundations.",
@@ -41,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Hard,
     tags: &["one deck", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

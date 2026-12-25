@@ -15,10 +15,7 @@ pub fn fort() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fort, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Braid with four foundations going up and four going down.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "both ways", "two redeals"],
-    navigation: Navigation::Piles,
 });

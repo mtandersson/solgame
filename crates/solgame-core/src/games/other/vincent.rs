@@ -26,10 +26,7 @@ pub fn vincent() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, vincent, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Bristol in suit, with runs that move together.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, vi
     },
     difficulty: Difficulty::Hard,
     tags: &["three wastes", "same suit", "free runs", "no redeal"],
-    navigation: Navigation::Piles,
 });

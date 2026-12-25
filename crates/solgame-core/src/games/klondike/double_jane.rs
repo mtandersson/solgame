@@ -22,10 +22,7 @@ pub fn double_jane() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_jane, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Arabella with a fourth deck.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "suited runs", "open tableau", "one pass"],
-    navigation: Navigation::Piles,
 });

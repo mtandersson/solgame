@@ -48,7 +48,7 @@ pub fn royal_family() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_family, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build down from the Kings, with open columns that go both up and down.",
@@ -59,5 +59,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Easy,
     tags: &["open tableau", "in suit", "one redeal"],
-    navigation: Navigation::Piles,
 });

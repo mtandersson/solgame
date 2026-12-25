@@ -24,10 +24,7 @@ pub fn preference() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, preference, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Fortune’s Favor with only eight columns.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pr
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "aces dealt", "automatic refill"],
-    navigation: Navigation::Piles,
 });

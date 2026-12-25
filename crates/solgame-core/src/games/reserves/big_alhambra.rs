@@ -13,10 +13,7 @@ pub fn big_alhambra() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_alhambra, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Alhambra with three decks.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "reserve", "both ways", "two redeals"],
-    navigation: Navigation::Piles,
 });

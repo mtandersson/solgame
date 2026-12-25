@@ -28,7 +28,7 @@ pub fn lanes() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lanes, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SixSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SixSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "The Aces are home already; steer the rest through six open lanes.",
@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Moderate,
     tags: &["aces home", "single cards", "single pass"],
-    navigation: Navigation::Piles,
 });

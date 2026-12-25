@@ -38,10 +38,7 @@ pub fn quadrangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadrangle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Corona where the first card dealt decides how the foundations begin.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "shared base rank", "automatic refill"],
-    navigation: Navigation::Piles,
 });

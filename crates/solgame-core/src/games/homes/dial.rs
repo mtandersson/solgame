@@ -8,10 +8,7 @@ pub fn dial() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dial, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ClockFace),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ClockFace),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Bring four cards of each rank to their hour, red and black by turns.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, di
     },
     difficulty: Difficulty::Moderate,
     tags: &["clock face", "one redeal", "quick"],
-    navigation: Navigation::Piles,
 });

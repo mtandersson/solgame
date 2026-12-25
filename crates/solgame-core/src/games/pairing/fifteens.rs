@@ -26,10 +26,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     fifteens,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
         family: Family::Pyramid,
         rules: RuleText {
             summary:
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["group selection", "arithmetic", "automatic refill"],
-        navigation: Navigation::Piles,
     },
 );

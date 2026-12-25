@@ -37,7 +37,7 @@ pub fn colorado() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, colorado, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Twenty heaps, and foundations that go both up and down.",
@@ -47,5 +47,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "twenty heaps", "up and down"],
-    navigation: Navigation::Piles,
 });

@@ -12,10 +12,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     two_demons,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Canfield with two decks, eight columns and a reserve of forty cards.",
@@ -25,6 +22,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "large reserve", "wrapping", "draw three"],
-        navigation: Navigation::Piles,
     },
 );

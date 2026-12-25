@@ -33,7 +33,7 @@ pub fn acey_and_kingsley() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, acey_and_kingsley, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Aces and Kings with a card on every foundation from the start.",
@@ -43,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "foundation transfers"],
-    navigation: Navigation::Piles,
 });

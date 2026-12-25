@@ -10,10 +10,7 @@ pub fn ukrainian_solitaire() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ukrainian_solitaire, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Russian Solitaire where only whole suits leave the table.",
@@ -23,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, uk
     },
     difficulty: Difficulty::Hard,
     tags: &["unordered groups", "same suit", "whole runs"],
-    navigation: Navigation::Piles,
 }).also_called(&["Russian Spider"]);

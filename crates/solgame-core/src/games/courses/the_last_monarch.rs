@@ -75,6 +75,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Hard,
     tags: &["capture", "grid", "all cards open"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Der letzte Monarch"]);

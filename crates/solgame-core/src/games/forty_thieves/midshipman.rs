@@ -23,10 +23,7 @@ pub fn midshipman() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, midshipman, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build on any suit but the card’s own.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "different suits", "single pass"],
-    navigation: Navigation::Piles,
 });

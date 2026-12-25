@@ -21,10 +21,7 @@ pub fn weddings() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, weddings, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::FiveByFive),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::FiveByFive),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Monte Carlo in which the cards move straight up to close the gaps.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, we
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal ranks", "grid", "pairs", "fill"],
-    navigation: Navigation::Piles,
 });

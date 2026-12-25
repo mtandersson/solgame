@@ -34,10 +34,7 @@ pub fn saxony() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, saxony, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Eleven rows cover the columns, and all building is done at the side.",
@@ -53,5 +50,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sa
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "cells", "no redeal"],
-    navigation: Navigation::Piles,
 });

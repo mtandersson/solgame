@@ -23,7 +23,7 @@ pub fn number_twelve() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, number_twelve, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Number Ten with three decks and twelve columns.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nu
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "alternating colours", "hidden cards", "runs move"],
-    navigation: Navigation::Piles,
 });

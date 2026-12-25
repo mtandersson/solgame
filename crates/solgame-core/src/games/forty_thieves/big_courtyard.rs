@@ -27,10 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     big_courtyard,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Courtyard with three decks, and whole runs in suit can move.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["three decks", "twelve columns", "automatic refill"],
-        navigation: Navigation::Piles,
     },
 );

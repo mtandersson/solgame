@@ -32,7 +32,7 @@ pub fn wheatsheaf() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wheatsheaf, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Congress with foundations that go both ways.",
@@ -42,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wh
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up or down", "automatic refill", "no redeal"],
-    navigation: Navigation::Piles,
 });

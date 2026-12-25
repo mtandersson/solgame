@@ -36,10 +36,7 @@ pub fn carpet() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, carpet, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Use twenty single-card pockets to uncover cards for the foundations.",
@@ -53,5 +50,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Moderate,
     tags: &["reserve grid", "single cards", "manual refill"],
-    navigation: Navigation::Piles,
 });

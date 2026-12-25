@@ -16,10 +16,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     superior_canfield,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Canfield with an open reserve, where you fill the empty columns yourself.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["open reserve", "wrapping", "draw three"],
-        navigation: Navigation::Piles,
     },
 );

@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "no wrapping", "single pass"],
-    navigation: Navigation::Piles,
 });

@@ -26,10 +26,7 @@ pub fn archway() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, archway, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "All cards are in sight. Clear four columns with the help of an arch sorted by rank.",
@@ -45,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ar
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "open", "both ways", "no stock"],
-    navigation: Navigation::Piles,
 });

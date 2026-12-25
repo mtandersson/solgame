@@ -26,10 +26,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     rueil,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Marie Rose with a second pass through the stock.",
@@ -39,6 +36,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["three decks", "same suit", "runs move", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

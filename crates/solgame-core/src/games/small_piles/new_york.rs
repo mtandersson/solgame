@@ -21,10 +21,7 @@ pub fn new_york() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, new_york, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Every card you turn up needs a home, or a place on one of three side piles.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ne
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "three side piles", "dealt base rank", "one pass"],
-    navigation: Navigation::Piles,
 });

@@ -9,7 +9,7 @@ pub fn accordions_revenge() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, accordions_revenge, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::PackedRows), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::PackedRows),
     family: Family::Row,
     rules: RuleText {
         summary: "Accordion with a card named at the start that must end on top.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     },
     difficulty: Difficulty::Hard,
     tags: &["matching", "single pile", "named card"],
-    navigation: Navigation::Piles,
 });

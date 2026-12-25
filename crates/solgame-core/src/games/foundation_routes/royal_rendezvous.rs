@@ -24,7 +24,7 @@ pub fn royal_rendezvous() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_rendezvous, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four kinds of foundations: every rank, the odd ones, the even ones and the Kings.",
@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rank steps", "single pass"],
-    navigation: Navigation::Piles,
 }).also_called(&["Royal Appointment"]);

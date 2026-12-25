@@ -15,10 +15,7 @@ pub fn algerian_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, algerian_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Carthage with columns that are built both ways.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "both ways", "no redeal"],
-    navigation: Navigation::Piles,
 });

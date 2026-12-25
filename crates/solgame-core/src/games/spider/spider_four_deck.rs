@@ -16,7 +16,7 @@ pub fn spider_four_deck() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spider_four_deck, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Spider with four decks on thirteen columns.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sp
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "thirteen columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

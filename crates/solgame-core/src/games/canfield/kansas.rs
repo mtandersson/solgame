@@ -24,10 +24,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     kansas,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::ReserveColumns),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::ReserveColumns),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Rainbow with only three columns.",
@@ -37,6 +34,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["reserve", "any suit", "draw one", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

@@ -30,10 +30,7 @@ pub fn laras_game() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, laras_game, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Thirteen packs, one for each rank. Each turned card opens the pack of its rank.",
@@ -49,5 +46,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "both ways", "no redeal"],
-    navigation: Navigation::Piles,
 });

@@ -12,10 +12,7 @@ pub fn panopticon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, panopticon, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Eight columns that hide most in the middle, and four full cells.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "same suit", "filled cells"],
-    navigation: Navigation::Piles,
 });

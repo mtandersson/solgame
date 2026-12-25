@@ -29,7 +29,7 @@ pub(super) fn olympus(identity: BuiltinIdentity, height: u8, empty: EmptyAccepts
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mount_olympus, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Everything goes by twos, until Kings and Queens rule the sixteen foundations.",
@@ -39,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "rank steps", "stock rows"],
-    navigation: Navigation::Piles,
 }).also_called(&["Olympus"]);

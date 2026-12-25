@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ge
     },
     difficulty: Difficulty::Easy,
     tags: &["foundations in one order", "open cards", "two cells", "no stock"],
-    navigation: Navigation::Piles,
 });

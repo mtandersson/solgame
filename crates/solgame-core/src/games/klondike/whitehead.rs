@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wh
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "same colour", "single pass"],
-    navigation: Navigation::Piles,
 });

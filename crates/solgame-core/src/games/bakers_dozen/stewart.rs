@@ -23,10 +23,7 @@ pub fn stewart() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stewart, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Twelve short columns where every other card is hidden.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["aces dealt", "hidden cards", "twelve columns"],
-    navigation: Navigation::Piles,
 });

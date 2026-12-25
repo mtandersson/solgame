@@ -26,7 +26,7 @@ pub fn chameleon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chameleon, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ReserveColumns),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Build suited homes from a dealt base while linking tableau cards by rank alone.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Moderate,
     tags: &["reserve refill", "draw one", "four foundations"],
-    navigation: Navigation::Piles,
 });

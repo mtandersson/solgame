@@ -18,10 +18,7 @@ pub fn alaska() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alaska, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Build one rank higher or lower in the same suit.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations", "unordered groups", "same suit", "both directions", "no stock"],
-    navigation: Navigation::Piles,
 });

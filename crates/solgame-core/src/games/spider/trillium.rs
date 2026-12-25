@@ -17,10 +17,7 @@ pub fn trillium() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trillium, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Thirteen wide columns, built down in alternating colours.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Hard,
     tags: &["alternating colours", "two decks", "thirteen columns"],
-    navigation: Navigation::Piles,
 });

@@ -21,10 +21,7 @@ pub fn great_triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, great_triangle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Three decks in one large open triangle.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "open tableau", "one pass"],
-    navigation: Navigation::Piles,
 });

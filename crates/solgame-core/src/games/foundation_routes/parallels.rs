@@ -8,10 +8,7 @@ pub fn parallels() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, parallels, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Even),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Even),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Rows of ten that lock each other in, and gaps that only a new deal fills.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

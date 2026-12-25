@@ -29,10 +29,7 @@ pub fn beleaguered_fortress() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beleaguered_fortress, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "Eight short columns and a reserve of twelve open cards.",
@@ -42,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Moderate,
     tags: &["open reserve", "same suit", "up or down"],
-    navigation: Navigation::Piles,
 });

@@ -9,10 +9,7 @@ pub fn wave_motion() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wave_motion, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "All cards start in reserves, and the columns are yours to fill.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     },
     difficulty: Difficulty::Moderate,
     tags: &["open reserves", "empty columns", "same suit", "sorted columns"],
-    navigation: Navigation::Piles,
 });

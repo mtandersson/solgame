@@ -28,10 +28,7 @@ pub fn dimensions() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dimensions, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Three piles that take any card of the same rank or suit.",
@@ -42,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, di
     },
     difficulty: Difficulty::Moderate,
     tags: &["three foundations", "rank or suit", "one pass"],
-    navigation: Navigation::Piles,
 });

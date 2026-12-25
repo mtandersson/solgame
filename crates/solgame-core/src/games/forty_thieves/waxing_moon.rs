@@ -25,10 +25,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     waxing_moon,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Single cards only, and gaps for Kings alone.",
@@ -38,6 +35,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "kings only", "single cards"],
-        navigation: Navigation::Piles,
     },
 );

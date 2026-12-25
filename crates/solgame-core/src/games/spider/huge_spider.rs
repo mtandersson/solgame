@@ -20,7 +20,7 @@ pub fn huge_spider() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, huge_spider, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Spider with four decks spread over twenty columns.",
@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hu
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "stock rows", "suited runs", "auto collection"],
-    navigation: Navigation::Piles,
 });

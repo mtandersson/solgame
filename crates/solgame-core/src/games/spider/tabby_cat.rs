@@ -29,10 +29,7 @@ pub fn tabby_cat() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tabby_cat, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Four columns, and a tail that holds a whole run.",
@@ -42,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ta
     },
     difficulty: Difficulty::Easy,
     tags: &["any suit", "king on ace", "cell for a run", "stock rows"],
-    navigation: Navigation::Piles,
 });

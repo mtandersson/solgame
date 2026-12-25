@@ -8,10 +8,7 @@ pub fn churchill() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, churchill, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "A reserve that only leaves for the foundations, and rows that spare the runs from a King.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "stock rows"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Prime Minister"]);

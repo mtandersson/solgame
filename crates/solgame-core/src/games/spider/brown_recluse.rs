@@ -23,7 +23,7 @@ pub fn brown_recluse() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brown_recluse, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Ten single cards, and gaps that fill themselves.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "waste pile", "automatic refill", "sorted columns"],
-    navigation: Navigation::Piles,
 });

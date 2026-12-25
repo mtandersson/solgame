@@ -18,10 +18,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     eliminator,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::Golf,
         rules: RuleText {
             summary: "Four long columns and six foundations to clear them on.",
@@ -31,7 +28,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["six foundations", "wrapping", "no stock"],
-        navigation: Navigation::Piles,
     },
 )
 .also_called(&["Take Away"]);

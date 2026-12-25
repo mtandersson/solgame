@@ -8,10 +8,7 @@ pub fn devils_grip() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, devils_grip, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Three rows of runs by threes, where whole piles change places to get to their own row.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "no aces", "rank steps", "rows", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

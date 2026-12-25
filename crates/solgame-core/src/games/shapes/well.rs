@@ -44,10 +44,7 @@ pub fn well() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, well, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Four deep piles behind four walls, and one waste fewer each time round.",
@@ -64,5 +61,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, we
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "four redeals"],
-    navigation: Navigation::Piles,
 });

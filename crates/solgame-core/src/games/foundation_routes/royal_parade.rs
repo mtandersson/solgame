@@ -8,10 +8,7 @@ pub fn royal_parade() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_parade, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Fill three rows with runs that go by threes, where two cards can change places.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "rank steps", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Hussars", "Financier", "Cavalcade"]);

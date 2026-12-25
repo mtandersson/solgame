@@ -9,10 +9,7 @@ pub fn geoffrey() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, geoffrey, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Four open columns beside four that hide most of their cards.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ge
     },
     difficulty: Difficulty::Hard,
     tags: &["yukon family", "eight columns", "same suit"],
-    navigation: Navigation::Piles,
 });

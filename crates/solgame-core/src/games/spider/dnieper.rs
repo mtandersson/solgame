@@ -14,10 +14,7 @@ pub fn dnieper() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dnieper, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Kiev where a King can lie on the Ace of its suit.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dn
     },
     difficulty: Difficulty::Easy,
     tags: &["unordered groups", "same suit", "king on ace", "stock rows"],
-    navigation: Navigation::Piles,
 });

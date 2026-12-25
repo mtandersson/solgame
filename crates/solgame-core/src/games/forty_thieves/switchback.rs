@@ -46,6 +46,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             "single card",
             "draw 1",
         ],
-        navigation: Navigation::Piles,
     },
 );

@@ -15,10 +15,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     brush,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::Spider,
         rules: RuleText {
             summary: "Spider with a waste pile in place of the rows.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["open tableau", "two decks", "waste pile", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

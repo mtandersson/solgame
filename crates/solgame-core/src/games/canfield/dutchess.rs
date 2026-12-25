@@ -42,10 +42,7 @@ pub fn dutchess() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dutchess, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Canfield with four open reserves, where you choose the rank that starts the foundations.",
@@ -62,6 +59,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, du
     },
     difficulty: Difficulty::Moderate,
     tags: &["chosen base rank", "four reserves", "one redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Glenwood"]);

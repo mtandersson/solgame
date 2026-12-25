@@ -27,10 +27,7 @@ pub fn capricieuse() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, capricieuse, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Both ways in suit, and two chances to gather the columns and deal them again.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "up or down", "same suit", "two redeals"],
-    navigation: Navigation::Piles,
 });

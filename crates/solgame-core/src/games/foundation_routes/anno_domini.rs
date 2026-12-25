@@ -49,10 +49,7 @@ pub fn anno_domini() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, anno_domini, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "When all cards are home, the foundations show the year 2026.",
@@ -63,5 +60,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, an
     },
     difficulty: Difficulty::Moderate,
     tags: &["a year", "alternating colours", "two redeals"],
-    navigation: Navigation::Piles,
 });

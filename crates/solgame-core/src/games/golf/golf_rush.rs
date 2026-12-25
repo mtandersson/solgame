@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     },
     difficulty: Difficulty::Easy,
     tags: &["adjacent ranks", "open staircase", "no wrapping", "no redeal"],
-    navigation: Navigation::Piles,
 });

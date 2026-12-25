@@ -30,7 +30,7 @@ pub fn squadron() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, squadron, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Forty Thieves with three free cells that start full.",
@@ -40,5 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sq
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "three cells", "same suit", "no redeal"],
-    navigation: Navigation::Piles,
 });

@@ -11,10 +11,7 @@ pub fn rushdike() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rushdike, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Russian Solitaire that starts small and grows by rows.",
@@ -24,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ru
     },
     difficulty: Difficulty::Hard,
     tags: &["yukon family", "same suit", "stock rows"],
-    navigation: Navigation::Piles,
 });

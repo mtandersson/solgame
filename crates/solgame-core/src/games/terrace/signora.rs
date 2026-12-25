@@ -8,7 +8,7 @@ pub fn signora() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, signora, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Choose the first foundation yourself, then work free a long reserve.",
@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

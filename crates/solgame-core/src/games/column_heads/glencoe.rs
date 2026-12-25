@@ -13,10 +13,7 @@ pub fn glencoe() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, glencoe, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Intrigue where a Queen lets in only a Five and a Six of her own suit.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gl
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "any suit", "both ways", "no redeal"],
-    navigation: Navigation::Piles,
 });

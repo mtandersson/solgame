@@ -33,10 +33,7 @@ pub fn dolphin() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dolphin, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Golf,
     rules: RuleText {
         summary: "One foundation up through all 52 cards, with four cells to help.",
@@ -47,5 +44,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["one foundation", "four cells", "open cards"],
-    navigation: Navigation::Piles,
 });

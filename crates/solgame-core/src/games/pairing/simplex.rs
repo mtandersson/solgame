@@ -32,10 +32,7 @@ pub fn simplex() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simplex, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Other,
     rules: RuleText {
         summary: "Gather the four cards of each rank on nine columns and send them home together.",
@@ -45,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Moderate,
     tags: &["same rank", "one pass"],
-    navigation: Navigation::Piles,
 });

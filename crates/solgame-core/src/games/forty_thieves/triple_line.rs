@@ -24,7 +24,7 @@ pub fn triple_line() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_line, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Twelve columns that fill themselves, and runs that move.",
@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colours", "automatic refill", "one redeal"],
-    navigation: Navigation::Piles,
 });

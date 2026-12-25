@@ -52,10 +52,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     accordion,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::PackedRows),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::PackedRows),
         family: Family::Row,
         rules: RuleText {
             summary: "Fold a row of 52 cards into a single pile by matching rank or suit.",
@@ -72,6 +69,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["matching", "single pile", "no stock"],
-        navigation: Navigation::Piles,
     },
 ).also_called(&["The Idle Year", "Tower of Babel", "Methuselah"]);

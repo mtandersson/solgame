@@ -22,7 +22,7 @@ pub fn martha() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, martha, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Castles,
     rules: RuleText {
         summary: "Move whole runs in alternating colours, but only one card into a gap.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     },
     difficulty: Difficulty::Easy,
     tags: &["half hidden", "alternating colours", "runs"],
-    navigation: Navigation::Piles,
 });

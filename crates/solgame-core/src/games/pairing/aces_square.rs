@@ -30,10 +30,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     aces_square,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
         family: Family::Pairs,
         rules: RuleText {
             summary: "Match non-Aces of the same suit in a shared row or column.",
@@ -45,6 +42,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["same suit", "pairing grid", "automatic refill"],
-        navigation: Navigation::Piles,
     },
 );

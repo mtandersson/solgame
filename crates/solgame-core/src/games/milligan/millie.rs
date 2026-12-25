@@ -11,10 +11,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     millie,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Giant without a way back from the foundations.",
@@ -25,6 +22,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "stock rows", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

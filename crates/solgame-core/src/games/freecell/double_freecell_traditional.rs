@@ -39,10 +39,7 @@ pub fn double_freecell_traditional() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_freecell_traditional, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Play FreeCell with two decks, eight cells and two homes per suit.",
@@ -52,6 +49,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open information", "eight cells"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Big FreeCell"]);

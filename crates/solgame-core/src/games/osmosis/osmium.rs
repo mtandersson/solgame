@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, os
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations in one order", "hidden cards", "draw one", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

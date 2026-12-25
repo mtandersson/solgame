@@ -39,10 +39,7 @@ pub fn casket() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, casket, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Take the jewels out of the casket, one at a time, over its lid.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "hidden cards", "no redeal"],
-    navigation: Navigation::Piles,
 });

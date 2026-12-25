@@ -27,10 +27,7 @@ pub fn chinese_freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chinese_freecell, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Two decks without clubs, built down on any other suit.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Moderate,
     tags: &["three suits", "kings only", "78 cards"],
-    navigation: Navigation::Piles,
 });

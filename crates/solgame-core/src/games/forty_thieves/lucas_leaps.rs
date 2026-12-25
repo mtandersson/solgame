@@ -25,10 +25,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     lucas_leaps,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Thirteen columns, and runs in suit that move as one.",
@@ -38,6 +35,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["two decks", "thirteen columns", "suited runs"],
-        navigation: Navigation::Piles,
     },
 );

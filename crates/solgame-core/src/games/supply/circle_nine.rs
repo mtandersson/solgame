@@ -23,10 +23,7 @@ pub fn circle_nine() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, circle_nine, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Nine heaps that never stay empty around one foundation for all 52 cards.",
@@ -42,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ci
     },
     difficulty: Difficulty::Hard,
     tags: &["one foundation", "nine heaps", "automatic refill"],
-    navigation: Navigation::Piles,
 });

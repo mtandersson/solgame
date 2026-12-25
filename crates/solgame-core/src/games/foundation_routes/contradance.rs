@@ -16,7 +16,7 @@ pub fn contradance() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, contradance, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Captive Queens with two decks and only two rounds. It is seldom won.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "no columns", "one redeal"],
-    navigation: Navigation::Piles,
 }).also_called(&["Cotillion"]);

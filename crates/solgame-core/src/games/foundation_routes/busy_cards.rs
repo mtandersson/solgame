@@ -29,10 +29,7 @@ pub fn busy_cards() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, busy_cards, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Six cells take a card at once, but keep it until both columns below are gone.",
@@ -47,5 +44,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bu
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up or down", "locked cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

@@ -12,10 +12,7 @@ pub fn bakers_two_deck() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bakers_two_deck, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Baker’s Game with two decks, ten columns and eight cells.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "same suit", "eight cells"],
-    navigation: Navigation::Piles,
 });

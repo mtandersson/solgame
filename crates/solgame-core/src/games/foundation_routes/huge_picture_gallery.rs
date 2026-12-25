@@ -9,10 +9,7 @@ pub fn huge_picture_gallery() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, huge_picture_gallery, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Picture Gallery with four decks and sixteen piles in each row.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hu
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "rank steps", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

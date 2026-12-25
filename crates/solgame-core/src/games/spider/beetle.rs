@@ -15,10 +15,7 @@ pub fn beetle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, beetle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Spider with every card on the table in plain sight.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "two decks", "stock rows"],
-    navigation: Navigation::Piles,
 });

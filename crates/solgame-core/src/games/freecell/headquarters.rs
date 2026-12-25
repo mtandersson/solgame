@@ -23,10 +23,7 @@ pub fn headquarters() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, headquarters, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::LayeredCells),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::LayeredCells),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Park whole alternating runs in six holding fans.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, he
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "multi-card cells", "closed gaps"],
-    navigation: Navigation::Piles,
 });

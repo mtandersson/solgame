@@ -29,10 +29,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     napoleons_square,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::WideStock(12)),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::WideStock(12)),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down with suited runs and build up suited foundations.",
@@ -42,6 +39,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

@@ -33,10 +33,7 @@ pub fn nine_across() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nine_across, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "You choose the rank that starts the foundations.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ni
     },
     difficulty: Difficulty::Easy,
     tags: &["nine columns", "your choice of rank", "alternating colours"],
-    navigation: Navigation::Piles,
 });

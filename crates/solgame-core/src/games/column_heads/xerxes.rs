@@ -27,10 +27,7 @@ pub fn xerxes() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, xerxes, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Forty-eight cards, all in sight. Each Nine begins a new column.",
@@ -45,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, xe
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "short deck", "any suit", "open", "no stock"],
-    navigation: Navigation::Piles,
 });

@@ -47,7 +47,7 @@ pub(super) fn wheel(identity: BuiltinIdentity, decks: u8, piles: u8) -> GameSpec
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, carousel, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Even and odd cards go home apart, and all the Aces share one foundation.",
@@ -58,5 +58,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "rank steps", "no kings", "single pass"],
-    navigation: Navigation::Piles,
 });

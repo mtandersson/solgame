@@ -18,10 +18,7 @@ pub fn fascination_fan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fascination_fan, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Linus with hidden cards and six redeals.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fa
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "hidden cards", "six redeals"],
-    navigation: Navigation::Piles,
 });

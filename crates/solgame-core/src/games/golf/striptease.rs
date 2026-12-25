@@ -67,10 +67,7 @@ pub fn striptease() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, striptease, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Golf,
     rules: RuleText {
         summary: "Clear four long columns to reach the hidden cards that cover the Queens.",
@@ -86,5 +83,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["four foundations", "hidden cards", "no Queens"],
-    navigation: Navigation::Piles,
 });

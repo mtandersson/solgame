@@ -13,7 +13,7 @@ pub fn triple_freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_freecell, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with three decks, 13 columns and 10 free cells.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "open information", "ten cells"],
-    navigation: Navigation::Piles,
 });

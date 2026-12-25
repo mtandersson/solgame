@@ -21,10 +21,7 @@ pub fn moving_left() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, moving_left, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Empty columns are filled from the right by themselves.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colors", "draw one", "one pass"],
-    navigation: Navigation::Piles,
 });

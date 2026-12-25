@@ -21,10 +21,7 @@ pub fn retinue() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, retinue, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Eight Kings at the head of eight columns, each with a following of its own size.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "Kings first", "eight cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

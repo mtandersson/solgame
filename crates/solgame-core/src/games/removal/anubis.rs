@@ -18,10 +18,7 @@ pub fn anubis() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, anubis, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Pyramids),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Pyramids),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Double Pyramid with three wastes.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, an
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "sum 13", "three wastes", "two redeals"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

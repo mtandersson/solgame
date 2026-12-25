@@ -31,10 +31,7 @@ pub fn hawaiian() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hawaiian, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TenReserve),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TenReserve),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Work through an open reserve while building ten columns from two decks.",
@@ -44,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "two decks", "reserve"],
-    navigation: Navigation::Piles,
 });

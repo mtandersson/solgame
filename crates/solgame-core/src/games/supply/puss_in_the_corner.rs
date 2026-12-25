@@ -25,10 +25,7 @@ pub fn puss_in_the_corner() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, puss_in_the_corner, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four heaps, foundations in one colour, and a second round with the heaps.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pu
     },
     difficulty: Difficulty::Moderate,
     tags: &["four heaps", "same colour", "one redeal"],
-    navigation: Navigation::Piles,
 });

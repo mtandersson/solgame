@@ -14,10 +14,7 @@ pub fn lily() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lily, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Trillium with gaps for Kings alone.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, li
     },
     difficulty: Difficulty::Hard,
     tags: &["alternating colours", "kings only", "thirteen columns"],
-    navigation: Navigation::Piles,
 });

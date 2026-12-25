@@ -13,10 +13,7 @@ pub fn house_on_the_hill() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, house_on_the_hill, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Fans,
     rules: RuleText {
         summary: "House in the Wood with half of the foundations going down from the King.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ho
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "fans", "up or down", "foundations both ways"],
-    navigation: Navigation::Piles,
 });

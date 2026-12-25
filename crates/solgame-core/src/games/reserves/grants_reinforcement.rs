@@ -19,10 +19,7 @@ pub fn grants_reinforcement() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, grants_reinforcement, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Alhambra with four long reserves that get reinforcements from the stock.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "both ways", "two redeals"],
-    navigation: Navigation::Piles,
 });

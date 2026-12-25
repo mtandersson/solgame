@@ -32,10 +32,7 @@ pub fn adela() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, adela, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Eight Jacks go down to their Aces, and a Queen and a King take their place under each.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ad
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "nine columns", "columns up", "stock rows"],
-    navigation: Navigation::Piles,
 });

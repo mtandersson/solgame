@@ -18,7 +18,7 @@ pub fn somerset() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, somerset, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Castles,
     rules: RuleText {
         summary: "The whole deck lies open and nothing is left to draw.",
@@ -28,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, so
     },
     difficulty: Difficulty::Hard,
     tags: &["open tableau", "single cards", "no stock"],
-    navigation: Navigation::Piles,
 });

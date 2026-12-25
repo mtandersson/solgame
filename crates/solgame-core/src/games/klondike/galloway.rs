@@ -8,10 +8,7 @@ pub fn galloway() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, galloway, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Dumfries with one column less.",
@@ -21,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ga
     },
     difficulty: Difficulty::Hard,
     tags: &["equal ranks", "whole columns", "alternating colours"],
-    navigation: Navigation::Piles,
 });

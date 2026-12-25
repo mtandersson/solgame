@@ -8,10 +8,7 @@ pub fn picture_gallery() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, picture_gallery, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Fill three rows with runs that go by threes, up to the court cards.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rank steps", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Mod-3"]);

@@ -9,10 +9,7 @@ pub fn pitt_the_younger() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pitt_the_younger, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Churchill with a reserve of eleven cards.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "stock rows"],
-    navigation: Navigation::Piles,
 });

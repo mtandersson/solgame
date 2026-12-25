@@ -30,7 +30,7 @@ pub fn castles_end() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, castles_end, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Castles,
     rules: RuleText {
         summary: "Choose the first rank of the foundations, and build both ways in alternating colours.",
@@ -40,5 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Easy,
     tags: &["open tableau", "two in reserve", "choose the base"],
-    navigation: Navigation::Piles,
 });

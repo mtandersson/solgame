@@ -53,10 +53,7 @@ pub fn aces_up() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aces_up, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::FourDiscard),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::FourDiscard),
     family: Family::Other,
     rules: RuleText {
         summary: "Thin the columns by discarding lower cards of suits already showing.",
@@ -72,5 +69,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "discard", "ace high", "stock rows"],
-    navigation: Navigation::Piles,
 }).also_called(&["Aces High", "Idiot’s Delight", "Firing Squad", "Drivel"]);

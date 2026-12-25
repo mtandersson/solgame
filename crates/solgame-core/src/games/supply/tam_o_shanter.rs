@@ -8,10 +8,7 @@ pub fn tam_o_shanter() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tam_o_shanter, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Auld Lang Syne with the Aces left in the deck.",
@@ -21,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ta
     },
     difficulty: Difficulty::Hard,
     tags: &["four columns", "rows", "Aces in the deck"],
-    navigation: Navigation::Piles,
 });

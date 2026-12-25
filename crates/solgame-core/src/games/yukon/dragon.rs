@@ -15,10 +15,7 @@ pub fn dragon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dragon, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Same-suit building, with any card welcome in a gap.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dr
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "any card in gaps"],
-    navigation: Navigation::Piles,
 });

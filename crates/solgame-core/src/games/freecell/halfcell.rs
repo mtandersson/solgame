@@ -19,10 +19,7 @@ pub fn halfcell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, halfcell, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "FreeCell with two homes that build up in alternating colours.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     },
     difficulty: Difficulty::Moderate,
     tags: &["two homes", "alternating homes", "four cells"],
-    navigation: Navigation::Piles,
 });

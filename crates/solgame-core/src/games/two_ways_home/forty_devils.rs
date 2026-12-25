@@ -23,10 +23,7 @@ pub fn forty_devils() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_devils, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Forty Thieves where half of the cards go home in whole runs.",
@@ -42,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "suited runs", "open", "one pass", "runs home"],
-    navigation: Navigation::Piles,
 });

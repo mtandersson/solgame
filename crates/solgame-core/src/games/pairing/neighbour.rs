@@ -22,10 +22,7 @@ pub fn neighbour() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, neighbour, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::FiveByFive),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::FiveByFive),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Remove neighboring cards that add up to thirteen, or a King by itself.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ne
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum thirteen", "neighbors", "automatic compaction"],
-    navigation: Navigation::Piles,
 });

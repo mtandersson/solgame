@@ -20,10 +20,7 @@ pub fn cicely() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cicely, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Two decks, eight cells, and homes that build both up and down.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ci
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "stock", "up and down", "eight cells"],
-    navigation: Navigation::Piles,
 });

@@ -24,7 +24,7 @@ pub fn boulevard() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, boulevard, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Odd and Even with three hidden reserves and one more redeal.",
@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rank steps", "two redeals"],
-    navigation: Navigation::Piles,
 });

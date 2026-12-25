@@ -25,7 +25,7 @@ pub fn athena() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, athena, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Hidden and open cards take turns in a rectangular table.",
@@ -35,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, at
     },
     difficulty: Difficulty::Moderate,
     tags: &["alternating faces", "draw three", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

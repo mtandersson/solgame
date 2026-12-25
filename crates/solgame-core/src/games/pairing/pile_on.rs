@@ -28,10 +28,7 @@ pub fn pile_on() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pile_on, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 200 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 200 }),
     family: Family::Other,
     rules: RuleText {
         summary: "Sort the deck so that every pile holds the four cards of one rank.",
@@ -47,5 +44,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pi
     },
     difficulty: Difficulty::Moderate,
     tags: &["same rank", "all cards open", "sorting"],
-    navigation: Navigation::Piles,
 });

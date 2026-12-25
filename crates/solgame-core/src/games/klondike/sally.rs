@@ -28,10 +28,7 @@ pub fn sally() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sally, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Double Klondike where the first card dealt says where the foundations start.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sa
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "dealt base rank", "draw three", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

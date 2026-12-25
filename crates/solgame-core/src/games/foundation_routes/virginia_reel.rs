@@ -8,10 +8,7 @@ pub fn virginia_reel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, virginia_reel, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Royal Parade where every gap in the rows has to be filled before the next deal.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, vi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "rank steps", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

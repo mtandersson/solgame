@@ -22,7 +22,7 @@ pub fn giant() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, giant, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Miss Milligan without the pocket, but any card may fill an empty column.",
@@ -32,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gi
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

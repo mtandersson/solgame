@@ -21,10 +21,7 @@ pub fn shamrocks() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, shamrocks, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build four foundations while working within a three-card limit on each fan.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sh
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "three card cap", "open tableau", "no redeal"],
-    navigation: Navigation::Piles,
 });

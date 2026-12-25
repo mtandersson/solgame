@@ -25,10 +25,7 @@ pub fn house_in_the_wood() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, house_in_the_wood, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Fans,
     rules: RuleText {
         summary: "Thirty-five little fans, up or down in suit, and nowhere to put a card aside.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ho
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "fans", "up or down", "same suit"],
-    navigation: Navigation::Piles,
 });

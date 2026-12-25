@@ -20,10 +20,7 @@ pub fn big_ben() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_ben, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ClockFace),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ClockFace),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Set a clock with two decks, while the stock keeps twelve columns at three cards.",
@@ -39,6 +36,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "clock face", "twelve columns", "no redeal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Father Time"]);

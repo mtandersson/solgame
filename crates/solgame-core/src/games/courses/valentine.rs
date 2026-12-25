@@ -56,10 +56,7 @@ pub fn valentine() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, valentine, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Let the deck go round until the suits have sorted themselves.",
@@ -74,5 +71,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, va
     },
     difficulty: Difficulty::Moderate,
     tags: &["one waste", "unlimited redeals", "luck", "slow"],
-    navigation: Navigation::Piles,
 });

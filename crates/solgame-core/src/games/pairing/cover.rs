@@ -15,10 +15,7 @@ pub fn cover() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cover, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::FourDiscard),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::FourDiscard),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Discard two cards of the same suit, over and over.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Easy,
     tags: &["same suit", "pairs", "quick"],
-    navigation: Navigation::Piles,
 });

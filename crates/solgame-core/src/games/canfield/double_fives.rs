@@ -37,10 +37,7 @@ pub fn double_fives() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_fives, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Play one deck on the table while the other comes five cards at a time.",
@@ -55,5 +52,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "build in suit", "open", "one redeal"],
-    navigation: Navigation::Piles,
 });

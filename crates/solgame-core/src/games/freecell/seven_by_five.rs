@@ -10,10 +10,7 @@ pub fn seven_by_five() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seven_by_five, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 210 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Play with seven columns and five temporary cells.",
@@ -23,5 +20,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open information", "temporary cells"],
-    navigation: Navigation::Piles,
 });

@@ -16,10 +16,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     freds_spider,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::Spider,
         rules: RuleText {
             summary: "An open Spider where cards go home one by one.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["open tableau", "two decks", "single cards home"],
-        navigation: Navigation::Piles,
     },
 );

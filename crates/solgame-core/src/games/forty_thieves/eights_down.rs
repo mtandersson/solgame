@@ -35,10 +35,7 @@ pub fn eights_down() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eights_down, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Everything runs the other way: foundations down and columns up.",
@@ -48,5 +45,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "eights dealt", "building up"],
-    navigation: Navigation::Piles,
 });

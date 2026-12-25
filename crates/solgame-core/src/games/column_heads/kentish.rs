@@ -19,10 +19,7 @@ pub fn kentish() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kentish, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Each Ace ends a column, so no Ace is ever buried.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ke
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "any suit", "open", "no stock"],
-    navigation: Navigation::Piles,
 });

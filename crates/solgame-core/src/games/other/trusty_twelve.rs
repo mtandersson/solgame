@@ -39,10 +39,7 @@ pub fn trusty_twelve() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trusty_twelve, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TwelveStock),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TwelveStock),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build down among twelve piles until the last stock card is on the table.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["automatic refills", "twelve piles", "single cards", "no foundation"],
-    navigation: Navigation::Piles,
 });

@@ -22,10 +22,7 @@ pub fn king_only_bakers() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, king_only_bakers, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::Cells),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::Cells),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build suited runs and save empty columns for Kings.",
@@ -35,5 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Moderate,
     tags: &["suited building", "King-only gaps", "four cells"],
-    navigation: Navigation::Piles,
 });

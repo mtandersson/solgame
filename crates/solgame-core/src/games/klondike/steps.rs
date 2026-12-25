@@ -9,10 +9,7 @@ pub fn steps() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, steps, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 230 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 230 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build eight foundations from a seven-column staircase and two decks.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "one redeal", "open vacancies"],
-    navigation: Navigation::Piles,
 });

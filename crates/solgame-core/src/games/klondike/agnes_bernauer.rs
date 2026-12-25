@@ -22,7 +22,7 @@ pub fn agnes_bernauer() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, agnes_bernauer, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Klondike with open columns, where the stock feeds seven reserves.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
     },
     difficulty: Difficulty::Easy,
     tags: &["dealt base rank", "open", "reserves", "stock rows"],
-    navigation: Navigation::Piles,
 });

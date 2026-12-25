@@ -9,10 +9,7 @@ pub fn curds_and_whey() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, curds_and_whey, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Build in suit, or stack cards of one rank to get at the cards below.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cu
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "same suit or rank", "sorted columns"],
-    navigation: Navigation::Piles,
 });

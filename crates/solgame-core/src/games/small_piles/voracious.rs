@@ -24,10 +24,7 @@ pub fn voracious() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, voracious, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Twelve columns in suit that swallow the top of the waste as soon as they are empty.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, vo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "twelve columns", "same suit", "one pass"],
-    navigation: Navigation::Piles,
 });

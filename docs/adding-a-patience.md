@@ -25,9 +25,10 @@ stable ID in the sorted [link table](../crates/solgame-app/src/wikipedia.rs).
    `DealStep::REST` and `Link::DOWN_ALTERNATING`, `DOWN_IN_SUIT`, `UP_IN_SUIT`
    and `ANY` cover the common parts. Keep released rule and shuffle revisions
    stable.
-3. Supply the catalog name, family, rules, difficulty, tags, navigation and
-   scoring. Choose `DesktopProfile::DEFAULT` for standard ten-column boards,
-   or reuse a compatible profile. For example, `Strip::SevenWaste` gives
+3. Supply the catalog name, family, rules, difficulty and tags. Choose
+   `DesktopProfile::DEFAULT` for standard ten-column boards, or name a layout with
+   `DesktopProfile::columns` or `DesktopProfile::grid`. Left and Right stop at every
+   pile; add `.exposed_cards()` to the definition to stop at every open card. For example, `Strip::SevenWaste` gives
    seven columns plus stock and waste. `Grid::Fans(6)` puts six fans in
    each row. `Grid::Large` fits any three- or four-deck table: the app
    derives the rows and card sizes from the piles. Pair games can use `Activation::Pair` and

@@ -47,10 +47,7 @@ pub(super) fn by_steps(identity: BuiltinIdentity) -> GameSpec {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, one234, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Calculation with all cards open in eight columns.",
@@ -65,5 +62,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, on
     },
     difficulty: Difficulty::Hard,
     tags: &["arithmetic", "open cards", "eight columns"],
-    navigation: Navigation::Piles,
 });

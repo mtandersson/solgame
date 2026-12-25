@@ -17,10 +17,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     eight_x_eight,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::EightCompact),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::EightCompact),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down with alternating colours across eight columns.",
@@ -30,6 +27,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["packed runs", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

@@ -22,7 +22,7 @@ pub fn s_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, s_patience, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Thirteen foundations, one for each rank, and two heaps for what does not fit.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, s_
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "any suit", "thirteen foundations", "single pass"],
-    navigation: Navigation::Piles,
 }).also_called(&["Letter S"]);

@@ -21,10 +21,7 @@ pub fn cromwell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cromwell, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Fans,
     rules: RuleText {
         summary: "Twenty-six fans in suit where runs move, and one covered card may come to the top.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "fans", "same suit", "one raise"],
-    navigation: Navigation::Piles,
 });

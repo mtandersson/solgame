@@ -19,10 +19,7 @@ pub fn flipper() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, flipper, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Seven cells, each of which locks the column below it while it is in use.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     },
     difficulty: Difficulty::Moderate,
     tags: &["locked columns", "free runs", "seven cells"],
-    navigation: Navigation::Piles,
 });

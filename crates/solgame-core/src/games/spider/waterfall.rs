@@ -38,10 +38,7 @@ pub fn waterfall() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, waterfall, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "All 104 cards go home on one pile, suit after suit.",
@@ -57,5 +54,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "one foundation", "any suit", "stock rows"],
-    navigation: Navigation::Piles,
 });

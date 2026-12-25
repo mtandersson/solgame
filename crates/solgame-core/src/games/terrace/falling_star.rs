@@ -13,7 +13,7 @@ pub fn falling_star() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, falling_star, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Signora with one column less and a first card that the deal picks.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fa
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

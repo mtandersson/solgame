@@ -12,13 +12,10 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     patient_pairs,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::PairingColumns {
-                columns: 13,
-                refill: false,
-            }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::PairingColumns {
+            columns: 13,
+            refill: false,
+        }),
         family: Family::Pairs,
         rules: RuleText {
             summary: "Clear the table by removing equal ranks in pairs.",
@@ -29,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["equal-rank pairs", "no manual draws"],
-        navigation: Navigation::Piles,
     },
 );

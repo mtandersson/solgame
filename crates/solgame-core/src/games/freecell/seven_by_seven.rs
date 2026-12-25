@@ -32,10 +32,7 @@ pub fn seven_by_seven() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seven_by_seven, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Three cells that start full, runs in suit both ways, and two redeals.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
     },
     difficulty: Difficulty::Moderate,
     tags: &["same suit", "up and down", "three cells", "two redeals"],
-    navigation: Navigation::Piles,
 });

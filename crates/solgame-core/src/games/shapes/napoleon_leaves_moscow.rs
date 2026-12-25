@@ -20,10 +20,7 @@ pub fn napoleon_leaves_moscow() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleon_leaves_moscow, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Napoleon Takes Moscow with whole runs on the move and longer columns.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, na
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "two redeals"],
-    navigation: Navigation::Piles,
 });

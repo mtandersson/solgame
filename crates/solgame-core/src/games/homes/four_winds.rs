@@ -57,10 +57,7 @@ pub fn four_winds() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, four_winds, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Each suit has four places beside its foundation for cards that must wait.",
@@ -74,5 +71,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Hard,
     tags: &["four corners", "one redeal", "waiting places"],
-    navigation: Navigation::Piles,
 });

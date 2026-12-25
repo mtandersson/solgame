@@ -37,10 +37,7 @@ pub fn zerline_three_decks() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, zerline_three_decks, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Castles,
     rules: RuleText {
         summary: "Zerline with three decks and room for six cards on the side.",
@@ -56,5 +53,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ze
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "any suit", "Kings first", "single pass"],
-    navigation: Navigation::Piles,
 });

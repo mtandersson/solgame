@@ -50,10 +50,7 @@ pub fn the_jolly_roger() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, the_jolly_roger, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Spider,
     rules: RuleText {
         summary: "Spider by twos: short runs of six, and Aces on their own.",
@@ -70,5 +67,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "by twos", "thirteen columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

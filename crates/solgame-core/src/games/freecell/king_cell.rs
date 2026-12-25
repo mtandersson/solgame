@@ -39,7 +39,7 @@ pub fn king_cell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, king_cell, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down regardless of suit and colour, keeping cells free for longer runs.",
@@ -49,5 +49,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Moderate,
     tags: &["packed runs", "foundation building"],
-    navigation: Navigation::Piles,
 });

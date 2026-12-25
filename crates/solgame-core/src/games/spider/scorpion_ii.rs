@@ -13,10 +13,7 @@ pub fn scorpion_ii() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, scorpion_ii, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Scorpion with nine hidden cards instead of twelve.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit"],
-    navigation: Navigation::Piles,
 });

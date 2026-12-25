@@ -22,10 +22,7 @@ pub fn school() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, school, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Trefoil with fans that take cards of the same rank.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "same rank", "two redeals"],
-    navigation: Navigation::Piles,
 });

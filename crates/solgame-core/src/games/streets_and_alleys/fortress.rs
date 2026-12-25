@@ -14,10 +14,7 @@ pub fn fortress() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fortress, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::TenNumbered),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::TenNumbered),
     family: Family::Castles,
     rules: RuleText {
         summary: "Build suited sequences in either direction across ten open columns.",
@@ -27,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     },
     difficulty: Difficulty::Hard,
     tags: &["castle", "open tableau", "suited neighbors", "no stock"],
-    navigation: Navigation::Piles,
 });

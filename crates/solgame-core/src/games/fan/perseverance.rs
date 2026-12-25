@@ -12,7 +12,7 @@ pub fn perseverance() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, perseverance, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Cruel with runs that move, and a redeal that changes less.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "suited runs", "ordered redeal"],
-    navigation: Navigation::Piles,
 });

@@ -19,7 +19,7 @@ pub fn arizona() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, arizona, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveRows), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Wildflower where any ordered run moves, whatever the suits.",
@@ -29,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ar
     },
     difficulty: Difficulty::Easy,
     tags: &["bouquet", "open tableau", "runs", "no stock"],
-    navigation: Navigation::Piles,
 });

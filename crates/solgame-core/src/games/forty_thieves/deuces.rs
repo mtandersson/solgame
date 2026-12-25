@@ -45,5 +45,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Moderate,
     tags: &["le deux", "two decks", "twos home", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 });

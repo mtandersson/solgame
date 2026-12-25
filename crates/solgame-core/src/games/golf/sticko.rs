@@ -71,5 +71,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Hard,
     tags: &["32 cards", "one foundation", "hand of sixteen"],
-    navigation: Navigation::Piles,
 });

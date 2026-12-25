@@ -30,7 +30,7 @@ pub fn bureau() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bureau, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Two decks whose foundations also alternate in colour, and no gap is ever filled.",
@@ -40,5 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bu
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating foundations", "draw one", "one redeal"],
-    navigation: Navigation::Piles,
 });

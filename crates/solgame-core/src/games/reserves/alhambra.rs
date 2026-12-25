@@ -10,10 +10,7 @@ pub fn alhambra() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alhambra, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Dig out the reserves by building on the waste.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "both ways", "two redeals"],
-    navigation: Navigation::Piles,
 });

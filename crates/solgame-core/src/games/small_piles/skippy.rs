@@ -34,10 +34,7 @@ pub fn skippy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, skippy, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Sixteen open fans, four cells and one pass through the stock.",
@@ -47,5 +44,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sk
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "sixteen columns", "four cells", "dealt base rank"],
-    navigation: Navigation::Piles,
 });

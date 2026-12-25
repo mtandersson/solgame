@@ -48,7 +48,7 @@ pub fn friday() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, friday, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Clear ten short columns and three cards beside the stock in pairs that add up to 13.",
@@ -58,5 +58,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fr
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 13", "pairs", "automatic refill"],
-    navigation: Navigation::Piles,
 });

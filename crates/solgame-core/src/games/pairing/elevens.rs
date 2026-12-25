@@ -23,10 +23,7 @@ pub fn elevens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, elevens, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Remove pairs adding to eleven or a Jack, Queen and King together.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     },
     difficulty: Difficulty::Moderate,
     tags: &["group selection", "arithmetic", "automatic refill"],
-    navigation: Navigation::Piles,
 });

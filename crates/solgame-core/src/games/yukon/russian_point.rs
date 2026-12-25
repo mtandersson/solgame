@@ -23,10 +23,7 @@ pub fn russian_point() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, russian_point, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Open a pointed layout by mixing same-suit tail moves with four stock rounds.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ru
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "suited building", "partial last row"],
-    navigation: Navigation::Piles,
 });

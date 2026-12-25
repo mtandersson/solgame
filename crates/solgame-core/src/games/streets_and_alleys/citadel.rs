@@ -13,10 +13,7 @@ pub fn citadel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, citadel, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::CastleHomes(8)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::CastleHomes(8)),
     family: Family::Castles,
     rules: RuleText {
         summary: "The opening deal sends cards straight home whenever their suit is ready.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ci
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "single card"],
-    navigation: Navigation::Piles,
 });

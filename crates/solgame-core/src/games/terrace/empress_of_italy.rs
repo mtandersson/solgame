@@ -18,10 +18,7 @@ pub fn empress_of_italy() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, empress_of_italy, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Queen of Italy with four decks and a reserve of nineteen.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, em
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

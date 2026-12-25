@@ -31,10 +31,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     variegated_canfield,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Two-deck Canfield that starts from the eight Aces and allows three passes.",
@@ -44,6 +41,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "reserve", "dealt aces", "two redeals"],
-        navigation: Navigation::Piles,
     },
 );

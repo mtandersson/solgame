@@ -25,10 +25,7 @@ pub fn sly_fox() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sly_fox, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Spread twenty cards over the piles as you like, before you may touch the piles again.",
@@ -45,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sl
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "free placing", "no redeal"],
-    navigation: Navigation::Piles,
 });

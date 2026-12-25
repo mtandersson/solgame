@@ -9,7 +9,7 @@ pub fn trigon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trigon, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build down in suit and carry suited sequences together.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Moderate,
     tags: &["suited sequences", "draw one", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

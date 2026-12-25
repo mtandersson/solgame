@@ -20,7 +20,7 @@ pub fn suit_triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, suit_triangle, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Ten columns built strictly in suit, with endless redeals.",
@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "suited sequences", "unlimited redeals"],
-    navigation: Navigation::Piles,
 });

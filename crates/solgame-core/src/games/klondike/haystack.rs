@@ -8,7 +8,7 @@ pub fn haystack() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, haystack, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Build down by alternating colour with one stacked reserve.",
@@ -18,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     },
     difficulty: Difficulty::Moderate,
     tags: &["stacked reserve", "alternating colours"],
-    navigation: Navigation::Piles,
 });

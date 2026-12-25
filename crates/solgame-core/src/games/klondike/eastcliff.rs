@@ -9,10 +9,7 @@ pub fn eastcliff() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eastcliff, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Uncover seven short columns with no second pass through the stock.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ea
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "short columns", "single pass"],
-    navigation: Navigation::Piles,
 });

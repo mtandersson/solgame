@@ -26,7 +26,7 @@ pub fn junction() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, junction, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Four short decks, seven columns and one pass through the stock.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ju
     },
     difficulty: Difficulty::Hard,
     tags: &["short deck", "four decks", "alternating colours", "no redeal"],
-    navigation: Navigation::Piles,
 });

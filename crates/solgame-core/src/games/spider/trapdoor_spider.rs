@@ -27,10 +27,7 @@ pub fn trapdoor_spider() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trapdoor_spider, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Spider,
     rules: RuleText {
         summary: "Spider where every card from the stock first waits above its column.",
@@ -48,5 +45,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserves", "ten columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

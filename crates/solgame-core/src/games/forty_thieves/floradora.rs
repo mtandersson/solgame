@@ -50,10 +50,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     floradora,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down with single cards and send the Kings to their own home.",
@@ -65,6 +62,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

@@ -22,10 +22,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     six_by_six,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::Klondike,
         rules: RuleText {
             summary: "The stock falls on the first column, one card at a time.",
@@ -35,6 +32,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["any suit", "suited runs", "one pass"],
-        navigation: Navigation::Piles,
     },
 );

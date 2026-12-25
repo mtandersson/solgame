@@ -17,10 +17,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     adelaide,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::Yukon,
         rules: RuleText {
             summary: "Outback with a second walk through the stock.",
@@ -30,6 +27,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "unordered groups", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

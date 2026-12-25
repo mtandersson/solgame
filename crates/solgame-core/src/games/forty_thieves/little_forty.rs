@@ -25,10 +25,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     little_forty,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::WideStock(10)),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::WideStock(10)),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Any suit will do, with three walks through the stock.",
@@ -38,6 +35,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw three", "two redeals"],
-        navigation: Navigation::Piles,
     },
 );

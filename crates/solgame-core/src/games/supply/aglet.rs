@@ -33,10 +33,7 @@ pub fn aglet() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aglet, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Eight open columns and one deep pile for everything in the way.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
     },
     difficulty: Difficulty::Moderate,
     tags: &["open cards", "one deep pile", "any suit"],
-    navigation: Navigation::Piles,
 });

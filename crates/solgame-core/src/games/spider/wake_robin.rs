@@ -16,7 +16,7 @@ pub fn wake_robin() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wake_robin, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Trillium on nine columns, where suits do not matter.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     },
     difficulty: Difficulty::Moderate,
     tags: &["any suit", "two decks", "nine columns", "stock rows"],
-    navigation: Navigation::Piles,
 });

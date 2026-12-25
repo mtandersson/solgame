@@ -12,10 +12,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     double_canfield,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Canfield with two decks and five columns.",
@@ -25,6 +22,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Easy,
         tags: &["two decks", "reserve", "wrapping", "draw three"],
-        navigation: Navigation::Piles,
     },
 );

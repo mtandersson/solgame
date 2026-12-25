@@ -19,10 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     steve,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
         family: Family::Klondike,
         rules: RuleText {
             summary: "Build on any suit, but only a run of one suit moves as a whole.",
@@ -32,6 +29,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "suited runs", "stock rows"],
-        navigation: Navigation::Piles,
     },
 );

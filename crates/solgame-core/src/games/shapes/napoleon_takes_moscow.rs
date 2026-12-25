@@ -19,10 +19,7 @@ pub fn napoleon_takes_moscow() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleon_takes_moscow, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Fight your way through sixteen crossed cards in the middle.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, na
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "two redeals"],
-    navigation: Navigation::Piles,
 });

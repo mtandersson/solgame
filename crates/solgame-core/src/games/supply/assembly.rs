@@ -26,7 +26,7 @@ pub fn assembly() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, assembly, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Suits never matter: build down on four columns and up on four foundations.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, as
     },
     difficulty: Difficulty::Moderate,
     tags: &["any suit", "four columns", "single pass"],
-    navigation: Navigation::Piles,
 });

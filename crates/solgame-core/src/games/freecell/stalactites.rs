@@ -36,10 +36,7 @@ pub(super) fn build(identity: BuiltinIdentity, step: RankStep) -> Arc<GameSpec> 
 pub(super) const LAYOUT: &str = "Four cards of any rank start the four foundations. The other 48 cards lie open in eight columns of six, and the two cells start empty.";
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stalactites, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Four foundations in any suit, two cells, and nothing else to help you.",
@@ -49,5 +46,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["any suit", "two cells", "no building"],
-    navigation: Navigation::Piles,
 }).also_called(&["Old Mole", "Grampus"]);

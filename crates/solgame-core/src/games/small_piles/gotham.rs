@@ -21,10 +21,7 @@ pub fn gotham() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gotham, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "New York with taller columns that build whatever the suit.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "three side piles", "any suit", "dealt base rank"],
-    navigation: Navigation::Piles,
 });

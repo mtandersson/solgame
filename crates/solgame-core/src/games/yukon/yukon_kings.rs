@@ -19,10 +19,7 @@ pub fn yukon_kings() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yukon_kings, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 500 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 500 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Yukon without foundations: sort the whole deck on the columns.",
@@ -32,5 +29,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
     },
     difficulty: Difficulty::Moderate,
     tags: &["no foundations", "loose groups"],
-    navigation: Navigation::Piles,
 });

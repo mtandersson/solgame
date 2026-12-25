@@ -13,10 +13,7 @@ pub fn double_kingsley() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_kingsley, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::NineCompact),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::NineCompact),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Double Klondike turned around: foundations go down from the King, and columns go up from the Ace.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "foundations down", "draw one", "single pass"],
-    navigation: Navigation::Piles,
 });

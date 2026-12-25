@@ -23,7 +23,7 @@ pub fn leap_year() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, leap_year, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Auld Lang Syne with four decks: send cards home before the next row covers them.",
@@ -39,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, le
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "rank-only homes", "no tableau building"],
-    navigation: Navigation::Piles,
 });

@@ -64,7 +64,7 @@ pub fn odd_and_even() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, odd_and_even, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 120 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Build suited foundations in two-rank jumps, feeding them from nine open reserves.",
@@ -79,5 +79,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, od
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rank steps", "reserve refill"],
-    navigation: Navigation::Piles,
 });

@@ -50,10 +50,7 @@ pub fn monte_carlo() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, monte_carlo, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::FiveByFive),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::FiveByFive),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Pair neighboring cards of equal rank, and choose when to close the gaps.",
@@ -63,5 +60,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal ranks", "grid", "pairs", "fill"],
-    navigation: Navigation::Piles,
 });

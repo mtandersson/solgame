@@ -14,7 +14,7 @@ pub fn eternal_triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eternal_triangle, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 340 }),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Everything on the table is in view, but the stock keeps piling on.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, et
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "open tableau", "stock rows"],
-    navigation: Navigation::Piles,
 });

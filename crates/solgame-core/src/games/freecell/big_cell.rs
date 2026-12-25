@@ -15,10 +15,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     big_cell,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Three decks and only four cells, but whole runs move freely.",
@@ -33,6 +30,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             "four cells",
             "all cards open",
         ],
-        navigation: Navigation::Piles,
     },
 );

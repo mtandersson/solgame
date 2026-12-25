@@ -37,7 +37,7 @@ pub fn grandfathers_clock() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, grandfathers_clock, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ClockFace), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ClockFace),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Set the clock: build the twelve foundations until each shows its own hour.",
@@ -48,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     },
     difficulty: Difficulty::Easy,
     tags: &["clock face", "open cards", "twelve foundations", "no stock"],
-    navigation: Navigation::Piles,
 });

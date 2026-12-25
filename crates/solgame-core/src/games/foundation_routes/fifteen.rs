@@ -21,7 +21,7 @@ pub fn fifteen() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fifteen, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Castles,
     rules: RuleText {
         summary: "Both decks open in fifteen columns that build up or down in suit.",
@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "up or down", "all cards open"],
-    navigation: Navigation::Piles,
 });

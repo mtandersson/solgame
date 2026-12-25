@@ -9,10 +9,7 @@ pub fn doublets() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, doublets, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::PairingColumns { columns: 12, refill: true }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::PairingColumns { columns: 12, refill: true }),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Clear the table by removing equal ranks in pairs.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal-rank pairs", "no manual draws"],
-    navigation: Navigation::Piles,
 });

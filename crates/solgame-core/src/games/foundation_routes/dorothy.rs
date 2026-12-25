@@ -20,10 +20,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     dorothy,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Calculation,
         rules: RuleText {
             summary: "Odd cards, even cards and court cards each have foundations of their own.",
@@ -33,6 +30,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["one deck", "rank steps", "one redeal"],
-        navigation: Navigation::Piles,
     },
 );

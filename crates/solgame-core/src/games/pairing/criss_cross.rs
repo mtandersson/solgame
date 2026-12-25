@@ -38,7 +38,7 @@ pub fn criss_cross() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, criss_cross, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Pair equal ranks from four cards, the stock and the waste, once through the deck.",
@@ -48,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Hard,
     tags: &["same rank", "single pass", "open stock"],
-    navigation: Navigation::Piles,
 });

@@ -18,10 +18,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     limited,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::WideStock(12)),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::WideStock(12)),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down on the tableau in the same suit and build suited foundations.",
@@ -31,6 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

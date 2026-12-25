@@ -8,10 +8,7 @@ pub fn little_gate() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, little_gate, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Gate with only four columns.",
@@ -21,5 +18,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, li
     },
     difficulty: Difficulty::Hard,
     tags: &["two reserves", "automatic refill", "four columns"],
-    navigation: Navigation::Piles,
 });

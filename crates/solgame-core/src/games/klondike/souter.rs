@@ -21,10 +21,7 @@ pub fn souter() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, souter, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Moving Left with one redeal.",
@@ -41,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, so
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colors", "draw one", "one redeal"],
-    navigation: Navigation::Piles,
 });

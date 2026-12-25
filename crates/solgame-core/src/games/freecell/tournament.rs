@@ -32,10 +32,7 @@ pub fn tournament() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tournament, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 225 }),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Eight cells are all you have: nothing can be built on the columns.",
@@ -46,5 +43,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, to
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock", "no building", "eight cells", "two redeals"],
-    navigation: Navigation::Piles,
 }).also_called(&["La Nivernaise", "Maréchal Saxe"]);

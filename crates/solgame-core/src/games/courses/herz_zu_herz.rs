@@ -8,10 +8,7 @@ pub fn herz_zu_herz() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, herz_zu_herz, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Knockout with hearts, and no new card for those that you take.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, he
     },
     difficulty: Difficulty::Hard,
     tags: &["32 cards", "one suit", "quick", "luck"],
-    navigation: Navigation::Piles,
 });

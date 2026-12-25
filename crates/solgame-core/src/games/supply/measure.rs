@@ -10,10 +10,7 @@ pub fn measure() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, measure, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Bring all 52 cards onto a single foundation.",
@@ -24,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, me
     },
     difficulty: Difficulty::Hard,
     tags: &["one foundation", "eight heaps", "any suit"],
-    navigation: Navigation::Piles,
 });

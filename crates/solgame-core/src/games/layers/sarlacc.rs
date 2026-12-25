@@ -48,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sa
     },
     difficulty: Difficulty::Hard,
     tags: &["freecell style", "overlapping", "drop down", "six cells"],
-    navigation: Navigation::Piles,
 });

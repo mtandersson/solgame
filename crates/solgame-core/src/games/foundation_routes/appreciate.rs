@@ -25,10 +25,7 @@ pub fn appreciate() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, appreciate, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "One234 where two columns build down for each foundation.",
@@ -44,5 +41,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ap
     },
     difficulty: Difficulty::Moderate,
     tags: &["arithmetic", "open cards", "columns in steps"],
-    navigation: Navigation::Piles,
 });

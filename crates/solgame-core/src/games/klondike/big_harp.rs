@@ -24,10 +24,7 @@ pub fn big_harp() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_harp, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::WideStock(10)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Work through a ten-column staircase with two decks and flexible gaps.",
@@ -37,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "two decks", "single pass"],
-    navigation: Navigation::Piles,
 });

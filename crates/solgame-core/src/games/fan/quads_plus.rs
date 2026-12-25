@@ -20,10 +20,7 @@ pub fn quads_plus() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quads_plus, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Quads with all Aces home and one empty column from the start.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Moderate,
     tags: &["same rank", "columns of four", "aces home"],
-    navigation: Navigation::Piles,
 });

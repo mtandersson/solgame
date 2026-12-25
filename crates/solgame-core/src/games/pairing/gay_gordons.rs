@@ -38,7 +38,7 @@ pub fn gay_gordons() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gay_gordons, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Clear an open deck in pairs: sums of eleven, King with Queen, and Jack with Jack.",
@@ -48,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ga
     },
     difficulty: Difficulty::Moderate,
     tags: &["pairs", "sum 11", "no stock", "all visible"],
-    navigation: Navigation::Piles,
 }).also_called(&["Exit"]);

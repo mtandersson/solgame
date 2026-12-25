@@ -20,7 +20,7 @@ pub fn father() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, father, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Grandfather with only twelve piles, and gaps that you fill yourself.",
@@ -30,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fa
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "two-card columns", "one redeal"],
-    navigation: Navigation::Piles,
 });

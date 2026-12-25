@@ -28,7 +28,7 @@ pub fn napoleons_quadrilateral() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleons_quadrilateral, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Napoleon’s Square one card at a time, where fitting cards go home during the deal.",
@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, na
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "in suit", "one pass"],
-    navigation: Navigation::Piles,
 });

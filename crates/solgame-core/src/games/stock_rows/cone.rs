@@ -34,10 +34,7 @@ pub fn cone() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cone, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Four foundations that go round twice, and columns that go on past the Ace.",
@@ -53,5 +50,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open tableau", "stock rows"],
-    navigation: Navigation::Piles,
 });

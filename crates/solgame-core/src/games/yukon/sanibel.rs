@@ -21,10 +21,7 @@ pub fn sanibel() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sanibel, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Double Yukon with ten equal columns and four cards in the stock.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "Yukon", "hidden cards", "one pass"],
-    navigation: Navigation::Piles,
 });

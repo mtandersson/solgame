@@ -17,10 +17,7 @@ pub fn chinese_solitaire() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chinese_solitaire, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Yukon in a square, with three cards held back.",
@@ -30,6 +27,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "alternating colours", "single stock row"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Chinese Discipline"]);

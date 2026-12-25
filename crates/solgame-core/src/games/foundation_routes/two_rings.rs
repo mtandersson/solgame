@@ -15,7 +15,7 @@ pub fn two_rings() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, two_rings, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sevens go up, Sixes go down, and eight piles wait for their turn.",
@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tw
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "sixes and sevens", "stock rows", "one redeal"],
-    navigation: Navigation::Piles,
 });

@@ -41,10 +41,7 @@ pub fn twilight_zone() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twilight_zone, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "A card that goes on the waste is out of reach until a reserve calls it back.",
@@ -61,5 +58,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tw
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "alternating colours", "one redeal"],
-    navigation: Navigation::Piles,
 });

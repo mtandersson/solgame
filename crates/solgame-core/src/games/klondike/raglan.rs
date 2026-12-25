@@ -26,7 +26,7 @@ pub fn raglan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, raglan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 260 }),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
@@ -36,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ra
     },
     difficulty: Difficulty::Moderate,
     tags: &["one-way reserve", "foundation building"],
-    navigation: Navigation::Piles,
 });

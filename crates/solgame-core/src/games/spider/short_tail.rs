@@ -14,7 +14,7 @@ pub fn short_tail() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, short_tail, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Eight single cards and one cell that holds any number of cards.",
@@ -24,5 +24,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sh
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "one deep cell", "stock rows"],
-    navigation: Navigation::Piles,
 });

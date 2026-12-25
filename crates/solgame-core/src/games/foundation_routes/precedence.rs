@@ -19,10 +19,7 @@ pub fn precedence() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, precedence, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Eight foundations that open one after the other, each a rank below the last.",
@@ -37,6 +34,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "strict order", "two redeals", "no columns"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Order of Precedence", "Succession"]);

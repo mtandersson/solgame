@@ -18,10 +18,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     four_stacks,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Spider,
         rules: RuleText {
             summary: "Four tall stacks and six empty columns to sort them in.",
@@ -36,6 +33,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             "alternating colours",
             "sorted columns",
         ],
-        navigation: Navigation::Piles,
     },
 );

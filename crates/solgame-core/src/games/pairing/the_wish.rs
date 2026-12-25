@@ -12,10 +12,7 @@ pub fn the_wish() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, the_wish, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::PairingColumns { columns: 8, refill: false }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::PairingColumns { columns: 8, refill: false }),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Clear eight short columns by removing equal ranks in pairs.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     },
     difficulty: Difficulty::Easy,
     tags: &["short deck", "equal-rank pairs", "all cards open"],
-    navigation: Navigation::Piles,
 });

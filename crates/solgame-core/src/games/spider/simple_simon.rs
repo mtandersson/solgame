@@ -56,5 +56,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "suited runs", "open tableau", "no stock"],
-    navigation: Navigation::Piles,
 });

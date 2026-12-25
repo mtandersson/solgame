@@ -27,10 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     cast_out_nines,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Seven columns, and foundations that begin with Nines.",
@@ -40,6 +37,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "nines first", "seven columns"],
-        navigation: Navigation::Piles,
     },
 );

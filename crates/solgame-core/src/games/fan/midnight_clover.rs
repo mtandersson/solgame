@@ -32,7 +32,7 @@ pub fn midnight_clover() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, midnight_clover, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Box Fan in suit, where one covered card may come to the top.",
@@ -42,5 +42,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     },
     difficulty: Difficulty::Hard,
     tags: &["fans", "in suit", "one raise"],
-    navigation: Navigation::Piles,
 });

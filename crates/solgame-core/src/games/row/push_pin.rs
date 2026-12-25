@@ -31,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pu
     },
     difficulty: Difficulty::Moderate,
     tags: &["one row", "rank or suit", "removal"],
-    navigation: Navigation::Piles,
 });

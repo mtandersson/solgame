@@ -27,10 +27,7 @@ pub fn duke() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, duke, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Canfield from the Ace, with the reserve spread over four open piles.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, du
     },
     difficulty: Difficulty::Moderate,
     tags: &["four reserves", "draw one", "two redeals"],
-    navigation: Navigation::Piles,
 });

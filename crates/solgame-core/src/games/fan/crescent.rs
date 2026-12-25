@@ -71,10 +71,7 @@ pub fn crescent() -> Arc<GameSpec> {
     turning(IDENTITY, 3)
 }
 
-pub(super) const DESKTOP: DesktopProfile = DesktopProfile {
-    board: BoardProfile::Grid(Grid::Crescent),
-    ..DesktopProfile::DEFAULT
-};
+pub(super) const DESKTOP: DesktopProfile = DesktopProfile::grid(Grid::Crescent);
 pub(super) const LAYOUT: &str = "One Ace and one King of every suit start the eight foundations. The other 96 cards form sixteen open fans of six, in an arc around them.";
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, crescent, CatalogDetails {
@@ -88,5 +85,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open", "both directions", "three turns", "no stock"],
-    navigation: Navigation::Piles,
 }).also_called(&["La Demi-Lune", "Open Crescent"]);

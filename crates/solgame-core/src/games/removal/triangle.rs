@@ -18,10 +18,7 @@ pub fn triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triangle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Pyramids),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Pyramids),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Pyramid upside down: one free card to begin with.",
@@ -31,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Hard,
     tags: &["sum 13", "upside down", "two wastes"],
-    navigation: Navigation::ExposedCards,
-});
+}).exposed_cards();

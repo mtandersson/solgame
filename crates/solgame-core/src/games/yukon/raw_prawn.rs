@@ -11,10 +11,7 @@ pub fn raw_prawn() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, raw_prawn, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Australian Patience where any card may start a column.",
@@ -24,5 +21,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ra
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "same suit", "one pass"],
-    navigation: Navigation::Piles,
 });

@@ -20,10 +20,7 @@ pub fn number_ten() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, number_ten, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Half the table is hidden, but runs of alternating colours move together.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nu
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "alternating colours", "single pass"],
-    navigation: Navigation::Piles,
 });

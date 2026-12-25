@@ -16,10 +16,7 @@ pub fn yukon_one_suit() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yukon_one_suit, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Yukon,
     rules: RuleText {
         summary: "A gentle Yukon played with spades only.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
     },
     difficulty: Difficulty::Easy,
     tags: &["one suit", "unordered groups", "no stock"],
-    navigation: Navigation::Piles,
 });

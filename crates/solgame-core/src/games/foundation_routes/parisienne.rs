@@ -9,10 +9,7 @@ pub fn parisienne() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, parisienne, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Grand Duchess with the first Aces and Kings already in place.",
@@ -28,6 +25,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "hidden reserves", "three redeals"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["La Parisienne", "Parisian", "Isle of Capri"]);

@@ -47,10 +47,7 @@ pub fn triple_alliance() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_alliance, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Fans(9)),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Clear eighteen small fans by taking three ranks in a row at a time.",
@@ -67,6 +64,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     },
     difficulty: Difficulty::Hard,
     tags: &["runs of three", "all cards open", "cells"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Triplets"]);

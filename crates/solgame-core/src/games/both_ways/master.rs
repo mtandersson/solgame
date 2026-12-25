@@ -8,10 +8,7 @@ pub fn master() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, master, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Der kleine Napoleon with two cells and foundations that go up from the Aces.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     },
     difficulty: Difficulty::Moderate,
     tags: &["both ways", "two cells", "locked cells", "all cards open"],
-    navigation: Navigation::Piles,
 });

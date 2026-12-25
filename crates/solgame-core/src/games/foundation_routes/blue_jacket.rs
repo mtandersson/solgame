@@ -8,10 +8,7 @@ pub fn blue_jacket() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, blue_jacket, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Gallery),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Gallery),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Virginia Reel where an empty reserve takes any card.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "rank steps", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

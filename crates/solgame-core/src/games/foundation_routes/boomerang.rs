@@ -22,10 +22,7 @@ pub fn boomerang() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, boomerang, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Two short decks, on foundations that go from Seven to the Ace and come back.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "short deck", "up or down", "foundations up and down"],
-    navigation: Navigation::Piles,
 });

@@ -9,10 +9,7 @@ pub fn vertical() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, vertical, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 240 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 240 }),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Clear the table by removing equal ranks in pairs.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ve
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal-rank pairs", "no manual draws"],
-    navigation: Navigation::Piles,
 });

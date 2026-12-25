@@ -15,10 +15,7 @@ pub fn tasmanian_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tasmanian_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SevenSuited),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SevenSuited),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Australian Patience by threes, with endless redeals.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ta
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "same suit", "draw three"],
-    navigation: Navigation::Piles,
 });

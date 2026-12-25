@@ -12,7 +12,7 @@ pub fn ripple_fan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ripple_fan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Cruel with thirteen columns, and Aces that you must find yourself.",
@@ -23,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ri
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "open tableau", "ordered redeal"],
-    navigation: Navigation::Piles,
 });

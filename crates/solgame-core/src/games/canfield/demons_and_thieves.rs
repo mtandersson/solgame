@@ -38,10 +38,7 @@ pub fn demons_and_thieves() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, demons_and_thieves, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Canfield on the left and Forty Thieves on the right, with one stock for both.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "wrapping", "two redeals"],
-    navigation: Navigation::Piles,
 });

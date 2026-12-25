@@ -16,5 +16,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ||
     },
     difficulty: Difficulty::Easy,
     tags: &["foundations", "alternating colors", "draw one"],
-    navigation: Navigation::Piles,
 });

@@ -21,10 +21,7 @@ pub fn shifting() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, shifting, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Sir Tommy where cards can move from heap to heap.",
@@ -39,5 +36,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sh
     },
     difficulty: Difficulty::Moderate,
     tags: &["four heaps", "moves between heaps", "any suit"],
-    navigation: Navigation::Piles,
 });

@@ -40,6 +40,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
     },
     difficulty: Difficulty::Moderate,
     tags: &["one row", "arithmetic", "removal"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Seventh Wonder", "The Magic Seven"]);

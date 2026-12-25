@@ -53,10 +53,7 @@ pub fn regal_family() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, regal_family, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Twenty piles in a ring, and foundations that end with the court cards on top.",
@@ -71,5 +68,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "ring", "no redeal"],
-    navigation: Navigation::Piles,
 });

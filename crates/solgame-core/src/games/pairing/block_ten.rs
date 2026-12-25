@@ -18,7 +18,7 @@ pub fn block_ten() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, block_ten, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ThreeByThree), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::ThreeByThree),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Remove pairs that add up to ten and equal court cards, until only the Tens are left.",
@@ -28,5 +28,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     },
     difficulty: Difficulty::Hard,
     tags: &["pairs", "sum 10", "automatic refill"],
-    navigation: Navigation::Piles,
 });

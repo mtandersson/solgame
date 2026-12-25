@@ -49,7 +49,7 @@ pub fn double_aces_and_kings() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_aces_and_kings, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Aces and Kings with four decks and twice as many foundations.",
@@ -65,5 +65,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "bidirectional homes", "foundation transfers"],
-    navigation: Navigation::Piles,
 });

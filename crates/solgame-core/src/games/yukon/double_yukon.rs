@@ -13,10 +13,7 @@ pub fn double_yukon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_yukon, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::WideStock(10)),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::WideStock(10)),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Free the hidden cards across ten columns in a two-deck Yukon deal.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "two decks", "ten columns"],
-    navigation: Navigation::Piles,
 });

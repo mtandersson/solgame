@@ -32,10 +32,7 @@ pub fn heads_and_tails() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, heads_and_tails, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Heads build up, tails build down, and hidden cards in between fill the gaps.",
@@ -51,5 +48,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, he
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "both ways", "hidden cards", "no stock"],
-    navigation: Navigation::Piles,
 });

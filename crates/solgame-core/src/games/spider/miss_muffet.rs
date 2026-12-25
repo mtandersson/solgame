@@ -13,10 +13,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     miss_muffet,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Spider,
         rules: RuleText {
             summary: "Curds and Whey on ten deeper columns.",
@@ -27,6 +24,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["open tableau", "same suit or rank", "sorted columns"],
-        navigation: Navigation::Piles,
     },
 );

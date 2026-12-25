@@ -24,10 +24,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     rainbow,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::ReserveColumns),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::ReserveColumns),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Canfield where the columns take any suit, with a single walk through the stock.",
@@ -37,6 +34,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["reserve", "any suit", "draw one", "no redeal"],
-        navigation: Navigation::Piles,
     },
 );

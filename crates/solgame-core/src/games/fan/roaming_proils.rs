@@ -41,10 +41,7 @@ pub fn roaming_proils() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, roaming_proils, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Gather up to three cards of a rank on fans with hidden cards.",
@@ -60,5 +57,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Hard,
     tags: &["fans", "same rank", "hidden cards"],
-    navigation: Navigation::Piles,
 });

@@ -48,10 +48,7 @@ pub fn bisley() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bisley, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::BakersDozen,
     rules: RuleText {
         summary: "Every suit is built from both ends at once.",
@@ -62,5 +59,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     },
     difficulty: Difficulty::Moderate,
     tags: &["two way homes", "same suit", "thirteen columns"],
-    navigation: Navigation::Piles,
 });

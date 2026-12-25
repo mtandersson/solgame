@@ -29,7 +29,7 @@ pub fn very_big_divorce() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, very_big_divorce, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Spider,
     rules: RuleText {
         summary: "Grounds for a Divorce with four decks on twelve columns.",
@@ -39,5 +39,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ve
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "round the corner", "stock rows"],
-    navigation: Navigation::Piles,
 });

@@ -50,10 +50,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     free_fan,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 155 }),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 155 }),
         family: Family::Fans,
         rules: RuleText {
             summary: "Build four suited foundations from the exposed fans.",
@@ -64,6 +61,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["fans", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

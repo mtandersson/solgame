@@ -31,10 +31,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     napoleons_shoulder,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Columns(Strip::WideStock(12)),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::columns(Strip::WideStock(12)),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down by rank and reserve empty columns for cards from the waste.",
@@ -44,6 +41,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],
-        navigation: Navigation::Piles,
     },
 );

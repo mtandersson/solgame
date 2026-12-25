@@ -12,10 +12,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     nordic,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Spider,
         rules: RuleText {
             summary: "Miss Muffet with gaps that take any card.",
@@ -31,6 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             "any card in gaps",
             "sorted columns",
         ],
-        navigation: Navigation::Piles,
     },
 );

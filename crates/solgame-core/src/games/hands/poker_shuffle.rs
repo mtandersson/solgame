@@ -26,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, po
     },
     difficulty: Difficulty::Moderate,
     tags: &["poker hands", "open cards", "points"],
-    navigation: Navigation::Piles,
 });

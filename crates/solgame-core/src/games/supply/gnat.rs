@@ -8,10 +8,7 @@ pub fn gnat() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gnat, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Four heaps in suit, with the Aces at home and six open cards beside them.",
@@ -26,5 +23,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gn
     },
     difficulty: Difficulty::Hard,
     tags: &["four heaps", "six open cards", "same suit"],
-    navigation: Navigation::Piles,
 });

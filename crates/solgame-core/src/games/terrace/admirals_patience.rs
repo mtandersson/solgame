@@ -18,10 +18,7 @@ pub fn admirals_patience() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, admirals_patience, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Reserves,
     rules: RuleText {
         summary: "General's Patience with four decks and eleven columns.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ad
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "reserve", "no redeal"],
-    navigation: Navigation::Piles,
 });

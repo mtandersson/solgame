@@ -16,10 +16,7 @@ pub fn stronghold() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stronghold, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::CastleCell),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::CastleCell),
     family: Family::Castles,
     rules: RuleText {
         summary: "Use a single holding cell to open up a fully visible game.",
@@ -29,5 +26,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "one cell"],
-    navigation: Navigation::Piles,
 });

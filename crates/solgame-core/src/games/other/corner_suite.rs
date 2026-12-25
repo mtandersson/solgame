@@ -63,10 +63,7 @@ pub fn corner_suite() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, corner_suite, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::NineNumbered),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::NineNumbered),
     family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build nine columns from an entirely undealt deck.",
@@ -76,5 +73,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     },
     difficulty: Difficulty::Easy,
     tags: &["empty tableau", "single cards", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
 });

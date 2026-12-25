@@ -14,10 +14,7 @@ pub fn right_triangle() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, right_triangle, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Klondike,
     rules: RuleText {
         summary: "Brazilian with a pocket that opens when the stock has run out.",
@@ -33,5 +30,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ri
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "hidden cards", "stock rows", "pocket"],
-    navigation: Navigation::Piles,
 });

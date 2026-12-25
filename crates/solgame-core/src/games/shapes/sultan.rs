@@ -41,10 +41,7 @@ pub fn sultan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sultan, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "In the end eight Queens stand around the Sultan.",
@@ -59,6 +56,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "reserve", "two redeals"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Sultan of Turkey", "Emperor of Germany"]);

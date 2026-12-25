@@ -34,10 +34,7 @@ pub fn eight_cards() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_cards, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Even),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Even),
     family: Family::Pairs,
     rules: RuleText {
         summary: "Pair cards that add up to eleven, with a ninth card to help you out twice.",
@@ -52,6 +49,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 11", "pairs", "court cards"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Acht Karten"]);

@@ -17,10 +17,7 @@ pub fn wasatch() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wasatch, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::SingleTarget),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::SingleTarget),
     family: Family::Golf,
     rules: RuleText {
         summary: "Robert with three cards at a time and redeals without end.",
@@ -30,5 +27,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     },
     difficulty: Difficulty::Moderate,
     tags: &["one foundation", "draw three", "no redeal limit"],
-    navigation: Navigation::Piles,
 });

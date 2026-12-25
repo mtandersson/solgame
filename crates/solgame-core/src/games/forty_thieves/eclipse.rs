@@ -18,10 +18,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     eclipse,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::FortyThieves,
         rules: RuleText {
             summary: "Thirteen columns that the stock covers row by row.",
@@ -31,6 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "thirteen columns", "stock rows"],
-        navigation: Navigation::Piles,
     },
 );

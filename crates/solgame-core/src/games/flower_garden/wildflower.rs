@@ -9,10 +9,7 @@ pub fn wildflower() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wildflower, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ReserveRows),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ReserveRows),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Build four foundations with a bouquet, and move suited runs between columns.",
@@ -22,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wi
     },
     difficulty: Difficulty::Moderate,
     tags: &["bouquet", "open tableau", "suited runs", "no stock"],
-    navigation: Navigation::Piles,
 });

@@ -49,7 +49,7 @@ pub fn rainbow_fan() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rainbow_fan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Build up or down in suit on twenty fans, and three times put all the top cards at the bottom.",
@@ -59,5 +59,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ra
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "fans", "three turns"],
-    navigation: Navigation::Piles,
 });

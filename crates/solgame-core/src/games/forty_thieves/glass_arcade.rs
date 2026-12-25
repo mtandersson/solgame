@@ -38,5 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gl
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "single card", "draw 2"],
-    navigation: Navigation::Piles,
 });

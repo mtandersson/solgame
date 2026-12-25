@@ -23,7 +23,7 @@ pub fn quadruple_yukon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_yukon, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Yukon,
     rules: RuleText {
         summary: "Yukon with four decks: lift any open card with everything on it.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     },
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "unordered groups", "alternating colors", "no stock"],
-    navigation: Navigation::Piles,
 });

@@ -25,10 +25,7 @@ pub fn canfield() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, canfield, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::ReserveColumns),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::ReserveColumns),
     family: Family::Canfield,
     rules: RuleText {
         summary: "Build four foundations from a random base rank, fed by a 13-card reserve.",
@@ -38,5 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Hard,
     tags: &["reserve", "wrapping", "draw three", "redeals"],
-    navigation: Navigation::Piles,
 }).also_called(&["Demon"]);

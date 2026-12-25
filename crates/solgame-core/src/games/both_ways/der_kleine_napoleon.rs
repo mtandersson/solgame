@@ -13,10 +13,7 @@ pub fn der_kleine_napoleon() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, der_kleine_napoleon, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FreeCell,
     rules: RuleText {
         summary: "A single cell takes a card at any time, but only gives it back late.",
@@ -34,5 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     },
     difficulty: Difficulty::Hard,
     tags: &["both ways", "one cell", "locked cell", "all cards open"],
-    navigation: Navigation::Piles,
 });

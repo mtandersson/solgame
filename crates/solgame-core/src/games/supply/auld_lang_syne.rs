@@ -45,10 +45,7 @@ pub(super) fn rows(identity: BuiltinIdentity, columns: u8, aces: bool) -> GameSp
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, auld_lang_syne, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 390 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Choose homes for top cards before each new row covers them.",
@@ -58,5 +55,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     },
     difficulty: Difficulty::Moderate,
     tags: &["four rows", "rank-only homes", "no tableau building"],
-    navigation: Navigation::Piles,
 });

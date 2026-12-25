@@ -24,7 +24,7 @@ pub fn royal_cotillion() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_cotillion, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Foundations that skip every second rank, sixteen open cards and a single pass.",
@@ -34,5 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "rank steps", "single pass"],
-    navigation: Navigation::Piles,
 }).also_called(&["Lords and Ladies"]);

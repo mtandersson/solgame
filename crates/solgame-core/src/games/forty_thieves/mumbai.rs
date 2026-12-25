@@ -23,7 +23,7 @@ pub fn mumbai() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mumbai, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::FortyThieves,
     rules: RuleText {
         summary: "Indian with three decks on thirteen columns.",
@@ -33,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mu
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "thirteen columns", "other suits"],
-    navigation: Navigation::Piles,
 });

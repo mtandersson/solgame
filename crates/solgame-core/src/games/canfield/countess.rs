@@ -19,10 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     countess,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Large),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Large),
         family: Family::Canfield,
         rules: RuleText {
             summary: "Four small open reserves, and a stock that comes by threes, by twos and one card at a time.",
@@ -32,6 +29,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Moderate,
         tags: &["four reserves", "wrapping", "three passes"],
-        navigation: Navigation::Piles,
     },
 );

@@ -30,10 +30,7 @@ pub fn vague() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, vague, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Eighteen open cards, and every suit starts with the card you choose.",
@@ -48,5 +45,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, va
     },
     difficulty: Difficulty::Moderate,
     tags: &["eighteen places", "same suit", "free start"],
-    navigation: Navigation::Piles,
 });

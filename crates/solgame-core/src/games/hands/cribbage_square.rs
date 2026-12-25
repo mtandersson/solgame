@@ -26,6 +26,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     },
     difficulty: Difficulty::Hard,
     tags: &["cribbage hands", "16 cards", "points"],
-    navigation: Navigation::Piles,
 })
 .also_called(&["Cribbage Squares", "Cribbage Solitaire"]);

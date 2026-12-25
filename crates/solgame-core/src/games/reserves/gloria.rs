@@ -22,10 +22,7 @@ pub fn gloria() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gloria, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Placed),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Placed),
     family: Family::Reserves,
     rules: RuleText {
         summary: "Sixteen foundations and only two cells.",
@@ -40,5 +37,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gl
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "reserve", "open", "cells", "both ways", "no stock"],
-    navigation: Navigation::Piles,
 });

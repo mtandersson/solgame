@@ -23,10 +23,7 @@ pub fn tens() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tens, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 110 }),
     family: Family::Pyramid,
     rules: RuleText {
         summary: "Remove pairs adding to ten or a quartet of the same high rank.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, te
     },
     difficulty: Difficulty::Moderate,
     tags: &["group selection", "arithmetic", "automatic refill"],
-    navigation: Navigation::Piles,
 });

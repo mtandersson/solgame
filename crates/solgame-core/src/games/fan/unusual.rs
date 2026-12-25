@@ -8,7 +8,7 @@ pub fn unusual() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, unusual, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Fans,
     rules: RuleText {
         summary: "Cruel with two decks.",
@@ -19,5 +19,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, un
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "fans", "ordered redeal"],
-    navigation: Navigation::Piles,
 });

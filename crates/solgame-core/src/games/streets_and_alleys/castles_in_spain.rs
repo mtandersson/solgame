@@ -23,10 +23,7 @@ pub fn castles_in_spain() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, castles_in_spain, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Columns(Strip::ThirteenHomes),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::columns(Strip::ThirteenHomes),
     family: Family::Castles,
     rules: RuleText {
         summary: "Uncover thirteen short columns while building in alternating colours.",
@@ -36,5 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "hidden tableau", "single card"],
-    navigation: Navigation::Piles,
 });

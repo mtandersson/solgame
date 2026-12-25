@@ -12,10 +12,7 @@ pub fn applegate() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, applegate, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Scorpion with three cards in hand instead of a stock.",
@@ -25,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ap
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "reserve"],
-    navigation: Navigation::Piles,
 });

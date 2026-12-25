@@ -12,7 +12,7 @@ pub fn kingdom() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kingdom, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile::grid(Grid::Large),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Eight open cards, eight foundations in any suit, and a single pass.",
@@ -22,5 +22,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "any suit", "single pass"],
-    navigation: Navigation::Piles,
 });

@@ -16,10 +16,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     IDENTITY,
     pharaohs,
     CatalogDetails {
-        desktop: DesktopProfile {
-            board: BoardProfile::Grid(Grid::Pyramids),
-            ..DesktopProfile::DEFAULT
-        },
+        desktop: DesktopProfile::grid(Grid::Pyramids),
         family: Family::Pyramid,
         rules: RuleText {
             summary: "Three pyramids hold the whole deck.",
@@ -29,6 +26,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         },
         difficulty: Difficulty::Hard,
         tags: &["three pyramids", "sum 13", "no stock"],
-        navigation: Navigation::ExposedCards,
     },
-);
+)
+.exposed_cards();

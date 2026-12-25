@@ -9,10 +9,7 @@ pub fn british_blockade() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, british_blockade, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Even),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::Even),
     family: Family::Calculation,
     rules: RuleText {
         summary: "Rows of ten that lock each other in, where the stock closes every gap at once.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "rows", "no redeal"],
-    navigation: Navigation::Piles,
 });

@@ -15,10 +15,7 @@ pub fn daddy_longlegs() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, daddy_longlegs, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
-    },
+    desktop: DesktopProfile::grid(Grid::StockLattice { fan_height: 400 }),
     family: Family::Spider,
     rules: RuleText {
         summary: "Build upwards from the Aces on four long columns.",
@@ -28,5 +25,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, da
     },
     difficulty: Difficulty::Hard,
     tags: &["unordered groups", "builds up", "stock rows", "sorted columns"],
-    navigation: Navigation::Piles,
 });

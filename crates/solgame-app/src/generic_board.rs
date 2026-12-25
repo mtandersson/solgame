@@ -764,7 +764,9 @@ impl GenericBoard {
                     BoardProfile::Grid(Grid::StockLattice { .. } | Grid::Fans(_) | Grid::Layers)
                 ))
             || (spec.role == ZoneRole::Discard
-                && (game.spec().group_rule().is_some() || game.spec().jokers > 0))
+                && (game.spec().group_rule().is_some()
+                    || game.spec().jokers > 0
+                    || game.spec().rules.iter().any(|r| r.to == ZoneRole::Discard)))
             || (spec.role == ZoneRole::Tableau
                 && spec.layout == Layout::Pile
                 && game.spec().rules.iter().any(|rule| {

@@ -549,6 +549,14 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     if game.is_won() || !wins_by_homes(spec) || gap_wants_a_card(game) {
         return None;
     }
+    let mut home_rules = spec.rules.iter().filter(|rule| rule.to == Foundation);
+    if home_rules.all(|rule| {
+        rule.max_run == MaxRun::One && rule.onto == Link::ANY && rule.empty == EmptyAccepts::Any
+    }) {
+        // Any order will do, and what lies on such a card would only bury it.
+        let mut actions = game.legal_actions().into_iter();
+        return actions.find(|action| matches!(action, Action::Move { .. }));
+    }
     let targets = spec.zones_of(Foundation);
     let homes = Homes::read(game);
     let links = support_links(spec);
@@ -631,7 +639,8 @@ fn follows_set_order(game: &RuleGame, to: ZoneId) -> bool {
             let homes = game.spec().zones_of(ZoneRole::Foundation);
             homes.iter().any(|&home| game.zone(home).len() > 1)
         }
-        None => false,
+        // A new home needs a card that no other home waits for, so each card counts.
+        Some(HomeOrder::ColumnByColumn) | None => false,
     }
 }
 

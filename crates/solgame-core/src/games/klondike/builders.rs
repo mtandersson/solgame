@@ -135,6 +135,7 @@ pub(crate) fn build(
         left_out: Vec::new(),
         raise_buried: false,
         home_order: None,
+        course: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.finish()

@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use super::super::spec::{DealRowWidth, Link};
+use super::super::spec::{Course, DealRowWidth, Link};
 use super::{CardState, Event, Events, IllegalMove, RuleGame, Snapshot, ZoneId, ZoneRole};
 use crate::Rank;
 
@@ -82,6 +82,9 @@ impl RuleGame {
         if self.waits_for_opening(ZoneRole::Stock, ZoneRole::Waste) {
             return Err(IllegalMove::NotPlayable);
         }
+        if self.follows_course(Course::ForcedCard) {
+            return self.check_forced_card();
+        }
         let stock = self
             .spec
             .first_of(ZoneRole::Stock)
@@ -107,6 +110,7 @@ impl RuleGame {
             return Err(IllegalMove::Empty);
         }
         match policy.redeal_limit() {
+            _ if self.called_in_vain() => Err(IllegalMove::NoRedeals),
             Some(limit) if self.state.redeals_used >= limit => Err(IllegalMove::NoRedeals),
             _ => Ok(()),
         }
@@ -122,8 +126,12 @@ impl RuleGame {
         if self.spec.most_draws.is_some() {
             self.state.draws_used += 1;
         }
+        if self.follows_course(Course::ForcedCard) {
+            return self.draw_forced_card(events);
+        }
         let draw = usize::from(self.cards_per_draw());
         let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
+        self.call_next(self.zone(stock).is_empty());
         let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
         let zones = &mut self.state.zones;
         if zones[stock.index()].is_empty() {
@@ -171,6 +179,15 @@ impl RuleGame {
         if self.rounds_left().is_some() {
             return self.check_round();
         }
+        let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
+        let first = self.spec.first_of(rule.to);
+        let full = |zone: ZoneId| {
+            let room = self.spec.zones[zone.index()].capacity;
+            room.is_some_and(|room| self.zone(zone).len() >= usize::from(room))
+        };
+        if rule.width == DealRowWidth::FirstOnly && first.is_some_and(full) {
+            return Err(IllegalMove::DoesNotFit);
+        }
         if self.turns_wastes_next() {
             return Ok(());
         }
@@ -212,6 +229,9 @@ impl RuleGame {
         let remaining = self.zone(stock).len();
         if remaining == 0 {
             return Err(IllegalMove::Empty);
+        }
+        if self.draws_left() == Some(0) {
+            return Err(IllegalMove::NoRedeals);
         }
         let mut targets = self.spec.zones_of(rule.to);
         if rule.width == DealRowWidth::OccupiedOnly {
@@ -268,6 +288,9 @@ impl RuleGame {
             return self.turn_wastes(events);
         }
         let (stock, targets) = self.deal_row_plan().expect("checked");
+        if self.spec.most_draws.is_some() {
+            self.state.draws_used += 1;
+        }
         for to in targets {
             let mut c = self.state.zones[stock.index()].pop().expect("checked");
             c.face_up = true;

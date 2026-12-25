@@ -88,6 +88,8 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Napoleon, Der kleine Napoleon, The Little Corporal | Only the card that decides whether the homes go up or down. |
 | Dial | You choose which colour comes first at each hour. |
 | German Clock | You choose the order of the suits. Auto plays a suit only where another hour already has it at that place. |
+| Rosamund's Bower | The only home takes any suit, so equal cards compete for it. |
+| Moojub | The player chooses which home is started or continued next. |
 | S Patience | Homes of any suit start at different ranks, so a card fits several of them. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |

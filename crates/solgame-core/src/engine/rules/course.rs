@@ -1,0 +1,198 @@
+//! Turns that go their own way, for the games that name a [`Course`].
+
+use super::super::spec::{Course, HomeOrder};
+use super::{CardState, Event, Events, IllegalMove, RuleGame, ZoneId, ZoneRole};
+use crate::{Card, Rank};
+
+impl RuleGame {
+    pub(super) fn follows_course(&self, course: Course) -> bool {
+        self.spec.course == Some(course)
+    }
+
+    /// The rank called out for the last card that was turned, until that card goes home.
+    pub fn called_rank(&self) -> Option<Rank> {
+        // The card below a hit has had its own call.
+        if self.state.answered {
+            return None;
+        }
+        let called = self.state.called.checked_sub(1)?;
+        Some(Rank::ALL[usize::from(called)])
+    }
+
+    /// Whether the last turn of the stock gives up, after two whole rounds in vain.
+    pub(super) fn called_in_vain(&self) -> bool {
+        self.follows_course(Course::Calls) && self.state.vain_rounds >= 2
+    }
+
+    /// Count a turned card, or a new round when the waste was turned over.
+    pub(super) fn call_next(&mut self, new_round: bool) {
+        if !self.follows_course(Course::Calls) {
+            return;
+        }
+        if new_round {
+            self.state.vain_rounds += 1;
+        } else {
+            self.state.answered = false;
+            self.state.called = self.state.called % Rank::ALL.len() as u8 + 1;
+        }
+    }
+
+    /// Where the card on `zone` goes when another one takes its place.
+    fn place_for_captured(&self, zone: ZoneId) -> Option<ZoneId> {
+        let card = self.zone(zone).last()?.card;
+        let rule = self.rule_for(ZoneRole::Reserve, ZoneRole::Foundation)?;
+        let homes = self.spec.zones_of(ZoneRole::Foundation).into_iter();
+        let mut homes = homes.filter(|&home| self.check_landing(zone, card, 1, home, rule).is_ok());
+        homes.next().or_else(|| {
+            let mut places = self.spec.zones_of(ZoneRole::Reserve).into_iter();
+            places.find(|&place| self.zone(place).is_empty())
+        })
+    }
+
+    pub(super) fn check_capture(&self, from: ZoneId, to: ZoneId) -> Result<(), IllegalMove> {
+        if from == to {
+            return Err(IllegalMove::SameZone);
+        }
+        if self.zone(from).is_empty() {
+            return Err(IllegalMove::Empty);
+        }
+        let grid = |zone: ZoneId| self.spec.zones[zone.index()].grid;
+        let ((ax, ay), (bx, by)) = (grid(from), grid(to));
+        let beside = ax.abs_diff(bx) + ay.abs_diff(by) == 1;
+        if beside && self.place_for_captured(to).is_some() {
+            Ok(())
+        } else {
+            Err(IllegalMove::DoesNotFit)
+        }
+    }
+
+    /// Before a card moves on the grid, take away the one that lies there.
+    pub(super) fn capture(&mut self, from: ZoneId, to: ZoneId, events: &mut Events) {
+        let on_grid = |zone| self.role(zone) == Some(ZoneRole::Tableau);
+        if !(self.follows_course(Course::Captures) && on_grid(from)) {
+            return;
+        }
+        let place = self.place_for_captured(to).expect("checked");
+        let card = self.state.zones[to.index()].pop().expect("checked");
+        self.state.zones[place.index()].push(card);
+        events.push(Event::CardsMoved {
+            from: to,
+            to: place,
+            count: 1,
+        });
+    }
+
+    /// What follows a move by the player.
+    pub(super) fn after_move(&mut self, from: ZoneId, events: &mut Events) {
+        let role = self.role(from);
+        match self.spec.course {
+            Some(Course::Calls) => {
+                self.state.vain_rounds = 0;
+                self.state.answered = true;
+            }
+            Some(Course::Replaces) if role == Some(ZoneRole::Tableau) => {
+                if self.cards_in(ZoneRole::Stock) > 0 {
+                    self.deal_open(from, true, events);
+                }
+            }
+            Some(Course::ForcedCard) if role == Some(ZoneRole::Waste) => {
+                for place in self.spec.zones_of(ZoneRole::Cell) {
+                    if self.zone(place).is_empty() && self.has_next_card(events) {
+                        self.deal_open(place, true, events);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn check_forced_card(&self) -> Result<(), IllegalMove> {
+        if self.cards_in(ZoneRole::Waste) > 0 {
+            Err(IllegalMove::DoesNotFit)
+        } else if self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Discard) == 0 {
+            Err(IllegalMove::Empty)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(super) fn draw_forced_card(&mut self, events: &mut Events) {
+        let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
+        if self.has_next_card(events) {
+            self.deal_open(waste, true, events);
+        }
+    }
+
+    /// Whether the stock holds a card, if need be after a shuffle of the discards.
+    fn has_next_card(&mut self, events: &mut Events) -> bool {
+        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+        let discard = self.spec.first_of(ZoneRole::Discard).expect("validated");
+        if self.zone(stock).is_empty() && !self.zone(discard).is_empty() {
+            let mut cards = std::mem::take(&mut self.state.zones[discard.index()]);
+            self.shuffle_redeal(&mut cards);
+            let turned = cards.into_iter().map(|card| CardState {
+                face_up: false,
+                ..card
+            });
+            self.state.zones[stock.index()].extend(turned);
+            events.push(Event::StockRecycled);
+        }
+        !self.zone(stock).is_empty()
+    }
+
+    /// Whether `card` may start the empty foundation `to`, where they are started
+    /// column by column.
+    pub(super) fn starts_next_home(&self, card: Card, to: ZoneId, homes: &[ZoneId]) -> bool {
+        debug_assert_eq!(self.spec.home_order, Some(HomeOrder::ColumnByColumn));
+        let first = |at: usize| self.zone(homes[at]).first().map(|first| first.card.suit);
+        let Some(at) = homes.iter().position(|&home| home == to) else {
+            return false;
+        };
+        let suit_fits = if at >= 4 {
+            first(at - 4) == Some(card.suit)
+        } else {
+            (0..at).all(|before| first(before) != Some(card.suit))
+        };
+        let lower = |pile: &Vec<CardState>| {
+            let top = pile.last().map(|top| top.card);
+            top.is_some_and(|top| top.suit == card.suit && top.rank < card.rank)
+        };
+        let waits = |pile: &Vec<CardState>| {
+            let top = pile.last().map(|top| top.card);
+            top.is_some_and(|top| {
+                top.suit == card.suit && top.rank.value() % 13 + 1 == card.rank.value()
+            })
+        };
+        (at == 0 || first(at - 1).is_some())
+            && suit_fits
+            && !self.piles_of(ZoneRole::Reserve).any(lower)
+            && !self.piles_of(ZoneRole::Foundation).any(waits)
+    }
+
+    /// Put the columns under the rest of the stock without a shuffle. Then the card on
+    /// the waste and the next ones start the columns, and one more goes to the waste.
+    pub(super) fn redeal_under_stock(&mut self) {
+        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+        let waste = self.spec.first_of(ZoneRole::Waste).expect("validated");
+        let columns = self.spec.zones_of(ZoneRole::Tableau);
+        let mut stream = std::mem::take(&mut self.state.zones[waste.index()]);
+        stream.extend(self.state.zones[stock.index()].drain(..).rev());
+        for column in &columns {
+            stream.append(&mut self.state.zones[column.index()]);
+        }
+        let mut stream = stream.into_iter();
+        for (to, card) in columns.into_iter().chain([waste]).zip(stream.by_ref()) {
+            let open = CardState {
+                face_up: true,
+                ..card
+            };
+            self.state.zones[to.index()].push(open);
+        }
+        let rest = stream.rev().map(|card| CardState {
+            face_up: false,
+            ..card
+        });
+        self.state.zones[stock.index()].extend(rest);
+        self.state.redeals_used = self.state.redeals_used.saturating_add(1);
+    }
+}

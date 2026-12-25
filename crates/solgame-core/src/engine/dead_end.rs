@@ -17,7 +17,9 @@ mod tests;
 use std::collections::HashSet;
 
 use super::rules::Seen;
-use super::{Action, EmptyAccepts, Game as _, GameSpec, PairReach, RuleGame, WinRule, ZoneRole};
+use super::{
+    Action, Course, EmptyAccepts, Game as _, GameSpec, PairReach, RuleGame, WinRule, ZoneRole,
+};
 
 /// Positions looked at before the search gives up.
 const MOST_POSITIONS: usize = 15_000;
@@ -213,7 +215,11 @@ fn turn_out(
 /// Whether the rules let the player see where the next cards come from. In a memory
 /// game nothing may be said about closed cards, and Clock plays itself.
 fn is_judged(spec: &GameSpec) -> bool {
-    !spec.is_memory() && spec.clock.is_none() && spec.hands.is_none()
+    !spec.is_memory()
+        && spec.clock.is_none()
+        && spec.hands.is_none()
+        // There is always another shuffle, or another call.
+        && !matches!(spec.course, Some(Course::ForcedCard | Course::Calls))
 }
 
 /// Whether a shuffle can still change everything.
@@ -235,6 +241,7 @@ struct Table {
 impl Table {
     fn new(spec: &GameSpec) -> Self {
         let order_matters = spec.gather.is_some()
+            || spec.course.is_some()
             || spec.rotations.is_some()
             || spec.has_manual_redeal()
             || spec.gap_grid().is_some()

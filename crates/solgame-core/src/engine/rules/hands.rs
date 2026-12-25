@@ -141,7 +141,7 @@ impl RuleGame {
         });
     }
 
-    fn deal_open(&mut self, to: ZoneId, face_up: bool, events: &mut Events) {
+    pub(super) fn deal_open(&mut self, to: ZoneId, face_up: bool, events: &mut Events) {
         let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
         let card = self.state.zones[stock.index()].pop().expect("enough cards");
         self.state.zones[to.index()].push(CardState { face_up, ..card });

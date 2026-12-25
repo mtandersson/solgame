@@ -101,6 +101,8 @@ pub struct ZoneSpec {
     pub blocked_by: Vec<ZoneId>,
     /// One empty zone among `blocked_by` is enough to free this one.
     pub freed_by_any: bool,
+    /// Its cards are locked until this many cards are on the foundations.
+    pub leaves_after: Option<u8>,
     /// A pocket: a cell that takes cards only once this stock has run out. Or a
     /// foundation that waits until this stock or waste is empty.
     pub opens_after: Option<ZoneId>,
@@ -139,6 +141,7 @@ impl ZoneSpec {
             capacity: None,
             blocked_by: Vec::new(),
             freed_by_any: false,
+            leaves_after: None,
             opens_after: None,
         }
     }
@@ -237,6 +240,8 @@ pub enum RankStep {
     Retreat(RankAdvance),
     /// As `Descending`, and this rank lies on an Ace to start over.
     DescendingRoundFrom(Rank),
+    /// The placed card is of any lower rank.
+    Lower,
     /// The ranks are equal, regardless of suit.
     Equal,
     /// The ranks are equal, or the suits are (Accordion's match).
@@ -325,6 +330,7 @@ impl Link {
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Retreat(step) => l == (u - 1 + step.value()) % 13 + 1,
             RankStep::DescendingRoundFrom(first) => u + 1 == l || (l == 1 && u == first.value()),
+            RankStep::Lower => u < l,
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::SuitedOrEqual => u == l || (u + 1 == l && upper.suit == lower.suit),
@@ -923,6 +929,9 @@ pub enum GatherOrder {
     RowsFromRight,
     /// One whole column after the other.
     Columns,
+    /// The columns go under what is left of the stock. Then the card on the waste and
+    /// the next ones are dealt, one to each column, and one more to the waste.
+    UnderStock,
 }
 
 /// Foundations that hold one suit each and look at each other for the ranks.
@@ -940,6 +949,29 @@ pub enum HomeOrder {
     /// All foundations hold one rank each and get their suits in the same order. The
     /// fullest one sets it for the others.
     SuitsAlike,
+    /// They stand in columns of four and are started from the top down, one column
+    /// after the other. A card starts the next one if its suit is that of the
+    /// foundation to the left (new, in the first column), no open reserve card of its
+    /// suit is lower, and no foundation waits for it (Moojub).
+    ColumnByColumn,
+}
+
+/// Turns that go their own way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Course {
+    /// The ranks are called in order, from Ace to King and round again, one for each
+    /// card that is turned. A card goes home only if it is of the rank called for it.
+    /// The game ends when two rounds of the stock in a row bring no such card.
+    Calls,
+    /// A card of the grid takes the place of a neighbour, not at a corner. That one
+    /// goes to a foundation that takes it, or else to an empty reserve.
+    Captures,
+    /// The card drawn to the waste has to be played before anything else. Then the
+    /// cells are filled from the stock. An empty stock is made from the discards,
+    /// shuffled.
+    ForcedCard,
+    /// A card from the stock takes the place of each card played from a column.
+    Replaces,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1069,6 +1101,7 @@ pub struct GameSpec {
     pub raise_buried: bool,
     /// How the cards in the other foundations decide what one of them takes.
     pub home_order: Option<HomeOrder>,
+    pub course: Option<Course>,
     /// Sides of the table, which may share zones at the corners. No card may be
     /// played from a side that the last played card also came from.
     pub sides: Vec<Vec<ZoneId>>,
@@ -1150,6 +1183,7 @@ impl GameSpec {
             left_out: Vec::new(),
             raise_buried: false,
             home_order: None,
+            course: None,
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
@@ -1240,9 +1274,10 @@ impl GameSpec {
         })
     }
 
-    /// Whether the manual redeals mix the cards.
+    /// Whether the redeals mix the cards.
     pub(crate) fn redeals_shuffle(&self) -> bool {
         self.gap_grid().is_some()
+            || self.course == Some(Course::ForcedCard)
             || self.shuffled_fans().is_some()
             || self.gather.as_ref().is_some_and(|rule| rule.shuffled)
     }
@@ -1376,6 +1411,7 @@ impl GameSpec {
         }
         let wanted = match self.home_order {
             Some(HomeOrder::OneWay) => (RankStep::AdjacentWrap, SuitRule::Same),
+            Some(HomeOrder::ColumnByColumn) => (RankStep::AscendingWrap, SuitRule::Same),
             Some(HomeOrder::SuitsAlike) => (RankStep::Equal, SuitRule::Any),
             _ => (RankStep::Any, SuitRule::Same),
         };
@@ -1553,7 +1589,7 @@ impl GameSpec {
             {
                 return err("a deal-row rule needs a positive count, and one card per pile for a special row");
             }
-            if row.redeals > 0 && row.to != ZoneRole::Waste {
+            if row.redeals > 0 && self.first_of(ZoneRole::Waste).is_none() {
                 return err("only wastes can be turned over into a new stock");
             }
             if self.first_of(ZoneRole::Stock).is_none() {
@@ -1597,6 +1633,18 @@ impl GameSpec {
             {
                 return err("automatic compaction needs a removal rule and no second refill");
             }
+        }
+        let has = |role| self.first_of(role).is_some();
+        if match self.course {
+            None => false,
+            Some(Course::Calls) => self.stock.is_none_or(|policy| policy.draw != 1),
+            Some(Course::Captures) => !has(ZoneRole::Reserve) || !has(ZoneRole::Foundation),
+            Some(Course::ForcedCard) => {
+                self.stock.is_none() || !has(ZoneRole::Cell) || !has(ZoneRole::Discard)
+            }
+            Some(Course::Replaces) => !has(ZoneRole::Stock),
+        } {
+            return err("this course of the game needs other piles");
         }
         if self.drops_down
             && (self.collect.is_some()
@@ -1713,7 +1761,7 @@ impl GameSpec {
                         || hidden.iter().zip(&gather.heights).any(|(under, all)| under > all))
                 || (gather.cells && self.first_of(ZoneRole::Cell).is_none())
                 || self.zones_of(ZoneRole::Stock).len() != 1
-                || self.stock.is_some()
+                || self.stock.is_some() != (gather.order == GatherOrder::UnderStock)
                 || self.compaction.is_some()
                 || self.ordered_fans().is_some()
                 || self.shuffled_fans().is_some()

@@ -1,6 +1,8 @@
 //! Read-only appearance for the stock slot, not a legality or outcome decision.
 
-use solgame_core::engine::{Action, Game as _, IllegalMove, RuleGame, ZoneRole};
+use crate::announcer::rank_name;
+use solgame_core::engine::{Action, Course, Game as _, IllegalMove, RuleGame, ZoneRole};
+use solgame_core::Rank;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StockDisplay {
@@ -34,6 +36,11 @@ impl StockDisplay {
                     Err(IllegalMove::Empty | IllegalMove::CountOutOfRange) => {
                         Self::Blocked("No row")
                     }
+                    // All rows of this round are dealt.
+                    Err(IllegalMove::NoRedeals) if game.can_apply(Action::Redeal) => {
+                        Self::Blocked("Shuffle (D)")
+                    }
+                    Err(IllegalMove::NoRedeals) => Self::Blocked("No redeals"),
                     _ => Self::Cards,
                 }
             } else if spec.rotations.is_some() {
@@ -41,11 +48,17 @@ impl StockDisplay {
                     Ok(()) => Self::Blocked("Turn (D)"),
                     Err(_) => Self::Blocked("No turns"),
                 }
+            } else if spec.stock.is_some() && game.can_apply(Action::Draw) {
+                Self::Cards
             } else if spec.gather.as_ref().is_some_and(|rule| rule.with_stock) {
                 match game.check(Action::Redeal) {
                     Ok(()) => Self::Blocked("Redeal (D)"),
                     Err(_) => Self::Blocked("No redeals"),
                 }
+            } else if spec.course == Some(Course::ForcedCard)
+                && game.check(Action::Draw) == Err(IllegalMove::DoesNotFit)
+            {
+                Self::Blocked("Play card")
             } else {
                 Self::Cards
             });
@@ -87,7 +100,10 @@ impl StockDisplay {
         }
         if let Some(row) = spec.deal_row {
             return Some(if game.turns_wastes_next() {
-                Self::Ready("Recycle")
+                match game.check(Action::DealRow) {
+                    Ok(()) => Self::Ready("Recycle"),
+                    Err(_) => Self::Waiting("Make room"),
+                }
             } else if game.redeals_used() < row.redeals {
                 Self::Waiting("Empty")
             } else {
@@ -105,6 +121,9 @@ impl StockDisplay {
                     ) =>
                 {
                     Self::Exhausted("No passes")
+                }
+                Err(_) if spec.course == Some(Course::Calls) && !game.is_won() => {
+                    Self::Exhausted("No hits")
                 }
                 Err(_) => Self::Exhausted("Empty"),
             });
@@ -130,6 +149,8 @@ pub enum StockAmount {
     Redeals(usize),
     Turns(usize),
     Recycles(usize),
+    /// The rank called for the turned card.
+    Called(Rank),
 }
 
 impl StockAmount {
@@ -143,10 +164,14 @@ impl StockAmount {
             | Self::Redeals(n)
             | Self::Turns(n)
             | Self::Recycles(n) => n,
+            Self::Called(rank) => rank.value() as usize,
         }
     }
 
     pub fn caption(self) -> String {
+        if let Self::Called(rank) = self {
+            return format!("Call: {}", rank_name(rank));
+        }
         let n = self.count();
         let (singular, end) = match self {
             Self::Cards(_) => ("card", " left"),
@@ -157,6 +182,7 @@ impl StockAmount {
             Self::Redeals(_) => ("redeal", " left"),
             Self::Turns(_) => ("turn", " left"),
             Self::Recycles(_) => ("recycle", " left"),
+            Self::Called(_) => unreachable!("has its own text"),
         };
         let plural = if n == 1 { "" } else { "s" };
         format!("{n} {singular}{plural}{end}")
@@ -176,7 +202,22 @@ impl StockAmounts {
             };
         }
         let cards = game.zone(stock).len();
+        if let Some(rank) = game.called_rank() {
+            return Self {
+                current: Some(StockAmount::Called(rank)),
+                recycles: None,
+            };
+        }
         if let Some(left) = game.draws_left() {
+            if let Some(row) = spec.deal_row {
+                let rows = cards.div_ceil(spec.zones_of(row.to).len());
+                let limit = spec.manual_redeal_limit();
+                let redeals = limit.map(|limit| limit.saturating_sub(game.redeals_used()));
+                return Self {
+                    current: Some(StockAmount::Rows(rows.min(left.into()))),
+                    recycles: redeals.map(|left| StockAmount::Redeals(left.into())),
+                };
+            }
             return Self {
                 current: Some(StockAmount::Draws(cards.min(left.into()))),
                 recycles: None,
@@ -202,6 +243,8 @@ impl StockAmounts {
                 return Self::default();
             }
             let width = width * usize::from(row.per_pile);
+            let recycles = (row.redeals > 0)
+                .then(|| StockAmount::Recycles(usize::from(row.redeals.saturating_sub(used))));
             use solgame_core::engine::DealRowWidth;
             let extra = match row.width {
                 DealRowWidth::Full => false,
@@ -211,7 +254,7 @@ impl StockAmounts {
                 | DealRowWidth::SkipKingRuns(_) => {
                     return Self {
                         current: Some(StockAmount::Cards(cards)),
-                        recycles: None,
+                        recycles,
                     };
                 }
                 DealRowWidth::AllowFinalPartial => !cards.is_multiple_of(width),
@@ -223,8 +266,7 @@ impl StockAmounts {
             };
             return Self {
                 current: Some(StockAmount::Rows(cards / width + usize::from(extra))),
-                recycles: (row.redeals > 0)
-                    .then(|| StockAmount::Recycles(usize::from(row.redeals.saturating_sub(used)))),
+                recycles,
             };
         }
         if spec.has_manual_fill() {
@@ -530,5 +572,39 @@ mod tests {
                 game.apply(Action::DealRow).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn games_with_turns_of_their_own_say_what_the_stock_does_next() {
+        let label = |game: &RuleGame| StockDisplay::for_game(game).unwrap();
+        let mut game = started("knockout");
+        for rows in (1..=4).rev() {
+            let amounts = StockAmounts {
+                current: Some(StockAmount::Rows(rows)),
+                recycles: Some(StockAmount::Redeals(2)),
+            };
+            assert_eq!(StockAmounts::for_game(&game), amounts);
+            assert_eq!(label(&game), StockDisplay::Cards);
+            game.apply(Action::DealRow).unwrap();
+        }
+        assert_eq!(label(&game), StockDisplay::Blocked("Shuffle (D)"));
+
+        let mut game = started("hit-or-miss");
+        game.apply(Action::Draw).unwrap();
+        game.apply(Action::Draw).unwrap();
+        let captions: Vec<_> = StockAmounts::for_game(&game).captions().collect();
+        assert_eq!(captions, ["Call: Two"]);
+
+        let mut game = started("the-bogey");
+        assert_eq!(label(&game), StockDisplay::Cards);
+        game.apply(Action::Draw).unwrap();
+        assert_eq!(label(&game), StockDisplay::Blocked("Play card"));
+
+        let game = started("valentine");
+        assert_eq!(label(&game), StockDisplay::Blocked("Redeal (D)"));
+
+        let mut game = started("rosamunds-bower");
+        game.apply(Action::DealRow).unwrap();
+        assert_eq!(label(&game), StockDisplay::Blocked("Make room"));
     }
 }

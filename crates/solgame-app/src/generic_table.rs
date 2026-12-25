@@ -15,8 +15,8 @@ use solgame_core::engine::registry::{Activation, BoardProfile, Strip};
 use solgame_core::engine::{
     assist, klondike, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Event, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RankStep, RuleGame, ZoneId,
-    ZoneRole, MAX_GROUP_SLOTS,
+    Action, Event, Game as _, GroupSlots, IllegalMove, Layout, MaxRun, PairMatch, RankStep,
+    RuleGame, ZoneId, ZoneRole, MAX_GROUP_SLOTS,
 };
 use solgame_core::scoring::{Mode as ScoringMode, Natural, Score};
 use solgame_core::DrawProfile;
@@ -179,7 +179,10 @@ impl GenericTable {
             .enumerate()
             .filter(|(_, z)| {
                 desktop::accepts(profile.focus, spec, z.role)
-                    && (z.role != ZoneRole::Discard || spec.pair.is_some() || spec.jokers > 0)
+                    && (z.role != ZoneRole::Discard
+                        || spec.pair.is_some()
+                        || spec.jokers > 0
+                        || spec.rules.iter().any(|rule| rule.to == ZoneRole::Discard))
             })
             .map(|(i, _)| ZoneId(i as u16))
             .collect();
@@ -1372,6 +1375,9 @@ impl GenericTable {
         };
         let action = self.stock_action().unwrap_or(fallback);
         let turned = self.game.turns_wastes_next();
+        let gather = self.game.spec().gather.as_ref();
+        let redeals_all = gather.is_some_and(|gather| gather.with_stock);
+        let blocked = self.game.check(action) == Err(IllegalMove::DoesNotFit);
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(action) {
@@ -1382,6 +1388,13 @@ impl GenericTable {
                 self.refocus(self.focus);
             }
             self.settle_focus();
+            // Nothing is called when the waste is only turned over.
+            let turned_card = |waste| !self.game.zone(waste).is_empty();
+            let waste = self.game.spec().first_of(ZoneRole::Waste);
+            let called = self
+                .game
+                .called_rank()
+                .filter(|_| waste.is_some_and(turned_card));
             match action {
                 Action::DealRow if turned => "The wastes are the stock again.",
                 Action::DealRow => "Stock row dealt.",
@@ -1392,8 +1405,9 @@ impl GenericTable {
                 Action::Redeal if self.game.spec().rotations.is_some() => {
                     "The bottom cards are on top."
                 }
+                Action::Redeal if redeals_all => "The cards are dealt again.",
                 Action::Redeal => "Loose cards redealt.",
-                _ => "Stock played.",
+                _ => called.map_or("Stock played.", announcer::rank_name),
             }
         } else {
             crate::feedback::rejected();
@@ -1415,6 +1429,7 @@ impl GenericTable {
                     "No pile has cards that can change places."
                 }
                 Action::Redeal => "Play the available moves before redealing.",
+                Action::Draw | Action::DealRow if blocked => "Play the turned card first.",
                 _ if self.vegas_stock_exhausted() => "All Vegas stock passes used.",
                 _ if self.deal_row_waits_for_a_gap() => {
                     "Fill every column before dealing a stock row."

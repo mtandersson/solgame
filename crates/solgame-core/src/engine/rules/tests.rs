@@ -1107,7 +1107,8 @@ fn vacancy_matches_the_cards_every_game_accepts_on_an_empty_pile() {
                 let on_top = dealt.spec.zones[index].blocked_by.iter();
                 let columns = on_top
                     .map(|cover| cover.index())
-                    .filter(|&cover| dealt.spec.zones[cover].role == ZoneRole::Tableau);
+                    .filter(|&cover| dealt.spec.zones[cover].role == ZoneRole::Tableau)
+                    .filter(|&cover| !game.state.zones[cover].is_empty());
                 emptied.extend(columns);
             }
             let role = game.spec.zones[index].role;

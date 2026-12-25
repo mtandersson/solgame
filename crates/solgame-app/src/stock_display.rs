@@ -261,6 +261,8 @@ impl StockAmounts {
                 DealRowWidth::OccupiedOnly
                 | DealRowWidth::FirstOnly
                 | DealRowWidth::EmptyFirst
+                | DealRowWidth::GapsThenRow(_)
+                | DealRowWidth::BetweenReserves
                 | DealRowWidth::SkipKingRuns(_) => {
                     return Self {
                         current: Some(StockAmount::Cards(cards)),

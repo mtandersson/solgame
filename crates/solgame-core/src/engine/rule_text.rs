@@ -1840,6 +1840,8 @@ fn stock(spec: &GameSpec) -> Option<String> {
             | DealRowWidth::OccupiedOnly
             | DealRowWidth::FirstOnly
             | DealRowWidth::EmptyFirst
+            | DealRowWidth::GapsThenRow(_)
+            | DealRowWidth::BetweenReserves
             | DealRowWidth::SkipKingRuns(_),
         ) => return None,
         (Tableau, _) if row.require_no_empty => {

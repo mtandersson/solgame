@@ -6,18 +6,17 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("grandfathers-clock", "Grandfather's Clock", None);
 
 /// The foundation at each hour, from one o'clock. The Two to the King start round
-/// the clock from five o'clock, in hearts, spades, diamonds and clubs by turns.
-fn hours() -> impl Iterator<Item = Kind> {
-    let suits = [Suit::Hearts, Suit::Spades, Suit::Diamonds, Suit::Clubs];
+/// the clock from the hour `start`, in these suits by turns.
+pub(super) fn hours(start: usize, suits: [Suit; 4]) -> impl Iterator<Item = Kind> {
     (1..=12_usize).map(move |hour| {
-        let from_five = (hour + 7) % 12;
-        let first = from_five + 2;
+        let from_start = (hour + 12 - start) % 12;
+        let first = from_start + 2;
         Kind {
             first: Rank::ALL[first - 1],
             step: RankStep::AscendingWrap,
             // Up to the card that shows the hour.
             cards: ((hour + 13 - first) % 13 + 1) as u8,
-            suits: vec![suits[from_five % 4]],
+            suits: vec![suits[from_start % 4]],
             dealt: true,
         }
     })
@@ -25,7 +24,8 @@ fn hours() -> impl Iterator<Item = Kind> {
 
 pub fn grandfathers_clock() -> Arc<GameSpec> {
     use ZoneRole::Tableau;
-    let mut spec = table(IDENTITY, 1, Supply::None, hours());
+    let suits = [Suit::Hearts, Suit::Spades, Suit::Diamonds, Suit::Clubs];
+    let mut spec = table(IDENTITY, 1, Supply::None, hours(5, suits));
     columns(&mut spec, 8, 8, 5, 5);
     let down = link(RankStep::Descending, SuitRule::Any);
     spec.rules.push(MoveRule {

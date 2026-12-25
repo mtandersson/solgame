@@ -1076,6 +1076,11 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::foundation_routes::precedence::DEFINITION,
     crate::games::foundation_routes::sly_fox::DEFINITION,
     crate::games::foundation_routes::matrimony::DEFINITION,
+    crate::games::foundation_routes::parallels::DEFINITION,
+    crate::games::foundation_routes::british_blockade::DEFINITION,
+    crate::games::foundation_routes::grand_duchess::DEFINITION,
+    crate::games::foundation_routes::parisienne::DEFINITION,
+    crate::games::foundation_routes::big_ben::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2222,6 +2227,11 @@ mod tests {
             crate::games::foundation_routes::precedence::precedence(),
             crate::games::foundation_routes::sly_fox::sly_fox(),
             crate::games::foundation_routes::matrimony::matrimony(),
+            crate::games::foundation_routes::parallels::parallels(),
+            crate::games::foundation_routes::british_blockade::british_blockade(),
+            crate::games::foundation_routes::grand_duchess::grand_duchess(),
+            crate::games::foundation_routes::parisienne::parisienne(),
+            crate::games::foundation_routes::big_ben::big_ben(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

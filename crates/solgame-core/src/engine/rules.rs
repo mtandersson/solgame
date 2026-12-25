@@ -24,9 +24,9 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, ClosedUntil, CollectRule, CompactionOrder, Course, DealId, EmptyAccepts, GameSpec,
-    GapFit, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule, RankStep, Redeals, SpecError,
-    Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, ClosedUntil, CollectRule, CompactionOrder, Course, DealId, DealRowWidth,
+    EmptyAccepts, GameSpec, GapFit, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairRule,
+    RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -1245,8 +1245,12 @@ impl RuleGame {
 
     /// Whether a still-available draw can pick this specific buried card.
     pub fn can_extract_buried(&self, from: ZoneId, index: u16) -> bool {
-        self.remaining_buried_draw()
-            && self.role(from) == Some(ZoneRole::Tableau)
+        let may_leave = match self.role(from) {
+            Some(ZoneRole::Tableau) => self.remaining_buried_draw(),
+            Some(ZoneRole::Reserve) => self.spec.loose_reserves,
+            _ => false,
+        };
+        may_leave
             && self.spec.zones[from.index()]
                 .blocked_by
                 .iter()
@@ -1283,7 +1287,7 @@ impl RuleGame {
             return Err(IllegalMove::NoRule);
         }
         let rule = self
-            .rule_for(ZoneRole::Tableau, role)
+            .rule_for(self.role(from).expect("checked"), role)
             .filter(|rule| rule.max_run == MaxRun::One)
             .ok_or(IllegalMove::NoRule)?;
         let card = self.zone(from)[usize::from(index)].card;
@@ -1296,12 +1300,23 @@ impl RuleGame {
         self.zone(first).first().map(|c| c.card.rank)
     }
 
+    /// The zones of a role, without the rows of a table that were never dealt to.
+    fn zones_in_use(&self, role: ZoneRole) -> Vec<ZoneId> {
+        let mut zones = self.spec.zones_of(role);
+        if let Some(DealRowWidth::GapsThenRow(length)) = self.spec.deal_row.map(|row| row.width) {
+            let last = zones.iter().rposition(|&zone| !self.zone(zone).is_empty());
+            let length = usize::from(length);
+            zones.truncate((last.unwrap_or(0) / length + 1) * length);
+        }
+        zones
+    }
+
     /// Fill each empty target zone from the first nonempty source zone.
     fn refill(&mut self, events: &mut Events) {
         let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more()) else {
             return;
         };
-        for to in self.spec.zones_of(rule.to) {
+        for to in self.zones_in_use(rule.to) {
             if !self.state.zones[to.index()].is_empty() {
                 continue;
             }
@@ -1740,8 +1755,12 @@ impl Game for RuleGame {
             out.push(Action::Redeal);
         }
         // The optional privilege is not an ordinary move and never blocks a redeal.
-        if self.remaining_buried_draw() {
-            let fans = self.spec.zones_of(ZoneRole::Tableau);
+        if self.remaining_buried_draw() || self.spec.loose_reserves {
+            let fans = if self.spec.loose_reserves {
+                self.spec.zones_of(ZoneRole::Reserve)
+            } else {
+                self.spec.zones_of(ZoneRole::Tableau)
+            };
             let homes = self.spec.zones_of(ZoneRole::Foundation);
             for &from in &fans {
                 for index in 0..self.zone(from).len().saturating_sub(1) {
@@ -1795,7 +1814,7 @@ impl Game for RuleGame {
         match action {
             Action::Redeal => {
                 if let Some(rule) = self.spec.gather.clone() {
-                    self.redeal_gathered(&rule);
+                    self.redeal_gathered(&rule, &mut events);
                 } else if let Some(turn) = self.spec.rotations {
                     self.rotate_columns(turn);
                 } else if let Some(batch) = self.spec.ordered_fans() {
@@ -1843,7 +1862,7 @@ impl Game for RuleGame {
             Action::ExtractBuried { from, index, to } => {
                 let card = self.state.zones[from.index()].remove(usize::from(index));
                 self.state.zones[to.index()].push(card);
-                self.state.buried_draw_used = true;
+                self.state.buried_draw_used |= self.role(from) == Some(ZoneRole::Tableau);
                 events.push(Event::CardsMoved { from, to, count: 1 });
             }
             Action::CompoundMove { .. } => unreachable!("compound moves handled above"),

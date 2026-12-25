@@ -664,6 +664,13 @@ pub enum DealRowWidth {
     DivertFinalPartial {
         to: ZoneRole,
     },
+    /// The target zones stand in rows this long. Deal to the gaps in the rows that are
+    /// in use, or start the next row if there are none. A refill also stays in them.
+    GapsThenRow(u8),
+    /// While a redeal is left, one hidden card goes to the first reserve before the
+    /// row and one to the last reserve after it. They are turned up when the stock
+    /// runs out.
+    BetweenReserves,
 }
 
 impl DealRowWidth {
@@ -1002,6 +1009,9 @@ pub enum Course {
     /// then on twenty drawn cards at a time have to go to the columns before the
     /// columns may play again, unless the stock runs out (Sly Fox).
     Twenties,
+    /// The stock first brings every column up to three cards. Only when none is
+    /// shorter does it turn a card for the waste (Big Ben).
+    TopsUp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1132,6 +1142,8 @@ pub struct GameSpec {
     /// How the cards in the other foundations decide what one of them takes.
     pub home_order: Option<HomeOrder>,
     pub course: Option<Course>,
+    /// Every open card of a reserve can be played to a foundation, not just the last.
+    pub loose_reserves: bool,
     /// Cards move from column to column only while the stock is empty.
     pub builds_last: bool,
     /// Sides of the table, which may share zones at the corners. No card may be
@@ -1216,6 +1228,7 @@ impl GameSpec {
             raise_buried: false,
             home_order: None,
             course: None,
+            loose_reserves: false,
             builds_last: false,
             sides: Vec::new(),
             longest_run: None,
@@ -1693,7 +1706,9 @@ impl GameSpec {
                 self.stock.is_none() || !has(ZoneRole::Cell) || !has(ZoneRole::Discard)
             }
             Some(Course::Replaces) => !has(ZoneRole::Stock),
-            Some(Course::Twenties) => self.stock.is_none() || !has(ZoneRole::Waste),
+            Some(Course::Twenties | Course::TopsUp) => {
+                self.stock.is_none() || !has(ZoneRole::Waste)
+            }
         } {
             return err("this course of the game needs other piles");
         }

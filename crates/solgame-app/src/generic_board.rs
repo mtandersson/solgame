@@ -14,7 +14,7 @@ use crate::table_motion::SweptRun;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
     registry::{BoardProfile, DesktopProfile, Grid, Strip},
-    EmptyAccepts, GameSpec, Layout, RuleGame, ZoneId, ZoneRole, ZoneSpec,
+    DealRowWidth, EmptyAccepts, GameSpec, Layout, RuleGame, ZoneId, ZoneRole, ZoneSpec,
 };
 use solgame_core::Card;
 
@@ -70,7 +70,8 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
         (0.3, 0.)
     };
     let area = Rect::new(area.x, area.y, area.w, area.h - below);
-    let across = columns * GAP + aside + 1.;
+    let outer = f32::from(spec.zones.iter().map(|zone| zone.grid.0).max().unwrap_or(0));
+    let across = outer.max(columns) * GAP + aside + 1.;
     let down = (rows - 1.) * GAP + 1.;
     let width = (area.w / across)
         .min(area.h / (down * shape))
@@ -778,7 +779,12 @@ impl GenericBoard {
                 .spec()
                 .compaction
                 .is_some_and(|rule| rule.to == spec.role)
-            || (game.spec().gap_grid().is_some() && spec.role == ZoneRole::Tableau)
+            || (spec.role == ZoneRole::Tableau
+                && (game.spec().gap_grid().is_some()
+                    || game
+                        .spec()
+                        .deal_row
+                        .is_some_and(|row| matches!(row.width, DealRowWidth::GapsThenRow(_)))))
             || self.free.as_ref().is_some_and(|free| free.fan_all)
     }
 

@@ -1,9 +1,9 @@
-//! Openings and rules of the games added in #878 that remove cards in pairs or
-//! groups, and of Beehive, checked against rules written out here rather than
+//! Openings and rules of the games that remove cards in pairs or groups, and of
+//! Beehive, checked against rules written out here rather than
 //! against the specs.
 mod shared;
 
-use shared::start;
+use shared::{first_win, start};
 use std::collections::BTreeSet;
 
 use solgame_core::engine::{
@@ -11,7 +11,7 @@ use solgame_core::engine::{
 };
 use solgame_core::{Card, Rank};
 
-use ZoneRole::{Discard, Foundation, Reserve, Stock, Tableau, Waste};
+use ZoneRole::{Discard, Foundation, Pyramid, Reserve, Stock, Tableau, Waste};
 
 fn sizes(game: &RuleGame, role: ZoneRole) -> Vec<usize> {
     let zones = game.spec().zones_of(role);
@@ -65,10 +65,14 @@ struct Case {
     columns: Vec<usize>,
     reserve: &'static [usize],
     stock: usize,
+    /// Only the last card of each column is open.
+    hidden: bool,
     /// Whether these cards leave together, or the one card alone.
     leaves: fn(&[Card]) -> bool,
     /// The most cards that ever leave together.
     most: usize,
+    /// Whether two places of the grid lie so that their cards may leave together.
+    near: fn(usize, usize) -> bool,
     /// Where the stock replaces every card that leaves.
     refilled: Option<ZoneRole>,
     /// Cards left when the game is won.
@@ -86,9 +90,11 @@ fn cases() -> Vec<Case> {
         id,
         columns: vec![1; count],
         reserve: &[],
+        hidden: false,
         stock: 52 - count,
         leaves,
         most: 2,
+        near: |_, _| true,
         refilled: Some(Tableau),
         left,
     };
@@ -96,14 +102,108 @@ fn cases() -> Vec<Case> {
         id,
         columns,
         reserve: &[],
+        hidden: false,
         stock: 0,
         leaves,
         most: 2,
+        near: |_, _| true,
         refilled: None,
         left: 0,
     };
     let fourteen: fn(&[Card]) -> bool = |cards| matches!(values(cards)[..], [a, b] if a + b == 14);
+    let alike: fn(&[Card]) -> bool = |cards| matches!(values(cards)[..], [a, b] if a == b);
+    let thirteen: fn(&[Card]) -> bool = |cards| match values(cards)[..] {
+        [13] => true,
+        [a, b] => a + b == 13,
+        _ => false,
+    };
     vec![
+        open("fourteen-out", [vec![5; 4], vec![4; 8]].concat(), fourteen),
+        open("patient-pairs", vec![4; 13], alike),
+        Case {
+            reserve: &[1; 4],
+            ..open("nestor", vec![6; 8], alike)
+        },
+        Case {
+            reserve: &[1; 9],
+            ..open("vertical", vec![6, 6, 6, 7, 6, 6, 6], alike)
+        },
+        Case {
+            stock: 19,
+            ..open("links", vec![4, 5, 5, 5, 5, 5, 4], thirteen)
+        },
+        Case {
+            reserve: &[0; 2],
+            refilled: None,
+            ..slots("five-piles", 5, thirteen, 0)
+        },
+        Case {
+            columns: vec![4; 12],
+            hidden: true,
+            stock: 4,
+            ..slots("doublets", 12, alike, 0)
+        },
+        slots("thirteens", 10, thirteen, 0),
+        Case {
+            most: 4,
+            ..slots(
+                "tens",
+                13,
+                |cards| match values(cards)[..] {
+                    [a, b] => a + b == 10,
+                    [a, b, c, d] => a >= 10 && a == b && b == c && c == d,
+                    _ => false,
+                },
+                0,
+            )
+        },
+        slots("simple-pairs", 9, alike, 0),
+        slots("simple-carlo", 25, alike, 0),
+        Case {
+            near: touching,
+            refilled: None,
+            ..slots("monte-carlo", 25, alike, 0)
+        },
+        Case {
+            near: touching,
+            ..slots("neighbour", 25, thirteen, 0)
+        },
+        Case {
+            near: |a, b| a % 4 == b % 4 || a / 4 == b / 4,
+            ..slots(
+                "aces-square",
+                16,
+                |cards| matches!(cards, [a, b] if a.suit == b.suit && !values(cards).contains(&1)),
+                4,
+            )
+        },
+        Case {
+            most: 9,
+            ..slots(
+                "fifteens",
+                16,
+                |cards| match values(cards)[..] {
+                    [a, b, c, d] if a >= 10 => a == b && b == c && c == d,
+                    [_, .., last] => last < 10 && values(cards).iter().sum::<u8>() == 15,
+                    _ => false,
+                },
+                0,
+            )
+        },
+        open("giza", vec![3; 8], thirteen),
+        Case {
+            most: 3,
+            ..slots(
+                "elevens",
+                9,
+                |cards| match values(cards)[..] {
+                    [11, 12, 13] => true,
+                    [a, b] => a + b == 11,
+                    _ => false,
+                },
+                0,
+            )
+        },
         open("tens-out", [vec![5; 4], vec![4; 8]].concat(), |cards| {
             matches!(
                 values(cards)[..],
@@ -219,18 +319,28 @@ fn cases() -> Vec<Case> {
             reserve: &[1, 1, 1],
             stock: 19,
             refilled: Some(Reserve),
-            ..slots(
-                "friday",
-                10,
-                |cards| match values(cards)[..] {
-                    [13] => true,
-                    [a, b] => a + b == 13,
-                    _ => false,
-                },
-                0,
-            )
+            ..slots("friday", 10, thirteen, 0)
         },
     ]
+}
+
+/// Whether these places of a five by five grid touch, also at a corner.
+fn touching(a: usize, b: usize) -> bool {
+    a != b && (a % 5).abs_diff(b % 5) <= 1 && (a / 5).abs_diff(b / 5) <= 1
+}
+
+/// Whether both cards that lie on this one of a pyramid are gone.
+fn uncovered(game: &RuleGame, zone: ZoneId) -> bool {
+    let places = game.spec().zones_of(Pyramid);
+    let at = places.iter().position(|&place| place == zone).unwrap();
+    let row = (0..7).rfind(|row| row * (row + 1) / 2 <= at).unwrap();
+    let on_it = [at + row + 1, at + row + 2];
+    let gone = |&at: &usize| {
+        places
+            .get(at)
+            .is_none_or(|&zone| game.zone(zone).is_empty())
+    };
+    on_it.iter().all(gone)
 }
 
 /// Every set of open top cards that may leave, by the rules above.
@@ -242,10 +352,17 @@ fn expected(game: &RuleGame, case: &Case) -> BTreeSet<Vec<ZoneId>> {
         cards: &mut Vec<Card>,
         out: &mut BTreeSet<Vec<ZoneId>>,
     ) {
-        if !cards.is_empty() && (case.leaves)(cards) {
+        let near = match zones[..] {
+            [a, b] => (case.near)(a.index(), b.index()),
+            _ => true,
+        };
+        if near && !cards.is_empty() && (case.leaves)(cards) {
             out.insert(zones.clone());
         }
-        if cards.len() == case.most {
+        let too_many = case.id == "fifteens"
+            && values(cards).iter().sum::<u8>() > 15
+            && cards.iter().any(|card| card.rank != cards[0].rank);
+        if cards.len() == case.most || too_many {
             return;
         }
         for (i, &(zone, card)) in tops.iter().enumerate() {
@@ -261,6 +378,7 @@ fn expected(game: &RuleGame, case: &Case) -> BTreeSet<Vec<ZoneId>> {
         .map(ZoneId)
         .filter(|zone| match game.spec().zones[zone.index()].role {
             Tableau | Reserve | Waste => true,
+            Pyramid => uncovered(game, *zone),
             Stock => open_stock,
             _ => false,
         })
@@ -318,16 +436,22 @@ fn removing_games_follow_the_written_rules() {
             let game = start(id, seed);
             assert_eq!(sizes(&game, Tableau), case.columns, "{id}");
             assert_eq!(sizes(&game, Reserve), case.reserve, "{id}");
+            let pyramid = if id == "giza" { 28 } else { 0 };
+            assert_eq!(sizes(&game, Pyramid), vec![1; pyramid], "{id}");
             assert_eq!(sizes(&game, Stock).iter().sum::<usize>(), case.stock);
-            for role in [Tableau, Reserve] {
+            for role in [Tableau, Reserve, Pyramid] {
                 for zone in game.spec().zones_of(role) {
-                    assert!(game.zone(zone).iter().all(|card| card.face_up), "{id}");
+                    let open = game.zone(zone).iter().filter(|card| card.face_up);
+                    let cards = game.zone(zone).len();
+                    let hidden = case.hidden && role == Tableau;
+                    assert_eq!(open.count(), if hidden { 1 } else { cards }, "{id}");
                 }
             }
             play(id, seed, |game| {
                 let left = sizes(game, Tableau)
                     .into_iter()
                     .chain(sizes(game, Reserve))
+                    .chain(sizes(game, Pyramid))
                     .chain(sizes(game, Stock))
                     .chain(sizes(game, Waste))
                     .sum::<usize>();
@@ -344,17 +468,112 @@ fn removing_games_follow_the_written_rules() {
                         check_removal(game, &case, action, &zones);
                         assert!(legal.insert(zones), "{id}: {action:?} twice");
                     } else {
-                        assert!(matches!(action, Action::Draw | Action::DealRow), "{id}");
+                        assert!(
+                            matches!(action, Action::Draw | Action::DealRow | Action::Fill),
+                            "{id}"
+                        );
                     }
                 }
                 assert_eq!(legal, expected(game, &case), "{id}");
             });
         }
         println!("{id}: {won} won, groups of {kinds:?}");
-        assert!(kinds.contains(&case.most), "{id}: {kinds:?}");
+        assert!(kinds.contains(&case.most.min(6)), "{id}: {kinds:?}");
         let easy = matches!(id, "suits-up" | "neptune");
         assert!(won > 0 || !easy, "{id} is never won");
     }
+}
+
+/// The columns of Nestor start without two cards of a rank.
+#[test]
+fn nestor_deals_no_rank_twice_to_a_column() {
+    for seed in 0..60 {
+        let game = start("nestor", seed);
+        for zone in game.spec().zones_of(Tableau) {
+            let ranks = game.zone(zone).iter().map(|card| card.card.rank.value());
+            assert_eq!(ranks.collect::<BTreeSet<_>>().len(), 6, "{seed}");
+        }
+    }
+}
+
+/// The cards of these grids close up in reading order and the stock follows: at once,
+/// or in Monte Carlo when the player asks for it.
+#[test]
+fn grids_close_their_gaps() {
+    for id in ["simple-carlo", "neighbour", "monte-carlo"] {
+        let mut game = start(id, 3);
+        let zones = game.spec().zones_of(Tableau);
+        let stock = game.spec().first_of(Stock).unwrap();
+        let on_grid = |game: &RuleGame| -> Vec<_> {
+            zones.iter().filter_map(|&zone| top(game, zone)).collect()
+        };
+        assert!(!game.can_apply(Action::Fill), "{id}");
+        while let Some(&action) = game.legal_actions().first() {
+            let mut coming: Vec<_> = game.zone(stock).iter().map(|card| card.card).collect();
+            let gone = leaving(action).unwrap_or_default();
+            let left = zones.iter().filter(|zone| !gone.contains(zone));
+            coming.extend(left.rev().filter_map(|&zone| top(&game, zone)));
+            coming.reverse();
+            let kept = zones
+                .iter()
+                .map(|&zone| top(&game, zone).filter(|_| !gone.contains(&zone)));
+            let kept: Vec<_> = kept.collect();
+            game.apply(action).unwrap();
+            let now: Vec<_> = zones.iter().map(|&zone| top(&game, zone)).collect();
+            if id == "monte-carlo" && action != Action::Fill {
+                assert_eq!(now, kept, "{id}");
+                assert!(game.can_apply(Action::Fill) || game.is_won(), "{id}");
+                game.apply(Action::Fill).unwrap();
+            }
+            coming.truncate(zones.len());
+            assert_eq!(on_grid(&game), coming, "{id}");
+            let first_gap = zones.iter().position(|&zone| top(&game, zone).is_none());
+            assert_eq!(first_gap.unwrap_or(zones.len()), coming.len(), "{id}");
+            assert!(!game.can_apply(Action::Fill), "{id}");
+        }
+    }
+}
+
+/// A top card leaves Aces Up when a higher one of its suit lies open. Any top card
+/// may go to an empty column, and four Aces are left at the end.
+#[test]
+fn aces_up_follows_the_written_rules() {
+    let high = |card: Card| (card.rank.value() + 11) % 13;
+    for seed in 0..60 {
+        let game = start("aces-up", seed);
+        assert_eq!(sizes(&game, Tableau), [1; 4]);
+        let columns = game.spec().zones_of(Tableau);
+        play("aces-up", seed, |game| {
+            let tops: Vec<_> = columns.iter().filter_map(|&z| top(game, z)).collect();
+            let row = game.can_apply(Action::DealRow);
+            assert_eq!(row, sizes(game, Stock) != [0]);
+            let left = [Tableau, Stock].map(|role| sizes(game, role)).concat();
+            let aces = tops.iter().filter(|card| card.rank == Rank::Ace);
+            let done = left.iter().sum::<usize>() == 4 && aces.count() == 4;
+            assert_eq!(game.outcome() == Outcome::Won, done);
+            for &from in &columns {
+                let card = top(game, from);
+                let beaten = card.is_some_and(|card| {
+                    let beats = |other: &Card| other.suit == card.suit && high(*other) > high(card);
+                    tops.iter().any(beats)
+                });
+                assert_eq!(game.can_apply(Action::Remove(from)), beaten);
+                for &to in &columns {
+                    let moves = card.is_some() && top(game, to).is_none();
+                    let action = Action::Move { from, to, count: 1 };
+                    assert_eq!(game.can_apply(action), moves);
+                    let two = Action::Move { from, to, count: 2 };
+                    assert!(!game.can_apply(two));
+                }
+            }
+        });
+    }
+    let win = |seed| {
+        first_win(start("aces-up", seed), 200, 20, |game| {
+            sizes(game, Discard)[0] as i64
+        })
+    };
+    assert!((0..40).any(|seed| win(seed).is_some()));
 }
 
 /// The stock deals four cards in Suits Up, also onto empty columns, and turns
@@ -367,6 +586,25 @@ fn stocks_deal_as_written() {
         assert_eq!(sizes(&game, Tableau), [rows + 1; 4]);
     }
     assert!(!game.can_apply(Action::DealRow));
+
+    // The last two cards of Five Piles go to the two reserve places.
+    let mut game = start("five-piles", 3);
+    for rows in 1..=9 {
+        game.apply(Action::DealRow).unwrap();
+        assert_eq!(sizes(&game, Tableau), [rows + 1; 5]);
+        assert_eq!(sizes(&game, Reserve), [0; 2]);
+    }
+    game.apply(Action::DealRow).unwrap();
+    assert_eq!(sizes(&game, Tableau), [10; 5]);
+    assert_eq!(sizes(&game, Reserve), [1; 2]);
+    assert!(!game.can_apply(Action::DealRow));
+
+    let mut game = start("links", 3);
+    for turned in 1..=19 {
+        game.apply(Action::Draw).unwrap();
+        assert_eq!(sizes(&game, Waste), [turned]);
+    }
+    assert!(!game.can_apply(Action::Draw));
 
     let mut game = start("criss-cross", 3);
     let stock = game.spec().first_of(Stock).unwrap();

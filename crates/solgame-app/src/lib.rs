@@ -20,6 +20,7 @@ pub mod history;
 pub mod host;
 mod large_board;
 pub mod own_rules;
+pub mod placed_board;
 pub mod platform;
 pub mod pyramid_board;
 pub mod resume;

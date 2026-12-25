@@ -140,6 +140,9 @@ impl RuleGame {
         if self.draws_left() == Some(0) {
             return Err(IllegalMove::NoRedeals);
         }
+        if self.cells_come_first() {
+            return Err(IllegalMove::DoesNotFit);
+        }
         let draw = usize::from(self.cards_per_draw()).min(self.zone(stock).len());
         if draw > 0 {
             if self.spec.zones[waste.index()]
@@ -173,6 +176,7 @@ impl RuleGame {
         if self.follows_course(Course::ForcedCard) {
             return self.draw_forced_card(events);
         }
+        self.count_open_draw();
         let draw = usize::from(self.cards_per_draw());
         let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
         self.call_next(self.zone(stock).is_empty());
@@ -346,6 +350,10 @@ impl RuleGame {
         }
         if rule.width == DealRowWidth::FirstOnly {
             targets.truncate(1);
+        }
+        if rule.width == DealRowWidth::OneFewerEachPass {
+            let left = targets.len().saturating_sub(self.state.redeals_used.into());
+            targets.truncate(left.max(1));
         }
         if let DealRowWidth::NextAtRank(rank) = rule.width {
             let in_use = self

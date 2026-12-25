@@ -3,7 +3,9 @@
 use std::collections::VecDeque;
 
 use super::super::model::{CardInstanceId, CardState};
-use super::super::spec::{DealStep, GameSpec, SpecError, ZoneId, ZoneRole};
+use super::super::spec::{
+    DealStep, GameSpec, Link, RankStep, SentHome, SpecError, ZoneId, ZoneRole,
+};
 use crate::{Card, DealRng, Rank, Suit};
 
 /// Deal open columns as in Nestor; all repair choices follow zone/card order.
@@ -270,16 +272,21 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     });
                 }
             }
-            DealStep::RowsSendingHome { role, rows, refill } => {
+            DealStep::RowsSendingHome { role, rows, sent } => {
                 let columns = spec.zones_of(*role);
                 let homes = spec.zones_of(ZoneRole::Foundation);
                 let home_for = |zones: &[Vec<CardState>], card: Card| {
                     homes.iter().copied().find(|&home| {
-                        let suit = spec.zones[home.index()].fixed_suit;
+                        let place = &spec.zones[home.index()];
+                        let suit = place.fixed_suit;
+                        let up = Link {
+                            rank: RankStep::Ascending,
+                            ..Link::ANY
+                        };
                         match zones[home.index()].last() {
                             Some(top) => {
                                 top.card.suit == card.suit
-                                    && top.card.rank.value() + 1 == card.rank.value()
+                                    && place.onto_override.unwrap_or(up).holds(card, top.card)
                             }
                             None => {
                                 card.rank == Rank::Ace && suit.is_none_or(|suit| suit == card.suit)
@@ -293,7 +300,8 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                             return Err(SpecError(format!("{}: too few cards", spec.id)));
                         };
                         card.face_up = true;
-                        let home = home_for(&zones, card.card).filter(|_| !*refill);
+                        let home =
+                            home_for(&zones, card.card).filter(|_| *sent == SentHome::WhileDealt);
                         zones[home.unwrap_or(column).index()].push(card);
                     }
                     // A card that goes home can let one further back follow it.
@@ -301,16 +309,29 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                         let card = zones[column.index()].last()?.card;
                         Some((column, home_for(&zones, card)?))
                     }) {
-                        if !*refill {
+                        if *sent == SentHome::WhileDealt {
                             break;
                         }
-                        let sent = zones[column.index()].pop().expect("found above");
-                        zones[home.index()].push(sent);
+                        let card = zones[column.index()].pop().expect("found above");
+                        zones[home.index()].push(card);
+                        if *sent == SentHome::AfterRow {
+                            continue;
+                        }
                         if let Some(mut card) = deck.pop() {
                             card.face_up = true;
                             zones[column.index()].push(card);
                         }
                     }
+                }
+            }
+            DealStep::RestByRank { role, first } => {
+                let piles = spec.zones_of(*role);
+                while let Some(card) = deck.pop() {
+                    let at = card.card.rank.value() - first.value();
+                    zones[piles[usize::from(at)].index()].push(CardState {
+                        face_up: true,
+                        ..card
+                    });
                 }
             }
             DealStep::RankOverOthers { role, rank, others } => {

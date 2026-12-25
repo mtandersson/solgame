@@ -8,7 +8,7 @@ pub fn napoleons_quadrilateral() -> Arc<GameSpec> {
     let rows = DealStep::RowsSendingHome {
         role: ZoneRole::Tableau,
         rows: 4,
-        refill: false,
+        sent: SentHome::WhileDealt,
     };
     Table {
         opening: homes_first(Rank::Ace, 2, vec![rows]),

@@ -584,7 +584,8 @@ impl RuleGame {
     }
 
     fn flip_top(&mut self, zone: ZoneId, events: &mut Events) {
-        if !self.spec.flip_exposed {
+        let sleeps = self.spec.wakes_reserves && self.role(zone) == Some(ZoneRole::Reserve);
+        if !self.spec.flip_exposed || sleeps {
             return;
         }
         let pile = &mut self.state.zones[zone.index()];
@@ -713,6 +714,7 @@ impl RuleGame {
         if self.waits_for_opening(from_role, to_role)
             || self.waits_for_stock(from_role, to_role)
             || self.waits_for_twenty(from_role, to_role)
+            || self.waits_for_step(from_role, to_role)
             || (to_role == ZoneRole::Tableau
                 && self.is_covered(to)
                 && !self.drops_onto(from, count.into(), to))
@@ -1364,6 +1366,23 @@ impl RuleGame {
 
     /// Fill each empty target zone from the first nonempty source zone.
     fn refill(&mut self, events: &mut Events) {
+        for (i, spec) in self.spec.zones.iter().enumerate() {
+            let holds = |&&from: &&ZoneId| !self.state.zones[from.index()].is_empty();
+            let source = spec.refilled_by.iter().find(holds);
+            let Some(&from) = source.filter(|_| self.state.zones[i].is_empty()) else {
+                continue;
+            };
+            let card = self.state.zones[from.index()].pop().expect("not empty");
+            self.state.zones[i].push(CardState {
+                face_up: true,
+                ..card
+            });
+            events.push(Event::CardsMoved {
+                from,
+                to: ZoneId(i as u16),
+                count: 1,
+            });
+        }
         let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more(events)) else {
             return;
         };
@@ -1957,6 +1976,7 @@ impl Game for RuleGame {
         self.settle(&mut events);
         self.turn_crib(&mut events);
         self.refill(&mut events);
+        self.wake_reserve(&mut events);
         self.track_waste_batches(&before);
         if self.spec.removes_when_full {
             let used_up = [ZoneRole::Stock, ZoneRole::Waste]

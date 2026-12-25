@@ -85,7 +85,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |
 | Osmium, Open Osmium, Genesis, Genesis Plus | You choose the order of the ranks, so Auto only plays ranks that another home already has at that place. |
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
-| Napoleon, Der kleine Napoleon, The Little Corporal | Only the card that decides whether the homes go up or down. |
+| Braid, Big Braid, Napoleon, Der kleine Napoleon, The Little Corporal | Only the card that decides whether the homes go up or down. |
 | Dial | You choose which colour comes first at each hour. |
 | German Clock | You choose the order of the suits. Auto plays a suit only where another hour already has it at that place. |
 | Rosamund's Bower | The only home takes any suit, so equal cards compete for it. |

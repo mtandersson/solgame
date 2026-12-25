@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 74] = [
+const WAITS: [(&str, &str); 76] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -258,6 +258,14 @@ const WAITS: [(&str, &str); 74] = [
         "the first card decides whether the homes go up or down",
     ),
     (
+        "braid",
+        "the first card decides whether the homes go up or down",
+    ),
+    (
+        "big-braid",
+        "the first card decides whether the homes go up or down",
+    ),
+    (
         "napoleon",
         "the first card decides whether the homes go up or down",
     ),
@@ -303,16 +311,21 @@ fn may_hold_the_next_rank_down(game: &RuleGame, action: Action) -> bool {
     let goes_down = spec.zones[to.index()]
         .onto_override
         .is_some_and(|link| matches!(link.rank, RankStep::Descending | RankStep::DescendingWrap));
-    let builds_down = spec.rules.iter().any(|rule| {
-        rule.to == ZoneRole::Tableau
-            && matches!(
-                rule.onto.rank,
+    let columns = spec.zones.iter().filter(|z| z.role == ZoneRole::Tableau);
+    let own_links = columns.filter_map(|zone| zone.onto_override);
+    let to_columns = spec.rules.iter().filter(|r| r.to == ZoneRole::Tableau);
+    let builds_down = to_columns
+        .map(|rule| rule.onto)
+        .chain(own_links)
+        .any(|link| {
+            matches!(
+                link.rank,
                 RankStep::Descending
                     | RankStep::DescendingWrap
                     | RankStep::Adjacent
                     | RankStep::AdjacentWrap
             )
-    });
+        });
     let rank = game.zone(from).last().unwrap().card.rank.value();
     let lower_is_out = (0..spec.zones.len())
         .map(|index| ZoneId(index as u16))

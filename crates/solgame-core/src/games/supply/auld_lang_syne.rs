@@ -5,18 +5,21 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("auld-lang-syne", "Auld L
 pub const AULD_LANG_SYNE: &str = IDENTITY.key;
 
 pub fn auld_lang_syne() -> Arc<GameSpec> {
-    rows(IDENTITY, 4, true).finish()
+    rows(IDENTITY, 1, 4, true).finish()
 }
 
 /// Columns that get an open card each from the stock at a time, and give their
-/// cards only to four foundations of any suits.
-pub(super) fn rows(identity: BuiltinIdentity, columns: u8, aces: bool) -> GameSpec {
-    let mut spec = game(identity, 1);
+/// cards only to foundations of any suits.
+pub(super) fn rows(identity: BuiltinIdentity, decks: u8, columns: u8, aces: bool) -> GameSpec {
+    let mut spec = game(identity, decks);
     spec.zones = vec![ZoneSpec::stock((1, 0))];
     // The foundations stand over the middle of the columns.
-    let first = 3 + (columns - 4) / 2;
-    spec.zones
-        .extend(homes((first..first + 4).map(|column| (column, 0)), false));
+    let count = 4 * decks;
+    let first = 3 + (columns - count) / 2;
+    spec.zones.extend(homes(
+        (first..first + count).map(|column| (column, 0)),
+        false,
+    ));
     let columns = (3..3 + columns).map(|column| (column, 1));
     spec.zones.extend(piles(Tableau, "tableau", columns, None));
     if aces {

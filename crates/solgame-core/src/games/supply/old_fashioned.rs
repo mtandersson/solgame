@@ -4,7 +4,7 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("old-fashioned", "Old Fashioned", None);
 
 pub fn old_fashioned() -> Arc<GameSpec> {
-    rows(IDENTITY, 6, true).finish()
+    rows(IDENTITY, 1, 6, true).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, old_fashioned, CatalogDetails {

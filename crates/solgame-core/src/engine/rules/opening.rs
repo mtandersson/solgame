@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 
 use super::super::model::{CardInstanceId, CardState};
 use super::super::spec::{
-    DealStep, GameSpec, Link, RankStep, SentHome, SpecError, ZoneId, ZoneRole,
+    DealStep, EmptyAccepts, GameSpec, Link, RankStep, SentHome, SpecError, SuitRule, ZoneId,
+    ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -275,39 +276,47 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
             DealStep::RowsSendingHome { role, rows, sent } => {
                 let columns = spec.zones_of(*role);
                 let homes = spec.zones_of(ZoneRole::Foundation);
-                let home_for = |zones: &[Vec<CardState>], card: Card| {
+                let up = Link {
+                    rank: RankStep::Ascending,
+                    suit: SuitRule::Same,
+                    ..Link::ANY
+                };
+                let home_for = |zones: &[Vec<CardState>], card: Card, from: ZoneId| {
                     homes.iter().copied().find(|&home| {
                         let place = &spec.zones[home.index()];
                         let suit = place.fixed_suit;
-                        let up = Link {
-                            rank: RankStep::Ascending,
-                            ..Link::ANY
+                        let closed = place.closed_to.as_ref();
+                        let first = match place.empty_override {
+                            Some(EmptyAccepts::Rank(rank)) => rank,
+                            _ => Rank::Ace,
                         };
-                        match zones[home.index()].last() {
-                            Some(top) => {
-                                top.card.suit == card.suit
-                                    && place.onto_override.unwrap_or(up).holds(card, top.card)
+                        !closed.is_some_and(|closed| closed.piles.contains(&from))
+                            && match zones[home.index()].last() {
+                                Some(top) => {
+                                    place.onto_override.unwrap_or(up).holds(card, top.card)
+                                }
+                                None => {
+                                    card.rank == first && suit.is_none_or(|suit| suit == card.suit)
+                                }
                             }
-                            None => {
-                                card.rank == Rank::Ace && suit.is_none_or(|suit| suit == card.suit)
-                            }
-                        }
                     })
                 };
                 for _ in 0..*rows {
+                    if deck.is_empty() {
+                        return Err(SpecError(format!("{}: too few cards", spec.id)));
+                    }
                     for &column in &columns {
-                        let Some(mut card) = deck.pop() else {
-                            return Err(SpecError(format!("{}: too few cards", spec.id)));
-                        };
+                        // The last row may be short.
+                        let Some(mut card) = deck.pop() else { break };
                         card.face_up = true;
-                        let home =
-                            home_for(&zones, card.card).filter(|_| *sent == SentHome::WhileDealt);
+                        let home = home_for(&zones, card.card, column)
+                            .filter(|_| *sent == SentHome::WhileDealt);
                         zones[home.unwrap_or(column).index()].push(card);
                     }
                     // A card that goes home can let one further back follow it.
                     while let Some((column, home)) = columns.iter().find_map(|&column| {
                         let card = zones[column.index()].last()?.card;
-                        Some((column, home_for(&zones, card)?))
+                        Some((column, home_for(&zones, card, column)?))
                     }) {
                         if *sent == SentHome::WhileDealt {
                             break;
@@ -537,7 +546,11 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 }
             }
             DealStep::RankToUnsuitedPiles { role, rank } => {
-                for (zone, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
+                for (zone, suit) in spec
+                    .zones_of(*role)
+                    .into_iter()
+                    .zip(Suit::ALL.into_iter().cycle())
+                {
                     let state =
                         extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
                     zones[zone.index()].push(state);

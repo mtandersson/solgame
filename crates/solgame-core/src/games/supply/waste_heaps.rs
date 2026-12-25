@@ -91,7 +91,7 @@ pub(super) fn one_home(spec: &mut GameSpec) {
     spec.zones
         .retain(|zone| zone.role != Foundation || !std::mem::replace(&mut kept, true));
     for home in spec.zones.iter_mut().filter(|zone| zone.role == Foundation) {
-        home.capacity = Some(52);
+        home.capacity = Some(52 * spec.decks);
     }
     for rule in spec.rules.iter_mut().filter(|rule| rule.to == Foundation) {
         rule.onto.rank = RankStep::AscendingWrap;

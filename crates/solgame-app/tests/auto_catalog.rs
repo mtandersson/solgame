@@ -213,7 +213,9 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "arachnida",
             "harvestman",
             "trapdoor-spider",
-            "the-jolly-roger"
+            "the-jolly-roger",
+            "eight-packs",
+            "four-packs"
         ]
     );
     for id in [
@@ -259,7 +261,9 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "cribbage-patience",
             "fire-and-ice",
             "the-bogey",
-            "devils-grip"
+            "devils-grip",
+            "german-patience",
+            "bavarian-patience"
         ]
     );
     for (route, ids) in &groups {

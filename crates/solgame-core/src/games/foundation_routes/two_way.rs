@@ -255,3 +255,18 @@ pub(super) fn finished(mut spec: GameSpec) -> Arc<GameSpec> {
     }
     spec.finish()
 }
+
+/// As many redeals as columns: each takes up the next column from the left and spreads
+/// its cards over all of them.
+pub(super) fn one_column_at_a_time(columns: u8, cards: u8) -> GatherRule {
+    GatherRule {
+        redeals: columns,
+        heights: vec![cards; usize::from(columns)],
+        order: GatherOrder::OneColumnFromLeft,
+        cells: false,
+        shuffled: false,
+        with_stock: false,
+        faces: GatherFaces::Open,
+        first: None,
+    }
+}

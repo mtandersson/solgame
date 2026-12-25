@@ -903,9 +903,22 @@ impl RuleGame {
             return true;
         };
         let under = spec.starts_over.map(|over| over.column);
-        spec.opens_after
-            .is_none_or(|stock| self.zone(stock).is_empty())
+        let opened = |by: ZoneId| match self.spec.zones[by.index()].role {
+            ZoneRole::Foundation => self.is_full(by),
+            _ => self.zone(by).is_empty(),
+        };
+        spec.opens_after.is_none_or(opened)
             && under.is_none_or(|column| !self.zone(column).is_empty())
+    }
+
+    fn is_full(&self, zone: ZoneId) -> bool {
+        let most = self.spec.zones[zone.index()].capacity;
+        most.is_some_and(|most| self.zone(zone).len() == usize::from(most))
+    }
+
+    fn first_home_is_full(&self) -> bool {
+        let first = self.spec.first_of(ZoneRole::Foundation);
+        first.is_some_and(|home| self.is_full(home))
     }
 
     /// What a move may put on `zone` when it holds no card. `None` when no move can
@@ -1006,6 +1019,8 @@ impl RuleGame {
                     EmptyAccepts::AllBut(not) => Some(Vacancy { not, ..any }),
                     EmptyAccepts::RunWithMates(_) => Some(any),
                     EmptyAccepts::AnyAfter(role) => (self.cards_in(role) == 0).then_some(any),
+                    EmptyAccepts::BaseUntilFull if self.first_home_is_full() => Some(any),
+                    EmptyAccepts::BaseUntilFull => self.foundation_base().map(only),
                     EmptyAccepts::RankUntil(_, role) if self.cards_in(role) == 0 => Some(any),
                     EmptyAccepts::RankUntil(rank, _) => Some(only(rank)),
                     EmptyAccepts::Any => Some(any),
@@ -1211,7 +1226,7 @@ impl RuleGame {
             let correct_source = if self.zone(to).len() == 12 {
                 from == marker.source
             } else {
-                rule.from == ZoneRole::Tableau
+                matches!(rule.from, ZoneRole::Tableau | ZoneRole::Waste)
             };
             if count != 1 || !correct_source {
                 return Err(IllegalMove::NotPlayable);
@@ -1314,6 +1329,9 @@ impl RuleGame {
                     fit_one_run(&ranks.collect::<Vec<_>>(), len)
                 }
                 EmptyAccepts::AnyAfter(role) => self.cards_in(role) == 0,
+                EmptyAccepts::BaseUntilFull => {
+                    self.first_home_is_full() || self.foundation_base() == Some(base.rank)
+                }
                 EmptyAccepts::RankUntil(rank, role) => {
                     base.rank == rank || self.cards_in(role) == 0
                 }
@@ -1485,6 +1503,9 @@ impl RuleGame {
         let Some(rule) = self.spec.refill.filter(|_| !self.refills_no_more(events)) else {
             return;
         };
+        if self.follows_course(Course::HandByHand) && self.cards_in(rule.to) > 0 {
+            return;
+        }
         for to in self.zones_in_use(rule.to) {
             if !self.state.zones[to.index()].is_empty() {
                 continue;
@@ -1764,7 +1785,8 @@ impl RuleGame {
         match self.spec.win {
             WinRule::ZonesEmpty(role) => self.cards_in(role),
             WinRule::PilesLeft { role, .. } => {
-                self.piles_of(role).filter(|pile| !pile.is_empty()).count()
+                let piles = self.piles_of(role).filter(|pile| !pile.is_empty()).count();
+                piles + self.cards_in(ZoneRole::Stock) + self.cards_in(ZoneRole::Waste)
             }
             _ => 0,
         }
@@ -1876,7 +1898,13 @@ impl RuleGame {
 
 /// Whether a pile is exactly one open run of all ranks, linked like this.
 fn is_whole_run(pile: &[CardState], link: Link) -> bool {
-    pile.len() == Rank::ALL.len()
+    // Where the Ace follows the King, both decks lie in one run.
+    let runs = if link.rank == RankStep::AscendingWrap {
+        2
+    } else {
+        1
+    };
+    pile.len() == runs * Rank::ALL.len()
         && pile[0].card.rank == link.first_of_run()
         && pile.iter().all(|card| card.face_up)
         && pile

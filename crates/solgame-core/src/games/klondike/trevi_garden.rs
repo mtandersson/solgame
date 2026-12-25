@@ -12,7 +12,7 @@ pub fn trevi_garden() -> Arc<GameSpec> {
                 role: Tableau,
                 face_up: row % 2 == 1,
             })
-            .chain([Cell, Reserve].map(|role| DealStep::one_each(role)))
+            .chain([Cell, Reserve].map(DealStep::one_each))
             .collect(),
         ..Table::new(1, 6, 2)
     }

@@ -114,8 +114,11 @@ impl RuleGame {
         if rule.order == GatherOrder::UnderStock {
             return self.redeal_under_stock();
         }
-        if rule.order == GatherOrder::OneColumn {
-            return self.redeal_one_column();
+        if matches!(
+            rule.order,
+            GatherOrder::OneColumn | GatherOrder::OneColumnFromLeft
+        ) {
+            return self.redeal_one_column(rule.order == GatherOrder::OneColumnFromLeft);
         }
         self.state.draws_used = 0;
         let columns = self.spec.zones_of(ZoneRole::Tableau);
@@ -169,7 +172,9 @@ impl RuleGame {
                     rows(&rule.heights);
                 }
             }
-            GatherOrder::UnderStock | GatherOrder::OneColumn => unreachable!("redealt above"),
+            GatherOrder::UnderStock | GatherOrder::OneColumn | GatherOrder::OneColumnFromLeft => {
+                unreachable!("redealt above")
+            }
             GatherOrder::Columns => {
                 for (&column, &height) in columns.iter().zip(&rule.heights) {
                     targets.extend(std::iter::repeat_n(column, height.into()));
@@ -215,11 +220,15 @@ impl RuleGame {
     }
 
     /// Deal one column out over the others, from its own place on.
-    fn redeal_one_column(&mut self) {
+    fn redeal_one_column(&mut self, from_left: bool) {
         let columns = self.spec.zones_of(ZoneRole::Tableau);
         let turn = usize::from(self.state.redeals_used) % columns.len();
         self.state.redeals_used = self.state.redeals_used.saturating_add(1);
-        let own = columns.len() - 1 - turn;
+        let own = if from_left {
+            turn
+        } else {
+            columns.len() - 1 - turn
+        };
         let cards = std::mem::take(&mut self.state.zones[columns[own].index()]);
         for (card, to) in cards.into_iter().zip(columns.iter().cycle().skip(own)) {
             self.state.zones[to.index()].push(card);

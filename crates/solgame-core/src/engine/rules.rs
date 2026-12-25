@@ -1070,13 +1070,14 @@ impl RuleGame {
             && self.cards_in(ZoneRole::Stock) > 0
     }
 
-    /// Whether the foundation `to` takes no cards from `from` yet.
+    /// Whether the pile `to` takes no cards from `from`, or not yet.
     fn is_closed_to(&self, to: ZoneId, from: ZoneId) -> bool {
         let closed = self.spec.zones[to.index()].closed_to.as_ref();
         closed.is_some_and(|closed| {
             let lasts = match closed.until {
                 ClosedUntil::Redeal => self.state.redeals_used == 0,
                 ClosedUntil::NoStock => self.cards_in(ZoneRole::Stock) > 0,
+                ClosedUntil::Never => return closed.piles.contains(&from),
             };
             lasts && closed.piles.contains(&from) && !self.zone(to).is_empty()
         })
@@ -1166,6 +1167,22 @@ impl RuleGame {
         (linked + 1).min(open)
     }
 
+    /// Whether the last `count` cards of `from` take a column further the way its last
+    /// two cards go. The first of them is `card`.
+    fn goes_on(&self, column: ZoneId, card: Card, from: ZoneId, count: usize) -> bool {
+        let source = self.zone(from);
+        let above = &source[source.len() + 1 - count..];
+        let under = &self.zone(column)[self.zone(column).len().saturating_sub(2)..];
+        let ranks = under.iter().map(|under| under.card.rank);
+        let ranks: Vec<_> = ranks
+            .chain([card.rank])
+            .chain(above.iter().map(|above| above.card.rank))
+            .collect();
+        let mut ways = ranks.windows(2).map(|two| two[1] > two[0]);
+        let first = ways.next();
+        ways.all(|way| Some(way) == first)
+    }
+
     fn check_landing(
         &self,
         from: ZoneId,
@@ -1223,6 +1240,17 @@ impl RuleGame {
             } else {
                 Err(IllegalMove::DoesNotFit)
             };
+        }
+        if let Some(ranks) = dest_spec.ranks {
+            let next = ranks.get(self.zone(to).len());
+            return if count == 1 && next == Some(&base.rank) {
+                Ok(())
+            } else {
+                Err(IllegalMove::DoesNotFit)
+            };
+        }
+        if dest_spec.one_way && !self.goes_on(to, base, from, count) {
+            return Err(IllegalMove::DoesNotFit);
         }
         if dest_spec.role == ZoneRole::Foundation && !self.follows_other_homes(base, to) {
             return Err(IllegalMove::DoesNotFit);

@@ -32,6 +32,7 @@ pub(crate) mod removal;
 pub(crate) mod reserves;
 pub(crate) mod row;
 pub(crate) mod shapes;
+pub(crate) mod small_piles;
 pub(crate) mod spider;
 pub(crate) mod stock_rows;
 pub(crate) mod streets_and_alleys;

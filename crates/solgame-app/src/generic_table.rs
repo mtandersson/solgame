@@ -1754,7 +1754,8 @@ impl GenericTable {
             }
             return;
         }
-        if raises.is_some() {
+        let runs = self.source(picked).is_some();
+        if raises.is_some() && !runs {
             // Another pile means something else than the one raise. A card that
             // can be dragged is not picked up here, as clicks may not drop it.
             self.cancel();
@@ -1767,7 +1768,7 @@ impl GenericTable {
             self.cancel();
             return;
         }
-        if let Some(index) = self.buried_draw_index(picked) {
+        if let Some(index) = self.buried_draw_index(picked).filter(|_| !runs) {
             if self.apply(Action::ExtractBuried {
                 from: picked.zone,
                 index,

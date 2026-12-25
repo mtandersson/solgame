@@ -8,7 +8,7 @@ fn git(args: &[&str]) -> Option<String> {
 }
 
 fn main() {
-    // The browser ships its live region with the page. Desktop bridges are opt-in.
+    // The browser ships its live region with the page. Desktops use the feature.
     println!("cargo:rustc-check-cfg=cfg(screen_reader)");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
     if std::env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32"

@@ -55,7 +55,9 @@ pub(super) fn enable_mipmaps(texture: &Texture2D) {
     );
 }
 
-/// How the current camera shows the table or a dialog in the window.
+/// How the current camera shows the table or a dialog in the window. Only text
+/// drawn by the system asks.
+#[cfg_attr(not(feature = "system-text"), allow(dead_code))]
 pub(super) struct View {
     /// Pixels on the screen for each unit.
     pub scale: f32,
@@ -65,6 +67,7 @@ pub(super) struct View {
 
 /// `None` when nothing can be seen.
 #[expect(unsafe_code)]
+#[cfg_attr(not(feature = "system-text"), allow(dead_code))]
 pub(super) fn view() -> Option<View> {
     // SAFETY: the temporary only reads the matrix, on the render thread, and is
     // gone at the end of the statement.
@@ -78,6 +81,7 @@ pub(super) fn view() -> Option<View> {
     })
 }
 
+#[cfg_attr(not(feature = "system-text"), allow(dead_code))]
 impl View {
     /// The point closest to `point` that is a whole pixel on the screen.
     pub fn on_a_pixel(&self, point: Vec2) -> Vec2 {

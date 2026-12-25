@@ -1,4 +1,5 @@
-//! Playing in a terminal: `solgame --tui`, with the Cargo feature `tui`.
+//! Playing in a terminal: `solgame --tui`, with the Cargo feature `tui`. A build
+//! without the feature `window` always does.
 //!
 //! The table, the keys, the saved deals and the history are the window's own.
 //! This only turns terminal input into theirs and draws the result as text.
@@ -72,7 +73,7 @@ pub fn run() -> io::Result<()> {
         hook(panic);
     }));
     let mut terminal = ratatui::try_init()
-        .map_err(|error| io::Error::other(format!("--tui needs a terminal: {error}")))?;
+        .map_err(|error| io::Error::other(format!("could not use the terminal: {error}")))?;
     let result = execute!(io::stdout(), EnableMouseCapture)
         .and_then(|()| app.play(&mut terminal))
         .and(execute!(io::stdout(), DisableMouseCapture));

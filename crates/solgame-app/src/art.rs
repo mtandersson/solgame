@@ -5,6 +5,10 @@ use solgame_core::{Card, Suit};
 
 mod backs;
 mod illustrated;
+#[cfg_attr(
+    not(any(feature = "system-text", target_arch = "wasm32")),
+    path = "art/letters_bundled.rs"
+)]
 mod letters;
 mod patterns;
 mod svg;

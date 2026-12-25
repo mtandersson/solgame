@@ -548,6 +548,9 @@ fn gap_wants_a_card(game: &RuleGame) -> bool {
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     use ZoneRole::{Cell, Foundation, Reserve, Tableau, Waste};
     let spec = game.spec();
+    if spec.gallery().is_some() {
+        return ace_to_set_aside(game);
+    }
     if game.is_won() || !wins_by_homes(spec) || gap_wants_a_card(game) {
         return None;
     }
@@ -617,6 +620,22 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
                         .is_some_and(|homes| homes.is_spare(card, &links, &mut Vec::new())));
             safe.then_some(best.0)
         })
+}
+
+/// An Ace in the way of a [`super::Gallery`]. Where a gap keeps the stock from dealing,
+/// the player chooses when the Aces among the pictures leave.
+fn ace_to_set_aside(game: &RuleGame) -> Option<Action> {
+    let spec = game.spec();
+    let gaps_block = spec.deal_row.is_some_and(|row| row.require_no_empty)
+        && spec
+            .first_of(ZoneRole::Stock)
+            .is_some_and(|stock| !game.zone(stock).is_empty());
+    let sources = [ZoneRole::Waste, ZoneRole::Reserve, ZoneRole::Tableau];
+    sources
+        .into_iter()
+        .filter(|&role| role != ZoneRole::Tableau || !gaps_block)
+        .flat_map(|role| spec.zones_of(role))
+        .find_map(|from| foundation_action(game, from))
 }
 
 /// Whether the order in which the home `to` gets its cards is settled for the next
@@ -1247,6 +1266,21 @@ pub fn forced_reveal_action(game: &RuleGame) -> Option<ForcedReveal> {
     }
 }
 
+/// What a move between the piles of a [`super::Gallery`] and its reserves is worth. The
+/// cards that are in place already never move.
+fn gallery_score(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> Option<u8> {
+    let role = |zone: ZoneId| game.spec().zones[zone.index()].role;
+    let whole = count == game.zone(from).len();
+    match (role(from), role(to)) {
+        (_, ZoneRole::Foundation) => Some(100),
+        (_, ZoneRole::Tableau) if game.zone(to).is_empty() || game.is_settled(to) => Some(60),
+        (ZoneRole::Tableau, ZoneRole::Tableau) => whole.then_some(50),
+        (_, ZoneRole::Tableau) => Some(40),
+        (ZoneRole::Tableau, _) => Some(20),
+        _ => (!whole).then_some(4),
+    }
+}
+
 /// Legal actions that make progress, best first, for a Hint command. Foundation
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
 /// or play from the waste or a cell, then other tableau moves, free-cell parking
@@ -1306,7 +1340,14 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                     && game.zone(to).is_empty()
                     && role(from) == role(to)
                     && spec.gap_grid().is_none()
+                    && !(spec.gallery().is_some() && role(to) == ZoneRole::Tableau)
                 {
+                    continue;
+                }
+                if spec.gallery().is_some() {
+                    if let Some(score) = gallery_score(game, from, count, to) {
+                        scored.push((score, action));
+                    }
                     continue;
                 }
                 match role(to) {

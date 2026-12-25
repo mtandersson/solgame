@@ -254,7 +254,8 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "cribbage-shuffle",
             "cribbage-patience",
             "fire-and-ice",
-            "the-bogey"
+            "the-bogey",
+            "devils-grip"
         ]
     );
     for (route, ids) in &groups {

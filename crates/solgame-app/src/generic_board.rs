@@ -98,13 +98,17 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         return None;
     };
     let spec = game.spec();
-    if matches!(grid, Grid::Large | Grid::Crescent | Grid::ClockFace) {
+    if matches!(
+        grid,
+        Grid::Large | Grid::Crescent | Grid::ClockFace | Grid::Gallery
+    ) {
         let (x, width) = crate::board::visible_span();
         let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
         let area = Rect::new(x, large_board::TOP, width, bottom - large_board::TOP);
         let piles = match grid {
             Grid::Crescent => crescent::arrange(spec, area),
             Grid::ClockFace => clock_board::arrange(spec, area),
+            Grid::Gallery => crate::gallery_board::arrange(spec, area),
             _ => large_board::arrange(spec, area),
         };
         return Some(Free {
@@ -158,7 +162,12 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         )
     });
     let (slots, step) = match grid {
-        Grid::Large | Grid::Crescent | Grid::ClockFace | Grid::Pyramids | Grid::Even => {
+        Grid::Large
+        | Grid::Crescent
+        | Grid::ClockFace
+        | Grid::Gallery
+        | Grid::Pyramids
+        | Grid::Even => {
             unreachable!("arranged above")
         }
         Grid::CentralTarget => (

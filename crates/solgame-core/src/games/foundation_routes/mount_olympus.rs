@@ -5,19 +5,24 @@ use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mount-olympus", "Mount Olympus", None);
 
 pub fn mount_olympus() -> Arc<GameSpec> {
+    olympus(IDENTITY, 1, EmptyAccepts::Any)
+}
+
+/// Nine columns of this height, with evens and odds at home.
+pub(super) fn olympus(identity: BuiltinIdentity, height: u8, empty: EmptyAccepts) -> Arc<GameSpec> {
     use ZoneRole::{Stock, Tableau};
     let down = link(RankStep::DescendingByTwo, SuitRule::Same);
     let mut spec = table(
-        IDENTITY,
+        identity,
         2,
         Supply::Rows,
         [kind(2, Rank::Ace, BY_TWO, 7), kind(2, Rank::Two, BY_TWO, 6)],
     );
-    columns(&mut spec, 9, 9, 1, 1);
+    columns(&mut spec, 9, 9, height, height);
     spec.rules.push(MoveRule {
         max_run: MaxRun::Unlimited,
         run: down,
-        ..onto_columns(Tableau, down, EmptyAccepts::Any)
+        ..onto_columns(Tableau, down, empty)
     });
     spec.refill = filled_from(Stock, None);
     finished(spec)

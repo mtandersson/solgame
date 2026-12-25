@@ -3,6 +3,7 @@
 mod compound;
 mod course;
 mod fits;
+mod gallery;
 mod hands;
 mod jokers;
 mod knowledge;
@@ -262,7 +263,11 @@ impl RuleGame {
             return false;
         };
         let pile = self.zone(from);
-        if count == 0 || count > pile.len() || self.playable_top(from).is_none() {
+        if count == 0
+            || count > pile.len()
+            || self.playable_top(from).is_none()
+            || self.is_settled(from)
+        {
             return false;
         }
         if role == ZoneRole::Reserve {
@@ -689,7 +694,7 @@ impl RuleGame {
                 None => Err(IllegalMove::UnknownZone),
             };
         }
-        if self.is_covered(from) {
+        if self.is_covered(from) || self.is_settled(from) {
             return Err(IllegalMove::NotPlayable);
         }
         if self.shares_side_with_last(from) {
@@ -779,7 +784,10 @@ impl RuleGame {
         } else {
             run[0].card
         };
-        self.check_landing(from, base, count, to, rule)?;
+        match self.check_landing(from, base, count, to, rule) {
+            Err(_) if count == pile.len() && self.trades(from, to) => return Ok(()),
+            result => result?,
+        }
         // A joker in front of a run must fit below and above it as one card.
         if base.is_joker() && count > 1 && !self.zone(to).is_empty() {
             let onto = self.spec.zones[to.index()].onto_override;
@@ -999,7 +1007,8 @@ impl RuleGame {
     /// Whether building on the columns has to wait until the stock is empty.
     fn waits_for_stock(&self, from: ZoneRole, to: ZoneRole) -> bool {
         self.spec.builds_last
-            && (from, to) == (ZoneRole::Tableau, ZoneRole::Tableau)
+            && matches!(from, ZoneRole::Tableau | ZoneRole::Waste)
+            && to == ZoneRole::Tableau
             && self.cards_in(ZoneRole::Stock) > 0
     }
 
@@ -1137,6 +1146,9 @@ impl RuleGame {
         }
         let room = dest_spec.capacity.filter(|_| !self.swaps(from, to));
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
+            return Err(IllegalMove::DoesNotFit);
+        }
+        if !self.may_be_built_on(to) {
             return Err(IllegalMove::DoesNotFit);
         }
         if let Some(copies) = dest_spec.rank_groups {
@@ -1612,6 +1624,12 @@ impl RuleGame {
             WinRule::ZonesEmpty(_) | WinRule::PilesLeft { .. } => {
                 self.opening_goal.saturating_sub(self.left_to_clear())
             }
+            WinRule::Gallery(_) => {
+                let columns = self.spec.zones_of(ZoneRole::Tableau).into_iter();
+                let settled = columns.filter(|&column| self.is_settled(column));
+                let placed: usize = settled.map(|column| self.zone(column).len()).sum();
+                placed + self.cards_in(ZoneRole::Foundation)
+            }
             WinRule::AllFaceUp => self
                 .state
                 .zones
@@ -1657,7 +1675,10 @@ impl RuleGame {
                 self.hands_are_full() && self.hand_points() >= u32::from(goal)
             }
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
-            WinRule::SortedColumns(_) | WinRule::FoursInColumns | WinRule::ColoursApart(_) => {
+            WinRule::SortedColumns(_)
+            | WinRule::FoursInColumns
+            | WinRule::ColoursApart(_)
+            | WinRule::Gallery(_) => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
             }
             WinRule::RestInPlace { role, count } => {
@@ -1848,11 +1869,12 @@ impl Game for RuleGame {
                 events.push(Event::CardsMoved { from, to, count });
             }
             Action::Move { from, count, to } => {
-                let swaps = self.swaps(from, to);
+                let lower = self.zone(to).len();
+                let swaps = self.changes_places(from, count, to);
                 self.capture(from, to, &mut events);
                 self.shift_cards(from, count, to, &mut events);
                 if swaps {
-                    self.finish_swap(from, to, &mut events);
+                    self.finish_swap(from, to, lower, &mut events);
                 }
                 self.after_move(from, to, &mut events);
                 if !self.spec.sides.is_empty() {

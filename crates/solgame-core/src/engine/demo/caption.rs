@@ -193,6 +193,12 @@ fn placed(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> String {
     } else {
         format!("the run from {} to {}", the(first.card), the(last.card))
     };
+    if u8::try_from(count).is_ok_and(|count| game.changes_places(from, count, to)) {
+        if let Some(other) = game.zone(to).first() {
+            let [one, other] = [first.card, other.card].map(the);
+            return format!("{} and {other} change places.", capital(&one));
+        }
+    }
     let mut text = match (role(to), game.zone(to).last()) {
         (ZoneRole::Cell, _) if spec.zones[to.index()].opens_after.is_some() => {
             return format!("Put {what} aside in the pocket.")
@@ -275,6 +281,7 @@ fn building(link: Link) -> Option<String> {
             return Some("up in one suit, down in one colour, or with the same rank".into())
         }
         RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => "down two ranks at a time",
+        RankStep::AscendingByThree => "up three ranks at a time",
         RankStep::Advance(step) => {
             let step = step.value();
             return Some(match step {

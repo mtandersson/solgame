@@ -148,6 +148,7 @@ fn is_beyond(game: &RuleGame) -> bool {
                 | WinRule::SuitedGapRows(_)
                 | WinRule::AllFaceUp
                 | WinRule::FoursInColumns
+                | WinRule::Gallery(_)
         )
 }
 

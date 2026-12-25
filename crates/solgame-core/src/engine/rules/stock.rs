@@ -293,7 +293,11 @@ impl RuleGame {
             .width
             .count(remaining, targets.len() * usize::from(rule.per_pile))
             .ok_or(IllegalMove::Empty)?;
-        if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
+        let must_be_filled = match self.spec.gallery() {
+            Some(_) => self.spec.zones_of(ZoneRole::Tableau),
+            None => targets.clone(),
+        };
+        if rule.require_no_empty && must_be_filled.iter().any(|&t| self.zone(t).is_empty()) {
             return Err(IllegalMove::BlockedByEmptyZone);
         }
         let each = usize::from(rule.per_pile);

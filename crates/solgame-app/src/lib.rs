@@ -13,6 +13,7 @@ pub mod feedback;
 pub mod files;
 #[doc(hidden)]
 pub mod freecell_motion;
+pub mod gallery_board;
 pub mod generic_board;
 pub mod generic_table;
 pub mod history;

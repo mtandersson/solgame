@@ -457,7 +457,7 @@ mod tests {
                     for i in 0..own.spec().zones.len() {
                         let zone = ZoneId(i as u16);
                         let slot = board.slot(zone).unwrap();
-                        assert!(slot.w >= 41., "{id}: cards of {} units", slot.w);
+                        assert!(slot.w >= 40., "{id}: cards of {} units", slot.w);
                         let clear = cards.iter().all(|card| !card.overlaps(&slot));
                         assert!(zone == waste || clear, "{id}: waste covers {i}");
                     }

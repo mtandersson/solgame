@@ -37,7 +37,7 @@ pub fn menu_y(view: crate::view_options::View) -> f32 {
     }
 }
 
-/// Paint the header band behind the toolbar.
+/// The header over a game, whose commands it offers in the menus.
 pub fn header() {
     for tool in [
         Tool::Toolbar,
@@ -61,7 +61,6 @@ pub fn header() {
     ] {
         note_shown(tool);
     }
-    let y = menu_y(crate::view_options::current());
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
     note_shown(Tool::CopyState);
@@ -83,8 +82,14 @@ pub fn header() {
         note_shown(Tool::ReturnToMark);
     }
     note_shown(Tool::Piles);
+    header_bar();
+}
+
+/// The header band and the names of the menus.
+pub fn header_bar() {
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
+    let y = menu_y(crate::view_options::current());
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
     draw_line(
         v.x,
@@ -820,6 +825,17 @@ pub fn identity_hit(mouse: Vec2) -> bool {
     IDENTITY.get().is_some_and(|rect| rect.contains(mouse))
 }
 
+/// The empty bar at the bottom.
+pub fn status_bar() {
+    if !crate::view_options::current().status {
+        return;
+    }
+    let v = crate::viewport::visible();
+    let top = status_top();
+    draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
+    draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
+}
+
 /// Fixed proportions in virtual coordinates, with each label fitted to its cell.
 pub fn status(
     title: &str,
@@ -837,8 +853,7 @@ pub fn status(
     let vegas = matches!(progress.score, Some(RecordedScore::Vegas(_)));
     let v = crate::viewport::visible();
     let top = status_top();
-    draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
-    draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
+    status_bar();
     // The names of own rules can be long; the deal number must stay readable.
     let title = brief(title);
     let cells = [

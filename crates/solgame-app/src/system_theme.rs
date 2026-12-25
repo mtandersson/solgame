@@ -2,25 +2,25 @@
 //! means it gives no answer. The answer may change while Solgame runs, so
 //! callers ask every frame.
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "window"))]
 pub use linux::dark;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(all(target_os = "linux", feature = "window")))]
 pub use polled::dark;
 
 /// Desktops on Linux publish the setting through the settings portal, which
 /// also tells when it changes. The calls can take long, so a thread makes them.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "window"))]
 mod linux {
-    use rustbus::{
-        connection::Timeout, message_builder::MarshalledMessage, params::Param, standard_messages,
-        MessageBuilder, RpcConn,
-    };
     use std::{
         sync::{
             atomic::{AtomicU8, Ordering},
             Once,
         },
         time::Duration,
+    };
+    use zbus::{
+        blocking::{connection::Builder, Proxy},
+        zvariant::{OwnedValue, Value},
     };
 
     const PORTAL: &str = "org.freedesktop.portal.Desktop";
@@ -51,48 +51,28 @@ mod linux {
     }
 
     /// Returns when there is no session bus or no settings portal.
-    fn watch() -> Option<()> {
-        let mut bus = RpcConn::session_conn(Timeout::Duration(Duration::from_secs(5))).ok()?;
+    fn watch() -> zbus::Result<()> {
+        let bus = Builder::session()?
+            .method_timeout(Duration::from_secs(25))
+            .build()?;
+        let path = "/org/freedesktop/portal/desktop";
+        let settings = Proxy::new(&bus, PORTAL, path, SETTINGS)?;
         // Listen first, so that a change during the first question is not lost.
-        let rule = format!(
-            "type='signal',interface='{SETTINGS}',member='SettingChanged',arg0='{NAMESPACE}'"
-        );
-        ask(&mut bus, &mut standard_messages::add_match(&rule))?;
+        let mut changes = settings.receive_signal_with_args("SettingChanged", &[(0, NAMESPACE)])?;
         loop {
-            SCHEME.store(read(&mut bus)?, Ordering::Relaxed);
-            loop {
-                let signal = bus.wait_signal(Timeout::Infinite).ok()?;
-                if signal.dynheader.member.as_deref() == Some("SettingChanged") {
-                    break;
-                }
+            let answer: OwnedValue = settings.call("Read", &(NAMESPACE, KEY))?;
+            SCHEME.store(number(&answer).unwrap_or(0), Ordering::Relaxed);
+            if changes.next().is_none() {
+                return Ok(());
             }
         }
     }
 
-    fn read(bus: &mut RpcConn) -> Option<u8> {
-        let mut call = MessageBuilder::new()
-            .call("Read")
-            .at(PORTAL)
-            .on("/org/freedesktop/portal/desktop")
-            .with_interface(SETTINGS)
-            .build();
-        call.body.push_param2(NAMESPACE, KEY).ok()?;
-        let answer = ask(bus, &mut call)?.unmarshall_all().ok()?;
-        number(answer.params.first()?)
-    }
-
-    fn ask(bus: &mut RpcConn, call: &mut MarshalledMessage) -> Option<MarshalledMessage> {
-        let serial = bus.send_message(call).ok()?.write_all().ok()?;
-        bus.wait_response(serial, Timeout::Duration(Duration::from_secs(25)))
-            .ok()
-    }
-
     /// The portal wraps the number in one variant or, for `Read`, in two.
-    fn number(param: &Param) -> Option<u8> {
-        use rustbus::params::{Base, Container};
-        match param {
-            Param::Base(Base::Uint32(scheme)) => u8::try_from(*scheme).ok(),
-            Param::Container(Container::Variant(inner)) => number(&inner.value),
+    fn number(value: &Value) -> Option<u8> {
+        match value {
+            Value::U32(scheme) => u8::try_from(*scheme).ok(),
+            Value::Value(inner) => number(inner),
             _ => None,
         }
     }
@@ -106,7 +86,7 @@ mod linux {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(all(target_os = "linux", feature = "window")))]
 mod polled {
     use solgame_app::platform::Instant;
     use std::{cell::Cell, time::Duration};

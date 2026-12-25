@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::builders::allow_takeback;
+pub(in crate::games) use super::builders::allow_takeback;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};

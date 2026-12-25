@@ -292,7 +292,9 @@ fn building(link: Link) -> Option<String> {
         RankStep::UpInSuitOrDownInColour => {
             return Some("up in one suit, down in one colour, or with the same rank".into())
         }
-        RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => "down two ranks at a time",
+        RankStep::DescendingByTwo
+        | RankStep::DescendingByTwoAcesApart
+        | RankStep::DescendingByTwoWrap => "down two ranks at a time",
         RankStep::AscendingByThree => "up three ranks at a time",
         RankStep::Advance(step) => {
             let step = step.value();
@@ -316,6 +318,7 @@ fn building(link: Link) -> Option<String> {
         }
         RankStep::EqualOrDescending => "down or with the same rank",
         RankStep::DescendingBySuit => return Some("down in steps that depend on the suit".into()),
+        RankStep::AscendingSuitAfterSuit => return Some("up, one suit after the other".into()),
         RankStep::SameRankOrSuit | RankStep::Any | RankStep::Never => return None,
     };
     let cards = match (link.colour, link.suit) {

@@ -184,7 +184,7 @@ pub(crate) fn tableau_rules(spec: &mut GameSpec) -> impl Iterator<Item = &mut Mo
 
 /// Lets the top card of a foundation return to a column, one card at a time and
 /// where the building rules of the columns accept it.
-pub(super) fn allow_takeback(spec: &mut GameSpec) {
+pub(in crate::games) fn allow_takeback(spec: &mut GameSpec) {
     let build = *spec
         .rules
         .iter()

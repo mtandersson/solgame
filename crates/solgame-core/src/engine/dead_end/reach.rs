@@ -147,7 +147,13 @@ fn is_beyond(game: &RuleGame) -> bool {
         || spec.clock.is_some()
         || matches!(
             spec.course,
-            Some(Course::Captures | Course::SetsAside | Course::TopsUp | Course::OpenCard)
+            Some(
+                Course::Captures
+                    | Course::Scatters
+                    | Course::SetsAside
+                    | Course::TopsUp
+                    | Course::OpenCard
+            )
         )
         || spec
             .rules

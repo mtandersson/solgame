@@ -1187,6 +1187,12 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::yukon::sanibel::DEFINITION,
     crate::games::both_ways::cringle::DEFINITION,
     crate::games::canfield::double_fives::DEFINITION,
+    crate::games::spider::arachnida::DEFINITION,
+    crate::games::spider::harvestman::DEFINITION,
+    crate::games::spider::trapdoor_spider::DEFINITION,
+    crate::games::spider::the_jolly_roger::DEFINITION,
+    crate::games::spider::waterfall::DEFINITION,
+    crate::games::spider::bebop::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2439,6 +2445,12 @@ mod tests {
             crate::games::yukon::sanibel::sanibel(),
             crate::games::both_ways::cringle::cringle(),
             crate::games::canfield::double_fives::double_fives(),
+            crate::games::spider::arachnida::arachnida(),
+            crate::games::spider::harvestman::harvestman(),
+            crate::games::spider::trapdoor_spider::trapdoor_spider(),
+            crate::games::spider::the_jolly_roger::the_jolly_roger(),
+            crate::games::spider::waterfall::waterfall(),
+            crate::games::spider::bebop::bebop(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

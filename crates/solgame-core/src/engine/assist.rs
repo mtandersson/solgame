@@ -3,9 +3,9 @@
 //! position and propose [`Action`]s; the caller applies them.
 
 use super::{
-    Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, HomeOrder, Link,
-    MaxRun, MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup, SuitRule,
-    WinRule, ZoneId, ZoneRole, ZoneSpec,
+    Action, ColourRule, Course, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec,
+    HomeOrder, Link, MaxRun, MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup,
+    SuitRule, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -514,6 +514,18 @@ fn refills_short(game: &RuleGame, from: ZoneId) -> bool {
     })
 }
 
+/// Whether taking the last open card of `from` would scatter the hidden ones below it.
+/// The player chooses when that happens.
+fn scatters(game: &RuleGame, from: ZoneId) -> bool {
+    game.spec().course == Some(Course::Scatters)
+        && game
+            .zone(from)
+            .iter()
+            .rev()
+            .nth(1)
+            .is_some_and(|below| !below.face_up)
+}
+
 /// Whether a gap must be filled before the stock can deal its next row. Any
 /// loose card may be the one the player wants to put there.
 fn gap_wants_a_card(game: &RuleGame) -> bool {
@@ -607,7 +619,7 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
             let best = *plays
                 .iter()
                 .min_by_key(|&&(_, to)| std::cmp::Reverse(still_to_come(game, to)))?;
-            if refills_short(game, from) {
+            if refills_short(game, from) || scatters(game, from) {
                 return None;
             }
             if let Some(&early) = plays.iter().find(|&&(_, to)| {
@@ -651,6 +663,12 @@ fn ace_to_set_aside(game: &RuleGame) -> Option<Action> {
 /// one, in a game without building where only the foundations matter.
 fn follows_set_order(game: &RuleGame, to: ZoneId) -> bool {
     let next = game.zone(to).len();
+    let rules = &game.spec().rules;
+    let one_line = |rule: &MoveRule| rule.onto.rank == RankStep::AscendingSuitAfterSuit;
+    if rules.iter().any(one_line) {
+        // Every other card has to wait for this one.
+        return true;
+    }
     match game.spec().home_order {
         // A card there never stands in the way, and may let others follow. Its first
         // card is different: an earlier home waits for less, so which suit gets it
@@ -1005,7 +1023,10 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     let (link, len) = match (&spec.win, &spec.collect) {
         (WinRule::SortedColumns(link), None) => (link, 13),
         (WinRule::AllCardsIn(Foundation), Some(collect))
-            if collect.from == Tableau && collect.to == Foundation && spec.refill.is_none() =>
+            if collect.from == Tableau
+                && collect.to == Foundation
+                && collect.link.rank != RankStep::DescendingByTwoAcesApart
+                && spec.refill.is_none() =>
         {
             (&collect.link, collect.len)
         }

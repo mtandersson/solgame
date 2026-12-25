@@ -100,6 +100,9 @@ impl RuleGame {
                     self.deal_open(from, true, events);
                 }
             }
+            Some(Course::Scatters) if role == Some(ZoneRole::Tableau) => {
+                self.scatter(from, events);
+            }
             Some(Course::ForcedCard) if role == Some(ZoneRole::Waste) => {
                 for place in self.spec.zones_of(ZoneRole::Cell) {
                     if self.zone(place).is_empty() && self.has_next_card(events) {
@@ -108,6 +111,36 @@ impl RuleGame {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Deal the hidden cards of this column to the others, and the next cards of the stock
+    /// to the column: as many hidden ones, and one open.
+    fn scatter(&mut self, column: ZoneId, events: &mut Events) {
+        if self.zone(column).iter().any(|card| card.face_up) {
+            return;
+        }
+        let mut others = self.spec.zones_of(ZoneRole::Tableau);
+        others.retain(|&other| other != column);
+        if self.zone(column).len() < others.len() {
+            return;
+        }
+        for &to in &others {
+            let card = self.state.zones[column.index()].pop().expect("counted");
+            self.state.zones[to.index()].push(CardState {
+                face_up: true,
+                ..card
+            });
+            events.push(Event::CardsMoved {
+                from: column,
+                to,
+                count: 1,
+            });
+        }
+        for place in 0..=others.len() {
+            if self.cards_in(ZoneRole::Stock) > 0 {
+                self.deal_open(column, place == others.len(), events);
+            }
         }
     }
 

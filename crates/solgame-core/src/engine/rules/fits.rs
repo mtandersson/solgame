@@ -1,6 +1,6 @@
 //! Which open cards belong on a pile, also those that other cards still cover.
 
-use super::super::spec::{MaxRun, PairReach};
+use super::super::spec::{Course, MaxRun, PairReach};
 use super::{Action, Game as _, RuleGame, ZoneId, ZoneRole};
 use crate::Card;
 
@@ -21,7 +21,8 @@ impl RuleGame {
         };
         self.spec.clock.is_none()
             && !self.spec.is_memory()
-            && (self.spec.gap_grid().is_some() && role == ZoneRole::Tableau
+            && ((self.spec.gap_grid().is_some() || self.follows_course(Course::Exchanges))
+                && role == ZoneRole::Tableau
                 || self.spec.rules.iter().any(|rule| rule.to == role)
                 || self
                     .spec

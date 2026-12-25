@@ -296,6 +296,7 @@ fn building(link: Link) -> Option<String> {
         RankStep::DescendingByTwo
         | RankStep::DescendingByTwoAcesApart
         | RankStep::DescendingByTwoWrap => "down two ranks at a time",
+        RankStep::MakesFourteen => return Some("to make fourteen".into()),
         RankStep::AscendingByThree => "up three ranks at a time",
         RankStep::Advance(step) => {
             let step = step.value();

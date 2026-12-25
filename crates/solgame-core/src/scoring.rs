@@ -252,7 +252,7 @@ impl Natural {
                 WinRule::AllFaceUp => "Each card turned face up earns 5 points.",
                 WinRule::SortedColumns(_) => "Each card in a finished column earns 5 points.",
                 WinRule::ColoursApart(_) => "Each card on its own side of the table earns 5 points.",
-                WinRule::Gallery(_) => "Each card in its right place earns 5 points.",
+                WinRule::Gallery(_) | WinRule::InPlace => "Each card in its right place earns 5 points.",
                 WinRule::FoursInColumns => "Each finished pile of four cards earns 20 points.",
                 WinRule::PilesLeft { .. } if spec.stock.is_some() => {
                     "Each card played from the waste to the columns earns 5 points."

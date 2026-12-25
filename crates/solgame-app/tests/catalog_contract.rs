@@ -138,6 +138,7 @@ fn every_pile_can_be_pressed_in_every_window_shape() {
                         let passive = match role(zone) {
                             ZoneRole::Discard | ZoneRole::Stock => true,
                             ZoneRole::Waste => id == "golf-non-wrapping",
+                            ZoneRole::Foundation => id == "the-lucky-number",
                             _ => false,
                         };
                         passive && !reachable.contains(&zone)

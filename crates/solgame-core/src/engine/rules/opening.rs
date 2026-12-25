@@ -11,21 +11,22 @@ use crate::{Card, DealRng, Rank, Suit};
 
 /// Deal open columns as in Nestor; all repair choices follow zone/card order.
 /// The input deck is reversed (its top is at the end).
-fn rank_distinct_eight_by_six(
+fn rank_distinct_columns(
     spec: &GameSpec,
     role: ZoneRole,
+    height: u8,
     deck: &mut Vec<CardState>,
     zones: &mut [Vec<CardState>],
 ) -> Result<(), SpecError> {
     let ids = spec.zones_of(role);
     let fail = || SpecError(format!("{}: invalid rank-distinct deal state", spec.id));
-    if deck.len() != 52 || ids.len() != 8 || ids.iter().any(|id| !zones[id.index()].is_empty()) {
+    if ids.iter().any(|id| !zones[id.index()].is_empty()) {
         return Err(fail());
     }
     let mut queue: VecDeque<_> = deck.drain(..).rev().collect();
     for (column, &id) in ids.iter().enumerate() {
         let mut ranks = [false; 13];
-        for _ in 0..6 {
+        for _ in 0..height {
             let present = |card: CardState| ranks[usize::from(card.card.rank.value() - 1)];
             let mut selected = None;
             for _ in 0..queue.len() {
@@ -39,12 +40,10 @@ fn rank_distinct_eight_by_six(
             let mut card = if let Some(card) = selected {
                 card
             } else {
-                // With j <= 5 assigned ranks, at most 3j queued cards can all
-                // repeat a rank, so at least six columns must already be full.
-                // The front rank is in this column and in the queue, leaving
-                // at most two prior columns containing it. Any other full
-                // column has six distinct ranks, so at least one of its cards
-                // has a rank absent here. Exchange just those two cards.
+                // Every queued card repeats a rank of this column. There are more full
+                // columns than other cards of the front rank, so one of them lacks it.
+                // That column has more ranks than this one so far, so at least one of
+                // its cards has a rank absent here. Exchange just those two cards.
                 let mut front = queue.pop_front().ok_or_else(fail)?;
                 let prior = ids[..column]
                     .iter()
@@ -414,8 +413,8 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     }
                 }
             }
-            DealStep::RankDistinctEightBySix { role } => {
-                rank_distinct_eight_by_six(spec, *role, &mut deck, &mut zones)?;
+            DealStep::RankDistinctColumns { role, height } => {
+                rank_distinct_columns(spec, *role, *height, &mut deck, &mut zones)?;
             }
             DealStep::Heights {
                 role,
@@ -475,7 +474,11 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 deck.insert(at, state);
             }
             DealStep::FirstOfEachSuit { role } => {
-                for (id, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
+                for (id, suit) in spec
+                    .zones_of(*role)
+                    .into_iter()
+                    .zip(Suit::ALL.into_iter().cycle())
+                {
                     let index = deck
                         .iter()
                         .rposition(|state| state.card.suit == suit)

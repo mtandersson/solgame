@@ -327,6 +327,8 @@ pub enum RankStep {
     AscendingSuitAfterSuit,
     /// As `DescendingByTwo`, and a Queen lies on an Ace, a King on a Two.
     DescendingByTwoWrap,
+    /// The ranks of the two cards make fourteen, such as a King on an Ace.
+    MakesFourteen,
     /// The placed card is three ranks above the card it lands on.
     AscendingByThree,
     /// Advance by the declared number of ranks, wrapping after King.
@@ -441,6 +443,7 @@ impl Link {
                 (u == l + 1 && upper.suit == lower.suit) || (u == 1 && l == 13 && next)
             }
             RankStep::AscendingByThree => u == l + 3,
+            RankStep::MakesFourteen => u + l == 14,
             RankStep::DescendingByTwoWrap => u + 2 == l || u == l + 11,
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Retreat(step) => l == (u - 1 + step.value()) % 13 + 1,
@@ -671,7 +674,7 @@ pub enum DealStep {
     OrderedFans { batch: u8, top_first: bool },
     /// One standard deck, eight open columns of six with distinct ranks in
     /// each column. Conflicting cards rotate; a full rotation has a bounded repair.
-    RankDistinctEightBySix { role: ZoneRole },
+    RankDistinctColumns { role: ZoneRole, height: u8 },
     /// One open card to each zone of the role that is not in the `vacant` column, as
     /// long as there are cards.
     Slots { role: ZoneRole, vacant: Option<u8> },
@@ -1194,6 +1197,16 @@ pub enum Course {
     StepsUp,
     /// The reserves are filled only when all of them are empty (Amphibian).
     HandByHand,
+    /// Only the card on the table that equals the top card of the waste may move. It
+    /// changes places with a card in its row or column, and the stock turns its next card
+    /// (Pas de Deux).
+    Exchanges,
+    /// While a cell holds a card, nothing is drawn and no gap is filled (The Lucky
+    /// Number).
+    SetFirst,
+    /// When the stock runs out, as many cards from the bottom of the waste as lie on
+    /// the reserve make the new one (King's Way).
+    BuysBack,
     /// The next card of the stock lies open in the cell. Only that one can be played,
     /// and a draw puts it on the waste (Twilight Zone).
     OpenCard,
@@ -1237,6 +1250,8 @@ pub enum WinRule {
     /// Every card is on a foundation or in a tableau zone that starts with the rank it
     /// takes when empty. Such a zone keeps its cards.
     Gallery(Gallery),
+    /// Every tableau zone holds the [`EmptyAccepts::Card`] that it is for.
+    InPlace,
     /// Every hand has its cards and they earn this many points together.
     HandPoints(u16),
     /// Every suit lies in order on a grid of single cards.
@@ -1866,8 +1881,7 @@ impl GameSpec {
             let slots = grid.slots();
             let columns = usize::from(grid.columns);
             let has = |role| self.first_of(role).is_some();
-            self.decks != 1
-                || self.run_suits.is_some()
+            self.run_suits.is_some()
                 || self.zones_of(ZoneRole::Tableau).len() != slots
                 || self.zones[..slots].iter().enumerate().any(|(i, zone)| {
                     zone.role != ZoneRole::Tableau
@@ -1878,7 +1892,8 @@ impl GameSpec {
                 || has(ZoneRole::Stock) != (grid.redeals > 0)
                 || has(ZoneRole::Discard) != grid.aside.is_some()
                 || (grid.ring && grid.redeals > 0)
-                || (!grid.ring && grid.rows != 4)
+                || (!grid.ring && grid.rows != 4 * self.decks)
+                || (grid.ring && self.decks != 1)
                 || !matches!(
                     self.deal[..],
                     [DealStep::Slots {
@@ -2002,6 +2017,11 @@ impl GameSpec {
                         .deal_row
                         .is_none_or(|row| (row.to, row.redeals) != (ZoneRole::Waste, 1))
             }
+            Some(Course::Exchanges) => {
+                self.stock.is_none() || !has(ZoneRole::Waste) || self.win != WinRule::InPlace
+            }
+            Some(Course::SetFirst) => !has(ZoneRole::Cell),
+            Some(Course::BuysBack) => self.stock.is_none() || !has(ZoneRole::Reserve),
             Some(Course::Scatters) => self.flip_exposed || !has(ZoneRole::Stock),
             Some(Course::Replaces) => !has(ZoneRole::Stock),
             Some(Course::HandByHand) => self
@@ -2201,16 +2221,23 @@ impl GameSpec {
             if matches!(step, DealStep::BatchEach { count: 0, .. }) {
                 return err("deal batch count must be positive");
             }
-            if let DealStep::RankDistinctEightBySix { role } = step {
-                if self.decks != 1 || self.run_suits.is_some() || self.zones_of(*role).len() != 8 {
-                    return err(
-                        "rank-distinct 8×6 deal needs one full deck and eight target zones",
-                    );
+            if let DealStep::RankDistinctColumns { role, height } = step {
+                let columns = self.zones_of(*role).len();
+                let cards = columns * usize::from(*height);
+                if self.run_suits.is_some()
+                    || !matches!(self.deal[0], DealStep::RankDistinctColumns { .. })
+                    || *height > 10
+                    || columns < 8
+                    || cards > 52 * usize::from(self.decks)
+                    || cards <= 52 * usize::from(self.decks - 1)
+                {
+                    return err("columns without equal ranks need whole decks and enough columns");
                 }
             }
             if let DealStep::FirstOfEachSuit { role } = step {
-                if self.zones_of(*role).len() != Suit::ALL.len() || self.run_suits.is_some() {
-                    return err("a card of each suit needs four piles");
+                let each = Suit::ALL.len() * usize::from(self.decks);
+                if self.zones_of(*role).len() != each || self.run_suits.is_some() {
+                    return err("a card of each suit needs four piles for each deck");
                 }
             }
             if let DealStep::RanksToPiles { role, ranks } = step {
@@ -2332,7 +2359,7 @@ impl GameSpec {
                 | DealStep::OpenStaircase(r)
                 | DealStep::OneEach { role: r, .. }
                 | DealStep::Slots { role: r, .. }
-                | DealStep::RankDistinctEightBySix { role: r }
+                | DealStep::RankDistinctColumns { role: r, .. }
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
                 | DealStep::OpenTails { role: r, .. }

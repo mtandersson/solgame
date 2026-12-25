@@ -1,6 +1,6 @@
 //! Turns that go their own way, for the games that name a [`Course`].
 
-use super::super::spec::{Course, HomeOrder};
+use super::super::spec::{Course, EmptyAccepts, HomeOrder};
 use super::{CardState, Event, Events, IllegalMove, RuleGame, ZoneId, ZoneRole};
 use crate::{Card, Rank};
 
@@ -100,6 +100,7 @@ impl RuleGame {
                     self.deal_open(from, true, events);
                 }
             }
+            Some(Course::Exchanges) => self.turn_next(events),
             Some(Course::Scatters) if role == Some(ZoneRole::Tableau) => {
                 self.scatter(from, events);
             }
@@ -112,6 +113,69 @@ impl RuleGame {
             }
             _ => {}
         }
+    }
+
+    /// The card on the table that may change places now.
+    pub(super) fn check_exchange(
+        &self,
+        from: ZoneId,
+        count: u8,
+        to: ZoneId,
+    ) -> Result<(), IllegalMove> {
+        let on_table = |zone| self.role(zone) == Some(ZoneRole::Tableau);
+        if !on_table(from) || !on_table(to) {
+            return Err(IllegalMove::NoRule);
+        }
+        if from == to {
+            return Err(IllegalMove::SameZone);
+        }
+        let waste = self.spec.first_of(ZoneRole::Waste).expect("validated");
+        let called = self.zone(waste).last().filter(|top| top.face_up);
+        let grid = |zone: ZoneId| self.spec.zones[zone.index()].grid;
+        let ((ax, ay), (bx, by)) = (grid(from), grid(to));
+        if called.map(|top| top.card) != self.zone(from).last().map(|top| top.card) {
+            Err(IllegalMove::NotPlayable)
+        } else if count != 1 {
+            Err(IllegalMove::CountOutOfRange)
+        } else if ax != bx && ay != by {
+            Err(IllegalMove::DoesNotFit)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Turn the next card of the stock after an exchange, in a new round if need be. The
+    /// last card of all is turned over, since it has had its exchange.
+    fn turn_next(&mut self, events: &mut Events) {
+        let waste = self.spec.first_of(ZoneRole::Waste).expect("validated");
+        if self.check_draw().is_err() {
+            let pile = &mut self.state.zones[waste.index()];
+            let index = pile.len() - 1;
+            pile[index].face_up = false;
+            events.push(Event::CardFlipped {
+                zone: waste,
+                index: index as u16,
+                face_up: false,
+            });
+            return;
+        }
+        self.apply_checked_draw(events);
+        if self.zone(waste).is_empty() {
+            self.apply_checked_draw(events);
+        }
+    }
+
+    /// Whether this place of the table holds the card that belongs there.
+    pub(super) fn is_in_place(&self, zone: ZoneId) -> bool {
+        let own = self.spec.zones[zone.index()].empty_override;
+        self.zone(zone)
+            .last()
+            .is_some_and(|top| own == Some(EmptyAccepts::Card(top.card)))
+    }
+
+    /// Whether a set that was begun in the cells has to be completed first.
+    pub(super) fn waits_for_set(&self) -> bool {
+        self.follows_course(Course::SetFirst) && self.cards_in(ZoneRole::Cell) > 0
     }
 
     /// Deal the hidden cards of this column to the others, and the next cards of the stock

@@ -3,16 +3,30 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("nestor", "Nestor", None)
 pub const NESTOR: &str = IDENTITY.key;
 
 pub fn nestor() -> Arc<GameSpec> {
-    let mut zones = ZoneSpec::columns(8).collect::<Vec<_>>();
+    distinct_columns(IDENTITY, 1, 8, 6).finish()
+}
+
+/// Columns without equal ranks, and four open cards beside them.
+pub(super) fn distinct_columns(
+    identity: BuiltinIdentity,
+    decks: u8,
+    columns: u8,
+    height: u8,
+) -> GameSpec {
+    let mut zones = ZoneSpec::columns(columns).collect::<Vec<_>>();
     zones.extend(
         ZoneSpec::row("reserve", Reserve, Layout::Pile, 4, (0, 0))
             .map(|reserve| reserve.capacity(1)),
     );
     zones.push(ZoneSpec::new("discard", Discard, Layout::Pile, (0, 0)));
-    let spec = GameSpec {
+    GameSpec {
+        decks,
         zones,
         deal: vec![
-            DealStep::RankDistinctEightBySix { role: Tableau },
+            DealStep::RankDistinctColumns {
+                role: Tableau,
+                height,
+            },
             DealStep::one_each(Reserve),
         ],
         rules: vec![],
@@ -24,9 +38,8 @@ pub fn nestor() -> Arc<GameSpec> {
             to: Discard,
         }),
         win: WinRule::AllCardsIn(Discard),
-        ..GameSpec::named(IDENTITY)
-    };
-    spec.finish()
+        ..GameSpec::named(identity)
+    }
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nestor, CatalogDetails {

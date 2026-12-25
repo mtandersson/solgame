@@ -45,11 +45,13 @@ fn fingerprint(entry: &registry::Entry) -> String {
     }
     let mut rules: Vec<_> = spec.rules.iter().map(|rule| format!("{rule:?}")).collect();
     rules.sort();
-    // Cards with a place of their own, such as Kings at the bottom.
+    // Cards with a place of their own, such as Kings at the bottom, and gaps.
     let sunk = |step: &&DealStep| {
         matches!(
             step,
-            DealStep::StableRankFirst { .. } | DealStep::CardToDeckEnd { .. }
+            DealStep::StableRankFirst { .. }
+                | DealStep::CardToDeckEnd { .. }
+                | DealStep::Slots { .. }
         )
     };
     let sunk: Vec<_> = spec.deal.iter().filter(sunk).collect();

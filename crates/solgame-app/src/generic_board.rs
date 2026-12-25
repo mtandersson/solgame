@@ -71,7 +71,11 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     };
     let area = Rect::new(area.x, area.y, area.w, area.h - below);
     let outer = f32::from(spec.zones.iter().map(|zone| zone.grid.0).max().unwrap_or(0));
-    let across = outer.max(columns) * GAP + aside + 1.;
+    let across = if outer < columns {
+        outer * GAP + 1.
+    } else {
+        outer * GAP + aside + 1.
+    };
     let down = (rows - 1.) * GAP + 1.;
     let width = (area.w / across)
         .min(area.h / (down * shape))

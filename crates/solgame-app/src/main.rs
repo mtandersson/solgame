@@ -64,6 +64,7 @@ mod series_dialog;
 mod shortcut_help;
 mod sound;
 mod spacing_setting;
+mod start_screen;
 mod state_report;
 mod statistics;
 mod system_theme;
@@ -114,6 +115,7 @@ use solgame_app::history::{AttemptId, History, RecordedScore, Win};
 use solgame_app::resume::Store;
 use solgame_app::spec_game::SpecGame;
 use solgame_core::DrawProfile;
+use start_screen::{Start, StartScreen};
 use viewport::Viewport;
 
 const W: f32 = 1000.;
@@ -1064,6 +1066,15 @@ fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) {
     *table = new_table(game, seed, table.next_scoring());
 }
 
+/// Deal again with the scoring that the deal had, but keep the player's own for
+/// the next one.
+fn launch_past_deal(table: &mut GenericTable, (game, seed, scoring): past_deals::Launch) {
+    let next = table.next_scoring();
+    table.set_next_scoring(scoring.unwrap_or(next));
+    launch_deal(table, game, seed);
+    table.set_next_scoring(next);
+}
+
 fn new_table(game: SpecGame, seed: u64, scoring: solgame_core::scoring::Mode) -> GenericTable {
     use solgame_core::engine::klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3};
     let id = game.id();
@@ -1085,133 +1096,6 @@ fn exit_requested() -> bool {
     is_quit_requested()
         || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
             && is_key_pressed(chrome::Tool::Exit.code()))
-}
-
-async fn choose_opening_game(
-    window: &mut WindowInput,
-    subscriber: usize,
-    #[cfg(screen_reader)] reader: &mut screen_reader::Reader,
-    look: Appearance,
-    history: &std::io::Result<History>,
-    resume_failed: bool,
-    imported: Option<&str>,
-) -> Option<(Option<PreparedCheckpoint>, Option<SpecGame>)> {
-    // Without a deal to resume (zero moves, finished, or resume disabled) the
-    // picker still opens on the patience played last, not on Klondike.
-    let default =
-        recent_games::opening_choice(&recent_games::load(), SpecGame::klondike(look.draw));
-    let opening_picker = || {
-        let mut picker = Catalog::opening(default);
-        picker.load_slots(look.scoring);
-        picker.recall(history);
-        picker
-    };
-    let mut picker = Some(opening_picker());
-    let choose_button = Rect::new(W * 0.5 - 130., H * 0.5 - 21., 260., 42.);
-    let mut resume_failed = resume_failed;
-    #[cfg(screen_reader)]
-    let mut announce_failure = resume_failed;
-    look.publish();
-    loop {
-        macroquad::input::utils::repeat_all_miniquad_input(window, subscriber);
-        window.question = false;
-        #[cfg(screen_reader)]
-        {
-            if get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left) {
-                announce_failure = false;
-            }
-            reader.update(window.focused, false, || {
-                screen_reader::View::Dialog(if announce_failure {
-                    "Could not resume the saved deal. Its saved file was left untouched."
-                } else {
-                    picker
-                        .as_ref()
-                        .map_or("Select game (F10)", Catalog::reader_title)
-                })
-            });
-        }
-        art::begin_card_frame();
-        if exit_requested() {
-            return None;
-        }
-        viewport::scroll();
-        let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
-        set_camera(&viewport.camera());
-        let mouse = viewport.pointer(Vec2::from(mouse_position()));
-        let click = is_mouse_button_pressed(MouseButton::Left);
-        clear_background(if view_options::current().contrast {
-            BLACK
-        } else {
-            look.table.margin()
-        });
-        if !view_options::current().contrast {
-            look.table.draw(viewport::visible());
-        }
-        if let Some(chooser) = &mut picker {
-            let frame = catalog::Frame::new(vec2(screen_width(), screen_height()));
-            let cursor = Vec2::from(mouse_position());
-            match chooser.input(frame, cursor, click, history) {
-                CatalogAction::Replace(variant) => {
-                    let id = autosave::id(variant, look.scoring);
-                    if view_options::current().autosave {
-                        let slot = Store::for_game(id).map_err(|e| e.to_string());
-                        if chooser.resume {
-                            match slot.and_then(|s| autosave::take(&s, id, history, false)) {
-                                Ok(Some(saved)) => {
-                                    next_frame().await;
-                                    return Some((Some(saved), None));
-                                }
-                                Ok(None) => resume_failed = true,
-                                Err(e) => {
-                                    eprintln!("Could not restore {id}: {e}");
-                                    resume_failed = true;
-                                }
-                            }
-                            #[cfg(screen_reader)]
-                            {
-                                announce_failure = true;
-                            }
-                            chooser.draw_with_notice(
-                                frame,
-                                cursor,
-                                Some("Could not resume the saved deal. Choose New deal to start fresh."),
-                            );
-                            next_frame().await;
-                            continue;
-                        }
-                        if let Err(e) = slot.and_then(|s| autosave::discard(&s, id)) {
-                            eprintln!("Keeping unreadable save for {id}: {e}");
-                        }
-                    }
-                    next_frame().await;
-                    return Some((None, Some(variant)));
-                }
-                CatalogAction::Close => picker = None,
-                CatalogAction::KeepOpen => chooser.draw_with_notice(
-                    frame,
-                    cursor,
-                    resume_failed
-                        .then_some(
-                            "Could not resume the last deal. Its saved file was left untouched.",
-                        )
-                        .or(imported),
-                ),
-            }
-        } else {
-            chrome::message(if resume_failed {
-                "Could not resume the last deal. Its saved file was left untouched."
-            } else if !chrome::Tool::Exit.available() {
-                "Select a game to begin."
-            } else {
-                "Select a game to begin. Ctrl+Q quits."
-            });
-            shortcut_button(choose_button, "Select game (F10)", 21., mouse);
-            if shortcut(is_key_pressed(KeyCode::F10), click, mouse, choose_button) {
-                picker = Some(opening_picker());
-            }
-        }
-        next_frame().await;
-    }
 }
 
 /// Store an unfinished deal in its game's slot, to be continued at the next
@@ -1283,60 +1167,57 @@ async fn window() {
         question: false,
     };
     let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
-    let (checkpoint, selection) = if explicit_seed {
-        (None, None)
-    } else {
+    let mut audio = sound::Player::load();
+    let mut table = GenericTable::classic(look.draw, start_seed(), look.scoring)
+        .expect("Klondike is a registered game");
+    let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
+    let mut quiet_resume = false;
+    if !explicit_seed {
         #[cfg(not(target_arch = "wasm32"))]
         let last = autosave::restore_last(view_options::current().autosave, &history);
         #[cfg(target_arch = "wasm32")]
         let last =
             autosave::TableFile::for_user().restore(view_options::current().autosave, &history);
-        match last {
-            Ok(Some(saved)) => (Some(saved), None),
-            result => {
-                let failed = result.is_err();
-                if let Err(error) = result {
-                    eprintln!("Could not restore the last game: {error}");
-                }
-                let Some(choice) = choose_opening_game(
-                    &mut window,
-                    subscriber,
-                    #[cfg(screen_reader)]
-                    &mut reader,
-                    look,
-                    &history,
-                    failed,
-                    imported.as_deref(),
-                )
-                .await
-                else {
-                    return;
-                };
-                choice
+        if let Ok(Some(saved)) = last {
+            saved.install(&mut table);
+            quiet_resume = true;
+        } else {
+            let failed = last.err().map(|error| {
+                eprintln!("Could not restore the last game: {error}");
+                "Could not resume the last deal. Its saved file was left untouched.".into()
+            });
+            let start = StartScreen {
+                window: &mut window,
+                subscriber,
+                #[cfg(screen_reader)]
+                reader: &mut reader,
+                look: &mut look,
+                table: &mut table,
+                audio: &mut audio,
+                history: &history,
+                monitor: &monitor,
+                reduced_motion: cli_reduced_motion,
+                notice: failed.or_else(|| imported.clone()),
+                asked: None,
+            };
+            match start.run().await {
+                Start::Fresh => {}
+                Start::Resumed => quiet_resume = true,
+                Start::Quit => return,
+                Start::Restart => return solgame_app::platform::restart(),
             }
         }
-    };
-    let mut audio = sound::Player::load();
-    let mut table = GenericTable::classic(look.draw, start_seed(), look.scoring)
-        .expect("Klondike is a registered game");
+    }
     let mut generic_down = None::<(GenericSpot, Vec2)>;
     let mut switching = false;
     let mut dialog = None::<Dialog>;
-    let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
     let mut deal_ui = DealSwitchUi::default();
     let mut deal_motion = DealMotion::default();
     let mut deal_pointer = DealPointer::default();
     let mut foundation_motion = FoundationMotion::default();
 
-    let quiet_resume = checkpoint.is_some();
-    if let Some(saved) = checkpoint {
-        saved.install(&mut table);
-    } else {
-        if let Some(profile) = selection {
-            let seed = table.game.seed();
-            launch_deal(&mut table, profile, seed);
-        }
+    if !quiet_resume {
         deal_motion.begin(reduced_motion || look.reduced_motion);
     }
     card_flight::with(|f| f.reset());
@@ -1615,11 +1496,7 @@ async fn window() {
                     dialog = None;
                 }
                 play_overlay::Outcome::Series(play) => {
-                    let sure = !loses_a_deal(&table, play)
-                        || match open {
-                            PlayOverlay::Series(dialog) => dialog.confirm(),
-                            _ => false,
-                        };
+                    let sure = !loses_a_deal(&table, play) || open.confirm();
                     if sure {
                         dialog = None;
                         match open_series_deal(&mut table, play, &history, unrecorded_win, &|id| {
@@ -1989,22 +1866,18 @@ async fn window() {
             match open.input(&mut look, modal_pressed) {
                 options_dialog::Outcome::Open => {}
                 options_dialog::Outcome::Accept => {
-                    if !open.save_pictures(&mut look) {
-                        checkpoint_status =
-                            Some("Could not save your picture. The look is as before.".into());
+                    if let Some(failure) = open.keep(&mut look, &mut table) {
+                        checkpoint_status = Some(failure.into());
                     }
-                    table.set_next_scoring(look.scoring);
                     if open.original.auto_move != look.auto_move {
                         session_auto = look.auto_move;
                         table.stop_finish();
                         table.inherit_autoplay(session_auto, true);
                     }
-                    persist_appearance(look);
                     dialog = None;
                 }
                 options_dialog::Outcome::Cancel => {
-                    look = open.original;
-                    own_picture::forget();
+                    look = open.discard();
                     dialog = None;
                 }
             }
@@ -2289,13 +2162,8 @@ async fn window() {
                     }
                 }
             }
-            if let Some((profile, seed, replay_mode)) = launch {
-                let next_mode = table.next_scoring();
-                if let Some(mode) = replay_mode {
-                    table.set_next_scoring(mode);
-                }
-                launch_deal(&mut table, profile, seed);
-                table.set_next_scoring(next_mode);
+            if let Some(deal) = launch {
+                launch_past_deal(&mut table, deal);
                 table.inherit_autoplay(session_auto, true);
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());

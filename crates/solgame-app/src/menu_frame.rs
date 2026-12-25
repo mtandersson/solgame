@@ -5,7 +5,7 @@ use super::{
     current_save, daily, demo, generic_layout, held, motion_speed, new_table, notes, pause, piles,
     practice, series_dialog, sound, spacing_setting, state_report, victory, view_options,
     Appearance, AttemptId, DealMotion, DealSwitchUi, Dialog, FoundationMotion, GenericOutcome,
-    GenericSpot, GenericTable, History, PlayOverlay, PreparedCheckpoint,
+    GenericSpot, GenericTable, History, PlayOverlay, PreparedCheckpoint, SpecGame,
 };
 use chrome::Tool;
 use macroquad::prelude::Vec2;
@@ -55,6 +55,70 @@ pub(super) fn key_choice() -> Option<Tool> {
         .or_else(|| pause::key_pressed().then_some(Tool::Pause))
 }
 
+/// Change the setting behind `tool`, if it is one that takes effect at once.
+pub(super) fn change_setting(
+    tool: Tool,
+    audio: &mut sound::Player,
+    say: impl FnOnce(&'static str),
+) -> bool {
+    match tool {
+        Tool::Speed => say(motion_speed::cycle().label()),
+        Tool::Spacing => say(spacing_setting::cycle().label()),
+        Tool::AutoStart => say(auto_policy::cycle().label()),
+        Tool::Sound | Tool::Volume => audio.change(tool == Tool::Volume),
+        Tool::ZoomPerGame => {
+            view_options::toggle(tool);
+            say(if view_options::current().zoom_per_game {
+                "Each game remembers its own zoom."
+            } else {
+                "All games have the same zoom."
+            });
+        }
+        Tool::Autosave
+        | Tool::Toolbar
+        | Tool::Status
+        | Tool::Fullscreen
+        | Tool::Contrast
+        | Tool::ZoomIn
+        | Tool::ZoomOut
+        | Tool::ZoomReset
+        | Tool::Reveal => view_options::toggle(tool),
+        _ => return false,
+    }
+    true
+}
+
+pub(super) fn daily_dialog(history: &std::io::Result<History>) -> Dialog {
+    let wins = history.as_ref().ok().and_then(|h| h.all_wins().ok());
+    let wins = wins.unwrap_or_default();
+    Dialog::Play(PlayOverlay::Daily(daily::Daily::new(
+        daily::today(),
+        daily::Record::new(
+            daily::load_attempts(),
+            wins.iter().map(|w| (w.deal.variant, w.deal.seed)).collect(),
+        ),
+    )))
+}
+
+/// `game` is what a new series starts from.
+pub(super) fn series_dialog(table: &GenericTable, game: SpecGame) -> Dialog {
+    let record = table.attempt_state().1;
+    Dialog::Play(PlayOverlay::Series(Box::new(series_dialog::Dialog::open(
+        game,
+        table.progress().deal,
+        record.filter(|_| table.counts_as_played()),
+        table.next_scoring(),
+    ))))
+}
+
+/// `deal` is the unfinished one on the table.
+pub(super) fn backup_dialog(deal: Option<Result<SaveGame, String>>) -> Dialog {
+    Dialog::Play(PlayOverlay::Backup(Box::new(backup_dialog::Dialog::open(
+        deal,
+        view_options::current().autosave,
+    ))))
+}
+
 impl MenuFrame<'_> {
     pub(super) fn choose(&mut self, tool: Option<Tool>, context_menu: bool) -> Outcome {
         let attempt = self.table.attempt_state().0;
@@ -68,6 +132,13 @@ impl MenuFrame<'_> {
         let Some(tool) = tool else {
             return Outcome::Pass;
         };
+        let mut said = None;
+        if change_setting(tool, self.audio, |text| said = Some(text)) {
+            if let Some(text) = said {
+                self.say(text);
+            }
+            return Outcome::Done;
+        }
         match tool {
             Tool::Exit => return Outcome::Exit,
             Tool::Practice
@@ -98,10 +169,6 @@ impl MenuFrame<'_> {
                 let copied = clipboard::Copied::GameState.copy(&self.report());
                 self.say(&copied);
             }
-            Tool::Speed => self.say(motion_speed::cycle().label()),
-            Tool::Spacing => self.say(spacing_setting::cycle().label()),
-            Tool::AutoStart => self.say(auto_policy::cycle().label()),
-            Tool::Sound | Tool::Volume => self.audio.change(tool == Tool::Volume),
             Tool::WinStyle => {
                 view_options::toggle(tool);
                 if self.reduced_motion {
@@ -113,23 +180,6 @@ impl MenuFrame<'_> {
                     self.deal_ui.cascade = victory::PileCascade::preview(game, layout, style);
                 }
             }
-            Tool::ZoomPerGame => {
-                view_options::toggle(tool);
-                self.say(if view_options::current().zoom_per_game {
-                    "Each game remembers its own zoom."
-                } else {
-                    "All games have the same zoom."
-                });
-            }
-            Tool::Autosave
-            | Tool::Toolbar
-            | Tool::Status
-            | Tool::Fullscreen
-            | Tool::Contrast
-            | Tool::ZoomIn
-            | Tool::ZoomOut
-            | Tool::ZoomReset
-            | Tool::Reveal => view_options::toggle(tool),
             _ => return Outcome::Pass,
         }
         Outcome::Done
@@ -204,33 +254,12 @@ impl MenuFrame<'_> {
                 let notes = notes::Notes::open(variant.id(), variant.title(), seed);
                 Dialog::Play(PlayOverlay::Notes(notes))
             }
-            Tool::Daily => {
-                let wins = self.history.as_ref().ok().and_then(|h| h.all_wins().ok());
-                let wins = wins.unwrap_or_default();
-                Dialog::Play(PlayOverlay::Daily(daily::Daily::new(
-                    daily::today(),
-                    daily::Record::new(
-                        daily::load_attempts(),
-                        wins.iter().map(|w| (w.deal.variant, w.deal.seed)).collect(),
-                    ),
-                )))
-            }
-            Tool::Series => {
-                let record = self.table.attempt_state().1;
-                Dialog::Play(PlayOverlay::Series(Box::new(series_dialog::Dialog::open(
-                    variant,
-                    self.table.progress().deal,
-                    record.filter(|_| self.table.counts_as_played()),
-                    self.table.next_scoring(),
-                ))))
-            }
+            Tool::Daily => daily_dialog(self.history),
+            Tool::Series => series_dialog(self.table, variant),
             _ => {
                 let playing = self.table.game.outcome() == GenericOutcome::Playing
                     && self.table.attempt_state().1.is_some();
-                Dialog::Play(PlayOverlay::Backup(Box::new(backup_dialog::Dialog::open(
-                    playing.then(|| current_save(self.table)),
-                    view_options::current().autosave,
-                ))))
+                backup_dialog(playing.then(|| current_save(self.table)))
             }
         })
     }

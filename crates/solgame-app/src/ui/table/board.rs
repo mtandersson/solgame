@@ -134,13 +134,34 @@ pub(crate) fn draw_dealing(look: Appearance) {
     }
 }
 
-pub(crate) fn shell(look: Appearance, _title: &str) {
+/// The buttons that every game shows.
+pub(crate) const TOOLBAR: [chrome::Tool; 12] = [
+    chrome::Tool::Games,
+    chrome::Tool::History,
+    chrome::Tool::Save,
+    chrome::Tool::Resume,
+    chrome::Tool::Help,
+    chrome::Tool::Look,
+    chrome::Tool::New,
+    chrome::Tool::Replay,
+    chrome::Tool::Undo,
+    chrome::Tool::Redo,
+    chrome::Tool::Hint,
+    chrome::Tool::Auto,
+];
+
+/// The table without anything on it.
+pub(crate) fn background(look: Appearance) {
     clear_background(look.table.margin());
     if view_options::current().contrast {
         clear_background(BLACK);
     } else {
         look.table.draw(viewport::visible());
     }
+}
+
+pub(crate) fn shell(look: Appearance, _title: &str) {
+    background(look);
     chrome::header();
 }
 
@@ -195,20 +216,7 @@ pub(crate) fn render_generic(
         active.variant().title()
     };
     shell(look, title);
-    let mut tools = vec![
-        chrome::Tool::Games,
-        chrome::Tool::History,
-        chrome::Tool::Save,
-        chrome::Tool::Resume,
-        chrome::Tool::Help,
-        chrome::Tool::Look,
-        chrome::Tool::New,
-        chrome::Tool::Replay,
-        chrome::Tool::Undo,
-        chrome::Tool::Redo,
-        chrome::Tool::Hint,
-        chrome::Tool::Auto,
-    ];
+    let mut tools = TOOLBAR.to_vec();
     if klondike {
         tools.extend([chrome::Tool::Change, chrome::Tool::Finish]);
     }

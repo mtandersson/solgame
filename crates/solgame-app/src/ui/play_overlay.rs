@@ -41,6 +41,14 @@ impl PlayOverlay {
         }
     }
 
+    /// Whether a series may replace a deal in progress. The first press only asks.
+    pub(crate) fn confirm(&mut self) -> bool {
+        match self {
+            Self::Series(series) => series.confirm(),
+            _ => false,
+        }
+    }
+
     pub(crate) fn draw(&mut self) {
         match self {
             Self::Menu(menu) => menu.draw(),

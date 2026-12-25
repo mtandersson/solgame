@@ -237,7 +237,9 @@ Automatic saving is on by default. Change it in **Options** or press
 with at least one move. Startup continues only the last unfinished deal and
 restores its elapsed time and undo history. If automatic saving is off or
 there is no eligible last checkpoint, Select Game opens. Escape goes back
-to the start screen; F10 reopens the chooser and Ctrl+Q quits. Passing
+to the start screen, where F10 reopens the chooser and Ctrl+Q quits. Its menus
+and toolbar already offer all that needs no game on the table, such as
+statistics, past deals, options and the daily patience. Passing
 `--seed` starts the requested deal instead. Unreadable saves are preserved
 and reported.
 

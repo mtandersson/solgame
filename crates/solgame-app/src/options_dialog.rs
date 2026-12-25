@@ -9,6 +9,7 @@ use crate::{
     art, chrome, faces_dialog, own_faces, own_picture, persist_appearance, picture_dialog,
     preview_choice, shortcut, table_theme,
 };
+use solgame_app::generic_table::GenericTable;
 
 pub(crate) enum Outcome {
     Open,
@@ -42,6 +43,24 @@ impl Options {
             picture: None,
             faces: None,
         }
+    }
+
+    /// Save the chosen look. The answer is what went wrong.
+    pub(crate) fn keep(
+        &self,
+        look: &mut Appearance,
+        table: &mut GenericTable,
+    ) -> Option<&'static str> {
+        let saved = self.save_pictures(look);
+        table.set_next_scoring(look.scoring);
+        persist_appearance(*look);
+        (!saved).then_some("Could not save your picture. The look is as before.")
+    }
+
+    /// Give up the choices. The answer is the look from before.
+    pub(crate) fn discard(&self) -> Appearance {
+        own_picture::forget();
+        self.original
     }
 
     pub(crate) fn input(&mut self, look: &mut Appearance, pressed: bool) -> Outcome {

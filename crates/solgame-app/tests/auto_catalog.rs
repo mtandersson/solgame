@@ -209,7 +209,11 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "quartets",
             "foursome",
             "triple-alliance",
-            "valentine"
+            "valentine",
+            "arachnida",
+            "harvestman",
+            "trapdoor-spider",
+            "the-jolly-roger"
         ]
     );
     for id in [

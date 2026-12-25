@@ -4,19 +4,21 @@ use super::table::{Finish, Table, SAME_SUIT};
 use crate::games::prelude::*;
 use ZoneRole::{Reserve, Tableau};
 
+/// In suit or with equal cards. Only cards that all go one of these ways move together.
+pub(super) const SUITED_OR_EQUAL: Link = Link {
+    rank: RankStep::SuitedOrEqual,
+    ..Link::ANY
+};
+
 /// Open columns that build in suit or with equal cards.
 pub(super) fn matching(
     identity: BuiltinIdentity,
     columns: Vec<(u8, u8)>,
     empty: EmptyAccepts,
 ) -> Arc<GameSpec> {
-    let link = Link {
-        rank: RankStep::SuitedOrEqual,
-        ..Link::ANY
-    };
     Table {
-        onto: link,
-        run: link,
+        onto: SUITED_OR_EQUAL,
+        run: SUITED_OR_EQUAL,
         empty,
         finish: Finish::Columns(SAME_SUIT),
         ..Table::spider(1, columns)

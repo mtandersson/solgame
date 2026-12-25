@@ -489,7 +489,6 @@ impl RuleGame {
         let Some(rule) = self.spec.collect else {
             return;
         };
-        let len = rule.len as usize;
         if rule.across {
             self.collect_across(rule, events);
             return;
@@ -497,7 +496,11 @@ impl RuleGame {
         for from in self.spec.zones_of(rule.from) {
             loop {
                 let pile = &self.state.zones[from.index()];
-                let Some(start) = pile.len().checked_sub(len) else {
+                // The four Aces of a colour go home on their own.
+                let aces = rule.link.rank == RankStep::DescendingByTwoAcesApart
+                    && pile.last().is_some_and(|top| top.card.rank == Rank::Ace);
+                let len = if aces { 4 } else { rule.len };
+                let Some(start) = pile.len().checked_sub(len.into()) else {
                     break;
                 };
                 let run = &pile[start..];
@@ -508,7 +511,7 @@ impl RuleGame {
                 {
                     break;
                 }
-                let Some(to) = self.home_with_room(rule, run[0].card) else {
+                let Some(to) = self.home_with_room(rule, len, run[0].card) else {
                     break;
                 };
                 let run: Vec<_> = self.state.zones[from.index()].drain(start..).collect();
@@ -516,12 +519,12 @@ impl RuleGame {
                 events.push(Event::CardsMoved {
                     from,
                     to,
-                    count: rule.len,
+                    count: len,
                 });
                 events.push(Event::RunCompleted {
                     from,
                     to,
-                    count: rule.len,
+                    count: len,
                 });
                 self.flip_top(from, events);
             }
@@ -529,7 +532,7 @@ impl RuleGame {
     }
 
     /// Where a finished run that begins with `first` goes.
-    fn home_with_room(&self, rule: CollectRule, first: Card) -> Option<ZoneId> {
+    fn home_with_room(&self, rule: CollectRule, len: u8, first: Card) -> Option<ZoneId> {
         let homes = self.spec.zones_of(rule.to).into_iter();
         let mut homes = homes.map(|id| (id, &self.spec.zones[id.index()]));
         let kept_apart = homes.clone().any(|(_, home)| home.runs_only);
@@ -537,9 +540,15 @@ impl RuleGame {
             let held = self.zone(to).len();
             let room = || {
                 home.capacity
-                    .is_some_and(|most| held + usize::from(rule.len) <= usize::from(most))
+                    .is_some_and(|most| held + usize::from(len) <= usize::from(most))
             };
-            home.runs_only == kept_apart
+            let starts = match home.empty_override {
+                Some(EmptyAccepts::Rank(rank)) => first.rank == rank,
+                Some(EmptyAccepts::AllBut(ranks)) => !ranks.contains(&first.rank),
+                _ => true,
+            };
+            starts
+                && home.runs_only == kept_apart
                 && home.fixed_suit.is_none_or(|suit| suit == first.suit)
                 && starts_in_colour(home, first)
                 && (held == 0 || room())
@@ -560,7 +569,7 @@ impl RuleGame {
             && tops.windows(2).all(|two| rule.link.holds(two[1], two[0]));
         let home = tops
             .first()
-            .and_then(|&first| self.home_with_room(rule, first));
+            .and_then(|&first| self.home_with_room(rule, rule.len, first));
         let Some(to) = home.filter(|_| whole) else {
             return;
         };

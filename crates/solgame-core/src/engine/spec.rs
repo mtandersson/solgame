@@ -293,6 +293,12 @@ pub enum RankStep {
     AscendingShort,
     /// The placed card is two ranks below the card it lands on.
     DescendingByTwo,
+    /// As `DescendingByTwo`, but an Ace lies only on an Ace. Where the suits have to be
+    /// the same, Aces of one colour will do.
+    DescendingByTwoAcesApart,
+    /// Up in suit, and after the King the Ace of the next suit: clubs, spades, hearts,
+    /// diamonds and clubs again.
+    AscendingSuitAfterSuit,
     /// As `DescendingByTwo`, and a Queen lies on an Ace, a King on a Two.
     DescendingByTwoWrap,
     /// The placed card is three ranks above the card it lands on.
@@ -360,6 +366,16 @@ fn round_short_deck(low: u8, high: u8) -> bool {
     short_step(low, high) || (low == 13 && high == 1)
 }
 
+/// The place of a suit where clubs, spades, hearts and diamonds count from one to four.
+fn in_turn(suit: Suit) -> u8 {
+    match suit {
+        Suit::Clubs => 1,
+        Suit::Spades => 2,
+        Suit::Hearts => 3,
+        Suit::Diamonds => 4,
+    }
+}
+
 impl Link {
     /// Whether `upper` may lie on `lower`.
     pub fn holds(self, upper: Card, lower: Card) -> bool {
@@ -389,6 +405,15 @@ impl Link {
             RankStep::DescendingShort => short_step(u, l),
             RankStep::AscendingShort => short_step(l, u),
             RankStep::DescendingByTwo => u + 2 == l,
+            RankStep::DescendingByTwoAcesApart if u == 1 => {
+                let alike = upper.suit.is_red() == lower.suit.is_red();
+                return l == 1 && (self.suit != SuitRule::Same || alike);
+            }
+            RankStep::DescendingByTwoAcesApart => u + 2 == l,
+            RankStep::AscendingSuitAfterSuit => {
+                let next = in_turn(upper.suit) == in_turn(lower.suit) % 4 + 1;
+                (u == l + 1 && upper.suit == lower.suit) || (u == 1 && l == 13 && next)
+            }
             RankStep::AscendingByThree => u == l + 3,
             RankStep::DescendingByTwoWrap => u + 2 == l || u == l + 11,
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
@@ -400,12 +425,7 @@ impl Link {
             RankStep::SuitedOrEqual => u == l || (u + 1 == l && upper.suit == lower.suit),
             RankStep::EqualOrDescending => u == l || u + 1 == l,
             RankStep::DescendingBySuit => {
-                let step = match lower.suit {
-                    Suit::Clubs => 1,
-                    Suit::Spades => 2,
-                    Suit::Hearts => 3,
-                    Suit::Diamonds => 4,
-                };
+                let step = in_turn(lower.suit);
                 upper.suit == lower.suit && (u + step + 13 - l).is_multiple_of(13)
             }
             RankStep::Any => true,
@@ -1136,6 +1156,9 @@ pub enum Course {
     /// The next card of the stock lies open in the cell. Only that one can be played,
     /// and a draw puts it on the waste (Twilight Zone).
     OpenCard,
+    /// Once only hidden cards are left in a column, they are dealt open, one to each of
+    /// the others. The stock deals the column again (Bebop).
+    Scatters,
     /// Before each row, the cards left on the wastes are set aside on the discards.
     /// These come back once, one at a time to the first waste. Nothing is dealt before
     /// a foundation has been started (Double Fives).
@@ -1912,6 +1935,7 @@ impl GameSpec {
                         .deal_row
                         .is_none_or(|row| (row.to, row.redeals) != (ZoneRole::Waste, 1))
             }
+            Some(Course::Scatters) => self.flip_exposed || !has(ZoneRole::Stock),
             Some(Course::Replaces) => !has(ZoneRole::Stock),
             Some(Course::StepsUp | Course::OpenCard) => {
                 self.stock.is_none() || !has(ZoneRole::Cell)

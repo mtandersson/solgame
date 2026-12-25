@@ -55,6 +55,8 @@ impl StockDisplay {
                     Ok(()) => Self::Blocked("Redeal (D)"),
                     Err(_) => Self::Blocked("No redeals"),
                 }
+            } else if spec.course == Some(Course::OpensWastes) {
+                Self::Blocked("Fills gaps")
             } else if matches!(
                 spec.course,
                 Some(Course::ForcedCard | Course::Twenties | Course::StepsUp)

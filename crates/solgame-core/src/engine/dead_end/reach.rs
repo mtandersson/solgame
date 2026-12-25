@@ -136,6 +136,10 @@ fn is_beyond(game: &RuleGame) -> bool {
         || spec.loose_reserves
         || spec.heads.is_some()
         || spec
+            .zones
+            .iter()
+            .any(|zone| zone.manual_last_reveal && zone.role == ZoneRole::Tableau)
+        || spec
             .deal_row
             .is_some_and(|row| row.width == DealRowWidth::UnderItsRank)
         || spec.jokers > 0

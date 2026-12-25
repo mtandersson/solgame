@@ -93,7 +93,8 @@ pub struct ZoneSpec {
     /// A foundation takes this many copies of each rank, starting at Ace.
     pub rank_groups: Option<std::num::NonZeroU8>,
     pub foundation_indicator: Option<FoundationIndicator>,
-    /// A face-down last reserve card turns only on explicit player input.
+    /// The player turns up a face-down card: the last one of a reserve, or any that
+    /// comes to the end of a column. Until then every card may lie on that one.
     pub manual_last_reveal: bool,
     /// Most cards the zone can hold (a free cell holds one).
     pub capacity: Option<u8>,
@@ -1090,6 +1091,9 @@ pub enum Course {
     /// The next card of the stock lies open in the cell. Only that one can be played,
     /// and a draw puts it on the waste (Twilight Zone).
     OpenCard,
+    /// The first round goes to the first waste. In the last one the stock keeps every
+    /// waste filled instead (Octave).
+    OpensWastes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1747,12 +1751,10 @@ impl GameSpec {
                 "suited gap rows need a standard open grid and separate redeal and discard slots",
             );
         }
-        if self
-            .zones
-            .iter()
-            .any(|zone| zone.manual_last_reveal && zone.role != ZoneRole::Reserve)
-        {
-            return err("manual last-card reveal needs a reserve");
+        if self.zones.iter().any(|zone| {
+            zone.manual_last_reveal && !matches!(zone.role, ZoneRole::Reserve | ZoneRole::Tableau)
+        }) {
+            return err("cards that the player turns up lie in a reserve or a column");
         }
         if let Some(rule) = self.refill {
             if rule.count == 0 {
@@ -1847,7 +1849,7 @@ impl GameSpec {
             Some(Course::StepsUp | Course::OpenCard) => {
                 self.stock.is_none() || !has(ZoneRole::Cell)
             }
-            Some(Course::Twenties | Course::TopsUp) => {
+            Some(Course::Twenties | Course::TopsUp | Course::OpensWastes) => {
                 self.stock.is_none() || !has(ZoneRole::Waste)
             }
         } {

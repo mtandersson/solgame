@@ -362,7 +362,8 @@ impl RuleGame {
         // its selected bottom card leaves. Neither staging nor replay uses it.
         let exposed_index = (self.zone(from).len() - usize::from(count))
             .checked_sub(1)
-            .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up);
+            .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up)
+            .filter(|_| !self.turns_by_hand(from));
         let mut proof = self.proof_position();
         let steps = parked
             .iter()
@@ -583,9 +584,16 @@ impl RuleGame {
         }
     }
 
+    /// Whether a hidden card at the end of this column waits for the player.
+    fn turns_by_hand(&self, zone: ZoneId) -> bool {
+        self.role(zone) == Some(ZoneRole::Tableau)
+            && self.spec.zones[zone.index()].manual_last_reveal
+    }
+
     fn flip_top(&mut self, zone: ZoneId, events: &mut Events) {
         let sleeps = self.spec.wakes_reserves && self.role(zone) == Some(ZoneRole::Reserve);
-        if !self.spec.flip_exposed || sleeps {
+        let by_hand = self.turns_by_hand(zone);
+        if !self.spec.flip_exposed || sleeps || by_hand {
             return;
         }
         let pile = &mut self.state.zones[zone.index()];
@@ -1241,14 +1249,14 @@ impl RuleGame {
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
+            Some(top) if !top.face_up => self.turns_by_hand(to),
             Some(top) => {
                 let onto = dest_spec.onto_override.unwrap_or(rule.onto);
-                top.face_up
-                    && if self.spec.jokers > 0 && dest_spec.role == ZoneRole::Tableau {
-                        jokers::fits(self.zone(to), base, onto)
-                    } else {
-                        onto.holds(base, top.card)
-                    }
+                if self.spec.jokers > 0 && dest_spec.role == ZoneRole::Tableau {
+                    jokers::fits(self.zone(to), base, onto)
+                } else {
+                    onto.holds(base, top.card)
+                }
             }
         };
         if fits {
@@ -1268,6 +1276,7 @@ impl RuleGame {
             return Err(IllegalMove::NoRule);
         }
         match self.zone(zone) {
+            [.., card] if !card.face_up && self.turns_by_hand(zone) => Ok(()),
             [card] if !card.face_up => Ok(()),
             _ => Err(IllegalMove::NotPlayable),
         }
@@ -1811,7 +1820,7 @@ impl Game for RuleGame {
             return Vec::new();
         }
         let mut out = self.actions_without_redeal();
-        for zone in self.spec.zones_of(ZoneRole::Reserve) {
+        for zone in (0..self.spec.zones.len()).map(|zone| ZoneId(zone as u16)) {
             if self.check_turn_last_reserve(zone).is_ok() {
                 out.push(Action::TurnLastReserve(zone));
             }
@@ -1910,10 +1919,12 @@ impl Game for RuleGame {
                 self.fill(plan, &mut events);
             }
             Action::TurnLastReserve(zone) => {
-                self.state.zones[zone.index()][0].face_up = true;
+                let pile = &mut self.state.zones[zone.index()];
+                pile.last_mut().expect("checked").face_up = true;
+                let index = pile.len() as u16 - 1;
                 events.push(Event::CardFlipped {
                     zone,
-                    index: 0,
+                    index,
                     face_up: true,
                 });
             }

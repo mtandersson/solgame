@@ -443,6 +443,9 @@ const MAX_FAN_STRETCH: f32 = 1.3;
 const MAX_ROW_STRETCH: f32 = 1.25;
 /// Face-down cards of a fan show this much when there is room for it.
 const HIDDEN_STEP: f32 = 13.;
+/// Open cards of a fan with nothing below it show this much, and more on a taller
+/// table, when there is room for it.
+const OPEN_STEP: f32 = 25.;
 
 impl Free {
     /// The distance between two neighbours in the row that is packed closest.
@@ -1087,13 +1090,18 @@ impl GenericBoard {
             let covered = &cards[..cards.len().saturating_sub(1)];
             let faces = covered.iter().filter(|card| card.face_up).count();
             let backs = covered.len() - faces;
-            // Show the backs of a fan too, as far as its faces leave room.
             let mut hidden = free.step.0 * spacing;
+            let mut open = free.step.1 * spacing;
+            if next.is_none() && open > 0. && faces > 0 {
+                // Room down to the edge of the table loosens the whole fan.
+                let most = (room - backs as f32 * hidden) / faces as f32;
+                open = open.max((OPEN_STEP * crate::board::step_growth() * spacing).min(most));
+            }
+            // Show the backs of a fan too, as far as its faces leave room.
             if fan_height.is_some() && free.step.1 > 0. && backs > 0 {
-                let left = room - faces as f32 * free.step.1 * spacing;
+                let left = room - faces as f32 * open;
                 hidden = (left / backs as f32).min(HIDDEN_STEP * spacing).max(hidden);
             }
-            let mut open = free.step.1 * spacing;
             if fanned && open > 0. && self.corners {
                 // Not every table says how tall its fans may be.
                 let room = next.map_or(room, |next| room.min(next - 4. - base.bottom()));
@@ -1505,6 +1513,9 @@ mod tests {
         assert!((low.0 - tall.0).abs() < 0.01, "{low:?} {tall:?}");
         // Ten covered cards, all with their whole index in sight.
         assert!(tall.1 >= 220., "{tall:?}");
+        // In a window taller than wide they spread out over the empty table.
+        let taller = measure(600.);
+        assert!(taller.1 >= 340., "{taller:?}");
     }
 
     #[test]

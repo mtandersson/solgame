@@ -55,6 +55,32 @@ pub(super) fn enable_mipmaps(texture: &Texture2D) {
     );
 }
 
+/// What has been drawn in this frame, lowest row first. The part is in pixels
+/// from the lower left corner and must lie inside the window. Unlike Macroquad's
+/// `get_screen_data`, this also works where the window has no alpha channel, as
+/// on Wayland.
+#[expect(unsafe_code)]
+pub(super) fn read_window(x: u32, y: u32, width: u32, height: u32) -> Vec<u8> {
+    use miniquad::gl;
+    let mut pixels = vec![0; width as usize * height as usize * 4];
+    // SAFETY: on the render thread, and the exclusive context reference ends with
+    // the flush, which leaves the window as the target. OpenGL writes four bytes
+    // for each pixel, so rows need no padding and fill the buffer exactly.
+    unsafe {
+        get_internal_gl().flush();
+        gl::glReadPixels(
+            x as i32,
+            y as i32,
+            width as i32,
+            height as i32,
+            gl::GL_RGBA,
+            gl::GL_UNSIGNED_BYTE,
+            pixels.as_mut_ptr().cast(),
+        );
+    }
+    pixels
+}
+
 /// How the current camera shows the table or a dialog in the window. Only text
 /// drawn by the system asks.
 #[cfg_attr(not(feature = "system-text"), allow(dead_code))]

@@ -70,6 +70,74 @@ impl RuleGame {
             .collect()
     }
 
+    /// Whether `from` is a full cell, where the question is not which cards fit
+    /// there but where its own card can go.
+    pub fn is_full_cell(&self, from: ZoneId) -> bool {
+        self.role(from) == Some(ZoneRole::Cell)
+            && self.zone(from).last().is_some_and(|top| top.face_up)
+            && self.spec.zones[from.index()].capacity.map(usize::from)
+                == Some(self.zone(from).len())
+            && !self
+                .spec
+                .pair
+                .as_ref()
+                .is_some_and(|pair| pair.from.contains(&ZoneRole::Cell))
+    }
+
+    /// Every place outside the cells that takes the top card of `from`: empty
+    /// piles (index 0), top cards, and open cards in the columns that other
+    /// cards still cover.
+    pub fn landings(&self, from: ZoneId) -> Vec<Fit> {
+        let Some(top) = self.zone(from).last().filter(|top| top.face_up) else {
+            return Vec::new();
+        };
+        let index = self.zone(from).len() - 1;
+        let mut fits = Vec::new();
+        // The same table, where the cards on top of a column can be taken off.
+        let mut bared = Self {
+            spec: self.spec.clone(),
+            seed: self.seed,
+            initial_foundation_base: self.initial_foundation_base,
+            opening_goal: self.opening_goal,
+            last_card: self.last_card,
+            state: self.state.clone(),
+            history: crate::History::new(),
+        };
+        for zone in (0..self.spec.zones.len()).map(|zone| ZoneId(zone as u16)) {
+            let role = self.role(zone);
+            if zone == from || role == Some(ZoneRole::Cell) {
+                continue;
+            }
+            let cards = self.zone(zone);
+            let last = cards.len().saturating_sub(1);
+            let now = self.goes_now(from, index, zone);
+            if now {
+                fits.push(Fit {
+                    zone,
+                    index: last,
+                    now: true,
+                });
+            }
+            if role != Some(ZoneRole::Tableau) || self.spec.reach.is_some() {
+                continue;
+            }
+            // The top card itself can lie under another pile.
+            let later = if now { last } else { cards.len() };
+            for covered in (0..later).rev().filter(|&at| cards[at].face_up) {
+                bared.state.zones[zone.index()].truncate(covered + 1);
+                if bared.would_fit(from, index, top.card, zone) {
+                    fits.push(Fit {
+                        zone,
+                        index: covered,
+                        now: false,
+                    });
+                }
+            }
+            bared.state.zones[zone.index()].clone_from(&self.state.zones[zone.index()]);
+        }
+        fits
+    }
+
     fn goes_now(&self, from: ZoneId, index: usize, to: ZoneId) -> bool {
         let count = self.zone(from).len() - index;
         let whole_pile = self.moves_whole_piles(from, to);
@@ -206,6 +274,85 @@ mod tests {
             assert!(fits.len() == 8 && fits.iter().all(|fit| fit.now));
         }
         assert!(covered > 100);
+    }
+
+    #[test]
+    fn a_card_in_a_cell_shows_every_open_card_it_can_lie_on() {
+        let (mut now, mut covered) = (0, 0);
+        for seed in 0..20 {
+            let entry = registry::lookup_str("freecell").unwrap();
+            let mut game = entry.start(seed).unwrap();
+            let cell = game.spec().first_of(ZoneRole::Cell).unwrap();
+            assert!(!game.is_full_cell(cell));
+            let columns = game.spec().zones_of(ZoneRole::Tableau);
+            let from = columns[seed as usize % columns.len()];
+            game.apply(Action::Move {
+                from,
+                count: 1,
+                to: cell,
+            })
+            .unwrap();
+            assert!(game.is_full_cell(cell));
+            let held = game.zone(cell)[0].card;
+            let fits: Vec<_> = game
+                .landings(cell)
+                .into_iter()
+                .filter(|fit| columns.contains(&fit.zone))
+                .collect();
+            // Both cards one higher in the other colour, wherever they lie.
+            let expected = if held.rank == crate::Rank::King { 0 } else { 2 };
+            assert_eq!(fits.len(), expected, "deal {seed}: {held:?}");
+            for fit in fits {
+                let pile = game.zone(fit.zone);
+                let under = pile[fit.index].card;
+                assert_eq!(under.rank.value(), held.rank.value() + 1);
+                assert_ne!(under.suit.is_red(), held.suit.is_red());
+                assert_eq!(fit.now, fit.index + 1 == pile.len());
+                if fit.now {
+                    now += 1;
+                } else {
+                    covered += 1;
+                }
+            }
+        }
+        assert!(now > 0 && covered > 0, "{now} {covered}");
+    }
+
+    #[test]
+    fn a_card_under_another_pile_is_shown_for_a_card_in_a_cell() {
+        let mut shown = 0;
+        for seed in 0..10 {
+            let entry = registry::lookup_str("sarlacc").unwrap();
+            let mut game = entry.start(seed).unwrap();
+            let cell = game.spec().first_of(ZoneRole::Cell).unwrap();
+            let into_cell = game
+                .legal_actions()
+                .into_iter()
+                .find(|action| matches!(action, Action::Move { to, .. } if *to == cell));
+            game.apply(into_cell.unwrap()).unwrap();
+            for fit in game.landings(cell) {
+                let under = game.is_covered(fit.zone);
+                assert!(!(under && fit.now));
+                shown += usize::from(under);
+            }
+        }
+        assert!(shown > 0);
+    }
+
+    #[test]
+    fn a_card_in_a_cell_can_go_to_an_empty_column() {
+        let entry = registry::lookup_str("freecell").unwrap();
+        let mut game = entry.start(1).unwrap();
+        let cell = game.spec().first_of(ZoneRole::Cell).unwrap();
+        let column = game.spec().first_of(ZoneRole::Tableau).unwrap();
+        let card = game.state.zones[column.index()].pop().unwrap();
+        game.state.zones[column.index()].clear();
+        game.state.zones[cell.index()].push(card);
+        assert!(game.landings(cell).contains(&Fit {
+            zone: column,
+            index: 0,
+            now: true,
+        }));
     }
 
     #[test]

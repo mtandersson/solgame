@@ -435,6 +435,7 @@ a specific catalog entry or replaying a deal keeps that deal's rules.
 
 Hold a mouse button still on a pile to light up the open cards that fit there:
 solid yellow for those that can go now, dashed blue for those still covered.
+On a card in a cell, the places where that card can go light up instead.
 Nothing moves when a long right press is released.
 
 **Play safe cards for me** enables safe autoplay for the Klondike

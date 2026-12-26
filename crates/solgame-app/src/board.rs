@@ -21,7 +21,7 @@ const BOARD_WIDTH: f32 = 1000.;
 /// so a quarter of a card is left between them. The rest becomes margins.
 pub(crate) const MAX_PITCH: f32 = 1.25;
 /// Stacks never spread beyond this multiple of the chosen card spacing.
-const MAX_STEP_GROWTH: f32 = 1.4;
+const MAX_STEP_GROWTH: f32 = 1.7;
 
 thread_local! {
     static EXTRA_HEIGHT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
@@ -125,6 +125,11 @@ pub fn set_extra_height(extra: f32) {
 
 pub fn extra_height() -> f32 {
     EXTRA_HEIGHT.get()
+}
+
+/// How much further apart than usual a taller table lets stacked cards lie.
+pub(crate) fn step_growth() -> f32 {
+    (1. + extra_height() / 500.).min(MAX_STEP_GROWTH)
 }
 
 /// Run `f` as if the window showed exactly the nominal board, for diagrams of a
@@ -700,7 +705,7 @@ impl BoardLayout {
         let base = spacing.min(if fits(spacing) { spacing } else { 1. });
         // A taller table lets a stack show more of every card, as far as this
         // stack still fits.
-        let looser = spacing * (1. + extra_height() / 500.).min(MAX_STEP_GROWTH);
+        let looser = spacing * step_growth();
         let most = room / (visible as f32 * 25. + hidden as f32 * 13.).max(1.);
         self.steps_at(looser.min(most).max(base), visible, hidden, room)
     }

@@ -237,11 +237,13 @@ impl StartScreen<'_> {
                     Step::Close
                 }
             },
-            Dialog::PastDeals(open) => match open.input(click, self.history) {
-                PastOutcome::Open => Step::Stay,
-                PastOutcome::Close => Step::Close,
-                PastOutcome::Replay(deal) => self.deal(deal),
-            },
+            Dialog::PastDeals(open) => {
+                match open.input(click, appearance::confirm_abandon(), self.history) {
+                    PastOutcome::Open => Step::Stay,
+                    PastOutcome::Close => Step::Close,
+                    PastOutcome::Replay(deal) => self.deal(deal),
+                }
+            }
             Dialog::Play(open) => match open.input(mouse, click) {
                 play_overlay::Outcome::Open => Step::Stay,
                 play_overlay::Outcome::Close => Step::Close,

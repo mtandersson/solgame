@@ -103,8 +103,8 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
         assert_eq!(stats.for_variant(history_variant("spider-2suit")).wins, 0);
         let wins = history_ref.recent()?;
         let mut replay = crate::history_replay::Selection::default();
-        assert!(replay.request(&wins).is_none());
-        let (profile, seed) = replay.request(&wins).unwrap();
+        assert!(replay.request(&wins, true).is_none());
+        let (profile, seed) = replay.request(&wins, true).unwrap();
         launch_deal(&mut table, profile, seed);
         let replayed = &table;
         assert_eq!(replayed.game.spec().id.as_str(), "spider-4suit");
@@ -226,8 +226,8 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
         assert!(history_ref.record(recorded)?);
         let wins = history_ref.recent()?;
         let mut replay = crate::history_replay::Selection::default();
-        assert!(replay.request(&wins).is_none());
-        let (profile, seed) = replay.request(&wins).unwrap();
+        assert!(replay.request(&wins, true).is_none());
+        let (profile, seed) = replay.request(&wins, true).unwrap();
         launch_deal(&mut table, profile, seed);
         let active = &table;
         assert_eq!(active.game.spec().id.as_str(), "spiderette");

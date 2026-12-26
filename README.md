@@ -299,7 +299,8 @@ Repeat the command to confirm or press Escape to cancel.
 
 Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the
-catalog does not replace your deal; choosing another game requires confirmation.
+catalog does not replace your deal; choosing another game requires confirmation,
+unless the deal on the table is won.
 
 The list on the left sorts the games into groups, with a selection **For
 beginners** near the top. **Decks**, **Difficulty** and the play status narrow

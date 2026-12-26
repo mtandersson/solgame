@@ -59,7 +59,13 @@ impl PastDeals {
         self.list = load_list(history, &mut self.stats);
     }
 
-    pub(crate) fn input(&mut self, pressed: bool, history: &std::io::Result<History>) -> Outcome {
+    /// `ask` before the chosen deal replaces the one on the table.
+    pub(crate) fn input(
+        &mut self,
+        pressed: bool,
+        ask: bool,
+        history: &std::io::Result<History>,
+    ) -> Outcome {
         let mouse = history_frame().cursor();
         let hit = |key, rect| shortcut(is_key_pressed(key), pressed, mouse, rect);
         let escape = is_key_pressed(KeyCode::Escape);
@@ -104,7 +110,7 @@ impl PastDeals {
                     self.reload(history);
                 }
             }
-            if let Some(launch) = self.row_input(mouse, pressed) {
+            if let Some(launch) = self.row_input(mouse, pressed, ask) {
                 return Outcome::Replay(launch);
             }
         }
@@ -112,7 +118,7 @@ impl PastDeals {
     }
 
     /// Walk the list, or ask to play the chosen deal again.
-    fn row_input(&mut self, mouse: Vec2, pressed: bool) -> Option<Launch> {
+    fn row_input(&mut self, mouse: Vec2, pressed: bool, ask: bool) -> Option<Launch> {
         let wins = self.list.as_ref().ok()?;
         let selection = &mut self.selection;
         let up = is_key_pressed(KeyCode::Up) || mouse_wheel().1 > 0.;
@@ -132,7 +138,7 @@ impl PastDeals {
             mouse,
             history_replay::BUTTON,
         ) {
-            let (game, seed) = selection.request(wins)?;
+            let (game, seed) = selection.request(wins, ask)?;
             return Some((game, seed, selection.replay_scoring(wins)));
         } else if pressed {
             selection.cancel();

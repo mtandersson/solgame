@@ -96,6 +96,8 @@ pub struct Catalog {
     pub slot_error: bool,
     current: SpecGame,
     pub(crate) opening: bool,
+    /// Ask before the chosen game replaces the deal on the table.
+    pub(crate) ask_first: bool,
     /// Games are added to a series rather than played.
     picking: bool,
     /// Changed filters are saved for the next visit.
@@ -207,6 +209,7 @@ impl Catalog {
             slot_error: false,
             current,
             opening: false,
+            ask_first: crate::appearance::confirm_abandon(),
             picking: false,
             remembers: false,
             stand_in: None,
@@ -610,7 +613,7 @@ impl Catalog {
         if self.preview.is_some() || !self.matches.contains(&self.selected) {
             return None;
         }
-        if self.opening || self.armed || !crate::appearance::confirm_abandon() {
+        if self.opening || self.armed || !self.ask_first {
             Some(self.games[self.selected])
         } else {
             self.armed = true;

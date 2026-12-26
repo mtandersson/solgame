@@ -51,10 +51,10 @@ impl Selection {
         self.armed.take().is_some()
     }
 
-    pub fn request(&mut self, wins: &[Win]) -> Option<(SpecGame, u64)> {
+    pub fn request(&mut self, wins: &[Win], ask: bool) -> Option<(SpecGame, u64)> {
         let win = wins.get(self.index)?;
         let profile = replay_game(win.deal)?;
-        if self.armed.take() == Some(win.attempt) || !crate::appearance::confirm_abandon() {
+        if self.armed.take() == Some(win.attempt) || !ask {
             Some((profile, win.deal.seed))
         } else {
             self.armed = Some(win.attempt);
@@ -96,14 +96,14 @@ mod tests {
         let snapshot = wins;
         let mut selected = Selection::default();
         selected.select(row_at(&wins, row(1).center()).unwrap());
-        assert_eq!(selected.request(&wins), None);
+        assert_eq!(selected.request(&wins, true), None);
         assert!(selected.cancel());
-        assert_eq!(selected.request(&wins), None);
+        assert_eq!(selected.request(&wins, true), None);
         let spider = solgame_app::spec_game::SpecGame::from_id("spider-1suit").unwrap();
-        assert_eq!(selected.request(&wins), Some((spider, 28)));
+        assert_eq!(selected.request(&wins, true), Some((spider, 28)));
         selected.step(wins.len(), true);
         assert_eq!(selected.index(), 0);
-        assert_eq!(selected.request(&wins), None);
+        assert_eq!(selected.request(&wins, true), None);
         selected.step(wins.len(), true);
         assert!(!selected.armed());
         assert_eq!(wins, snapshot);
@@ -118,15 +118,15 @@ mod tests {
         };
         let old = win(SpecGame::DRAW_THREE, 5);
         let mut selected = Selection::default();
-        assert_eq!(selected.request(&[vegas]), None);
+        assert_eq!(selected.request(&[vegas], true), None);
         // Same seed/profile but not the same attempt, so it may not confirm.
-        assert_eq!(selected.request(&[old]), None);
+        assert_eq!(selected.request(&[old], true), None);
         let spec = solgame_app::spec_game::SpecGame::from_id("klondike-draw3").unwrap();
         let replay = Some((spec, 5));
-        assert_eq!(selected.request(&[old]), replay);
+        assert_eq!(selected.request(&[old], true), replay);
         assert_eq!(selected.replay_scoring(&[old]), Some(ScoringMode::None));
-        assert_eq!(selected.request(&[vegas]), None);
-        assert_eq!(selected.request(&[vegas]), replay);
+        assert_eq!(selected.request(&[vegas], true), None);
+        assert_eq!(selected.request(&[vegas], true), replay);
         assert_eq!(selected.replay_scoring(&[vegas]), Some(ScoringMode::Vegas));
     }
 
@@ -135,9 +135,9 @@ mod tests {
         let mut win = win(SpecGame::from_game_id("easthaven").unwrap(), 0);
         win.deal.shuffle_version += 1;
         let mut selected = Selection::default();
-        assert_eq!(selected.request(&[win]), None);
+        assert_eq!(selected.request(&[win], true), None);
         assert!(!selected.armed());
-        assert_eq!(selected.request(&[]), None);
+        assert_eq!(selected.request(&[], true), None);
     }
 }
 

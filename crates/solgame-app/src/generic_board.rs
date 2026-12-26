@@ -443,6 +443,8 @@ const MAX_FAN_STRETCH: f32 = 1.3;
 const MAX_ROW_STRETCH: f32 = 1.25;
 /// Face-down cards of a fan show this much when there is room for it.
 const HIDDEN_STEP: f32 = 13.;
+/// They keep about this much when the open cards need all the room.
+const LEAST_HIDDEN_STEP: f32 = 4.;
 /// Open cards of a fan with nothing below it show this much, and more on a taller
 /// table, when there is room for it.
 const OPEN_STEP: f32 = 25.;
@@ -1093,14 +1095,15 @@ impl GenericBoard {
             let mut hidden = free.step.0 * spacing;
             let mut open = free.step.1 * spacing;
             if next.is_none() && open > 0. && faces > 0 {
-                // Room down to the edge of the table loosens the whole fan.
-                let most = (room - backs as f32 * hidden) / faces as f32;
+                // Room down to the edge of the table loosens the whole fan, once
+                // its backs show as much as they need.
+                let most = (room - backs as f32 * HIDDEN_STEP * spacing) / faces as f32;
                 open = open.max((OPEN_STEP * crate::board::step_growth() * spacing).min(most));
             }
             // Show the backs of a fan too, as far as its faces leave room.
             if fan_height.is_some() && free.step.1 > 0. && backs > 0 {
                 let left = room - faces as f32 * open;
-                hidden = (left / backs as f32).min(HIDDEN_STEP * spacing).max(hidden);
+                hidden = (left / backs as f32).clamp(LEAST_HIDDEN_STEP, HIDDEN_STEP * spacing);
             }
             if fanned && open > 0. && self.corners {
                 // Not every table says how tall its fans may be.
@@ -1516,6 +1519,31 @@ mod tests {
         // In a window taller than wide they spread out over the empty table.
         let taller = measure(600.);
         assert!(taller.1 >= 340., "{taller:?}");
+    }
+
+    #[test]
+    fn open_cards_spread_only_when_the_backs_show_enough() {
+        let mut spread = 0;
+        for id in ["kiev", "scorpion-ii", "double-russian-spider"] {
+            let mut game = generic(id, 9);
+            for step in 0..60 {
+                let board = GenericBoard::for_game(&game);
+                for zone in game.spec().zones_of(ZoneRole::Tableau) {
+                    let faces = || game.zone(zone).iter().map(|card| card.face_up);
+                    let steps = Steps::WIDEST.closest(&board.own_rects(&game, zone), faces());
+                    if faces().any(|up| !up) && steps.open < f32::MAX && steps.open > 22.1 {
+                        spread += 1;
+                        assert!(steps.back >= HIDDEN_STEP - 0.1, "{id} {}", steps.back);
+                    }
+                }
+                let actions = game.legal_actions();
+                let Some(&action) = actions.get((step * 7) % actions.len().max(1)) else {
+                    break;
+                };
+                game.apply(action).unwrap();
+            }
+        }
+        assert!(spread > 100, "{spread}");
     }
 
     #[test]

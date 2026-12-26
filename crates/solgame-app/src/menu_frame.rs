@@ -243,7 +243,7 @@ impl MenuFrame<'_> {
                 }))
             }
             Tool::Overview => Dialog::Overview,
-            Tool::Pause => Dialog::Paused,
+            Tool::Pause => Dialog::Paused(Default::default()),
             Tool::Piles => {
                 let piles = piles::Piles::open(variant.title(), &self.table.game);
                 Dialog::Play(PlayOverlay::Piles(piles))

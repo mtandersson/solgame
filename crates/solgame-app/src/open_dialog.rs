@@ -3,6 +3,7 @@
 //! (repeat the command to confirm) are not dialogs.
 use crate::appearance_panel::Panel;
 use crate::catalog::Catalog;
+use crate::frosted::Frosted;
 use crate::options_dialog::Options;
 use crate::past_deals::PastDeals;
 use crate::ui::help_dialog::HelpOverlay;
@@ -14,7 +15,7 @@ pub(crate) enum Dialog {
     Demo(demo::Demo),
     Peek(card_peek::Peek),
     /// The player's own pause (#493). It stays when the window gets focus again.
-    Paused,
+    Paused(Frosted),
     /// The card overview, which remembers its card between visits.
     Overview,
     Play(PlayOverlay),
@@ -41,7 +42,7 @@ impl Dialog {
         Some(match self {
             Self::Practice(_) | Self::Demo(_) => return None,
             Self::Peek(_) | Self::Deal(_) => "Dialog",
-            Self::Paused => "Paused",
+            Self::Paused(_) => "Paused",
             Self::Overview => "Overview",
             Self::Play(_) => "Play",
             Self::Help(_) => "Help",

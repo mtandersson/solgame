@@ -390,6 +390,10 @@ The status bar counts moves on the current line of play, just like history and s
 
 Timing starts on the first move and pauses at the starting position, when the window loses focus, in dialogs, and when no legal move remains. The first win freezes the recorded time. Turn off **Show elapsed time** in Appearance to hide the clock while keeping timing in saves and history.
 
+Press **P** or use **Game → Pause** to stop the clock and Auto yourself. The table
+is blurred until you press P, Enter or Space, so a pause does not help you study the
+deal.
+
 ### Share a deal
 
 Use **Ctrl+G** or **Game → Select deal** to enter a decimal number from

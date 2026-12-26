@@ -2,7 +2,8 @@
 //!
 //! Window focus loss and modal dialogs already stop the clock (#171). This is
 //! the player's own, additional pause: it survives regaining focus, freezes the
-//! clock, Auto and every gesture, and hides the cards until it is lifted.
+//! clock, Auto and every gesture until it is lifted. The table behind it is
+//! blurred (`frosted`), so a pause cannot be used to study the deal.
 use crate::toolkit::*;
 use crate::{
     art::{centered, rgb},
@@ -37,15 +38,8 @@ pub fn key_pressed() -> bool {
     is_key_pressed(KeyCode::P) && !ctrl
 }
 
-/// Cover the board so a pause cannot be used to study the deal.
 pub fn draw() {
-    let frame = frame();
-    let mouse = frame.cursor();
-    frame.paint(|| {
-        frame.scrim(Color {
-            a: 1.,
-            ..dialog_style::SCRIM
-        });
+    frame().show(|mouse| {
         let plate_rect = Rect::new(ORIGIN.x, ORIGIN.y, SIZE.x, SIZE.y);
         let cx = ORIGIN.x + SIZE.x / 2.;
         dialog_style::panel(plate_rect);

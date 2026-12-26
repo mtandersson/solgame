@@ -43,6 +43,7 @@ mod faces_dialog;
 mod file_list;
 mod fit_cues;
 mod foundation_motion;
+mod frosted;
 mod held;
 mod help_map;
 mod hint_cue;
@@ -1591,16 +1592,16 @@ async fn window() {
         }
         // The player's own Pause (#493): nothing but Resume is dispatched, so the
         // resuming press can never also move a card.
-        if matches!(dialog, Some(Dialog::Paused)) {
+        if let Some(Dialog::Paused(frosted)) = &mut dialog {
             let resume = pause::resume_requested(raw_press);
-            if resume {
-                dialog = None;
-                chrome::message("Resumed.");
-            }
             generic_down = None;
             held::take();
             draw_board!();
-            if !resume {
+            if resume {
+                dialog = None;
+                chrome::message("Resumed.");
+            } else {
+                frosted.draw(look, generic_layout(&table).card_width);
                 pause::draw();
                 chrome::message("Paused. Press P, Enter or Space to resume.");
             }

@@ -629,11 +629,33 @@ impl BoardLayout {
             let most = self.top_zones.len().max(self.columns).max(2);
             let pitch = strip.pitch + growth / (most - 1) as f32;
             let x = left + index as f32 * pitch;
-            return Some(Rect::new(x, self.top, strip.width, strip.height));
+            let shift = self.centring((self.top_zones.len() - 1) as f32 * pitch + strip.width);
+            return Some(Rect::new(x + shift, self.top, strip.width, strip.height));
         }
         // Klondike leaves space between waste and foundations for controls.
-        let column = index + usize::from(self.columns == 7 && index >= 2);
-        Some(self.card_rect(column, self.top))
+        let place = |index: usize| {
+            let column = index + usize::from(self.columns == 7 && index >= 2);
+            self.card_rect(column, self.top)
+        };
+        let mut rect = place(index);
+        rect.x += self.centring(place(self.top_zones.len() - 1).right() - place(0).x);
+        Some(rect)
+    }
+
+    /// How far a top row this wide moves to lie over the middle of the columns.
+    /// Rows with a stock, a waste or a discard keep their places.
+    fn centring(self, width: f32) -> f32 {
+        let single = |zone: &Zone| {
+            matches!(
+                zone,
+                Zone::Cell(_) | Zone::Foundation(_) | Zone::FoundationPile(_)
+            )
+        };
+        if !self.top_zones.iter().all(single) {
+            return 0.;
+        }
+        let columns = self.card_rect(self.columns - 1, 0.).right() - self.card_rect(0, 0.).x;
+        ((columns - width) / 2.).max(0.)
     }
 
     pub fn column(self, view: &impl TableauView, column: usize) -> Vec<Rect> {
@@ -783,14 +805,42 @@ mod tests {
     }
 
     #[test]
+    fn cells_and_homes_lie_over_the_middle_of_the_columns() {
+        for (x, width) in [(0., 1000.), (-300., 1600.)] {
+            set_visible_span(x, width);
+            for (layout, moved) in [
+                (BoardLayout::SEAHAVEN, true),
+                (BoardLayout::FORTRESS, true),
+                (BoardLayout::BAKERS_DOZEN, true),
+                (BoardLayout::TWO_CELLS_SEVEN, true),
+                (BoardLayout::open_castle(8, true), true),
+                (BoardLayout::open_castle(7, true), true),
+                // The stock stays over the first column.
+                (BoardLayout::SCORPION, false),
+                (BoardLayout::CORNER_SUITE, false),
+            ] {
+                let zones = layout.top_zones();
+                let left = layout.slot(zones[0]).unwrap().x;
+                let right = layout.slot(zones[zones.len() - 1]).unwrap().right();
+                let first = layout.card_rect(0, 0.).x;
+                let last = layout.card_rect(layout.columns - 1, 0.).right();
+                if moved {
+                    assert!(((left - first) - (last - right)).abs() < 0.1);
+                } else {
+                    assert!((left - first).abs() < 0.1);
+                }
+            }
+        }
+        set_visible_span(0., 1000.);
+    }
+
+    #[test]
     fn a_top_row_with_its_own_cards_stays_in_line_with_the_columns() {
         for board in [
             BoardLayout::EIGHT_OFF,
             BoardLayout::DOUBLE_KLONDIKE,
             BoardLayout::BATSFORD,
             BoardLayout::CORNER_SUITE,
-            BoardLayout::FORTRESS,
-            BoardLayout::TWO_CELLS_SEVEN,
         ] {
             // The last pile of each row, or of the shorter one when it is the top row.
             let last = board.top_zones().len() - 1;

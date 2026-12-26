@@ -1,6 +1,7 @@
 //! Hold a mouse button still on a pile, and the open cards that fit there light
 //! up until it is released. The right button shows them sooner: a short right
-//! click plays the card as before, and one held longer only shows.
+//! click plays the card as before, and one held longer only shows. On a full
+//! cell the places where its card can go light up instead.
 use crate::{
     art::{focus_frame, rgb},
     generic_layout,
@@ -74,7 +75,7 @@ pub fn press() -> Option<Press> {
 /// The pile to show the cards for in this frame.
 fn target(game: &RuleGame) -> Option<ZoneId> {
     let press = press().filter(|press| press.shows(get_time()))?;
-    game.takes_cards(press.zone).then_some(press.zone)
+    (game.is_full_cell(press.zone) || game.takes_cards(press.zone)).then_some(press.zone)
 }
 
 /// The part of each card in `zone` that no other card hides.
@@ -123,10 +124,17 @@ fn uncovered(r: Rect, cover: Rect) -> Option<Rect> {
 
 /// The cards to light up, with the part of each that can be seen. A card wholly
 /// hidden in its pile is left out: showing it would tell where it lies.
-fn seen(game: &RuleGame, board: &GenericBoard, to: ZoneId) -> Vec<(Fit, Rect)> {
-    game.fitting(to)
-        .into_iter()
+fn seen(game: &RuleGame, board: &GenericBoard, zone: ZoneId) -> Vec<(Fit, Rect)> {
+    let fits = if game.is_full_cell(zone) {
+        game.landings(zone)
+    } else {
+        game.fitting(zone)
+    };
+    fits.into_iter()
         .filter_map(|fit| {
+            if game.zone(fit.zone).is_empty() {
+                return Some((fit, board.slot(fit.zone)?));
+            }
             let part = *visible(game, board, fit.zone).get(fit.index)?;
             Some((fit, part?))
         })
@@ -176,11 +184,28 @@ pub fn message(active: &GenericTable) -> Option<String> {
     let seen = seen(game, &board, to);
     let now = seen.iter().filter(|(fit, _)| fit.now).count();
     let top = game.zone(to).last().filter(|card| card.face_up);
+    if let Some(card) = top.filter(|_| game.is_full_cell(to)) {
+        return Some(places(&card_name(card.card), now, seen.len() - now));
+    }
     let place = top.map_or_else(
         || "here".into(),
         |card| format!("on {}", card_name(card.card)),
     );
     Some(summary(&place, now, seen.len() - now))
+}
+
+/// Where the card in a cell can go.
+fn places(card: &str, now: usize, later: usize) -> String {
+    let count = |count: usize| match count {
+        1 => "1 place".to_owned(),
+        _ => format!("{count} places"),
+    };
+    match (now, later) {
+        (0, 0) => format!("No place in sight for {card}."),
+        (_, 0) => format!("{} for {card} now.", count(now)),
+        (0, _) => format!("{} for {card} once free.", count(later)),
+        _ => format!("{} for {card} now, {later} more once free.", count(now)),
+    }
 }
 
 fn summary(place: &str, now: usize, later: usize) -> String {
@@ -240,6 +265,18 @@ mod tests {
                 assert!(game.zone(fit.zone)[fit.index].face_up);
             }
         }
+    }
+
+    #[test]
+    fn the_message_for_a_cell_counts_places() {
+        let text = |now, later| places("five of hearts", now, later);
+        assert_eq!(text(0, 0), "No place in sight for five of hearts.");
+        assert_eq!(text(1, 0), "1 place for five of hearts now.");
+        assert_eq!(text(0, 2), "2 places for five of hearts once free.");
+        assert_eq!(
+            text(2, 1),
+            "2 places for five of hearts now, 1 more once free."
+        );
     }
 
     #[test]

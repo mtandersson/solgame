@@ -97,6 +97,38 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     spec.zones.iter().map(slot).collect()
 }
 
+/// Move narrower rows of cells, foundations and reserves to the middle of the
+/// first row with columns (#1149). Where a stock or a waste stands among them, or
+/// a row is wider than the columns, every pile keeps its place.
+fn centre_top_rows(spec: &GameSpec, slots: &mut [Rect]) {
+    let columns = spec.zones.iter().filter(|z| z.role == ZoneRole::Tableau);
+    let Some(first) = columns.map(|zone| zone.grid.1).min() else {
+        return;
+    };
+    let mut rows: Vec<Option<Rect>> = vec![None; usize::from(first) + 1];
+    for (slot, zone) in slots.iter().zip(&spec.zones) {
+        let Some(row) = rows.get_mut(usize::from(zone.grid.1)) else {
+            continue;
+        };
+        if matches!(
+            zone.role,
+            ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Discard
+        ) {
+            return;
+        }
+        *row = Some(row.map_or(*slot, |all| all.combine_with(*slot)));
+    }
+    let below = rows[usize::from(first)].expect("the first column is in this row");
+    if rows.iter().flatten().any(|row| row.w > below.w + 0.1) {
+        return;
+    }
+    for (slot, zone) in slots.iter_mut().zip(&spec.zones) {
+        if let Some(Some(row)) = rows.get(usize::from(zone.grid.1)) {
+            slot.x += below.center().x - row.center().x;
+        }
+    }
+}
+
 fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
     let BoardProfile::Grid(grid) = profile.board else {
         return None;
@@ -305,15 +337,14 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             } else {
                 100_f32.min((1000. - left - CARD.0) / f32::from(columns))
             };
-            (
-                place(&|_, _, (column, row)| {
-                    (
-                        left + f32::from(column) * pitch,
-                        84. + f32::from(row) * 132.,
-                    )
-                }),
-                (0., 22.),
-            )
+            let mut slots = place(&|_, _, (column, row)| {
+                (
+                    left + f32::from(column) * pitch,
+                    84. + f32::from(row) * 132.,
+                )
+            });
+            centre_top_rows(spec, &mut slots);
+            (slots, (0., 22.))
         }
         Grid::LayeredCells => (
             place(&|_, role, (column, _)| {
@@ -392,13 +423,13 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
     };
     if free.dial.is_none() {
         // Cards that lie across each other keep their pattern when enlarged.
-        let fans = fan_all
-            || spec
-                .zones
-                .iter()
-                .any(|zone| matches!(zone.layout, Layout::FanDown));
+        let fans: Vec<bool> = spec
+            .zones
+            .iter()
+            .map(|zone| fan_all || zone.layout == Layout::FanDown)
+            .collect();
         free.fit(
-            fans,
+            &fans,
             matches!(grid, Grid::Peaks | Grid::PyramidWithSides | Grid::Layers),
         );
     }
@@ -426,8 +457,10 @@ impl Free {
 
     /// Spend the room beyond the nominal board (#800): first on looser fans and
     /// rows, then on larger cards up to a limit. The layout is centred across
-    /// the table and otherwise unchanged at nominal size.
-    fn fit(&mut self, fans: bool, rigid: bool) {
+    /// the table and otherwise unchanged at nominal size. `fanned` tells which
+    /// piles fan.
+    fn fit(&mut self, fanned: &[bool], rigid: bool) {
+        let fans = fanned.contains(&true);
         use crate::board::{extra_height, visible_span, TABLEAU_BOTTOM};
         let Some(bounds) = self.slots.iter().copied().reduce(|a, b| a.combine_with(b)) else {
             return;
@@ -464,10 +497,18 @@ impl Free {
         };
         let across = (bounds.w - width) * cards * columns + width * cards;
         let left = span_x + (span - across) / 2.;
-        for slot in &mut self.slots {
+        let down = if fans && !rigid {
+            self.rows_below_fans(fanned, rows)
+        } else {
+            self.slots
+                .iter()
+                .map(|slot| (slot.y - bounds.y) * rows)
+                .collect()
+        };
+        for (slot, down) in self.slots.iter_mut().zip(down) {
             *slot = Rect::new(
                 left + (slot.x - bounds.x) * cards * columns,
-                top + (slot.y - bounds.y) * cards * rows,
+                top + down * cards,
                 slot.w * cards,
                 slot.h * cards,
             );
@@ -476,6 +517,42 @@ impl Free {
         self.step = (self.step.0 * down, self.step.1 * down);
         self.fan_height = self.fan_height.map(|height| height * down);
         self.cell_fan_height = self.cell_fan_height.map(|height| height * down);
+    }
+
+    /// How far below the first row each slot lies when the distances that fans
+    /// grow into are stretched. Rows of single cards stay close together, which
+    /// leaves that room to the columns under them (#1149).
+    fn rows_below_fans(&self, fanned: &[bool], stretch: f32) -> Vec<f32> {
+        let mut rows: Vec<f32> = self.slots.iter().map(|slot| slot.y).collect();
+        rows.sort_by(f32::total_cmp);
+        rows.dedup();
+        // From each fan down to the pile below it.
+        let fans: Vec<(f32, f32)> = self
+            .slots
+            .iter()
+            .zip(fanned)
+            .filter(|(_, &fanned)| fanned)
+            .filter_map(|(slot, _)| Some((slot.y, self.next_below(slot)?)))
+            .collect();
+        let mut offsets = vec![0.];
+        for (i, pair) in rows.windows(2).enumerate() {
+            let grows = fans.iter().any(|fan| fan.0 <= pair[0] && fan.1 >= pair[1]);
+            let factor = if grows { stretch } else { 1. };
+            offsets.push(offsets[i] + (pair[1] - pair[0]) * factor);
+        }
+        self.slots
+            .iter()
+            .map(|slot| offsets[rows.partition_point(|&row| row < slot.y)])
+            .collect()
+    }
+
+    /// The top of the nearest pile below a slot, in the same column.
+    fn next_below(&self, slot: &Rect) -> Option<f32> {
+        self.slots
+            .iter()
+            .filter(|o| o.y > slot.y && o.x < slot.right() && o.right() > slot.x)
+            .map(|o| o.y)
+            .reduce(f32::min)
     }
 }
 
@@ -1000,7 +1077,9 @@ impl GenericBoard {
             } else {
                 free.fan_height
             };
-            if let Some(height) = fan_height {
+            let next = free.next_below(&base);
+            // With nothing below it, a fan may use the table to its edge.
+            if let (Some(height), Some(_)) = (fan_height, next) {
                 room = room.min(height - base.h);
             }
             let fanned = self.fanned(game, zone);
@@ -1017,13 +1096,7 @@ impl GenericBoard {
             let mut open = free.step.1 * spacing;
             if fanned && open > 0. && self.corners {
                 // Not every table says how tall its fans may be.
-                let next = free
-                    .slots
-                    .iter()
-                    .filter(|o| o.y > base.y && o.x < base.right() && o.right() > base.x)
-                    .map(|o| o.y - 4.)
-                    .fold(f32::MAX, f32::min);
-                let room = room.min(next - base.bottom());
+                let room = next.map_or(room, |next| room.min(next - 4. - base.bottom()));
                 if let Some(corner) = crate::board::corner_step(faces, backs, room, base.size()) {
                     open = open.max(corner);
                     let left = room - faces as f32 * open;
@@ -1396,6 +1469,42 @@ mod tests {
         }
         set(0., 1000., 0.);
         assert!(games >= 70);
+    }
+
+    #[test]
+    fn cells_and_homes_lie_over_the_middle_of_the_columns() {
+        let game = generic("double-freecell-traditional", 9);
+        let board = GenericBoard::for_game(&game);
+        let places = |role| -> Vec<f32> {
+            let zones = game.spec().zones_of(role);
+            zones.iter().map(|&z| board.slot(z).unwrap().x).collect()
+        };
+        let columns = places(ZoneRole::Tableau);
+        for role in [ZoneRole::Cell, ZoneRole::Foundation] {
+            for (pile, column) in places(role).iter().zip(&columns[1..9]) {
+                assert!((pile - column).abs() < 0.1, "{role:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_tall_window_gives_its_room_to_long_columns_and_not_to_the_rows_above() {
+        let game = generic("double-freecell-traditional", 9);
+        let column = game.spec().zones_of(ZoneRole::Tableau)[0];
+        let cell = game.spec().zones_of(ZoneRole::Cell)[0];
+        // The space above the columns in cards, and the height of a dealt column.
+        let measure = |extra| {
+            crate::board::set_extra_height(extra);
+            let board = GenericBoard::for_game(&game);
+            let (cell, slot) = (board.slot(cell).unwrap(), board.slot(column).unwrap());
+            let last = *board.card_rects(&game, column).last().unwrap();
+            crate::board::set_extra_height(0.);
+            ((slot.y - cell.y) / slot.h, last.y - slot.y)
+        };
+        let (low, tall) = (measure(0.), measure(180.));
+        assert!((low.0 - tall.0).abs() < 0.01, "{low:?} {tall:?}");
+        // Ten covered cards, all with their whole index in sight.
+        assert!(tall.1 >= 220., "{tall:?}");
     }
 
     #[test]

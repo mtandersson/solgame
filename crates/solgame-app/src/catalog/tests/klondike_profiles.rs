@@ -100,8 +100,8 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     }
     let wins = history_ref.recent()?;
     let mut replay = crate::history_replay::Selection::default();
-    assert!(replay.request(&wins).is_none());
-    let (profile, seed) = replay.request(&wins).unwrap();
+    assert!(replay.request(&wins, true).is_none());
+    let (profile, seed) = replay.request(&wins, true).unwrap();
     launch_deal(table, profile, seed);
     let opening = GenericTable::new(id, checkpoint.deal.seed)?;
     assert_eq!(table.game, opening.game);

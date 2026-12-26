@@ -451,13 +451,19 @@ fn said(message: &str, announcement: String) -> String {
     }
 }
 
-/// Only New may skip the abandon prompt. Use the engine outcome rather than
-/// the advisory stuck banner: a stock recycle can still be legal.
+/// Whether to ask before another deal replaces `game`. A won deal is over, so
+/// nothing is lost with it.
+fn asks_before_leaving(game: &RuleGame) -> bool {
+    appearance::confirm_abandon() && !game.is_won()
+}
+
+/// Only New may skip the abandon prompt when no move is left. Use the engine
+/// outcome rather than the advisory stuck banner: a stock recycle can still be
+/// legal.
 fn replacement_allowed(game: &RuleGame, action: Action, confirm: Option<Action>) -> bool {
     confirm == Some(action)
-        || !appearance::confirm_abandon()
-        || (action == Action::New
-            && matches!(game.outcome(), GenericOutcome::Won | GenericOutcome::Stuck))
+        || !asks_before_leaving(game)
+        || (action == Action::New && game.outcome() == GenericOutcome::Stuck)
 }
 fn generic_layout(active: &GenericTable) -> solgame_app::board::BoardLayout {
     GenericBoard::layout_for_game(&active.game)
@@ -787,6 +793,18 @@ fn command(active: &mut GenericTable, action: Action, confirm: &mut Option<Actio
             active.toggle_finish();
             *confirm = None;
         }
+        // The other draw would take the place of its own saved deal.
+        Action::Rules
+            if *confirm != Some(action)
+                && appearance::confirm_abandon()
+                && view_options::current().autosave
+                && autosave::has_save(
+                    SpecGame::klondike(draw_after(active, action)),
+                    active.next_scoring(),
+                ) =>
+        {
+            *confirm = Some(action);
+        }
         _ if replacement_allowed(&active.game, action, *confirm) => {
             replace_deal(active, action);
             *confirm = None;
@@ -797,14 +815,19 @@ fn command(active: &mut GenericTable, action: Action, confirm: &mut Option<Actio
     false
 }
 
-/// Replace the deal on the board: New, Replay, or the other Klondike draw.
-fn replace_deal(active: &mut GenericTable, action: Action) {
-    let draw = match (action, active.klondike_draw()) {
+/// How many cards Klondike draws once `action` has replaced the deal.
+fn draw_after(active: &GenericTable, action: Action) -> DrawProfile {
+    match (action, active.klondike_draw()) {
         (Action::New, _) => appearance::default_draw(),
         (Action::Rules, Some(DrawProfile::One)) => DrawProfile::Three,
         (Action::Rules, _) => DrawProfile::One,
         (_, current) => current.unwrap_or(DrawProfile::One),
-    };
+    }
+}
+
+/// Replace the deal on the board: New, Replay, or the other Klondike draw.
+fn replace_deal(active: &mut GenericTable, action: Action) {
+    let draw = draw_after(active, action);
     let mode = if action == Action::Restart {
         active.scoring_mode()
     } else {
@@ -2236,6 +2259,7 @@ async fn window() {
                 other => other,
             });
             picker.load_slots(table.next_scoring());
+            picker.ask_first = asks_before_leaving(&table.game);
             if matches!(deal_ui.open_attempt, Some((_, Some(_)))) {
                 picker.mark_live(active_variant);
             }
@@ -2270,7 +2294,7 @@ async fn window() {
             match &mut dialog {
                 Some(Dialog::Deal(picker)) => {
                     table.stop_finish();
-                    match picker.input(left_pressed, appearance::confirm_abandon()) {
+                    match picker.input(left_pressed, asks_before_leaving(&table.game)) {
                         deal_picker::Outcome::Cancel => dialog = None,
                         deal_picker::Outcome::Waiting => {}
                         deal_picker::Outcome::Start(seed) => {
@@ -2279,28 +2303,30 @@ async fn window() {
                         }
                     }
                 }
-                Some(Dialog::PastDeals(open)) => match open.input(left_pressed, &history) {
-                    past_deals::Outcome::Open => {}
-                    past_deals::Outcome::Close => {
-                        dialog = None;
-                        deal_ui.next_auto = get_time() + 0.22;
-                    }
-                    past_deals::Outcome::Replay(deal) => {
-                        dialog = None;
-                        match open_chosen_deal(
-                            &mut table,
-                            deal,
-                            true,
-                            &mut asked_deal,
-                            &history,
-                            unrecorded_win,
-                            &|id| Store::for_game(id),
-                        ) {
-                            Ok(opened) => switched = opened,
-                            Err(message) => checkpoint_status = Some(message),
+                Some(Dialog::PastDeals(open)) => {
+                    match open.input(left_pressed, asks_before_leaving(&table.game), &history) {
+                        past_deals::Outcome::Open => {}
+                        past_deals::Outcome::Close => {
+                            dialog = None;
+                            deal_ui.next_auto = get_time() + 0.22;
+                        }
+                        past_deals::Outcome::Replay(deal) => {
+                            dialog = None;
+                            match open_chosen_deal(
+                                &mut table,
+                                deal,
+                                true,
+                                &mut asked_deal,
+                                &history,
+                                unrecorded_win,
+                                &|id| Store::for_game(id),
+                            ) {
+                                Ok(opened) => switched = opened,
+                                Err(message) => checkpoint_status = Some(message),
+                            }
                         }
                     }
-                },
+                }
                 _ if open_picker => {
                     table.stop_finish();
                     crate::toolkit::keys::discard_typed();
@@ -2361,7 +2387,12 @@ async fn window() {
         if klondike_family(&table.game) && !is_key_pressed(KeyCode::Escape) && mode_key {
             deal_ui.confirm = None;
             generic_down = None;
-            if switching || !look.confirm_abandon {
+            let freecell = SpecGame::from_id(solgame_core::engine::freecell::FREECELL);
+            replaces_freecell = freecell.is_some_and(|game| {
+                autosave::has_save(game, table.next_scoring()) && view_options::current().autosave
+            });
+            let ask = asks_before_leaving(&table.game) || look.confirm_abandon && replaces_freecell;
+            if switching || !ask {
                 let scoring = table.next_scoring();
                 table = GenericTable::new(
                     solgame_core::engine::freecell::FREECELL,
@@ -2380,10 +2411,6 @@ async fn window() {
                 continue;
             }
             switching = true;
-            let freecell = SpecGame::from_id(solgame_core::engine::freecell::FREECELL);
-            replaces_freecell = freecell.is_some_and(|game| {
-                autosave::has_save(game, table.next_scoring()) && view_options::current().autosave
-            });
         }
         if switching {
             if is_key_pressed(KeyCode::Escape) {

@@ -77,8 +77,8 @@ fn replays_from_history(table: &mut GenericTable, id: &str, seed: u64) -> io::Re
     assert_eq!(history.summary()?.for_variant(history_variant(id)).wins, 1);
     let mut replay = crate::history_replay::Selection::default();
     let wins = history.recent()?;
-    assert!(replay.request(&wins).is_none());
-    let (profile, seed) = replay.request(&wins).unwrap();
+    assert!(replay.request(&wins, true).is_none());
+    let (profile, seed) = replay.request(&wins, true).unwrap();
     launch_deal(table, profile, seed);
     assert!(same_board(&table.game, &dealt(id, seed)));
     std::fs::remove_dir_all(dir)
@@ -201,7 +201,6 @@ fn eight_off_routes_all_eight_cells_and_preserves_save_and_replay() -> io::Resul
 
 #[test]
 fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
-    use solgame_core::engine::Action;
     let mut picker = Catalog::new(spec("freecell"));
     picker.recent_only = false;
     picker.query = "seahaven".into();
@@ -243,26 +242,8 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
     }
     solgame_app::board::set_visible_span(0., 1000.);
 
-    let timeline: Vec<(usize, usize)> =
-        include_str!("../../../../solgame-core/tests/fixtures/seahaven-seed-3.moves")
-            .split_whitespace()
-            .map(|pair| {
-                let (from, to) = pair.split_once(':').unwrap();
-                (from.parse().unwrap(), to.parse().unwrap())
-            })
-            .collect();
-    let apply = |active: &mut GenericTable, (from, to): (usize, usize)| {
-        let zone = |n: usize| {
-            let spec = active.game.spec();
-            match n {
-                0..=9 => spec.zones_of(ZoneRole::Tableau)[n],
-                10..=13 => spec.zones_of(ZoneRole::Cell)[n - 10],
-                _ => spec.zones_of(ZoneRole::Foundation)[n - 14],
-            }
-        };
-        let (from, to) = (zone(from), zone(to));
-        active.execute(Action::Move { from, count: 1, to }).unwrap();
-    };
+    let timeline = seahaven_moves();
+    let apply = play_seahaven;
     for &mv in &timeline[..13] {
         apply(active, mv);
     }
@@ -284,4 +265,56 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
     apply(active, *timeline.last().unwrap());
     assert!(active.observe_win().is_none());
     replays_from_history(&mut table, "seahaven-towers", 3)
+}
+
+/// A win of Seahaven Towers deal 3: from which pile to which, counting columns,
+/// then cells, then foundations.
+fn seahaven_moves() -> Vec<(usize, usize)> {
+    include_str!("../../../../solgame-core/tests/fixtures/seahaven-seed-3.moves")
+        .split_whitespace()
+        .map(|pair| {
+            let (from, to) = pair.split_once(':').unwrap();
+            (from.parse().unwrap(), to.parse().unwrap())
+        })
+        .collect()
+}
+
+fn play_seahaven(active: &mut GenericTable, (from, to): (usize, usize)) {
+    let zone = |n: usize| {
+        let spec = active.game.spec();
+        match n {
+            0..=9 => spec.zones_of(ZoneRole::Tableau)[n],
+            10..=13 => spec.zones_of(ZoneRole::Cell)[n - 10],
+            _ => spec.zones_of(ZoneRole::Foundation)[n - 14],
+        }
+    };
+    let (from, to) = (zone(from), zone(to));
+    active
+        .execute(solgame_core::engine::Action::Move { from, count: 1, to })
+        .unwrap();
+}
+
+#[test]
+fn a_won_deal_is_left_without_a_question() {
+    let mut table = GenericTable::new("seahaven-towers", 3).unwrap();
+    let moves = seahaven_moves();
+    let (last, before) = moves.split_last().unwrap();
+    for &pair in before {
+        play_seahaven(&mut table, pair);
+    }
+    let start = |table: &GenericTable| {
+        let mut library = Catalog::new(table.variant());
+        library.ask_first = crate::asks_before_leaving(&table.game);
+        library.start().is_some()
+    };
+    let commands = [crate::Action::New, crate::Action::Restart];
+    assert!(!start(&table));
+    for command in commands {
+        assert!(!crate::replacement_allowed(&table.game, command, None));
+    }
+    play_seahaven(&mut table, *last);
+    assert!(start(&table));
+    for command in commands {
+        assert!(crate::replacement_allowed(&table.game, command, None));
+    }
 }

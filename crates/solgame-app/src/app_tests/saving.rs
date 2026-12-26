@@ -528,8 +528,8 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
     })
     .won(66);
     let mut replay = history_replay::Selection::default();
-    assert!(replay.request(&[recorded]).is_none());
-    let (profile, seed) = replay.request(&[recorded]).unwrap();
+    assert!(replay.request(&[recorded], true).is_none());
+    let (profile, seed) = replay.request(&[recorded], true).unwrap();
     launch_deal(&mut table, profile, seed);
     let active = &table;
     assert_eq!(active.game.spec().id.as_str(), "spider-2suit");
@@ -561,8 +561,8 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     })
     .won(51);
     let mut replay = history_replay::Selection::default();
-    assert!(replay.request(&[original]).is_none());
-    let (profile, seed) = replay.request(&[original]).unwrap();
+    assert!(replay.request(&[original], true).is_none());
+    let (profile, seed) = replay.request(&[original], true).unwrap();
     launch_deal(&mut table, profile, seed);
     let active = &table;
     assert_eq!(active.game.spec().id.as_str(), "golf-non-wrapping");

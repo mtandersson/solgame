@@ -336,7 +336,7 @@ impl Dialog {
 
     /// Files dropped on the window or picked in the browser.
     fn take_files(&mut self) {
-        let dropped = get_dropped_files().into_iter().next().map(|file| {
+        let dropped = dropped_file().map(|file| {
             let name = file
                 .path
                 .as_deref()
@@ -463,7 +463,7 @@ impl Dialog {
                 p.muted,
             );
         }
-        // Miniquad does not pass on what is dropped on Windows (#974).
+        // Files cannot be dropped on the window on Windows.
         if !cfg!(windows) {
             line(
                 "You can also drop a backup on this window.",

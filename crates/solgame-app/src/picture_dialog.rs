@@ -132,7 +132,7 @@ impl Dialog {
 
     /// Files dropped on the window or picked in the browser.
     fn take_files(&mut self, look: &mut Appearance) {
-        if let Some(file) = get_dropped_files().into_iter().next() {
+        if let Some(file) = dropped_file() {
             let bytes = match (file.bytes, file.path) {
                 (Some(bytes), _) => Ok(bytes),
                 (None, Some(path)) => own_picture::read_file(&path),
@@ -249,7 +249,7 @@ impl Dialog {
             if cfg!(target_arch = "wasm32") {
                 "Choose a picture or drop one on the page · Esc to go back"
             } else if cfg!(windows) {
-                // Miniquad does not pass on what is dropped on Windows (#974).
+                // Files cannot be dropped on the window on Windows.
                 "Enter opens a folder or picture · Esc to go back"
             } else {
                 "Enter opens a folder or picture · or drop a picture here · Esc to go back"

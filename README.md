@@ -199,7 +199,7 @@ six with English Pattern faces, and you can keep four looks of your own. Every t
 has a light and a dark version.
 
 The lists of tables and card backs also take a picture of your own: choose
-**Your picture…**, pick an SVG, PNG, JPEG, WebP or BMP file, or drop one on the window (not yet on
+**Your picture…**, pick an SVG, PNG, JPEG, WebP or BMP file, or drop one on the window (not on
 Windows). An SVG stays sharp at every size. On the table a picture can fill, fit
 whole or repeat as tiles, with a shade that keeps cards and words clear. Solgame
 keeps its own copy beside its settings, so the original can move, and the copy is
@@ -373,7 +373,7 @@ as a win. Every game also counts in the normal statistics.
 **Game > Back up and restore** (Ctrl+,) saves statistics, settings, favourites,
 notes, own rules and unfinished deals to one `.solgame` file in your downloads
 folder. The same dialog lists the backups there and imports one; you can also
-drop a file on the window. It works in both directions between the desktop and
+drop a file on the window, except on Windows. It works in both directions between the desktop and
 the browser version.
 
 An import first shows what the file holds. Solgame then restarts and adds it:

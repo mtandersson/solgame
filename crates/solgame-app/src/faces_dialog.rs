@@ -138,7 +138,7 @@ impl Dialog {
 
     /// Files dropped on the window or picked in the browser.
     fn take_files(&mut self) {
-        if let Some(file) = get_dropped_files().into_iter().next() {
+        if let Some(file) = dropped_file() {
             self.shown = None;
             match (file.path, file.bytes) {
                 // A desktop gives both; the path has the name of the set.
@@ -252,7 +252,7 @@ impl Dialog {
             if cfg!(target_arch = "wasm32") {
                 "Choose a zip with one picture for each card, or drop one here · Esc to go back"
             } else if cfg!(windows) {
-                // Miniquad does not pass on what is dropped on Windows (#974).
+                // Files cannot be dropped on the window on Windows.
                 "Choose a zip or folder with one picture for each card · Esc to go back"
             } else {
                 "Choose a zip or folder with one picture for each card, or drop a zip here"

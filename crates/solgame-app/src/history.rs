@@ -816,7 +816,8 @@ const HELPED_MAGIC: &str = "SOLGAME-HELPED-1";
 const WARNED_MAGIC: &str = "SOLGAME-WARNED-1";
 
 fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
-    fs::read_limited(path, MAX_RECORD_BYTES)?
+    fs::storage()
+        .read(path, MAX_RECORD_BYTES)?
         .map(|bytes| decode(id, &bytes, magic))
         .transpose()
 }

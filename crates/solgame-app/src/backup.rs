@@ -254,10 +254,7 @@ impl Folders {
 
     fn write(&self, name: &str, file: &Kept) -> io::Result<()> {
         let path = self.path(name);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write_dated(&path, &file.bytes, file.modified)
+        fs::storage().replace(&path, &file.bytes, Some(file.modified))
     }
 
     /// Everything kept now. `table` is the unfinished deal being played, which
@@ -291,12 +288,7 @@ impl Folders {
 
     /// Leave a checked backup for `apply_staged` at the next start.
     pub fn stage(&self, backup: &Backup) -> io::Result<()> {
-        fs::create_dir_all(&self.data)?;
-        fs::write_dated(
-            &self.data.join(STAGED),
-            &backup.encode(),
-            crate::platform::wall_clock(),
-        )
+        fs::storage().replace(&self.data.join(STAGED), &backup.encode(), None)
     }
 
     /// Add a staged import. It is tried once, so that a file which cannot be
@@ -318,8 +310,7 @@ impl Folders {
     fn apply(&self, backup: &Backup) -> io::Result<Summary> {
         let here = self.backup(None)?;
         let summary = backup.compare(&here).map_err(io::Error::other)?;
-        fs::create_dir_all(&self.data)?;
-        fs::write_dated(&self.before_import(), &here.encode(), here.made)?;
+        fs::storage().replace(&self.before_import(), &here.encode(), Some(here.made))?;
         for (name, theirs) in &backup.files {
             let ours = here.files.get(name);
             // A file here that this Solgame cannot read is in no backup, so

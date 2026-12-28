@@ -108,9 +108,15 @@ input, supplies the clock for Auto and decides how to present a win.
 
 ### Files
 
-All player files go through `files.rs`, never `std::fs`. On the desktop it is the
-file system. In the browser it is a copy in memory that the page keeps in browser
-storage. `read_limited` refuses a file that is too large.
+Use [Storage](../crates/solgame-app/src/files.rs) for bounded reads, atomic
+replacement, removal and listing. Desktop and terminal builds use `FileStorage`.
+The browser uses `MemoryStorage` with a callback that queues changes for IndexedDB.
+A successful replacement updates the in-memory file immediately. The page reports
+any later transaction failure. Tests can pass an isolated store without a callback.
+
+Checkpoint locks, exclusive publication of history records and settings that
+deliberately follow links still use the lower-level operations in `files.rs`.
+Both APIs see the same files on each platform.
 
 `appearance/config_fs.rs` reads and writes the settings files, and replaces each
 in one step. `resume.rs` keeps

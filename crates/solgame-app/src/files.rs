@@ -2,8 +2,10 @@
 //! has none, so there the same calls work on files held in memory, which the page keeps in
 //! browser storage.
 use std::{
-    io::{self, Read},
+    ffi::OsString,
+    io,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -46,55 +48,171 @@ pub fn data_dir() -> Option<PathBuf> {
     base.map(|dir| dir.join("solgame"))
 }
 
-/// The whole file, or `None` if there is none. Anything but a plain file of at
-/// most `limit` bytes is an error.
-pub fn read_limited(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
-    let unfit = || {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            "Not a file of the expected size",
-        )
-    };
-    let meta = match symlink_metadata(path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
-    };
-    if !meta.is_file() || meta.len() > limit {
-        return Err(unfit());
-    }
-    let mut bytes = Vec::new();
-    // It may have grown since.
-    File::open(path)?.take(limit + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit {
-        return Err(unfit());
-    }
-    Ok(Some(bytes))
-}
-
 fn absolute_env(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
 }
 
-/// Write a whole file that was last changed at `modified`, which history shows
-/// as the date of a win. An earlier file stays if this fails.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn write_dated(path: &Path, bytes: &[u8], modified: std::time::SystemTime) -> io::Result<()> {
-    use std::io::Write as _;
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let scratch = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
-    let result = File::create(&scratch)
-        .and_then(|mut file| {
-            file.write_all(bytes)?;
-            // A file system without times still keeps the content.
-            let _ = file.set_modified(modified);
-            file.sync_all()
-        })
-        .and_then(|()| rename(&scratch, path));
-    if result.is_err() {
-        let _ = remove_file(&scratch);
+/// Whole player files, addressed by trusted application paths. The caller
+/// validates game IDs and backup names before constructing a path.
+pub trait Storage {
+    /// Missing files return None. Reject links, directories and oversized files.
+    fn read(&self, path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>>;
+    /// Create parents and replace in one step. Restore dates where supported.
+    /// On the web success means the change was queued for IndexedDB.
+    fn replace(&self, path: &Path, bytes: &[u8], modified: Option<SystemTime>) -> io::Result<()>;
+    /// Removing a missing file succeeds.
+    fn remove(&self, path: &Path) -> io::Result<()>;
+    /// Immediate entry names, including directories, in unspecified order.
+    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>>;
+}
+
+#[cfg(test)]
+pub(crate) fn isolated_storage() -> impl Storage {
+    memory::MemoryStorage::isolated()
+}
+
+pub fn storage() -> &'static dyn Storage {
+    #[cfg(target_arch = "wasm32")]
+    {
+        &memory::BROWSER
     }
-    result
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        &FileStorage
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub struct FileStorage;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Storage for FileStorage {
+    fn read(&self, path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
+        use std::io::Read;
+        let unfit = || {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Not a file of the expected size",
+            )
+        };
+        let meta = match symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if !meta.is_file() || meta.len() > limit {
+            return Err(unfit());
+        }
+        let mut bytes = Vec::new();
+        // It may have grown since.
+        File::open(path)?
+            .take(limit.saturating_add(1))
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > limit {
+            return Err(unfit());
+        }
+        Ok(Some(bytes))
+    }
+
+    fn replace(&self, path: &Path, bytes: &[u8], modified: Option<SystemTime>) -> io::Result<()> {
+        use std::{
+            io::Write,
+            sync::atomic::{AtomicU64, Ordering},
+        };
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        if let Some(parent) = path.parent() {
+            create_dir_all(parent)?;
+        }
+        let nonce = crate::platform::wall_clock()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let scratch = path.with_file_name(format!(
+            ".solgame-{}-{nonce}-{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&scratch)?;
+        let result = (|| {
+            file.write_all(bytes)?;
+            if let Some(date) = modified {
+                let _ = file.set_modified(date);
+            }
+            file.sync_all()
+        })();
+        drop(file);
+        let result = result.and_then(|()| rename(&scratch, path));
+        if result.is_err() {
+            let _ = remove_file(&scratch);
+        }
+        result
+    }
+
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        match remove_file(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            result => result,
+        }
+    }
+
+    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>> {
+        read_dir(dir)?
+            .map(|entry| entry.map(|e| e.file_name()))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn contract(store: &dyn Storage, root: &Path) -> io::Result<()> {
+        let dir = root.join("saves");
+        let path = dir.join("game.bin");
+        assert_eq!(store.read(&path, 4)?, None);
+        store.replace(&path, b"deal", None)?;
+        assert_eq!(store.read(&path, 4)?.unwrap(), b"deal");
+        assert_eq!(
+            store.read(&path, 3).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert!(store.read(&dir, 100).is_err());
+        assert!(store.replace(&dir, b"bad", None).is_err());
+        assert!(store.replace(&path.join("child"), b"bad", None).is_err());
+        assert_eq!(store.read(&path, u64::MAX)?.unwrap(), b"deal");
+        assert_eq!(store.list(root)?, [OsString::from("saves")]);
+        assert_eq!(store.list(&dir)?, [OsString::from("game.bin")]);
+        store.replace(&path, b"", None)?;
+        assert_eq!(store.read(&path, 0)?, Some(vec![]));
+        store.remove(&path)?;
+        store.remove(&path)?;
+        assert!(store.list(&dir)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn memory_storage_is_isolated() -> io::Result<()> {
+        let store = memory::MemoryStorage::isolated();
+        let root = Path::new("/data/solgame");
+        contract(&store, root)?;
+        let path = root.join("setting");
+        store.replace(&path, b"one", None)?;
+        assert_eq!(memory::MemoryStorage::isolated().read(&path, 3)?, None);
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn native_storage_contract() -> io::Result<()> {
+        let root = std::env::temp_dir().join(format!("solgame-store-{}", std::process::id()));
+        create_dir(&root)?;
+        let result = contract(storage(), &root);
+        remove_dir_all(root)?;
+        result
+    }
 }

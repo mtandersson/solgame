@@ -1,7 +1,7 @@
 //! Filesystem helpers shared by locally stored preferences.
 
 use solgame_app::spec_game::SpecGame;
-use solgame_app::{backup, files, platform};
+use solgame_app::{backup, files};
 use std::{
     io::{self, Read as _},
     path::{Path, PathBuf},
@@ -9,27 +9,7 @@ use std::{
 
 /// Replace the file in one step, in a folder that is made if needed.
 pub(crate) fn atomic_save(path: &Path, contents: &[u8]) -> io::Result<()> {
-    use std::{io::Write, time::SystemTime};
-
-    if let Some(folder) = path.parent() {
-        files::create_dir_all(folder)?;
-    }
-    let nonce = platform::wall_clock()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let scratch = path.with_extension(format!("{}.{}.tmp", platform::process_id(), nonce));
-    let mut file = files::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&scratch)?;
-    let result = file.write_all(contents).and_then(|_| file.sync_all());
-    drop(file);
-    let result = result.and_then(|_| files::rename(&scratch, path));
-    if result.is_err() {
-        let _ = files::remove_file(scratch);
-    }
-    result
+    files::storage().replace(path, contents, None)
 }
 
 /// Where the settings file `name` is kept.
@@ -89,7 +69,9 @@ pub(crate) fn save_config(name: &str, text: &str) -> io::Result<()> {
 /// The game keys in a list that starts with `header`. No file is an empty list.
 pub(crate) fn read_game_keys(path: &Path, header: &str, limit: usize) -> io::Result<Vec<String>> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, format!("Not a {header} list"));
-    let bytes = files::read_limited(path, limit as u64)?.unwrap_or_default();
+    let bytes = files::storage()
+        .read(path, limit as u64)?
+        .unwrap_or_default();
     let text = String::from_utf8(bytes).map_err(|_| invalid())?;
     if text.is_empty() {
         return Ok(Vec::new());

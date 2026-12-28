@@ -47,6 +47,20 @@ assert.deepEqual([...bytes], [1, 2, 3, 7, 1, 2, 3, 1, 2, 3]);
 page.pasted = new Uint8Array();
 env.solgame_pasted_read(1, 0);
 
+// Persistence must own both the path and the bytes after the Wasm call.
+const changes = new Map();
+page.change = (path, file) => changes.set(path, file);
+const key = new TextEncoder().encode("/data/solgame/å");
+new Uint8Array(memory.buffer, 32, key.length).set(key);
+bytes.set([4, 5, 6]);
+env.solgame_keep(32, key.length, 0, 3, 1234);
+bytes.fill(0);
+const kept = changes.get("/data/solgame/å");
+assert.deepEqual([...kept.bytes], [4, 5, 6]);
+assert.equal(kept.modified, 1234);
+env.solgame_forget(32, key.length);
+assert.equal(changes.get("/data/solgame/å"), null);
+
 // Announcements must be copied out of Wasm as plain UTF-8 before memory changes.
 const message = "Åtta <b>♥</b>\u2060";
 const encoded = new TextEncoder().encode(message);

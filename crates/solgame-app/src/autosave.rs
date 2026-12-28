@@ -48,7 +48,8 @@ fn token(save: &SaveGame) -> String {
 }
 
 fn read_record(path: &Path) -> io::Result<Option<String>> {
-    fs::read_limited(path, LIMIT as u64)?
+    fs::storage()
+        .read(path, LIMIT as u64)?
         .map(|bytes| String::from_utf8(bytes).map_err(io::Error::other))
         .transpose()
 }

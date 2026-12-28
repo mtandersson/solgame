@@ -167,3 +167,15 @@ before returning.
 Link pull requests to their issue, describe how to test the change, and use
 Conventional Commit titles. Keep Cargo.lock and flake.lock in version
 control so builds use the recorded dependency versions.
+
+## Distributing a build
+
+Build from a clean Git checkout of a published commit. The web build puts
+licences and a source archive link in `target/web/licenses/index.html`.
+The Nix package installs the same notices under `share/doc/solgame/`.
+Before publishing either build, verify that the archive link is accessible
+to recipients and matches the distributed revision. For a local build
+without a revision, provide the matching source alongside the build.
+
+Run `python3 scripts/test-library-licenses.py` after changing the generator.
+If Cargo lacks a licence file, see [upstream notices](../scripts/licenses/README.md).

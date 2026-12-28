@@ -240,7 +240,7 @@ impl Dialog {
         words(
             if self.picker.external() {
                 "Choose a picture or drop one on the page · Esc to go back"
-            } else if cfg!(windows) {
+            } else if !solgame_app::platform::CAN_DROP_FILES {
                 // Files cannot be dropped on the window on Windows.
                 "Enter opens a folder or picture · Esc to go back"
             } else {

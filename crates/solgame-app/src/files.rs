@@ -97,16 +97,12 @@ pub(crate) fn isolated_storage() -> impl Storage {
     memory::MemoryStorage::isolated()
 }
 
-static DEFAULT: std::sync::LazyLock<std::sync::Arc<dyn Storage>> = std::sync::LazyLock::new(|| {
-    #[cfg(target_arch = "wasm32")]
-    {
-        memory::BROWSER.clone()
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::sync::Arc::new(FileStorage)
-    }
-});
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn browser_storage() -> std::sync::Arc<dyn Storage> {
+    memory::BROWSER.clone()
+}
+static DEFAULT: std::sync::LazyLock<std::sync::Arc<dyn Storage>> =
+    std::sync::LazyLock::new(crate::platform::storage);
 
 pub(crate) fn shared_storage() -> std::sync::Arc<dyn Storage> {
     DEFAULT.clone()

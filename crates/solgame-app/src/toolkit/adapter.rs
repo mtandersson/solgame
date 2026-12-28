@@ -12,7 +12,7 @@ pub use macroquad::prelude::{
 /// The file dropped on the window, if any. Solgame does not take dropped files
 /// on Windows: the player chooses them in the dialog's list.
 pub fn dropped_file() -> Option<macroquad::prelude::DroppedFile> {
-    if cfg!(windows) {
+    if !solgame_app::platform::CAN_DROP_FILES {
         return None;
     }
     macroquad::prelude::get_dropped_files().into_iter().next()

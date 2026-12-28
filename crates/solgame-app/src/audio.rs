@@ -7,10 +7,7 @@ pub trait Audio {
     fn try_play(&mut self, cue: Cue, volume: u8) -> bool;
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-pub type SystemAudio = NativeAudio;
-#[cfg(target_arch = "wasm32")]
-pub type SystemAudio = BrowserAudio;
+pub use crate::platform::SystemAudio;
 
 #[cfg(target_arch = "wasm32")]
 #[derive(Default)]

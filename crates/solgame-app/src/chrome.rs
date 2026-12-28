@@ -473,21 +473,9 @@ pub fn draw_menu(mouse: Vec2) {
                 concat!("Solgame ", env!("CARGO_PKG_VERSION")),
                 "Free software: GNU General Public License, version 3 only",
                 "Illustrated cards: Adrian Kennard (CC0), CardMeister (Unlicense)",
-                if cfg!(target_arch = "wasm32") {
-                    "Source and licences: add licenses/ to the page address"
-                } else {
-                    "See LICENSE or share/doc/solgame in the Nix package"
-                },
-                if cfg!(target_arch = "wasm32") {
-                    "They cover Solgame, card art, fonts and libraries."
-                } else {
-                    "Card art: crates/solgame-app/assets/cards/README.md"
-                },
-                if cfg!(target_arch = "wasm32") {
-                    ""
-                } else {
-                    "Fonts: crates/solgame-app/assets/fonts/LICENSE-DejaVu.txt"
-                },
+                solgame_app::platform::LICENSE_LINES[0],
+                solgame_app::platform::LICENSE_LINES[1],
+                solgame_app::platform::LICENSE_LINES[2],
                 "Enter, Esc or click to close",
             ]
             .iter()

@@ -4,7 +4,7 @@ use crate::appearance::{atomic_save, user_config};
 use solgame_app::platform;
 use std::path::{Path, PathBuf};
 
-pub(super) struct NativeClipboard;
+pub(crate) struct NativeClipboard;
 
 impl Clipboard for NativeClipboard {
     fn copy(&self, text: &str) -> CopyOutcome {

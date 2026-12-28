@@ -39,14 +39,7 @@ pub trait FilePicker {
 }
 
 pub fn system() -> Box<dyn FilePicker> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        Box::new(BrowserPicker::default())
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        Box::new(NativePicker)
-    }
+    Box::<crate::services::SystemPicker>::default()
 }
 
 fn dropped() -> Option<Selection> {
@@ -60,7 +53,8 @@ fn dropped() -> Option<Selection> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-struct NativePicker;
+#[derive(Default)]
+pub(crate) struct NativePicker;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl FilePicker for NativePicker {
@@ -106,7 +100,7 @@ fn accept(extensions: &[&str]) -> String {
 
 #[cfg(target_arch = "wasm32")]
 #[derive(Default)]
-struct BrowserPicker {
+pub(crate) struct BrowserPicker {
     waiting: bool,
 }
 

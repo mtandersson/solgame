@@ -375,7 +375,7 @@ impl Dialog {
             );
         }
         // Files cannot be dropped on the window on Windows.
-        if !cfg!(windows) {
+        if solgame_app::platform::CAN_DROP_FILES {
             line(
                 "You can also drop a backup on this window.",
                 533.,

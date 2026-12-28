@@ -7,7 +7,7 @@ use solgame_app::platform;
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 mod keep;
 #[cfg(not(target_arch = "wasm32"))]
-mod native;
+pub(crate) mod native;
 
 /// A request may finish immediately or wait for the browser to answer.
 /// Polling never initiates a new permission request.
@@ -27,7 +27,7 @@ pub(crate) enum CopyOutcome {
 }
 
 #[cfg(target_arch = "wasm32")]
-struct BrowserClipboard;
+pub(crate) struct BrowserClipboard;
 
 #[cfg(target_arch = "wasm32")]
 impl Clipboard for BrowserClipboard {
@@ -50,14 +50,7 @@ impl Clipboard for BrowserClipboard {
 }
 
 pub(crate) fn system() -> &'static dyn Clipboard {
-    #[cfg(target_arch = "wasm32")]
-    {
-        &BrowserClipboard
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        &native::NativeClipboard
-    }
+    &crate::services::SystemClipboard
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

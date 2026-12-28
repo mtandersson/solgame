@@ -55,6 +55,7 @@ pub(super) mod rules_help;
 pub(super) mod run_clear;
 pub(super) mod screen_reader;
 pub(super) mod series_dialog;
+pub(super) mod services;
 pub(super) mod shortcut_help;
 pub(super) mod sound;
 pub(super) mod spacing_setting;

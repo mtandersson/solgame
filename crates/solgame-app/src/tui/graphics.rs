@@ -2,6 +2,8 @@
 //! avoids protocol-dependent card overlap; input uses the exact same projection.
 use super::board::{Board, DragPreview, Look, Picture};
 mod drag;
+#[cfg(all(feature = "window", target_os = "linux"))]
+pub(super) mod framebuffer;
 use drag::KittyDrag;
 use ratatui::{
     layout::{Rect, Size},

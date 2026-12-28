@@ -105,6 +105,34 @@ SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app -- --seed 42
 SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app --no-default-features --features tui-graphics -- --tui-graphics --seed 42
 ```
 
+### Experimental full GUI in a terminal (Linux only)
+
+Unlike the card-only pilot, this mode runs the exact desktop GUI/controller on
+an authenticated, private Xvfb display and streams its complete framebuffer to
+an explicitly negotiated Kitty terminal with compressed image support. The
+main menu, in-game dialogs, help, hint arrows and desktop card animations are
+therefore drawn by the existing GUI, not recreated in Ratatui. It uses software
+OpenGL under Xvfb; it is **not** a portable surfaceless GPU backend yet.
+
+```sh
+nix develop -c cargo run --locked -p solgame-app --features tui-graphics -- --tui-full-gui --seed 36
+```
+
+Add `--herdr-right-click` only when explicitly opting into Herdr's scoped
+right-click forwarding. This is a separate **disposable test profile** (no
+import, persistent saves/history, or changes to your regular profile). Host
+browser links, restart, audio, and screen reader integration are unavailable;
+clipboard stays inside the private display. The first prototype forwards ASCII
+keyboard commands, click/drag, scroll and modifiers, not desktop file drops or
+full Unicode/IME input. Resize letterboxes the same virtual GUI framebuffer;
+Ctrl+C ends the experiment, Ctrl+Q follows the normal GUI exit. The bridge
+limits capture to at most 10 per second, at most 1280×960 and at most 1 MB
+compressed base64 payload per frame; unchanged pictures are skipped. It does
+not implement partial-frame/delta encoding yet. The cap is not guaranteed
+achieved FPS. Xvfb and a negotiated compressed Kitty graphics protocol are
+required; otherwise ordinary text mode starts before any GUI game begins.
+The ordinary GUI and text/card-only terminal modes remain unchanged.
+
 ### In a browser
 
 ```sh

@@ -9,6 +9,7 @@ is no graphical environment.
 
   --tui             play in the terminal, with card pictures if it can show them
   --tui-simple      play in the terminal with text only
+  --tui-full-gui    show the whole window in the terminal (Linux, experimental)
   --server          serve the browser version on this computer
   --web             the same, and open it in the default browser
   --port NUMBER     the port of --server and --web (8000)
@@ -28,6 +29,8 @@ pub enum Terminal {
     Pictures {
         iterm2: bool,
     },
+    /// The whole window, and the reason if it cannot be shown.
+    FullGui,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -71,6 +74,7 @@ pub fn mode(
         match name {
             "--help" | "-h" => return Ok(Mode::Help),
             "--tui-simple" => terminal = Some(Terminal::Simple),
+            "--tui-full-gui" => terminal = Some(Terminal::FullGui),
             "--tui-graphics" => {
                 let iterm2 = value.as_deref() == Some("iterm2");
                 terminal = Some(Terminal::Pictures { iterm2 });
@@ -171,6 +175,10 @@ mod tests {
         assert_eq!(start("--seed 4", ALL, true), Ok(Mode::Window));
         assert_eq!(start("--seed 4", ALL, false), best);
         assert_eq!(start("--tui", ALL, true), best);
+        assert_eq!(
+            start("--tui-full-gui --herdr-right-click", ALL, true),
+            Ok(Mode::Terminal(Terminal::FullGui))
+        );
         for args in ["--tui-simple", "--tui --tui-simple", "--tui-simple --tui"] {
             assert_eq!(
                 start(args, ALL, true),

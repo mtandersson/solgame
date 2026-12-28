@@ -6,6 +6,7 @@ mod glx;
 mod keycodes;
 pub mod libx11;
 mod libx11_ex;
+mod offscreen;
 mod x_cursor;
 mod xi_input;
 
@@ -137,8 +138,7 @@ impl X11Display {
                     _ if (state & Button3MotionMask) != 0 => MouseButton::Right,
                     _ => MouseButton::Unknown,
                 };
-                event_handler.mouse_enter_event( btn , x, y);
-
+                event_handler.mouse_enter_event(btn, x, y);
             }
             8 => {
                 event_handler.mouse_leave_event();
@@ -554,33 +554,54 @@ where
             .libx11
             .create_window(display.root, display.display, std::ptr::null_mut(), 0, conf);
 
-    let (context, config, egl_display) = egl::create_egl_context(
-        &mut egl_lib,
-        display.display as *mut _,
-        conf.platform.framebuffer_alpha,
-        conf.sample_count,
-    )
-    .unwrap();
-
-    let egl_surface =
-        (egl_lib.eglCreateWindowSurface)(egl_display, config, display.window, std::ptr::null_mut());
-
+    let offscreen = conf.platform.linux_x11_gl == crate::conf::LinuxX11Gl::EGLPbuffer;
+    if offscreen && conf.sample_count > 1 {
+        panic!("offscreen pbuffer prototype requires no multisampling");
+    }
+    let (context, config, egl_display) = if offscreen {
+        // The parent sets EGL_PLATFORM=surfaceless for this private child.
+        egl::create_pbuffer_context(&mut egl_lib).expect("offscreen EGL context")
+    } else {
+        egl::create_egl_context(
+            &mut egl_lib,
+            display.display as *mut _,
+            conf.platform.framebuffer_alpha,
+            conf.sample_count,
+        )
+        .unwrap()
+    };
+    let mut pbuffer_size = (conf.window_width, conf.window_height);
+    let mut egl_surface = if offscreen {
+        egl::pbuffer_surface(
+            &mut egl_lib,
+            egl_display,
+            config,
+            pbuffer_size.0,
+            pbuffer_size.1,
+        )
+    } else {
+        (egl_lib.eglCreateWindowSurface)(egl_display, config, display.window, std::ptr::null_mut())
+    };
     if egl_surface.is_null() {
-        // == EGL_NO_SURFACE
         panic!("surface creation failed");
     }
     if (egl_lib.eglMakeCurrent)(egl_display, egl_surface, egl_surface, context) == 0 {
         panic!("eglMakeCurrent failed");
     }
-
-    if (egl_lib.eglSwapInterval)(egl_display, conf.platform.swap_interval.unwrap_or(1)) == 0 {
+    if !offscreen
+        && (egl_lib.eglSwapInterval)(egl_display, conf.platform.swap_interval.unwrap_or(1)) == 0
+    {
         eprintln!("eglSwapInterval failed");
     }
-
     crate::native::gl::load_gl_funcs(|proc| {
         let name = std::ffi::CString::new(proc).unwrap();
         (egl_lib.eglGetProcAddress)(name.as_ptr() as _)
     });
+    let capture = if offscreen {
+        Some(offscreen::FrameSocket::connect().expect("offscreen frame socket"))
+    } else {
+        None
+    };
 
     display.init_drag_n_drop();
     display.libx11.show_window(display.display, display.window);
@@ -609,6 +630,7 @@ where
     let mut event_handler = (f.take().unwrap())();
 
     while !crate::native_display().try_lock().unwrap().quit_ordered {
+        let frame_start = std::time::Instant::now();
         while let Ok(request) = rx.try_recv() {
             display.process_request(request);
         }
@@ -625,14 +647,58 @@ where
             display.process_event(&mut xevent, &mut *event_handler);
         }
 
+        if offscreen {
+            let size = {
+                let d = crate::native_display().try_lock().unwrap();
+                (d.screen_width, d.screen_height)
+            };
+            if size != pbuffer_size {
+                let resized =
+                    egl::pbuffer_surface(&mut egl_lib, egl_display, config, size.0, size.1);
+                if resized.is_null()
+                    || (egl_lib.eglMakeCurrent)(egl_display, resized, resized, context) == 0
+                {
+                    panic!("offscreen pbuffer resize failed");
+                }
+                (egl_lib.eglDestroySurface)(egl_display, egl_surface);
+                egl_surface = resized;
+                pbuffer_size = size;
+            }
+        }
         if !conf.platform.blocking_event_loop || display.update_requested {
             display.update_requested = false;
             event_handler.update();
             event_handler.draw();
 
-            (egl_lib.eglSwapBuffers)(egl_display, egl_surface);
+            if let Some(capture) = &capture {
+                // Macroquad has drawn the complete actual GUI. Send only a
+                // requested fresh frame directly from the hardware pbuffer.
+                capture
+                    .capture_if_requested(pbuffer_size.0, pbuffer_size.1)
+                    .expect("offscreen framebuffer capture");
+                gl::glFlush();
+            } else {
+                (egl_lib.eglSwapBuffers)(egl_display, egl_surface);
+            }
             (display.libx11.XFlush)(display.display);
         }
+        if offscreen {
+            // There is no display vsync in surfaceless EGL. A bounded source
+            // frame rate avoids a busy loop, without changing ordinary windows.
+            let period = std::time::Duration::from_secs_f64(1.0 / 60.0);
+            std::thread::sleep(period.saturating_sub(frame_start.elapsed()));
+        }
+    }
+    if offscreen {
+        (egl_lib.eglMakeCurrent)(
+            egl_display,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        );
+        (egl_lib.eglDestroySurface)(egl_display, egl_surface);
+        (egl_lib.eglDestroyContext)(egl_display, context);
+        (egl_lib.eglTerminate)(egl_display);
     }
 
     (display.libx11.XUnmapWindow)(display.display, display.window);
@@ -701,7 +767,7 @@ where
             crate::conf::LinuxX11Gl::GLXOnly => {
                 glx_main_loop(display, conf, f, x11_screen).ok().unwrap();
             }
-            crate::conf::LinuxX11Gl::EGLOnly => {
+            crate::conf::LinuxX11Gl::EGLOnly | crate::conf::LinuxX11Gl::EGLPbuffer => {
                 egl_main_loop(display, conf, f).ok().unwrap();
             }
             crate::conf::LinuxX11Gl::GLXWithEGLFallback => {

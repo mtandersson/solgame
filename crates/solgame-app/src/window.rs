@@ -78,12 +78,12 @@ pub(super) mod ui;
 pub(super) mod ui_time;
 use solgame_app::clock::FrameTicks;
 use solgame_app::table_motion::TableMotion;
-use table_input::{release, Gesture};
+use table_input::{Gesture, release};
 pub(super) use ui::checkpoint_dialog::{
     accept_checkpoint, checkpoint_dialog, checkpoint_frame, checkpoint_input,
 };
 pub(super) use ui::help_dialog::{
-    active_rules, help_panel_route, render_rules_dialog, HelpFrame, HelpOverlay,
+    HelpFrame, HelpOverlay, active_rules, help_panel_route, render_rules_dialog,
 };
 pub(super) use ui::play_overlay::{self, PlayOverlay};
 pub(super) use ui::table::board::{draw_foundation_motion, paint_dealt, render_generic};
@@ -546,6 +546,7 @@ pub(super) const APP_ID: &str = "Solgame";
 
 fn settings() -> Conf {
     let offscreen = solgame_app::platform::offscreen_child();
+    let gpu_offscreen = offscreen && std::env::var_os("MINIQUAD_OFFSCREEN_FRAME_SOCKET").is_some();
     let size = offscreen
         .then(|| {
             let value = std::env::var("SOLGAME_PRIVATE_GUI_SIZE").ok()?;
@@ -568,7 +569,14 @@ fn settings() -> Conf {
             // X11 WM_CLASS and Wayland app_id: what panels, docks and task switchers
             // show and group by. Miniquad's default is "miniquad-application".
             linux_wm_class: APP_ID,
-            linux_backend: if std::env::var_os("DISPLAY").is_none()
+            linux_x11_gl: if gpu_offscreen {
+                macroquad::miniquad::conf::LinuxX11Gl::EGLPbuffer
+            } else {
+                macroquad::miniquad::conf::LinuxX11Gl::default()
+            },
+            linux_backend: if gpu_offscreen {
+                macroquad::miniquad::conf::LinuxBackend::X11Only
+            } else if std::env::var_os("DISPLAY").is_none()
                 && std::env::var_os("WAYLAND_DISPLAY").is_some()
             {
                 macroquad::miniquad::conf::LinuxBackend::WaylandOnly

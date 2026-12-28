@@ -83,8 +83,8 @@ def main():
         ]
     print("Solgame dependency notices for this target (including procedural macros).")
     for package in sorted((packages[i] for i in used), key=lambda p: (p["name"], p["version"])):
-        # Solgame's own crates come without a source registry.
-        if package["source"]:
+        # Solgame's own crates come without a source registry; the experimental vendored Miniquad is third-party.
+        if package["source"] or package["name"] == "miniquad":
             title = f"{package['name']} {package['version']} ({package['repository']})"
             print(f"\n{'=' * 78}\n{title}\n{'=' * 78}\n\n{text(package).strip()}")
 

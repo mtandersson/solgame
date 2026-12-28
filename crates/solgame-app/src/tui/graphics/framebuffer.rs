@@ -1,13 +1,17 @@
 //! Linux-only experimental bridge for the *whole* existing window renderer.
 //! No second game/controller, no terminal-specific menus/dialogs. The GUI
 //! owns a disposable private X11 display; this layer only transfers its pixels
-//! and translates terminal input. A native offscreen GL context could replace
-//! Xvfb behind these same low-level frame/input boundaries later.
-use super::{viewport, FontSize, Graphics, ProtocolType};
+//! and translates terminal input. The opt-in GPU source uses a hardware EGL
+//! pbuffer and direct request/reply pixel transfer; Xvfb supplies only input
+//! events in that mode, while the known software path remains available.
+use super::{FontSize, Graphics, ProtocolType, viewport};
 mod baseline;
 use baseline::BaselineOutput;
+mod gpu;
+use gpu::{GpuFrames, GpuListener};
 mod tiles;
 use ratatui::{
+    DefaultTerminal,
     crossterm::{
         cursor::{Hide, Show},
         event::{
@@ -19,7 +23,6 @@ use ratatui::{
         terminal::{disable_raw_mode, LeaveAlternateScreen},
     },
     layout::Rect,
-    DefaultTerminal,
 };
 use std::{
     collections::VecDeque,
@@ -32,8 +35,9 @@ use std::{
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
+        Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
+        mpsc,
     },
     thread,
     time::{Duration, Instant},
@@ -290,14 +294,23 @@ struct PrivateGui {
     held_mouse: Vec<u8>,
     mouse_modifiers: Vec<u8>,
     focused: bool,
+    gpu: Option<GpuFrames>,
     child: OwnedProcess,
     _lifeline: ChildStdin,
     _server: OwnedProcess,
     _profile: PrivateDir,
 }
 impl PrivateGui {
-    fn start(pixels: (u16, u16)) -> Result<Self> {
+    fn start(pixels: (u16, u16), use_gpu: bool) -> Result<Self> {
         let profile = PrivateDir::new()?;
+        // The socket lives inside the already private mode-0700 profile, is
+        // used only by the owned child, and never listens on the network.
+        let gpu_socket = profile.0.join("frame.sock");
+        let listener = if use_gpu {
+            Some(GpuListener::bind(&gpu_socket)?)
+        } else {
+            None
+        };
         let mut cookie = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut cookie)?;
         profile.file("authority")?.write_all(&authority(&cookie))?;
@@ -412,6 +425,15 @@ impl PrivateGui {
             .env_remove("HERDR_PANE_ID")
             .env_remove("HERDR_ENV")
             .env_remove("HERDR_SOCKET_PATH");
+        // Change only this child's environment, not host driver settings.
+        if use_gpu {
+            command
+                .env("MINIQUAD_OFFSCREEN_FRAME_SOCKET", &gpu_socket)
+                .env("EGL_PLATFORM", "surfaceless")
+                .env_remove("LIBGL_ALWAYS_SOFTWARE");
+        } else {
+            command.env_remove("MINIQUAD_OFFSCREEN_FRAME_SOCKET");
+        }
         for (var, folder) in [
             ("HOME", "home"),
             ("XDG_CONFIG_HOME", "config"),
@@ -476,6 +498,17 @@ impl PrivateGui {
         if conn.get_input_focus()?.reply()?.focus != window {
             return Err("private GUI could not receive focus".into());
         }
+        let gpu = match listener {
+            Some(listener) => {
+                let frames = listener.accept(&mut child)?;
+                // Check real hardware readback at the requested dimensions
+                // BEFORE any terminal game is shown. Failure can safely fall
+                // back to a fresh software GUI at startup.
+                let _first = frames.capture(pixels)?;
+                Some(frames)
+            }
+            None => None,
+        };
         Ok(Self {
             conn,
             root,
@@ -490,6 +523,7 @@ impl PrivateGui {
             held_mouse: Vec::new(),
             mouse_modifiers: Vec::new(),
             focused: true,
+            gpu,
             child,
             _lifeline: lifeline,
             _server: server,
@@ -607,6 +641,11 @@ impl PrivateGui {
 }
 impl FrameSource for PrivateGui {
     fn capture(&self) -> Result<RawFrame> {
+        if let Some(gpu) = &self.gpu {
+            // The real GUI rendered into a hardware pbuffer. No X11 image
+            // request/copy/conversion on this path.
+            return gpu.capture(self.pixels);
+        }
         // A fresh private X server contains this one verified window. Read its
         // drawable, never the host root or an arbitrary window.
         let (w, h) = self.pixels;
@@ -958,7 +997,20 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     let mut initial = images
         .projection(terminal.area().map_err(|e| e.to_string())?, font)
         .ok_or("terminal pane is too small")?;
-    let mut gui = PrivateGui::start(initial.pixels).map_err(|e| e.to_string())?;
+    let request_gpu = std::env::args_os().any(|arg| arg == "--full-gui-gpu");
+    let mut gpu_fallback = None;
+    let mut gui = match PrivateGui::start(initial.pixels, request_gpu) {
+        Ok(gui) => gui,
+        Err(error) if request_gpu => {
+            // No GUI frame or input has occurred yet. The failed private GPU
+            // child/display/profile have already been dropped – software
+            // fallback cannot duplicate a previously visible game.
+            gpu_fallback = Some(error.to_string());
+            PrivateGui::start(initial.pixels, false).map_err(|e| e.to_string())?
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+    let renderer = gui.gpu.as_ref().map(|frames| frames.renderer().to_owned());
     // signal-hook cannot restore prior handlers on unregister. Install only
     // after successful startup: a pre-start failure can enter ordinary text
     // mode without having changed its signal behavior.
@@ -1013,10 +1065,32 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     drop(output);
     drop(terminal);
     drop(gui);
-    if let Some(reason) = fallback {
-        eprintln!("Full GUI used full-frame baseline ({reason}); byte count is compressed payload estimate.");
+    if let Some(renderer) = renderer {
+        eprintln!("Full GUI source: GPU EGL pbuffer, {renderer}");
+    } else if let Some(reason) = gpu_fallback {
+        eprintln!(
+            "Full GUI GPU startup unavailable ({reason}); used private Xvfb software source."
+        );
+    } else {
+        eprintln!("Full GUI source: private Xvfb software source");
     }
-    eprintln!("Full GUI terminal (disposable profile): {:.2?}, {} captures, {} frames sent, {} identical skipped, {}/{} dirty/total tiles, {} graphics wire bytes (headers included), read {:.2?}, encode/send {:.2?}",started.elapsed(),stats.read,stats.sent,stats.unchanged,stats.dirty_tiles,stats.total_tiles,stats.wire_bytes,stats.read_time,stats.present_time);
+    if let Some(reason) = fallback {
+        eprintln!(
+            "Full GUI used full-frame baseline ({reason}); byte count is compressed payload estimate."
+        );
+    }
+    eprintln!(
+        "Full GUI terminal (disposable profile): {:.2?}, {} captures, {} frames sent, {} identical skipped, {}/{} dirty/total tiles, {} graphics wire bytes (headers included), read {:.2?}, encode/send {:.2?}",
+        started.elapsed(),
+        stats.read,
+        stats.sent,
+        stats.unchanged,
+        stats.dirty_tiles,
+        stats.total_tiles,
+        stats.wire_bytes,
+        stats.read_time,
+        stats.present_time
+    );
     Ok(result.map_err(|e| io::Error::other(e.to_string())))
 }
 fn play(
@@ -1166,8 +1240,9 @@ mod tests {
             keys.keys(KeyEvent::new(KeyCode::Char('Q'), KeyModifiers::NONE)),
             Some(vec![8, 10])
         );
-        assert!(keys
-            .keys(KeyEvent::new(KeyCode::Char('å'), KeyModifiers::NONE))
-            .is_none());
+        assert!(
+            keys.keys(KeyEvent::new(KeyCode::Char('å'), KeyModifiers::NONE))
+                .is_none()
+        );
     }
 }

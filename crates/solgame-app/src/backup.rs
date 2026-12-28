@@ -257,6 +257,19 @@ impl Folders {
         fs::storage().replace(&path, &file.bytes, Some(file.modified))
     }
 
+    // Another instance may have written a win or note since the backup scan.
+    // Publish without replacing it; unrelated failures must still abort the import.
+    fn write_missing(&self, name: &str, file: &Kept) -> io::Result<()> {
+        let path = self.path(name);
+        let store = fs::storage();
+        match store.create_once_dated(&path, &file.bytes, Some(file.modified)) {
+            Err(e) if e.kind() == ErrorKind::AlreadyExists && store.modified(&path).is_ok() => {
+                Ok(())
+            }
+            result => result,
+        }
+    }
+
     /// Everything kept now. `table` is the unfinished deal being played, which
     /// has no up-to-date file of its own on a desktop.
     pub fn backup(&self, table: Option<&SaveGame>) -> io::Result<Backup> {
@@ -326,7 +339,7 @@ impl Folders {
                     self.write(name, &Kept { modified, bytes })?;
                 }
                 Some(Kind::Record { .. } | Kind::Note) if ours.is_none() => {
-                    self.write(name, theirs)?;
+                    self.write_missing(name, theirs)?;
                 }
                 // An unfinished deal that is played on gets a new score. A win
                 // never changes, and a note here stays.

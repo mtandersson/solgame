@@ -112,6 +112,30 @@ fn filled(name: &str) -> Home {
 }
 
 #[test]
+fn an_import_keeps_a_local_note_published_after_the_missing_file_check() -> io::Result<()> {
+    let home = Home::new("late-note");
+    let name = "config/notes/freecell@5.txt";
+    let incoming = Kept {
+        bytes: b"from backup".to_vec(),
+        modified: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+    };
+    assert!(!home.0.exists(name));
+    // The local writer wins in the exact gap between checking and publishing.
+    home.put(name, "local");
+    let local_date = fs::storage().modified(&home.0.path(name))?;
+    home.0.write_missing(name, &incoming)?;
+    assert_eq!(home.text(name), "local");
+    assert_eq!(fs::storage().modified(&home.0.path(name))?, local_date);
+    // A non-directory ancestor is not a successful collision at the destination.
+    home.put("data/history-v1", "blocked");
+    assert!(home
+        .0
+        .write_missing("data/history-v1/native/record", &incoming)
+        .is_err());
+    Ok(())
+}
+
+#[test]
 fn a_fresh_installation_gets_the_same_statistics_and_settings() {
     let (from, to) = (filled("from"), Home::new("to"));
     let table = played("yukon", AttemptId::new(), 20);

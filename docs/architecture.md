@@ -1,7 +1,6 @@
 # Solgame architecture
 
-This describes the code as it is. [Adding a patience](adding-a-patience.md) says
-how to add a game, and [the design document](design.md) holds the original goals.
+See [Adding a patience](adding-a-patience.md) for a walkthrough of a new game.
 
 A game is data: a file that describes the table, the deal and the rules. One
 engine plays all of them and one table draws all of them, so a new game normally
@@ -68,12 +67,20 @@ released game must raise the matching revision.
 
 `engine/save.rs` stores a `SaveGame`: the `DealId` and the ordered actions, with a
 version and a checksum. Loading replays the actions. It refuses an unknown game or
-another revision instead of guessing.
+another revision instead of guessing. Keep the file format version separate
+from both deal revisions.
+
+When changing persistence, replace saves atomically and preserve an unreadable
+save so the player can recover it. The regression test
+`saves_round_trip_and_unreadable_files_are_preserved` covers this case.
+Resuming continues the existing attempt. Replaying a deal starts a fresh
+attempt and must leave the original result intact.
 
 ## The app
 
 - `generic_table::GenericTable` holds the deal being played: focus, selection,
   undo, Auto and saving. Mouse and keyboard end in the same calls.
+  Animations show an accepted move. Skipping one must leave the same board.
 - `generic_board::GenericBoard` works out where every pile and card is. Drawing and
   pointer hits use the same geometry, chosen by the game's `DesktopProfile`.
 - `host.rs` holds what the window shares with the table: the menu commands, the

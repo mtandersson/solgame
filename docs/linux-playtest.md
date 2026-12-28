@@ -72,6 +72,10 @@ the game. Try one transfer or selection with the mouse and with Tab/Enter.
 
 ## 3. Check save, appearance and display
 
+At 100%, 150% and 200% desktop scaling, resize the window during a deal.
+Check that card corners remain legible, keyboard focus stays visible and
+clicks select the card under the pointer. Repeat with reduced motion enabled.
+
 - **Checkpoint:** In an unfinished game with at least one move, press **F11**
   twice to save. Note the variant, seed and visible board. Change a card or
   start another deal; **F12** twice should restore the saved variant, seed and

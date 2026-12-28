@@ -4,7 +4,7 @@ use crate::toolkit::*;
 use crate::{
     art::{plate, rgb, shortened, text_end, words},
     catalog::{self, Catalog, CatalogAction},
-    deal_picker::random_deal,
+    deal_number::{from_source, random_deal, DealNumberSource, SystemDealNumbers},
     dialog_style,
     palette::palette,
     series::{self, How, Leg, Series, MAX_GAMES, MAX_SERIES},
@@ -660,6 +660,10 @@ impl Draft {
     }
 
     fn finish(&self, others: &[Series]) -> Series {
+        self.finish_with(others, &SystemDealNumbers)
+    }
+
+    fn finish_with(&self, others: &[Series], numbers: &dyn DealNumberSource) -> Series {
         let mut name = solgame_app::own_rules::clean(&self.name);
         if name.is_empty() {
             name = (1..)
@@ -672,7 +676,7 @@ impl Draft {
             .iter()
             .map(|game| Leg {
                 game: *game,
-                seed: random_deal(None),
+                seed: from_source(numbers, None),
                 end: None,
             })
             .collect();
@@ -758,8 +762,13 @@ mod tests {
         for (i, game) in draft.games.iter().enumerate() {
             assert!(!draft.games[..i].contains(game));
         }
-        let first = draft.finish(&[]);
+        let numbers = crate::deal_number::ScriptedDealNumbers::new(0..MAX_GAMES as u64);
+        let first = draft.finish_with(&[], &numbers);
         assert_eq!(first.name, "Series 1");
+        assert_eq!(
+            first.legs.iter().map(|leg| leg.seed).collect::<Vec<_>>(),
+            (1..=MAX_GAMES as u64).collect::<Vec<_>>()
+        );
         assert_eq!(draft.finish(&[first]).name, "Series 2");
         draft.type_text("Kväll", false);
         draft.type_text("!", true);

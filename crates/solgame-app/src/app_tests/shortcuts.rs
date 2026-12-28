@@ -256,9 +256,21 @@ fn new_klondike_keeps_choice_and_undo_pauses_without_replaying() {
     table.toggle_autoplay();
     assert!(table.autoplay_enabled() && table.autoplay);
     let old_attempt = table.attempt_state().0;
-    assert!(!command(&mut table, Action::New, &mut confirm));
+    let numbers = deal_number::ScriptedDealNumbers::new([seed, seed + 1]);
+    assert!(!command_with(
+        &numbers,
+        &mut table,
+        Action::New,
+        &mut confirm
+    ));
+    assert_eq!(numbers.remaining(), 2);
     assert_eq!(table.attempt_state().0, old_attempt);
-    assert!(command(&mut table, Action::New, &mut confirm));
+    assert!(command_with(
+        &numbers,
+        &mut table,
+        Action::New,
+        &mut confirm
+    ));
     assert_ne!(table.attempt_state().0, old_attempt);
     assert_eq!(table.game.seed(), seed + 1);
     assert_eq!(table.game.move_count(), 0);
@@ -279,10 +291,16 @@ fn new_klondike_keeps_choice_and_undo_pauses_without_replaying() {
     assert!(!command(&mut table, Action::Auto, &mut confirm));
     assert!(!table.autoplay_enabled());
     assert!(!command(&mut table, Action::New, &mut confirm));
-    assert!(command(&mut table, Action::New, &mut confirm));
+    assert!(command_with(
+        &numbers,
+        &mut table,
+        Action::New,
+        &mut confirm
+    ));
     table.tick_autoplay();
     assert_eq!(table.game.move_count(), 0);
     assert!(!table.autoplay_enabled() && !table.autoplay);
+    assert_eq!(numbers.remaining(), 0);
 }
 
 #[test]

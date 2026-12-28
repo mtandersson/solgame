@@ -270,9 +270,19 @@ fn klondike_family(game: &RuleGame) -> bool {
     .contains(&id.split_once("--").map_or(id, |(base, _)| base))
 }
 
+#[cfg(all(test, feature = "window"))]
+fn command(active: &mut GenericTable, action: Action, confirm: &mut Option<Action>) -> bool {
+    command_with(&deal_number::SystemDealNumbers, active, action, confirm)
+}
+
 /// Carry out a board command. A deal is only replaced once its command is
 /// confirmed; true when that put a new one on the table.
-fn command(active: &mut GenericTable, action: Action, confirm: &mut Option<Action>) -> bool {
+fn command_with(
+    numbers: &dyn deal_number::DealNumberSource,
+    active: &mut GenericTable,
+    action: Action,
+    confirm: &mut Option<Action>,
+) -> bool {
     // Any other command ends a Finish run, even one the player then cancels.
     if action != Action::Finish {
         active.stop_finish();
@@ -304,7 +314,7 @@ fn command(active: &mut GenericTable, action: Action, confirm: &mut Option<Actio
             *confirm = Some(action);
         }
         _ if replacement_allowed(&active.game, action, *confirm) => {
-            replace_deal(active, action);
+            replace_deal_with(numbers, active, action);
             *confirm = None;
             return true;
         }
@@ -324,7 +334,11 @@ fn draw_after(active: &GenericTable, action: Action) -> DrawProfile {
 }
 
 /// Replace the deal on the board: New, Replay, or the other Klondike draw.
-fn replace_deal(active: &mut GenericTable, action: Action) {
+fn replace_deal_with(
+    numbers: &dyn deal_number::DealNumberSource,
+    active: &mut GenericTable,
+    action: Action,
+) {
     let draw = draw_after(active, action);
     let mode = if action == Action::Restart {
         active.scoring_mode()
@@ -335,7 +349,7 @@ fn replace_deal(active: &mut GenericTable, action: Action) {
     let seed = if action == Action::Restart {
         current
     } else {
-        deal_number::random_deal(Some(current))
+        deal_number::from_source(numbers, Some(current))
     };
     let auto = active.autoplay_enabled();
     *active = active
@@ -345,7 +359,13 @@ fn replace_deal(active: &mut GenericTable, action: Action) {
 }
 
 fn start_seed() -> u64 {
-    let mut args = std::env::args().skip(1);
+    start_seed_from(&deal_number::SystemDealNumbers, std::env::args().skip(1))
+}
+
+fn start_seed_from(
+    numbers: &dyn deal_number::DealNumberSource,
+    mut args: impl Iterator<Item = String>,
+) -> u64 {
     while let Some(a) = args.next() {
         if a == "--seed" {
             if let Some(seed) = args.next().and_then(|v| v.parse().ok()) {
@@ -353,7 +373,7 @@ fn start_seed() -> u64 {
             }
         }
     }
-    deal_number::random_deal(None)
+    deal_number::from_source(numbers, None)
 }
 /// The patience on the board, from whichever table is active.
 /// Give a fresh deal the Auto choice the player's policy asks for (#506).
@@ -366,8 +386,17 @@ fn apply_auto_policy(table: &mut GenericTable, session_auto: &mut bool) {
     }
 }
 
+#[cfg(feature = "window")]
 fn replace_catalog_deal(table: &mut GenericTable, variant: SpecGame) {
-    let seed = deal_number::random_deal(Some(table.game.seed()));
+    replace_catalog_deal_with(&deal_number::SystemDealNumbers, table, variant);
+}
+
+fn replace_catalog_deal_with(
+    numbers: &dyn deal_number::DealNumberSource,
+    table: &mut GenericTable,
+    variant: SpecGame,
+) {
+    let seed = deal_number::from_source(numbers, Some(table.game.seed()));
     launch_deal(table, variant, seed);
 }
 
@@ -388,8 +417,28 @@ struct SwitchOutcome {
 /// Switch to `variant`. A different game keeps the deal in progress in its own
 /// slot and resumes the target game's slot when one exists; choosing the game
 /// already on the table starts a fresh deal as before.
-#[allow(clippy::too_many_arguments)]
+#[cfg(feature = "window")]
 fn switch_game_with_autosave(
+    table: &mut GenericTable,
+    variant: SpecGame,
+    history: &std::io::Result<History>,
+    unrecorded_win: bool,
+    slot: &dyn Fn(&str) -> std::io::Result<Store>,
+    resume: bool,
+) -> Result<SwitchOutcome, String> {
+    switch_game_with_autosave_using(
+        &deal_number::SystemDealNumbers,
+        table,
+        variant,
+        history,
+        unrecorded_win,
+        slot,
+        resume,
+    )
+}
+
+fn switch_game_with_autosave_using(
+    numbers: &dyn deal_number::DealNumberSource,
     table: &mut GenericTable,
     variant: SpecGame,
     history: &std::io::Result<History>,
@@ -437,7 +486,7 @@ fn switch_game_with_autosave(
     } else if let Err(e) = autosave::discard(&store, target) {
         eprintln!("Unreadable save preserved: {e}");
     }
-    replace_catalog_deal(table, variant);
+    replace_catalog_deal_with(numbers, table, variant);
     Ok(outcome)
 }
 

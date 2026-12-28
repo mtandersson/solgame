@@ -4,7 +4,7 @@ use crate::{
     animate_table,
     art::{self, centered, rgb, shortened, words},
     card_flight,
-    deal_picker::random_deal,
+    deal_number::{from_source, DealNumberSource, SystemDealNumbers},
     dialog_style, draw_hint, generic_layout, motion_speed,
     palette::palette,
     run_clear,
@@ -70,13 +70,13 @@ impl Choice {
     }
 
     /// Whether a deal has been chosen, which is then in `best`.
-    fn work(&mut self, deal: &dyn Fn(u64) -> GenericTable) -> bool {
+    fn work(&mut self, deal: &dyn Fn(u64) -> GenericTable, numbers: &dyn DealNumberSource) -> bool {
         let start = solgame_app::platform::Instant::now();
         loop {
             self.search.step();
             let now = self.spent + start.elapsed().as_secs_f64();
             if self.search.is_done() || now > LIMIT {
-                let table = deal(random_deal(Some(self.table.progress().deal.seed)));
+                let table = deal(from_source(numbers, Some(self.table.progress().deal.seed)));
                 let search = Search::new(&table.game);
                 let table = std::mem::replace(&mut self.table, table);
                 let search = std::mem::replace(&mut self.search, search);
@@ -159,6 +159,7 @@ pub struct Demo {
     stage: Stage,
     title: String,
     deal: Box<dyn Fn(u64) -> GenericTable>,
+    numbers: Box<dyn DealNumberSource>,
     playing: bool,
     pace: Pace,
 }
@@ -174,12 +175,21 @@ struct Press {
 impl Demo {
     /// `deal` lays out the game to show.
     pub fn new(title: String, deal: impl Fn(u64) -> GenericTable + 'static) -> Self {
+        Self::with_numbers(title, deal, Box::new(SystemDealNumbers))
+    }
+
+    fn with_numbers(
+        title: String,
+        deal: impl Fn(u64) -> GenericTable + 'static,
+        numbers: Box<dyn DealNumberSource>,
+    ) -> Self {
         settle();
-        let first = deal(random_deal(None));
+        let first = deal(from_source(numbers.as_ref(), None));
         Self {
             stage: Stage::Choosing(Box::new(Choice::new(first))),
             title,
             deal: Box::new(deal),
+            numbers,
             playing: true,
             pace: Pace::Normal,
         }
@@ -191,14 +201,18 @@ impl Demo {
         }
         if press.fresh {
             settle();
-            let first = (self.deal)(random_deal(None));
+            let current = match &self.stage {
+                Stage::Choosing(choice) => choice.table.game.seed(),
+                Stage::Showing(show) => show.table.game.seed(),
+            };
+            let first = (self.deal)(from_source(self.numbers.as_ref(), Some(current)));
             self.stage = Stage::Choosing(Box::new(Choice::new(first)));
             self.playing = true;
         }
         match &mut self.stage {
             Stage::Choosing(choice) => {
                 self.playing ^= press.toggle;
-                if choice.work(&self.deal) {
+                if choice.work(&self.deal, self.numbers.as_ref()) {
                     if let Some((table, search)) = choice.best.take() {
                         let mut show = Show::new(table, search.moves());
                         show.motion.begin(reduced);
@@ -366,9 +380,11 @@ mod tests {
     use super::*;
 
     fn demo(id: &'static str) -> Demo {
-        Demo::new("Test".into(), move |seed| {
-            GenericTable::new(id, seed).expect("the game is registered")
-        })
+        Demo::with_numbers(
+            "Test".into(),
+            move |seed| GenericTable::new(id, seed).expect("the game is registered"),
+            Box::new(crate::deal_number::ScriptedDealNumbers::new(0..100_000)),
+        )
     }
 
     fn show(demo: &mut Demo) -> &mut Show {

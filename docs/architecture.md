@@ -114,6 +114,11 @@ frame measure their work with a live monotonic `platform::Instant` instead.
 
 ### Files
 
+[FilePicker](../crates/solgame-app/src/file_picker.rs) handles external file
+selection, drops and backup exports. Desktop dialogs browse folders with
+`FileList`. Browser dialogs request a file and poll for a result. Only the
+dialog that requested a file consumes it. Cancelling leaves the preview intact.
+
 Use [Storage](../crates/solgame-app/src/files.rs) for bounded reads, atomic
 replacement, removal and listing. Desktop and terminal builds use `FileStorage`.
 The browser uses `MemoryStorage` with a callback that queues changes for IndexedDB.

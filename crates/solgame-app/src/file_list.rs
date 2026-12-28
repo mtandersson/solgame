@@ -108,7 +108,6 @@ impl FileList {
     }
 
     /// Start in `folder`. An unreadable one still leaves a way to the others.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn start(&mut self, folder: &Path) {
         for folder in folder.ancestors() {
             if self.go_to(folder.to_owned()) && !self.entries.is_empty() {

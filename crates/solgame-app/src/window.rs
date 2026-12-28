@@ -25,6 +25,7 @@ pub(super) mod drop_targets;
 pub(super) mod empty_pile;
 pub(super) mod faces_dialog;
 pub(super) mod file_list;
+pub(super) mod file_picker;
 pub(super) mod fit_cues;
 pub(super) mod foundation_motion;
 pub(super) mod frosted;

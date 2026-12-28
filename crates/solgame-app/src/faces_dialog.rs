@@ -6,13 +6,12 @@ use crate::{
     art::{centered, plate, rgb, shortened, words},
     dialog_style,
     file_list::{Entry, FileList, Wanted},
+    file_picker::{self, FilePicker, Folder, Selection},
     own_faces::{self, card, Error, NewSet, CARDS},
     palette::palette,
     table_theme::TableTheme,
     viewport::ModalFrame,
 };
-#[cfg(target_arch = "wasm32")]
-use solgame_app::platform;
 use std::path::PathBuf;
 
 const PANEL: Rect = Rect::new(152., 75., 696., 570.);
@@ -39,10 +38,10 @@ pub enum Outcome {
 }
 
 pub struct Dialog {
+    picker: Box<dyn FilePicker>,
     files: FileList,
     /// Read after a frame that says so, since a whole deck takes a while.
     next: Option<PathBuf>,
-    #[cfg(target_arch = "wasm32")]
     picked: Option<Vec<u8>>,
     shown: Option<PathBuf>,
     set: Option<NewSet>,
@@ -80,18 +79,20 @@ fn frame() -> ModalFrame {
 
 impl Dialog {
     pub fn open() -> Self {
-        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+        Self::with_picker(file_picker::system())
+    }
+
+    fn with_picker(picker: Box<dyn FilePicker>) -> Self {
         let mut dialog = Self {
+            picker,
             files: FileList::new(SETS, LIST.point(), LIST.w),
             next: None,
-            #[cfg(target_arch = "wasm32")]
             picked: None,
             shown: None,
             set: None,
             message: None,
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(folder) = crate::backup_dialog::user_folder("DOWNLOAD", "Downloads") {
+        if let Some(folder) = dialog.picker.start_folder(Folder::Downloads) {
             dialog.files.start(&folder);
         }
         dialog
@@ -125,36 +126,24 @@ impl Dialog {
             self.show(NewSet::open(&path));
             self.shown = self.message.is_none().then_some(path);
         }
-        #[cfg(target_arch = "wasm32")]
         if let Some(bytes) = self.picked.take() {
-            // The page hands over an empty file for one that is too large.
-            self.show(if bytes.is_empty() {
-                Err(Error::TooLarge)
-            } else {
-                NewSet::from_zip(&bytes, "")
-            });
+            self.show(NewSet::from_zip(&bytes, ""));
         }
     }
 
     /// Files dropped on the window or picked in the browser.
     fn take_files(&mut self) {
-        if let Some(file) = dropped_file() {
-            self.shown = None;
-            match (file.path, file.bytes) {
-                // A desktop gives both; the path has the name of the set.
-                (Some(path), _) => {
-                    self.next = Some(path);
-                    self.reading();
-                }
-                (None, Some(bytes)) => self.show(NewSet::from_zip(&bytes, "")),
-                _ => self.show(Err(Error::Unreadable)),
-            }
+        let Some(file) = self.picker.poll() else {
+            return;
+        };
+        self.shown = None;
+        match file {
+            Selection::Local { path, .. } => self.next = Some(path),
+            Selection::Bytes(bytes) => self.picked = Some(bytes),
+            Selection::Unreadable => return self.show(Err(Error::Unreadable)),
+            Selection::TooLarge => return self.show(Err(Error::TooLarge)),
         }
-        #[cfg(target_arch = "wasm32")]
-        if let Some(bytes) = platform::picked() {
-            self.picked = Some(bytes);
-            self.reading();
-        }
+        self.reading();
     }
 
     /// Open a folder or read a set; `true` when the shown set was chosen again.
@@ -205,14 +194,13 @@ impl Dialog {
             return self.point(frame().cursor());
         }
         if keys::confirm() {
-            if cfg!(target_arch = "wasm32") || self.open_selected() {
+            if self.picker.external() || self.open_selected() {
                 return self.add();
             }
             return Outcome::Open;
         }
-        #[cfg(target_arch = "wasm32")]
-        if is_key_pressed(C) {
-            platform::pick(".zip");
+        if self.picker.external() && is_key_pressed(C) {
+            self.picker.request(SETS.endings);
         }
         if let Some(above) = self.files.keys() {
             self.go_to(above);
@@ -227,9 +215,8 @@ impl Dialog {
         if ADD.contains(mouse) {
             return self.add();
         }
-        #[cfg(target_arch = "wasm32")]
-        if CHOOSE.contains(mouse) {
-            platform::pick(".zip");
+        if self.picker.external() && CHOOSE.contains(mouse) {
+            self.picker.request(SETS.endings);
         }
         // A second click on a set does not add it.
         if self.files.point(mouse) {
@@ -249,7 +236,7 @@ impl Dialog {
         plate(PANEL, 7., rgb(p.surface));
         words("Add your own card faces", 170., 116., 28., rgb(p.ink));
         words(
-            if cfg!(target_arch = "wasm32") {
+            if self.picker.external() {
                 "Choose a zip with one picture for each card, or drop one here · Esc to go back"
             } else if cfg!(windows) {
                 // Files cannot be dropped on the window on Windows.
@@ -262,7 +249,7 @@ impl Dialog {
             16.,
             rgb(p.muted),
         );
-        if cfg!(target_arch = "wasm32") {
+        if self.picker.external() {
             dialog_style::button(CHOOSE, "Choose a zip · C", 18., false, false, mouse);
         } else {
             self.files.paint(mouse);
@@ -336,6 +323,26 @@ impl Dialog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_selection_keeps_the_message_and_read_errors_are_reported() {
+        let mut dialog = Dialog::with_picker(Box::new(file_picker::MemoryPicker::default()));
+        dialog.reading();
+        let before = dialog.message.clone();
+        dialog.take_files();
+        assert_eq!(dialog.message, before);
+        for (next, error) in [
+            (Selection::TooLarge, Error::TooLarge),
+            (Selection::Unreadable, Error::Unreadable),
+        ] {
+            dialog.picker = Box::new(file_picker::MemoryPicker {
+                next: Some(next),
+                ..Default::default()
+            });
+            dialog.take_files();
+            assert_eq!(dialog.message, Some((error.message(), true)));
+        }
+    }
 
     #[test]
     fn everything_fits_every_window_shape_without_overlap() {

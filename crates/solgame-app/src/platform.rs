@@ -211,7 +211,7 @@ mod web {
         fn solgame_wikipedia(page: *const u8, len: usize) -> u32;
         fn solgame_download(name: *const u8, name_len: usize, bytes: *const u8, len: usize);
         fn solgame_pick(accept: *const u8, len: usize);
-        /// The size of the file the player picked, or -1; reading it takes it.
+        /// Byte count or a negative picker status. Reading consumes the result.
         safe fn solgame_picked_len() -> f64;
         fn solgame_picked_read(bytes: *mut u8, len: usize);
     }
@@ -452,15 +452,28 @@ mod web {
         unsafe { solgame_pick(accept.as_ptr(), accept.len()) };
     }
 
+    pub enum Picked {
+        File(Vec<u8>),
+        Cancelled,
+        Unreadable,
+        TooLarge,
+    }
+
     #[expect(unsafe_code)]
-    pub fn picked() -> Option<Vec<u8>> {
+    pub fn picked() -> Option<Picked> {
         let len = solgame_picked_len();
-        (len >= 0.).then(|| {
-            let mut bytes = vec![0; len as usize];
-            // SAFETY: the page checks the exclusive buffer length before copying synchronously.
-            unsafe { solgame_picked_read(bytes.as_mut_ptr(), bytes.len()) };
-            bytes
-        })
+        match len {
+            -1. => None,
+            -2. => Some(Picked::Cancelled),
+            -3. => Some(Picked::TooLarge),
+            n if (0.0..=crate::backup::MAX_BYTES as f64).contains(&n) => {
+                let mut bytes = vec![0; n as usize];
+                // SAFETY: the page checks the exclusive buffer length before copying synchronously.
+                unsafe { solgame_picked_read(bytes.as_mut_ptr(), bytes.len()) };
+                Some(Picked::File(bytes))
+            }
+            _ => Some(Picked::Unreadable),
+        }
     }
 
     #[expect(unsafe_code)]

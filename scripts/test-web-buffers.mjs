@@ -47,6 +47,53 @@ assert.deepEqual([...bytes], [1, 2, 3, 7, 1, 2, 3, 1, 2, 3]);
 page.pasted = new Uint8Array();
 env.solgame_pasted_read(1, 0);
 
+// Simulate the input element. Selection may finish after a later request.
+let input;
+page.picker = null;
+page.canvas = { focus() {} };
+page.document.createElement = tag => {
+    assert.equal(tag, "input");
+    input = {
+        files: [],
+        addEventListener(event, callback) { this[event] = callback; },
+        click() {},
+    };
+    return input;
+};
+runInNewContext(html.slice(html.indexOf("function pick("), html.indexOf("function download(")), page);
+function requestFile() {
+    const accept = new TextEncoder().encode(".png,.jpg");
+    bytes.set(accept);
+    env.solgame_pick(0, accept.length);
+    assert.equal(input.accept, ".png,.jpg");
+    assert.equal(env.solgame_picked_len(), -1);
+    return input;
+}
+requestFile().cancel();
+assert.equal(env.solgame_picked_len(), -2);
+assert.equal(env.solgame_picked_len(), -1);
+requestFile().files = [{ size: 64 * 1024 * 1024 + 1 }];
+await input.change();
+assert.equal(env.solgame_picked_len(), -3);
+requestFile().files = [{ size: 1, arrayBuffer() { throw new Error("unreadable"); } }];
+await input.change();
+assert.equal(env.solgame_picked_len(), -4);
+requestFile().files = [{ size: 0, arrayBuffer: () => new ArrayBuffer(0) }];
+await input.change();
+assert.equal(env.solgame_picked_len(), 0);
+env.solgame_picked_read(0, 0);
+let finishOld;
+requestFile().files = [{ size: 1, arrayBuffer: () => new Promise(resolve => { finishOld = resolve; }) }];
+const oldRead = input.change();
+requestFile().files = [{ size: 2, arrayBuffer: () => Uint8Array.of(7, 8).buffer }];
+await input.change();
+finishOld(Uint8Array.of(9).buffer);
+await oldRead;
+assert.equal(env.solgame_picked_len(), 2);
+env.solgame_picked_read(0, 2);
+assert.deepEqual([...bytes.slice(0, 2)], [7, 8]);
+assert.equal(env.solgame_picked_len(), -1);
+
 // Persistence must own both the path and the bytes after the Wasm call.
 const changes = new Map();
 page.change = (path, file) => changes.set(path, file);

@@ -91,7 +91,8 @@ impl RuleGame {
     pub fn hand_points(&self) -> u32 {
         let done = self.piles_of(ZoneRole::Discard).flatten();
         let done: Vec<_> = done.map(|state| state.card).collect();
-        let earlier = done.chunks_exact(ROUND).map(|round| {
+        let (rounds, _) = done.as_chunks::<ROUND>();
+        let earlier = rounds.iter().map(|round| {
             let starter = Some(round[8]);
             cribbage_points(&round[..4], starter)
                 + cribbage_points(&round[4..8], starter)

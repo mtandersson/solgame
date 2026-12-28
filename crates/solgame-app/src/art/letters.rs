@@ -212,7 +212,8 @@ fn whiten(premultiplied: &mut [u8]) {
     // system smooths for the stripes of a flat screen, which only works on a known
     // background. Emoji have colours of their own and become shades of the text's
     // colour, at least half as strong.
-    for pixel in premultiplied.chunks_exact_mut(4) {
+    let (pixels, _) = premultiplied.as_chunks_mut::<4>();
+    for pixel in pixels {
         let light = pixel[..3].iter().map(|&c| u16::from(c)).sum::<u16>() / 3;
         let covered = (light.max(u16::from(pixel[3])) + light) / 2;
         pixel.copy_from_slice(&[255, 255, 255, covered as u8]);

@@ -76,6 +76,22 @@ save so the player can recover it. The regression test
 Resuming continues the existing attempt. Replaying a deal starts a fresh
 attempt and must leave the original result intact.
 
+## Platform and interface selection
+
+Cargo selects the available interfaces. A native build can contain the window,
+the terminal, or both. When both are present, `--tui` chooses the terminal at
+startup. The browser requires the window feature.
+
+Keep target-specific dependencies and imports at module boundaries. Library
+services must be usable without importing the window executable. The window
+selects its clipboard and creates a fresh file picker for each dialog. Share
+persistent storage across callers and keep the game clock with the table.
+
+Check changes to these boundaries with the default build, the combined
+`--features tui` build, `scripts/check-terminal.sh`, a window-only build without
+default features, and `scripts/build-web.sh`. Also run
+`node scripts/test-web-buffers.mjs` when changing the browser bridge.
+
 ## The app
 
 [Frontend](../crates/solgame-app/src/frontend.rs) shares command handling,

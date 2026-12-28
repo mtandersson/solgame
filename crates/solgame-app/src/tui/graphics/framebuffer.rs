@@ -957,15 +957,16 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     let font = latest_font(graphics.font);
     let initial = Projection::initial(terminal.area().map_err(|e| e.to_string())?, font)
         .ok_or("terminal pane is too small")?;
-    let stop = StopSignals::new().map_err(|e| e.to_string())?;
-    let mut gui = match PrivateGui::start(initial.pixels) {
-        Ok(gui) => gui,
-        Err(error) if stop.requested() => {
-            return Ok(Err(io::Error::other(format!(
-                "full GUI interrupted: {error}"
-            ))));
+    let mut gui = PrivateGui::start(initial.pixels).map_err(|e| e.to_string())?;
+    // signal-hook cannot restore prior handlers on unregister. Install only
+    // after successful startup: a pre-start failure can enter ordinary text
+    // mode without having changed its signal behavior.
+    let stop = match StopSignals::new() {
+        Ok(stop) => stop,
+        Err(error) => {
+            gui.shutdown();
+            return Ok(Err(error));
         }
-        Err(error) => return Err(error.to_string()),
     };
     if std::env::args_os().any(|a| a == "--herdr-right-click") {
         use super::super::herdr;

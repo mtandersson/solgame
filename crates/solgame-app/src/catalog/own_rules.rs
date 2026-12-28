@@ -5,14 +5,12 @@ use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
     art::{plate, rgb, strong, text_end, text_width, words},
+    clipboard::{self, Clipboard},
     dialog_style,
     palette::palette,
     viewport::ModalFrame,
 };
-use solgame_app::{
-    own_rules::{self, Named, MAX_NAME},
-    platform,
-};
+use solgame_app::own_rules::{self, Named, MAX_NAME};
 use solgame_core::engine::{
     house_rules::{self, Build, EmptyColumns, HouseRules, Together},
     registry::{self, Entry},
@@ -219,13 +217,28 @@ impl Editor {
         }
     }
 
-    fn copy(&mut self) {
+    fn copy(&mut self, clipboard: &dyn Clipboard) {
         self.note = Some(match self.verdict() {
             Verdict::Ready(game, name) => {
-                crate::clipboard::Copied::Rules.copy(&own_rules::share(game, &name))
+                clipboard::Copied::Rules.copy_with(clipboard, &own_rules::share(game, &name))
             }
             Verdict::Refused(why) => why,
         });
+    }
+
+    fn poll_paste(&mut self, clipboard: &dyn Clipboard, requested: bool) -> bool {
+        if requested {
+            clipboard.request_paste();
+            self.pasting = true;
+        }
+        if self.pasting {
+            if let Some(text) = clipboard.poll_paste() {
+                self.pasting = false;
+                self.paste(text.as_deref());
+                return true;
+            }
+        }
+        false
     }
 
     /// Take over rules from another player. They are saved only when asked to.
@@ -457,25 +470,19 @@ impl Editor {
         if keys::confirm() {
             return self.save(path.as_deref());
         }
-        crate::clipboard::settle(&mut self.note);
+        let clipboard = clipboard::system();
+        clipboard::settle_with(&mut self.note, clipboard);
         let hit = |button: Rect| click && button.contains(mouse);
         let control = [LeftControl, RightControl, LeftSuper, RightSuper]
             .into_iter()
             .any(is_key_down);
         if hit(COPY) || (control && is_key_pressed(C)) {
-            self.copy();
+            self.copy(clipboard);
             return Outcome::Open;
         }
-        if hit(PASTE) || (control && is_key_pressed(V)) {
-            platform::paste();
-            self.pasting = true;
-        }
-        if self.pasting {
-            if let Some(text) = platform::pasted() {
-                self.pasting = false;
-                self.paste(text.as_deref());
-                return Outcome::Open;
-            }
+        let requested = hit(PASTE) || (control && is_key_pressed(V));
+        if self.poll_paste(clipboard, requested) {
+            return Outcome::Open;
         }
         // Some systems also report the letter of a shortcut as typed.
         let typed = if control { "" } else { typed };
@@ -731,12 +738,17 @@ mod tests {
         let Verdict::Ready(game, _) = editor.verdict() else {
             panic!("FreeCell with five cells is new");
         };
-        let text = own_rules::share(game, "Five");
+        let clipboard = clipboard::MemoryClipboard::default();
+        editor.name = "Five".into();
+        editor.copy(&clipboard);
+        clipboard.complete_copy(true);
+        clipboard::settle_with(&mut editor.note, &clipboard);
+        assert!(editor.note.as_deref().unwrap().starts_with("Rules copied."));
 
         let mut other = Editor::new_game().unwrap();
         other.paste(Some("no rules"));
         assert_eq!(other.base.id().as_str(), STARTS[0]);
-        other.paste(Some(&text));
+        assert!(other.poll_paste(&clipboard, true));
         assert_eq!((other.name.as_str(), other.rules), ("Five", editor.rules));
         assert!(matches!(other.verdict(), Verdict::Ready(same, _) if same == game));
     }

@@ -2,7 +2,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::{
     clipboard::native::NativeClipboard as SystemClipboard,
-    file_picker::NativePicker as SystemPicker,
+    file_picker::native::NativePicker as SystemPicker,
 };
 #[cfg(target_arch = "wasm32")]
 pub(crate) use crate::{

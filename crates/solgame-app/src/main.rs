@@ -1,8 +1,8 @@
 //! Shared session commands and startup for the terminal and window.
 // The terminal reads the same preferences but only exposes some commands.
 #![cfg_attr(not(feature = "window"), allow(dead_code))]
-#[cfg(not(any(feature = "window", feature = "tui")))]
-compile_error!("turn on the feature `window`, `tui` or both");
+#[cfg(not(any(feature = "window", all(feature = "tui", not(target_arch = "wasm32")))))]
+compile_error!("enable window for WebAssembly or choose window, tui or both on desktop");
 
 #[cfg(feature = "window")]
 use solgame_app::generic_board::GenericBoard;

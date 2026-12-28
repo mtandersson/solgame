@@ -87,6 +87,12 @@ services must be usable without importing the window executable. The window
 selects its clipboard and creates a fresh file picker for each dialog. Share
 persistent storage across callers and keep the game clock with the table.
 
+In the library, `platform.rs` selects storage, audio and UI capabilities.
+In the window binary, `services.rs` selects the clipboard and picker.
+The two implementations in `session/` keep browser close warnings and
+recovery out of the frame loop. Only window builds include `Appearance.visual`.
+The disabled screen reader never evaluates its view callback.
+
 Check changes to these boundaries with the default build, the combined
 `--features tui` build, `scripts/check-terminal.sh`, a window-only build without
 default features, and `scripts/build-web.sh`. Also run

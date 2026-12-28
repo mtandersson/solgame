@@ -68,3 +68,29 @@ impl Clock for ManualClock {
         *self.0.lock().expect("clock lock poisoned")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discarded_frames_and_late_clock_origin_do_not_jump_the_next_animation() {
+        let clock = ManualClock::default();
+        clock.advance(Duration::from_secs(41));
+        let mut frames = FrameTicks::new(&clock);
+        let first = frames.next_frame();
+        assert_eq!(
+            (first.now, first.delta),
+            (Duration::from_secs(41), Duration::ZERO)
+        );
+
+        // The modal received the frame, but did not advance the underlying board.
+        clock.advance(Duration::from_secs(9));
+        let discarded = frames.next_frame();
+        assert_eq!(discarded.delta, Duration::from_secs(9));
+        clock.advance(Duration::from_millis(18));
+        let resumed = frames.next_frame();
+        assert_eq!(resumed.now, Duration::from_millis(50_018));
+        assert_eq!(resumed.delta, Duration::from_millis(18));
+    }
+}

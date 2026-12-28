@@ -778,7 +778,7 @@ mod tests {
         let forget = || STATE.with(|state| state.borrow_mut().names = None);
         let file = |place: u8| folder.0.join(format!("own-faces-{}.zip", place + 1));
         forget();
-        assert_eq!(places(), []);
+        assert!(places().is_empty());
         for place in 0..PLACES as u8 {
             assert!(has_room());
             let name = unused_name("Mine");

@@ -5,6 +5,8 @@
 //! This only turns terminal input into theirs and draws the result as text.
 mod board;
 mod chooser;
+#[cfg(feature = "tui-graphics")]
+mod graphics;
 #[cfg(test)]
 mod tests;
 
@@ -63,8 +65,9 @@ Ctrl+Q        quit; the deal is kept
 
 The mouse works too: click a card, then where it goes.";
 
-pub fn run() -> io::Result<()> {
+pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     let mut app = App::start();
+    app.graphics_requested = graphics_requested;
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
         let _ = execute!(io::stdout(), DisableMouseCapture);
@@ -72,9 +75,18 @@ pub fn run() -> io::Result<()> {
     }));
     let mut terminal = ratatui::try_init()
         .map_err(|error| io::Error::other(format!("could not use the terminal: {error}")))?;
+    #[cfg(feature = "tui-graphics")]
+    if graphics_requested {
+        app.graphics = graphics::Graphics::detect(_allow_iterm2);
+    }
     let result = execute!(io::stdout(), EnableMouseCapture)
         .and_then(|()| app.play(&mut terminal))
         .and(execute!(io::stdout(), DisableMouseCapture));
+    #[cfg(feature = "tui-graphics")]
+    if let Some(graphics) = &mut app.graphics {
+        let _ = graphics.erase();
+        let _ = terminal.clear();
+    }
     ratatui::restore();
     // Also when the terminal has gone away.
     if app.chooser.is_none_or(|chooser| !chooser.opening) {
@@ -84,6 +96,9 @@ pub fn run() -> io::Result<()> {
 }
 
 struct App {
+    graphics_requested: bool,
+    #[cfg(feature = "tui-graphics")]
+    graphics: Option<graphics::Graphics>,
     table: GenericTable,
     history: io::Result<History>,
     chooser: Option<Chooser>,
@@ -170,6 +185,9 @@ impl App {
 
     fn new(table: GenericTable, history: io::Result<History>, auto: bool) -> Self {
         Self {
+            graphics_requested: false,
+            #[cfg(feature = "tui-graphics")]
+            graphics: None,
             seen: (table.attempt_state().0, 0),
             forced_reveals: false,
             table,
@@ -193,6 +211,23 @@ impl App {
 
     fn play(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         while !self.quit {
+            #[cfg(feature = "tui-graphics")]
+            if let Some(graphics) = &mut self.graphics {
+                // Capture the same physical cell rectangle the frame and input use.
+                terminal.autoresize()?;
+                let size = terminal.size()?;
+                let [_, middle, _] = parts(Rect::new(0, 0, size.width, size.height));
+                let hint = self.hints.actions.get(self.hints.index).copied();
+                if graphics.prepare(
+                    &self.table,
+                    hint,
+                    middle,
+                    self.chooser.is_none() && self.help.is_none(),
+                ) {
+                    graphics.erase()?;
+                    terminal.clear()?;
+                }
+            }
             terminal.draw(|frame| self.draw(frame))?;
             if event::poll(self.patience())? {
                 let size = terminal.size()?;
@@ -200,7 +235,7 @@ impl App {
                 // Everything that waits is handled before the next drawing.
                 loop {
                     self.event(event::read()?, area);
-                    if self.quit || !event::poll(Duration::ZERO)? {
+                    if self.quit || self.redraw_between_events() || !event::poll(Duration::ZERO)? {
                         break;
                     }
                 }
@@ -213,6 +248,19 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    // A graphics session draws each event's new snapshot before processing
+    // further input, including a queued resize. Text-only keeps its batching.
+    fn redraw_between_events(&self) -> bool {
+        #[cfg(feature = "tui-graphics")]
+        {
+            self.graphics.is_some()
+        }
+        #[cfg(not(feature = "tui-graphics"))]
+        {
+            false
+        }
     }
 
     /// How long nothing needs to be drawn when no key is pressed.
@@ -253,10 +301,21 @@ impl App {
         if self.chooser.is_some() {
             return;
         }
-        self.confirm = None;
         let [_, middle, _] = parts(area);
+        #[cfg(feature = "tui-graphics")]
+        if self.graphics.as_ref().is_some_and(|g| {
+            g.has_picture()
+                && !g.matches_displayed(
+                    &self.table,
+                    self.hints.actions.get(self.hints.index).copied(),
+                    middle,
+                )
+        }) {
+            return; // A move, focus change or resize is waiting to be drawn.
+        }
+        self.confirm = None;
         self.table.begin_command();
-        match Board::new(&self.table, middle).hit(column, row) {
+        match self.board(middle).hit(column, row) {
             Some(spot) => self.table.activate(spot),
             None => self.table.cancel(),
         }
@@ -465,6 +524,25 @@ impl App {
         }
     }
 
+    fn board(&self, area: Rect) -> Board {
+        #[cfg(feature = "tui-graphics")]
+        if self.graphics.as_ref().is_some_and(|g| g.ready(area)) {
+            return Board::graphical(&self.table, area);
+        }
+        Board::new(&self.table, area)
+    }
+
+    fn graphic_active(&self, _area: Rect) -> bool {
+        #[cfg(feature = "tui-graphics")]
+        {
+            self.graphics.as_ref().is_some_and(|g| g.ready(_area))
+        }
+        #[cfg(not(feature = "tui-graphics"))]
+        {
+            false
+        }
+    }
+
     fn draw(&self, frame: &mut Frame) {
         let [top, middle, bottom] = parts(frame.area());
         if let Some(chooser) = self.chooser.as_ref().filter(|chooser| chooser.opening) {
@@ -495,15 +573,31 @@ impl App {
                 "off"
             },
         );
+        let mode = if self.graphics_requested {
+            if self.graphic_active(middle) {
+                " [graphics]"
+            } else {
+                " [text]"
+            }
+        } else {
+            ""
+        };
         let title = Span::styled(
-            format!(" {}", self.table.variant().title()),
+            format!(" {}{mode}", self.table.variant().title()),
             BAR.fg(Color::Indexed(220)),
         );
         frame.render_widget(Line::from(vec![title, state.into()]).style(BAR), top);
 
-        let board = Board::new(&self.table, middle);
+        let board = self.board(middle);
         let hint = self.hints.actions.get(self.hints.index).copied();
-        board.draw(&self.table, hint, frame.buffer_mut());
+        if self.graphic_active(middle) {
+            #[cfg(feature = "tui-graphics")]
+            if let Some(graphics) = &self.graphics {
+                graphics.render(frame, middle);
+            }
+        } else {
+            board.draw(&self.table, hint, frame.buffer_mut());
+        }
 
         let keys = " Enter play  D stock  U undo  H hint  N new  G games  ? help  Ctrl+Q quit";
         let mut lines = vec![Line::from(format!(" {}", self.says()))];

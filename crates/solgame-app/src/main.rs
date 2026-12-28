@@ -487,8 +487,21 @@ fn keep_for_next_start(table: &GenericTable) {
 
 fn main() {
     #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
-    if cfg!(not(feature = "window")) || std::env::args().skip(1).any(|arg| arg == "--tui") {
-        if let Err(error) = tui::run() {
+    if cfg!(not(feature = "window"))
+        || std::env::args().skip(1).any(|arg| {
+            matches!(
+                arg.as_str(),
+                "--tui" | "--tui-graphics" | "--tui-graphics=iterm2"
+            )
+        })
+    {
+        let graphics_requested = std::env::args()
+            .skip(1)
+            .any(|arg| matches!(arg.as_str(), "--tui-graphics" | "--tui-graphics=iterm2"));
+        let allow_iterm2 = std::env::args()
+            .skip(1)
+            .any(|arg| arg == "--tui-graphics=iterm2");
+        if let Err(error) = tui::run(graphics_requested, allow_iterm2) {
             eprintln!("{error}");
             std::process::exit(1);
         }

@@ -5,6 +5,8 @@ pub mod audio;
 pub mod auto_pacing;
 pub mod backup;
 pub mod board;
+#[cfg(any(feature = "window", feature = "tui-graphics"))]
+pub mod card_art;
 pub mod card_spacing;
 pub mod clock;
 pub mod clock_board;

@@ -1,0 +1,660 @@
+//! Optional native terminal graphics. One opaque, clipped picture of the board
+//! avoids protocol-dependent card overlap; input uses the exact same projection.
+use super::board::{Board, Look, Picture};
+use ratatui::{
+    layout::{Rect, Size},
+    style::Color,
+    Frame,
+};
+use ratatui_image::{
+    picker::{cap_parser::QueryStdioOptions, Capability, Picker, ProtocolType},
+    protocol::{iterm2::Iterm2, kitty::Kitty, sixel::Sixel, Protocol},
+    FontSize, Image,
+};
+use solgame_app::{card_art, generic_table::GenericTable};
+use solgame_core::engine::Action;
+use std::{
+    collections::HashMap,
+    io::{self, IsTerminal, Write as _},
+};
+use terminal_image::{imageops, DynamicImage, Rgba, RgbaImage};
+
+const FELT: Rgba<u8> = Rgba([0, 95, 0, 255]);
+const SLOT: Rgba<u8> = Rgba([115, 160, 115, 255]);
+const MAX_PIXELS: u32 = 2_000_000;
+const BACK: usize = 52; // Royal Blue, the same source as the window deck.
+
+/// The upstream picker would modify tmux's allow-passthrough setting
+/// during detection. The first pilot never probes or changes multiplexers.
+fn multiplexer(term: &str, program: &str, tmux: bool, screen: bool) -> bool {
+    tmux || screen || term.starts_with("tmux") || term.starts_with("screen") || program == "tmux"
+}
+
+/// Kitty and Sixel must have actually replied to the protocol query.
+/// iTerm2 has no equivalent capability reply; opt in specifically before
+/// using the library's environment inference.
+fn accepted_protocol(kind: ProtocolType, caps: &[Capability], allow_iterm2: bool) -> bool {
+    match kind {
+        ProtocolType::Kitty => caps.contains(&Capability::Kitty),
+        ProtocolType::Sixel => caps.contains(&Capability::Sixel),
+        ProtocolType::Iterm2 => {
+            allow_iterm2
+                && caps
+                    .iter()
+                    .any(|cap| matches!(cap, Capability::CellSize(Some(_))))
+        }
+        ProtocolType::Halfblocks => false,
+    }
+}
+
+fn eligible(protocol: ProtocolType, font: FontSize, area: Rect) -> bool {
+    let width = u32::from(area.width) * u32::from(font.width);
+    let height = u32::from(area.height) * u32::from(font.height);
+    protocol != ProtocolType::Halfblocks
+        && (4..=64).contains(&font.width)
+        && (6..=128).contains(&font.height)
+        && area.width >= 48
+        && area.height >= 12
+        // Kitty's unicode-placeholder table also has a finite size.
+        && area.width <= 200
+        && area.height <= 200
+        && width.checked_mul(height).is_some_and(|pixels| pixels <= MAX_PIXELS)
+}
+
+#[derive(Default)]
+struct Art {
+    size: (u32, u32),
+    cards: HashMap<usize, RgbaImage>,
+}
+
+impl Art {
+    fn card(&mut self, design: usize, width: u32, height: u32) -> Option<&RgbaImage> {
+        if self.size != (width, height) {
+            self.size = (width, height);
+            self.cards.clear();
+        }
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.cards.entry(design) {
+            entry.insert(RgbaImage::from_raw(
+                width,
+                height,
+                card_art::raster(design, width, height)?,
+            )?);
+        }
+        self.cards.get(&design)
+    }
+}
+
+/// Clipped pixel drawing for a solid outline (including a partially visible card).
+fn outline(
+    image: &mut RgbaImage,
+    x: i64,
+    y: i64,
+    width: u32,
+    height: u32,
+    color: Rgba<u8>,
+    thickness: i64,
+) {
+    for iy in y.max(0)..(y + i64::from(height)).min(i64::from(image.height())) {
+        for ix in x.max(0)..(x + i64::from(width)).min(i64::from(image.width())) {
+            let (dx, dy) = (ix - x, iy - y);
+            if dx < thickness
+                || dy < thickness
+                || dx >= i64::from(width) - thickness
+                || dy >= i64::from(height) - thickness
+            {
+                image.put_pixel(ix as u32, iy as u32, color);
+            }
+        }
+    }
+}
+
+fn mark_color(mark: Color) -> Rgba<u8> {
+    let rgb = match mark {
+        Color::Indexed(220) => [255, 215, 0],   // keyboard focus
+        Color::Indexed(117) => [135, 215, 255], // held
+        Color::Indexed(213) => [255, 135, 255], // hint
+        _ => [240, 240, 240],
+    };
+    Rgba([rgb[0], rgb[1], rgb[2], 255])
+}
+
+fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage> {
+    let (fw, fh) = (u32::from(font.width), u32::from(font.height));
+    let (width, height) = (
+        u32::from(picture.area.width) * fw,
+        u32::from(picture.area.height) * fh,
+    );
+    if width == 0 || height == 0 || width.checked_mul(height)? > MAX_PIXELS {
+        return None;
+    }
+    let mut image = RgbaImage::from_pixel(width, height, FELT);
+    let (cw, ch) = (
+        u32::try_from(picture.width).ok()? * fw,
+        u32::try_from(picture.height).ok()? * fh,
+    );
+    if cw == 0 || ch == 0 {
+        return None;
+    }
+    for card in &picture.cards {
+        let x = i64::from(card.x) * i64::from(fw);
+        let y = i64::from(card.y) * i64::from(fh);
+        if x + i64::from(cw) <= 0
+            || y + i64::from(ch) <= 0
+            || x >= i64::from(width)
+            || y >= i64::from(height)
+        {
+            continue;
+        }
+        match card.look {
+            Look::Face(face) => imageops::overlay(
+                &mut image,
+                art.card(card_art::english_index(face)?, cw, ch)?,
+                x,
+                y,
+            ),
+            Look::Back(_) => imageops::overlay(&mut image, art.card(BACK, cw, ch)?, x, y),
+            Look::Empty => {
+                // Slots remain recognisably empty. A fixed foundation uses the
+                // rank and suit corner from the unmodified English Ace as a
+                // muted stencil, rather than inventing a second card font.
+                outline(&mut image, x, y, cw, ch, SLOT, 1);
+                if let Some(face) = card.empty_card {
+                    let source = art.card(card_art::english_index(face)?, cw, ch)?;
+                    for cy in 0..ch / 3 {
+                        for cx in 0..cw / 3 {
+                            let pixel = source.get_pixel(cx, cy);
+                            let ix = x + i64::from(cx);
+                            let iy = y + i64::from(cy);
+                            if pixel[3] > 127
+                                && *pixel.0[..3].iter().min()? < 145
+                                && ix >= 0
+                                && iy >= 0
+                                && ix < i64::from(width)
+                                && iy < i64::from(height)
+                            {
+                                image.put_pixel(ix as u32, iy as u32, SLOT);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(mark) = card.mark {
+            outline(
+                &mut image,
+                x,
+                y,
+                cw,
+                ch,
+                mark_color(mark),
+                i64::from((fw / 4).max(1)),
+            );
+        }
+    }
+    Some(image)
+}
+
+/// Delete only this app's Kitty image ID (never images belonging to the shell
+/// or other programs). No multiplexer passthrough is used in this pilot.
+fn kitty_delete(id: u32) -> String {
+    format!("\x1b_Ga=d,d=I,i={id},q=2\x1b\\")
+}
+
+pub(super) struct Graphics {
+    kind: ProtocolType,
+    compress: bool,
+    font: FontSize,
+    art: Art,
+    current: Option<(Picture, Protocol)>,
+    // Hold one ID through successive pictures; never allocate a new Kitty
+    // image on every status update, and free the one owned image on exit.
+    id: u32,
+    transmitted: std::cell::Cell<bool>,
+    displayed: std::cell::Cell<bool>,
+    failed: bool,
+}
+
+impl Graphics {
+    /// Explicit opt-in; call only after the terminal entered raw mode, before
+    /// any crossterm reader starts consuming the capability response.
+    pub(super) fn detect(allow_iterm2: bool) -> Option<Self> {
+        if !io::stdin().is_terminal()
+            || !io::stdout().is_terminal()
+            || multiplexer(
+                &std::env::var("TERM").unwrap_or_default(),
+                &std::env::var("TERM_PROGRAM").unwrap_or_default(),
+                std::env::var_os("TMUX").is_some_and(|v| !v.is_empty()),
+                std::env::var_os("STY").is_some_and(|v| !v.is_empty()),
+            )
+        {
+            return None;
+        }
+        let picker = Picker::from_query_stdio_with_options(QueryStdioOptions {
+            timeout_ms: 1000,
+            kitty_compression: true,
+            ..Default::default()
+        })
+        .ok()?;
+        if !accepted_protocol(picker.protocol_type(), picker.capabilities(), allow_iterm2) {
+            return None;
+        }
+        let font = picker.font_size();
+        Some(Self {
+            kind: picker.protocol_type(),
+            compress: picker
+                .capabilities()
+                .contains(&Capability::KittyCompression),
+            font,
+            art: Art::default(),
+            current: None,
+            id: (solgame_app::platform::random() as u32).max(1),
+            transmitted: std::cell::Cell::new(false),
+            displayed: std::cell::Cell::new(false),
+            failed: false,
+        })
+    }
+
+    /// Return true when the previous image must be erased (modal, switch,
+    /// resize or error). An unchanged picture reuses its encoded protocol.
+    pub(super) fn prepare(
+        &mut self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        area: Rect,
+        allowed: bool,
+    ) -> bool {
+        let detected = ratatui::crossterm::terminal::window_size()
+            .ok()
+            .and_then(|size| {
+                let width = size.width.checked_div(size.columns)?;
+                let height = size.height.checked_div(size.rows)?;
+                (width > 0 && height > 0).then_some(FontSize::new(width, height))
+            })
+            .unwrap_or(self.font);
+        self.prepare_with_font(table, hint, area, allowed, detected)
+    }
+
+    fn prepare_with_font(
+        &mut self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        area: Rect,
+        allowed: bool,
+        detected: FontSize,
+    ) -> bool {
+        let font_changed = detected.width != self.font.width || detected.height != self.font.height;
+        self.font = detected;
+        let next = if !self.failed
+            && allowed
+            && table.variant().id() == solgame_core::engine::freecell::FREECELL
+            && eligible(self.kind, self.font, area)
+        {
+            let picture = Board::graphical(table, area).picture(table, hint);
+            (picture.height >= 3).then_some(picture)
+        } else {
+            None
+        };
+        let clear = self.current.as_ref().is_some_and(|(previous, _)| {
+            font_changed || next.as_ref().is_none_or(|next| previous.area != next.area)
+        });
+        let Some(next) = next else {
+            self.displayed.set(false);
+            self.current = None;
+            return clear;
+        };
+        if !font_changed
+            && self
+                .current
+                .as_ref()
+                .is_some_and(|(previous, _)| previous == &next)
+        {
+            return false;
+        }
+        self.displayed.set(false);
+        let size = Size::new(area.width, area.height);
+        let Some(image) = compose(&next, self.font, &mut self.art) else {
+            self.failed = true;
+            return self.current.take().is_some();
+        };
+        let image = DynamicImage::ImageRgba8(image);
+        let encoded = match self.kind {
+            ProtocolType::Kitty => {
+                Kitty::new(image, size, self.id, false, self.compress, false).map(Protocol::Kitty)
+            }
+            ProtocolType::Sixel => Sixel::new(image, size, false).map(Protocol::Sixel),
+            ProtocolType::Iterm2 => Iterm2::new(image, size, false).map(Protocol::ITerm2),
+            ProtocolType::Halfblocks => return self.current.take().is_some(),
+        };
+        match encoded {
+            Ok(protocol) if protocol.size() == size => {
+                self.current = Some((next, protocol));
+                clear
+            }
+            _ => {
+                self.failed = true;
+                self.current.take().is_some()
+            }
+        }
+    }
+
+    pub(super) fn has_picture(&self) -> bool {
+        self.current.is_some()
+    }
+
+    /// Reject a mouse event if its board is not exactly the one last drawn.
+    pub(super) fn matches_displayed(
+        &self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        area: Rect,
+    ) -> bool {
+        table.variant().id() == solgame_core::engine::freecell::FREECELL
+            && self.displayed.get()
+            && self.current.as_ref().is_some_and(|(picture, _)| {
+                picture.area == area
+                    && *picture == Board::graphical(table, area).picture(table, hint)
+            })
+    }
+
+    pub(super) fn ready(&self, area: Rect) -> bool {
+        self.current
+            .as_ref()
+            .is_some_and(|(picture, _)| picture.area == area)
+    }
+
+    pub(super) fn render(&self, frame: &mut Frame, area: Rect) {
+        if let Some((picture, protocol)) = &self.current {
+            if picture.area == area {
+                frame.render_widget(Image::new(protocol), area);
+                self.transmitted.set(true);
+                self.displayed.set(true);
+            }
+        }
+    }
+
+    pub(super) fn erase(&mut self) -> io::Result<()> {
+        if self.transmitted.get() && self.kind == ProtocolType::Kitty {
+            let mut out = io::stdout().lock();
+            write!(out, "{}", kitty_delete(self.id))?;
+            out.flush()?;
+        }
+        self.transmitted.set(false);
+        self.displayed.set(false);
+        Ok(())
+    }
+}
+
+impl Drop for Graphics {
+    fn drop(&mut self) {
+        let _ = self.erase();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::board::Visual;
+    use super::*;
+    use solgame_core::{Card, Rank, Suit};
+
+    fn card(rank: Rank, suit: Suit) -> Card {
+        Card { rank, suit }
+    }
+
+    #[test]
+    fn multiplexers_fall_back_without_invoking_the_external_picker() {
+        assert!(multiplexer("tmux-256color", "", false, false));
+        assert!(multiplexer("xterm-256color", "tmux", false, false));
+        assert!(multiplexer("xterm-kitty", "", true, false));
+        assert!(multiplexer("screen-256color", "", false, false));
+        assert!(multiplexer("xterm-256color", "", false, true));
+        assert!(!multiplexer("xterm-kitty", "", false, false));
+    }
+
+    #[test]
+    fn actual_protocol_replies_or_explicit_iterm2_selection_are_required() {
+        use Capability::*;
+        assert!(!accepted_protocol(ProtocolType::Kitty, &[], false));
+        assert!(accepted_protocol(ProtocolType::Kitty, &[Kitty], false));
+        assert!(!accepted_protocol(ProtocolType::Sixel, &[Kitty], false));
+        assert!(accepted_protocol(ProtocolType::Sixel, &[Sixel], false));
+        assert!(!accepted_protocol(
+            ProtocolType::Iterm2,
+            &[CellSize(Some((8, 16)))],
+            false
+        ));
+        assert!(!accepted_protocol(ProtocolType::Iterm2, &[], true));
+        assert!(accepted_protocol(
+            ProtocolType::Iterm2,
+            &[CellSize(Some((8, 16)))],
+            true
+        ));
+        assert!(!accepted_protocol(
+            ProtocolType::Halfblocks,
+            &[CellSize(Some((8, 16)))],
+            true
+        ));
+    }
+
+    #[test]
+    fn only_a_real_protocol_with_reasonable_dimensions_is_accepted() {
+        let font = FontSize::new(8, 16);
+        let area = Rect::new(0, 1, 80, 24);
+        for protocol in [
+            ProtocolType::Kitty,
+            ProtocolType::Sixel,
+            ProtocolType::Iterm2,
+        ] {
+            assert!(eligible(protocol, font, area));
+        }
+        assert!(!eligible(ProtocolType::Halfblocks, font, area));
+        assert!(!eligible(ProtocolType::Kitty, FontSize::new(0, 16), area));
+        assert!(!eligible(
+            ProtocolType::Kitty,
+            font,
+            Rect::new(0, 1, 20, 20)
+        ));
+        assert!(!eligible(
+            ProtocolType::Kitty,
+            FontSize::new(64, 128),
+            Rect::new(0, 1, 200, 200)
+        ));
+    }
+
+    #[test]
+    fn composite_uses_original_artwork_in_draw_order_and_clips_all_edges() {
+        let art = &mut Art::default();
+        let picture = Picture {
+            area: Rect::new(1, 2, 8, 8),
+            width: 5,
+            height: 4,
+            cards: vec![
+                Visual {
+                    x: -2,
+                    y: -1,
+                    look: Look::Face(card(Rank::Ace, Suit::Hearts)),
+                    empty_card: None,
+                    mark: None,
+                },
+                Visual {
+                    x: -1,
+                    y: 1,
+                    look: Look::Face(card(Rank::King, Suit::Spades)),
+                    empty_card: None,
+                    mark: Some(Color::Indexed(220)),
+                },
+                Visual {
+                    x: 6,
+                    y: 6,
+                    look: Look::Back(1),
+                    empty_card: None,
+                    mark: None,
+                },
+            ],
+        };
+        let image = compose(&picture, FontSize::new(8, 16), art).unwrap();
+        assert_eq!(image.dimensions(), (64, 128));
+        assert_eq!(*image.get_pixel(10, 112), FELT);
+        assert_eq!(*image.get_pixel(10, 16), mark_color(Color::Indexed(220)));
+        assert_eq!(art.cards.len(), 3);
+        let king = art
+            .cards
+            .get(&card_art::english_index(card(Rank::King, Suit::Spades)).unwrap())
+            .unwrap();
+        // A central opaque pixel in the foreground card exactly replaces the
+        // earlier overlapping face, not a second terminal-layer image.
+        assert_eq!(*image.get_pixel(12, 48), *king.get_pixel(20, 32));
+        assert!(
+            image.get_pixel(60, 120) != &FELT,
+            "back is visible and clipped"
+        );
+        assert_eq!(compose(&picture, FontSize::new(8, 16), art).unwrap(), image);
+    }
+
+    #[test]
+    fn freecell_picture_and_clicks_use_the_same_geometry_at_each_scale() {
+        let mut table = GenericTable::new("freecell", 42).unwrap();
+        for area in [
+            Rect::new(0, 1, 80, 23),
+            Rect::new(0, 1, 120, 35),
+            Rect::new(3, 5, 48, 12),
+        ] {
+            let first = table.focus;
+            loop {
+                let board = Board::graphical(&table, area);
+                let picture = board.picture(&table, None);
+                let hit = area.positions().any(|at| {
+                    board
+                        .hit(at.x, at.y)
+                        .is_some_and(|spot| spot.zone == table.focus.zone)
+                });
+                assert!(hit, "focus is off-screen");
+                assert_eq!(
+                    picture
+                        .cards
+                        .iter()
+                        .filter(|v| matches!(v.look, Look::Face(_)))
+                        .count(),
+                    52
+                );
+                assert!(picture.cards.iter().any(|v| v.mark.is_some()));
+                table.change_pile(1);
+                if table.focus.zone == first.zone {
+                    break;
+                }
+            }
+        }
+        let board = Board::graphical(&table, Rect::new(0, 1, 120, 35));
+        let picture = board.picture(&table, None);
+        let foundation_markers = picture
+            .cards
+            .iter()
+            .filter(|v| v.empty_card.is_some())
+            .count();
+        assert_eq!(foundation_markers, 4);
+    }
+
+    #[test]
+    fn one_owned_kitty_image_is_deleted_not_the_whole_terminal() {
+        assert_eq!(kitty_delete(42), "\x1b_Ga=d,d=I,i=42,q=2\x1b\\");
+    }
+
+    #[test]
+    fn each_actual_encoder_produces_a_protocol_for_the_exact_cell_area() {
+        let table = GenericTable::new("freecell", 42).unwrap();
+        let area = Rect::new(0, 1, 80, 24);
+        for kind in [
+            ProtocolType::Kitty,
+            ProtocolType::Sixel,
+            ProtocolType::Iterm2,
+        ] {
+            let font = FontSize::new(6, 12);
+            let mut graphics = Graphics {
+                font,
+                kind,
+                compress: false,
+                art: Art::default(),
+                current: None,
+                id: 42,
+                transmitted: std::cell::Cell::new(false),
+                displayed: std::cell::Cell::new(false),
+                failed: false,
+            };
+            assert!(!graphics.prepare_with_font(&table, None, area, true, font));
+            let (_, protocol) = graphics.current.as_ref().unwrap();
+            assert_eq!(protocol.size(), Size::new(area.width, area.height));
+            match (kind, protocol) {
+                (ProtocolType::Kitty, Protocol::Kitty(_)) => (),
+                (ProtocolType::Sixel, Protocol::Sixel(sixel)) => {
+                    assert!(sixel.data.contains("\x1bP"))
+                }
+                (ProtocolType::Iterm2, Protocol::ITerm2(iterm)) => {
+                    assert!(iterm.data.contains("1337;File=inline=1"))
+                }
+                _ => panic!("incorrect protocol"),
+            }
+            assert!(graphics.prepare_with_font(&table, None, area, true, FontSize::new(8, 16)));
+            assert!(graphics.ready(area));
+        }
+    }
+
+    #[test]
+    fn stale_focus_and_resize_do_not_hit_an_undrawn_board() {
+        let font = FontSize::new(8, 16);
+        let mut graphics = Graphics {
+            font,
+            kind: ProtocolType::Kitty,
+            compress: false,
+            art: Art::default(),
+            current: None,
+            id: 42,
+            transmitted: std::cell::Cell::new(false),
+            displayed: std::cell::Cell::new(false),
+            failed: false,
+        };
+        let mut table = GenericTable::new("freecell", 42).unwrap();
+        let area = Rect::new(0, 1, 80, 24);
+        graphics.prepare_with_font(&table, None, area, true, font);
+        assert!(!graphics.matches_displayed(&table, None, area));
+        // Simulate the frame having reached the terminal, without sending
+        // display or cleanup escape sequences to the test process.
+        graphics.displayed.set(true);
+        assert!(graphics.matches_displayed(&table, None, area));
+        table.change_pile(1);
+        assert!(!graphics.matches_displayed(&table, None, area));
+        graphics.prepare_with_font(&table, None, area, true, font);
+        assert!(!graphics.matches_displayed(&table, None, area));
+        graphics.displayed.set(true);
+        assert!(graphics.matches_displayed(&table, None, area));
+        assert!(!graphics.matches_displayed(&table, None, Rect::new(0, 1, 100, 30)));
+    }
+
+    #[test]
+    fn cached_protocol_is_reused_and_cleared_on_modal_switch_or_resize() {
+        let font = FontSize::new(8, 16);
+        let mut graphics = Graphics {
+            font,
+            kind: ProtocolType::Kitty,
+            compress: false,
+            art: Art::default(),
+            current: None,
+            id: 42,
+            transmitted: std::cell::Cell::new(false),
+            displayed: std::cell::Cell::new(false),
+            failed: false,
+        };
+        let table = GenericTable::new("freecell", 42).unwrap();
+        let area = Rect::new(0, 1, 80, 24);
+        assert!(!graphics.prepare_with_font(&table, None, area, true, font));
+        assert!(graphics.ready(area));
+        assert!(!graphics.prepare_with_font(&table, None, area, true, font));
+        let resized = Rect::new(0, 1, 100, 30);
+        assert!(graphics.prepare_with_font(&table, None, resized, true, font));
+        assert!(!graphics.ready(area));
+        assert!(graphics.ready(resized));
+        assert!(graphics.prepare_with_font(&table, None, resized, false, font));
+        assert!(!graphics.has_picture());
+        let other = GenericTable::new("klondike-draw1", 42).unwrap();
+        assert!(!graphics.prepare_with_font(&other, None, resized, true, font));
+        assert!(!graphics.has_picture());
+    }
+}

@@ -2,9 +2,7 @@
 //! resolution. Each card keeps its largest drawing, which has smaller copies of
 //! itself for smaller cards, so zooming back and forth draws nothing again.
 use super::FaceTheme;
-use flate2::read::GzDecoder;
 use macroquad::prelude::*;
-use resvg::{tiny_skia, usvg};
 use solgame_core::{Card, Suit};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::{
@@ -13,11 +11,12 @@ use std::sync::{
 };
 use std::{
     cell::{Cell, RefCell},
-    io::Read as _,
     mem::ManuallyDrop,
 };
 
-const SOURCES: [&[u8]; 58] = include!(concat!(env!("OUT_DIR"), "/cards.rs"));
+fn place(card: Card) -> usize {
+    solgame_app::card_art::english_index(card).expect("English pattern face is not a joker")
+}
 
 struct Entry {
     width: u16,
@@ -228,63 +227,11 @@ pub(crate) fn begin_frame() -> bool {
     })
 }
 
-/// A face, in the order of `SOURCES`.
-fn place(card: Card) -> usize {
-    let row = match card.suit {
-        Suit::Spades => 0,
-        Suit::Hearts => 1,
-        Suit::Diamonds => 2,
-        Suit::Clubs => 3,
-    };
-    row * 13 + usize::from(card.rank.value() - 1)
-}
-
 /// Draw one design from its vectors.
 fn raster(job: Job) -> Option<Image> {
     let Job { index, width, tint } = job;
     let height = card_height(width);
-    let mut drawing = Vec::new();
-    GzDecoder::new(SOURCES[index])
-        .read_to_end(&mut drawing)
-        .ok()?;
-    let tree = usvg::Tree::from_data(
-        &drawing,
-        &usvg::Options::default(),
-        &usvg::Resolvers::default(),
-    )
-    .ok()?;
-    // Faces occupy fixed cells in the original sheet (without the parent
-    // layer translation). The Jack of diamonds has stray geometry outside
-    // its cell, so measuring the path bounds would shrink the entire card.
-    let bounds = if index < 52 {
-        tiny_skia::Rect::from_xywh(
-            29. + (index % 13) as f32 * 390.,
-            29. + (index / 13) as f32 * 570.,
-            362.,
-            542.,
-        )?
-    } else {
-        tree.root().abs_stroke_bounding_box()?
-    };
-    let mut image = tiny_skia::Pixmap::new(width.into(), height.into())?;
-    let sx = f32::from(width) / bounds.width();
-    let sy = f32::from(height) / bounds.height();
-    let transform =
-        tiny_skia::Transform::from_row(sx, 0., 0., sy, -bounds.x() * sx, -bounds.y() * sy);
-    resvg::render(&tree, transform, &mut image.as_mut());
-    // tiny-skia stores premultiplied colours. Macroquad blends straight alpha.
-    let mut bytes = image.take();
-    for pixel in bytes.as_chunks_mut::<4>().0 {
-        let a = pixel[3];
-        if a == 0 {
-            continue;
-        }
-        if a < 255 {
-            for c in &mut pixel[..3] {
-                *c = (u16::from(*c) * 255 / u16::from(a)) as u8;
-            }
-        }
-    }
+    let bytes = solgame_app::card_art::raster(index, width.into(), height.into())?;
     let mut image = Image {
         bytes,
         width,
@@ -527,7 +474,7 @@ mod tests {
             include_bytes!("../../assets/backs/commons.png").as_slice(),
         ]
         .map(|data| Image::from_file_with_format(data, None).unwrap());
-        for i in 0..SOURCES.len() {
+        for i in 0..solgame_app::card_art::DESIGNS {
             let (page, column, row, w, h) = if i < 52 {
                 (i / 26, i % 13, i / 13 % 2, 120, 167)
             } else {

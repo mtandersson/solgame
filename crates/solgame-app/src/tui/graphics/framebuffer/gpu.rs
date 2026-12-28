@@ -1,7 +1,8 @@
 //! Direct hardware-pbuffer frame source. The private X11 server is retained
 //! for native GUI input/focus/resize only. Pixel transfer uses a private
 //! request/reply Unix stream with at most one complete frame in flight.
-use super::{OwnedProcess, RawFrame, Result, MAX_H, MAX_W};
+use super::contract::FrameHeader;
+use super::{OwnedProcess, PixelLayout, RawFrame, Result};
 use std::{
     io::{self, Read, Write},
     os::unix::net::{UnixListener, UnixStream},
@@ -130,25 +131,11 @@ impl GpuFrames {
             socket.write_all(b"F")?;
             let mut header = [0; 16];
             read_until(socket, &mut header, deadline)?;
-            if &header[..4] != b"RGBA" {
-                return Err("private GPU pixel protocol mismatch".into());
-            }
-            let width = u32::from_le_bytes(header[4..8].try_into().unwrap());
-            let height = u32::from_le_bytes(header[8..12].try_into().unwrap());
-            let length = u32::from_le_bytes(header[12..16].try_into().unwrap());
-            if width == 0
-                || height == 0
-                || width > u32::from(MAX_W)
-                || height > u32::from(MAX_H)
-                || width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(length)
-            {
-                return Err("private GPU frame exceeds bounded dimensions".into());
-            }
-            let size = (width as u16, height as u16);
-            let mut rgba = vec![0; length as usize];
+            let header = FrameHeader::decode(header)?;
+            let mut rgba = vec![0; header.length];
             read_until(socket, &mut rgba, deadline)?;
-            if size == expected {
-                return RawFrame::new_gpu(size, rgba);
+            if header.size == expected {
+                return RawFrame::new(header.size, PixelLayout::RgbaBottomUp, rgba);
             }
         }
         Err("private GPU did not settle to the requested framebuffer dimensions".into())

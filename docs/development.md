@@ -218,3 +218,27 @@ that arrives during the quiet wait may incur up to 80 ms of additional
 scheduled waiting. A fully event-driven loop needs a reliable wake path on
 all Miniquad backends, including X11 and Wayland. Browser rendering keeps its
 existing requestAnimationFrame cadence; no sleep is introduced on WebAssembly.
+
+### Experimental full-GUI terminal adapter contracts
+
+The experimental full-GUI terminal runs the ordinary Solgame GUI in a private
+child, not a second game or a second set of dialogs. The parent projects the
+terminal cells into the virtual framebuffer, forwards input, and presents the
+child's frames. The internal `framebuffer/contract.rs` isolates the
+`FrameSource`, `InputSink`, `OffscreenSession` and `FrameOutput` boundaries.
+Packed raw frames identify channel and row order without depending on an X11
+type; the Linux adapter maps its verified X11 visuals at the capture boundary.
+Terminal events become typed inputs carrying projected pixel positions and
+modifiers before arriving at the adapter. The existing Linux ordered queue,
+focus cancellation, resize, child lifetime and cursor restoration remain in
+place.
+
+The GPU transport continues using the unchanged MQFP1 (v1) handshake and
+bounded RGBA frame header with authenticated Unix sockets. Header decoding is
+shared independently of the connection and rejects mismatched lengths and
+dimensions before allocation. The portable input types are not a new wire
+protocol. A future backend must define/version any input serialisation,
+acknowledge resize/input generations, and dispatch to the same GUI event
+handler without global input injection. This extraction does **not** implement
+or certify macOS or Windows offscreen rendering; the only operational adapter
+remains the experimental Linux Xvfb/EGL path.

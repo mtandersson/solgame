@@ -6,7 +6,12 @@
 //! events in that mode, while the known software path remains available.
 use super::{viewport, FontSize, Graphics, ProtocolType};
 mod baseline;
+mod contract;
 use baseline::BaselineOutput;
+use contract::{
+    FrameOutput, FrameSource, InputSink, KeyStroke, OffscreenSession, PixelLayout, Projection,
+    QueuedInput, RawFrame, Result, VirtualInput, MAX_H, MAX_W,
+};
 mod gpu;
 use gpu::{GpuFrames, GpuListener};
 mod tiles;
@@ -15,8 +20,7 @@ use ratatui::{
         cursor::{Hide, Show},
         event::{
             self, DisableFocusChange, DisableMouseCapture, EnableFocusChange, EnableMouseCapture,
-            Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-            MouseEventKind,
+            Event, KeyCode, KeyModifiers, MouseButton, MouseEventKind,
         },
         execute,
         terminal::{disable_raw_mode, LeaveAlternateScreen},
@@ -41,7 +45,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tiles::{RawFrame, TiledOutput};
+use tiles::TiledOutput;
 use x11rb::{
     connection::Connection,
     protocol::{
@@ -54,11 +58,8 @@ use x11rb::{
     rust_connection::{DefaultStream, RustConnection},
 };
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const FRAME_TIME: Duration = Duration::from_millis(33); // at most ~30 latest-frame reads/s
 const KEY_HOLD: Duration = Duration::from_millis(45); // GUI observes press and modifiers in a real frame
-const MAX_W: u16 = solgame_app::platform::PRIVATE_GUI_MAX_WIDTH;
-const MAX_H: u16 = solgame_app::platform::PRIVATE_GUI_MAX_HEIGHT;
 const AUTH_NAME: &[u8] = b"MIT-MAGIC-COOKIE-1";
 
 // A fresh private directory contains Xauthority and the complete temporary
@@ -121,88 +122,6 @@ impl Drop for OwnedProcess {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Projection {
-    cells: Rect,
-    pixels: (u16, u16),
-}
-impl Projection {
-    fn initial(area: Rect, font: FontSize) -> Option<Self> {
-        if area.width < 48
-            || area.height < 12
-            || !(4..=256).contains(&font.width)
-            || !(6..=256).contains(&font.height)
-        {
-            return None;
-        }
-        let width = f64::from(area.width) * f64::from(font.width);
-        let height = f64::from(area.height) * f64::from(font.height);
-        let scale = (f64::from(MAX_W) / width)
-            .min(f64::from(MAX_H) / height)
-            .min(1.0);
-        let pixels = (
-            (width * scale).floor().max(1.0) as u16,
-            (height * scale).floor().max(1.0) as u16,
-        );
-        // Pixel/cell boundaries must permit nonempty dirty rectangles.
-        // On very large terminal grids, clamp resolution rather than silently
-        // discard pane area. Extremely narrow/short virtual windows cannot
-        // support readable Solgame chrome and instead get resize guidance.
-        if pixels.0 < area.width || pixels.1 < area.height || pixels.0 < 192 || pixels.1 < 72 {
-            return None;
-        }
-        Some(Self {
-            cells: area,
-            pixels,
-        })
-    }
-    /// Reproduce the original 1280×960 centered, Unicode-placeholder
-    /// full frame; intentionally smaller but known working on large terminals.
-    fn baseline(area: Rect, font: FontSize) -> Option<Self> {
-        if font.width == 0 || font.height == 0 {
-            return None;
-        }
-        let w = area.width.min(1280 / font.width);
-        let h = area.height.min(960 / font.height);
-        let capped = Rect::new(
-            area.x + (area.width - w) / 2,
-            area.y + (area.height - h) / 2,
-            w,
-            h,
-        );
-        let cells = viewport(ProtocolType::Kitty, font, capped)?;
-        Some(Self {
-            cells,
-            pixels: (cells.width * font.width, cells.height * font.height),
-        })
-    }
-    fn point(self, x: u16, y: u16) -> Option<(i16, i16)> {
-        if !self.cells.contains((x, y).into()) {
-            return None;
-        }
-        let project = |at: u16, start: u16, cells: u16, pixels: u16| {
-            ((u32::from(at - start) * 2 + 1) * u32::from(pixels) / (2 * u32::from(cells))) as i16
-        };
-        Some((
-            project(x, self.cells.x, self.cells.width, self.pixels.0),
-            project(y, self.cells.y, self.cells.height, self.pixels.1),
-        ))
-    }
-}
-
-/// These are intentionally low-level seams: neither knows about solitaire.
-trait FrameSource {
-    fn capture(&self) -> Result<RawFrame>;
-}
-trait InputSink {
-    fn event(&mut self, event: Event, projection: Projection) -> Result<()>;
-    fn tick(&mut self) -> Result<()>;
-    fn cancel(&mut self) -> Result<()>;
-}
-trait FrameOutput {
-    fn present(&mut self, image: RawFrame, projection: Projection) -> Result<()>;
-}
-
 fn symbol(key: KeyCode) -> Option<u32> {
     Some(match key {
         KeyCode::Char(c) if c.is_ascii() => u32::from(c),
@@ -260,7 +179,7 @@ impl KeyMap {
         }
         Some(keys)
     }
-    fn keys(&self, event: KeyEvent) -> Option<Vec<u8>> {
+    fn keys(&self, event: KeyStroke) -> Option<Vec<u8>> {
         let (key, implicit_shift) = self.find(symbol(event.code)?)?;
         let mut keys = self.modifiers(
             event.modifiers,
@@ -274,11 +193,6 @@ impl KeyMap {
 /// Exactly one GUI child and one authenticated X server. No calls to the
 /// user's DISPLAY. Child stdin is a lifeline pipe: on parent death EOF makes
 /// the private GUI exit; Xvfb -terminate exits after the last client leaves.
-enum QueuedInput {
-    Key(KeyEvent),
-    Mouse(MouseEvent, (i16, i16)),
-}
-
 struct PrivateGui {
     conn: RustConnection,
     root: Window,
@@ -531,7 +445,7 @@ impl PrivateGui {
     }
     // Resize the same actual GUI window within the bounded private Xvfb
     // display. Its controller, deal, dialogs and real layout all survive.
-    fn resize(&mut self, pixels: (u16, u16)) -> Result<()> {
+    fn resize_window(&mut self, pixels: (u16, u16)) -> Result<()> {
         if self.pixels == pixels {
             return Ok(());
         }
@@ -596,7 +510,7 @@ impl PrivateGui {
         }
         Ok(())
     }
-    fn focus(&mut self, focused: bool) -> Result<()> {
+    fn set_focus(&mut self, focused: bool) -> Result<()> {
         if self.focused != focused {
             if !focused {
                 self.cancel()?;
@@ -615,13 +529,16 @@ impl PrivateGui {
     fn pointer(&self, at: (i16, i16)) -> Result<()> {
         self.send(xproto::MOTION_NOTIFY_EVENT, 0, at)
     }
-    fn shutdown(&mut self) {
+    fn stop_child(&mut self) {
         if self.child.finished().unwrap_or(true) {
             return;
         }
         let _ = self.cancel();
         let _ = self.focus(true);
-        let event = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+        let event = KeyStroke {
+            code: KeyCode::Char('q'),
+            modifiers: KeyModifiers::CONTROL,
+        };
         if let Some(keys) = self.keys.keys(event) {
             for id in &keys {
                 let _ = self.send(xproto::KEY_PRESS_EVENT, *id, (0, 0));
@@ -652,7 +569,12 @@ impl FrameSource for PrivateGui {
             .conn
             .get_image(ImageFormat::Z_PIXMAP, self.window, 0, 0, w, h, u32::MAX)?
             .reply()?;
-        RawFrame::new(self.pixels, self.order, reply.data)
+        let layout = if self.order == ImageOrder::LSB_FIRST {
+            PixelLayout::BgrxTopDown
+        } else {
+            PixelLayout::XrgbTopDown
+        };
+        RawFrame::new(self.pixels, layout, reply.data)
     }
 }
 fn button(b: MouseButton) -> u8 {
@@ -691,7 +613,8 @@ impl InputSink for PrivateGui {
                         false
                     }
                 }
-                QueuedInput::Mouse(mouse, at) => {
+                QueuedInput::Pointer(mouse) => {
+                    let at = mouse.at;
                     self.pointer(at)?;
                     match mouse.kind {
                         MouseEventKind::Down(b) => {
@@ -739,23 +662,18 @@ impl InputSink for PrivateGui {
         }
         Ok(())
     }
-    fn event(&mut self, event: Event, projection: Projection) -> Result<()> {
-        let input = match event {
-            Event::FocusLost => return self.focus(false),
-            Event::FocusGained => return self.focus(true),
+    fn event(&mut self, input: VirtualInput) -> Result<()> {
+        let input = match input {
+            VirtualInput::Focus(focused) => return self.focus(focused),
             _ if !self.focused => return Ok(()),
-            Event::Key(key) if key.kind != KeyEventKind::Release => QueuedInput::Key(key),
-            Event::Mouse(mouse) => {
-                let Some(at) = projection.point(mouse.column, mouse.row) else {
-                    if !self.held_mouse.is_empty() || !self.queue.is_empty() {
-                        self.cancel()?;
-                    }
-                    return Ok(());
-                };
-                QueuedInput::Mouse(mouse, at)
+            VirtualInput::Action(input) => input,
+            VirtualInput::Outside => {
+                if !self.held_mouse.is_empty() || !self.queue.is_empty() {
+                    self.cancel()?;
+                }
+                return Ok(());
             }
-            Event::Resize(..) => return self.cancel(),
-            _ => return Ok(()),
+            VirtualInput::ProjectionChanged => return self.cancel(),
         };
         // Bounded FIFO. Preserve an excursion and return during a fast drag.
         // On overload cancel rather than perform a late unintended move.
@@ -794,6 +712,21 @@ impl InputSink for PrivateGui {
                 .check()?;
         }
         Ok(())
+    }
+}
+
+impl OffscreenSession for PrivateGui {
+    fn resize(&mut self, pixels: (u16, u16)) -> Result<()> {
+        self.resize_window(pixels)
+    }
+    fn focus(&mut self, focused: bool) -> Result<()> {
+        self.set_focus(focused)
+    }
+    fn exit_status(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
+        self.child.0.try_wait()
+    }
+    fn shutdown(&mut self) {
+        self.stop_child();
     }
 }
 
@@ -1093,7 +1026,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     Ok(result.map_err(|e| io::Error::other(e.to_string())))
 }
 fn play(
-    gui: &mut PrivateGui,
+    gui: &mut impl OffscreenSession,
     output: &mut KittyOutput<'_>,
     initial: Projection,
     font: FontSize,
@@ -1101,7 +1034,7 @@ fn play(
 ) -> Result<()> {
     let mut projection = Some(initial);
     let mut next = Instant::now();
-    while !stop.requested() && !gui.child.finished()? {
+    while !stop.requested() && gui.exit_status()?.is_none() {
         // Keep the entire sequence, including a fast drag's excursion and
         // return. The ordered bounded input queue cancels on overload.
         for _ in 0..64 {
@@ -1139,10 +1072,11 @@ fn play(
                 gui.focus(projection.is_some())?;
                 continue;
             }
-            if let Some(p) = projection {
-                if output.images.ready() {
-                    gui.event(input, p)?;
-                }
+            if let Some(input) = projection
+                .filter(|_| output.images.ready())
+                .and_then(|p| VirtualInput::project(input, p))
+            {
+                gui.event(input)?;
             }
         }
         gui.tick()?;
@@ -1157,10 +1091,10 @@ fn play(
                         // the owned child becomes waitable. Give it a bounded
                         // chance to exit, then still check its exit status.
                         let deadline = Instant::now() + Duration::from_millis(300);
-                        while !gui.child.finished()? && Instant::now() < deadline {
+                        while gui.exit_status()?.is_none() && Instant::now() < deadline {
                             thread::sleep(Duration::from_millis(10));
                         }
-                        if gui.child.finished()? {
+                        if gui.exit_status()?.is_some() {
                             break;
                         }
                         return Err(error);
@@ -1173,7 +1107,7 @@ fn play(
         }
         thread::sleep(Duration::from_millis(5));
     }
-    if let Some(status) = gui.child.0.try_wait()? {
+    if let Some(status) = gui.exit_status()? {
         if !status.success() {
             return Err(format!("private GUI exited with {status}").into());
         }
@@ -1232,15 +1166,24 @@ mod tests {
             symbols: vec![0xffe1, 0, 0xffe3, 0, b'q' as u32, b'Q' as u32],
         };
         assert_eq!(
-            keys.keys(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
+            keys.keys(KeyStroke {
+                code: KeyCode::Char('q'),
+                modifiers: KeyModifiers::CONTROL
+            }),
             Some(vec![9, 10])
         );
         assert_eq!(
-            keys.keys(KeyEvent::new(KeyCode::Char('Q'), KeyModifiers::NONE)),
+            keys.keys(KeyStroke {
+                code: KeyCode::Char('Q'),
+                modifiers: KeyModifiers::NONE
+            }),
             Some(vec![8, 10])
         );
         assert!(keys
-            .keys(KeyEvent::new(KeyCode::Char('å'), KeyModifiers::NONE))
+            .keys(KeyStroke {
+                code: KeyCode::Char('å'),
+                modifiers: KeyModifiers::NONE
+            })
             .is_none());
     }
 }

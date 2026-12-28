@@ -64,6 +64,7 @@ mod session;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "session/native.rs"]
 mod session;
+pub(super) mod shared_card_paint;
 pub(super) mod shortcut_help;
 pub(super) mod sound;
 pub(super) mod spacing_setting;

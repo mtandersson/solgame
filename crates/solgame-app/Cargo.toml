@@ -24,7 +24,7 @@ accesskit = ["screen-reader"]
 # Play in a terminal with `solgame --tui`.
 tui = ["dep:ratatui", "dep:serde_json"]
 # Optional pixel card artwork in a terminal; plain TUI remains independent.
-tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree", "x11rb?/xtest"]
+tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree", "x11rb?/xtest", "dep:signal-hook"]
 
 [build-dependencies]
 flate2 = { optional = true, version = "1" }
@@ -59,6 +59,7 @@ pangocairo = { version = "0.21", optional = true }
 # Asks the desktop for a dark or light look. The screen reader needs it too.
 zbus = { version = "5.19.1", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
 x11rb = { optional = true, version = "0.14", features = ["randr", "res"] }
+signal-hook = { optional = true, version = "0.3" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { optional = true, version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }

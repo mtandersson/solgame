@@ -306,9 +306,13 @@ impl LookPicker {
     }
 
     pub fn draw(self, look: Appearance) {
-        frame().show(|mouse| {
-            self.paint(look, mouse);
-        });
+        // Keep the full-size preview at its normal brightness.
+        let frame = frame();
+        frame.paint(|| self.paint(look, frame.cursor()));
+    }
+
+    pub(crate) fn board_look(self, look: Appearance) -> Appearance {
+        self.with(self.selected, look)
     }
 
     fn label(self, index: usize, look: &Appearance) -> String {
@@ -333,7 +337,7 @@ impl LookPicker {
             (keys, palette().muted)
         };
         words(text, 170., 148., 17., rgb(ink));
-        let shown = self.with(self.selected, look);
+        let shown = self.board_look(look);
         shown.table.draw(PREVIEW);
         card_back_themed(sample_rect(0), shown.back);
         for (index, card) in SAMPLE.into_iter().enumerate() {
@@ -469,9 +473,11 @@ mod tests {
                 picker.point(slot(5, kind.len()).center(), &mut look),
                 Action::KeepOpen
             );
+            let preview = picker.board_look(look);
             assert_eq!(picker.point(BACK.center(), &mut look), Action::Cancel);
             assert_eq!(look, Appearance::default());
             assert_eq!(picker.point(APPLY.center(), &mut look), Action::Accept);
+            assert_eq!(preview, look);
             assert_ne!(look, Appearance::default());
             assert_eq!(LookPicker::new(kind, &look).selected, 5);
         }

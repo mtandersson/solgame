@@ -829,6 +829,12 @@ enum Images {
     Baseline(BaselineOutput),
 }
 impl Images {
+    fn period(&self) -> Duration {
+        match self {
+            Self::Dirty(_) => FRAME_TIME,
+            Self::Baseline(_) => Duration::from_millis(100),
+        }
+    }
     fn ready(&self) -> bool {
         match self {
             Self::Dirty(images) => images.ready(),
@@ -1051,7 +1057,7 @@ fn play(
         }
         gui.tick()?;
         if Instant::now() >= next {
-            next = Instant::now() + FRAME_TIME;
+            next = Instant::now() + output.images.period();
             if let Some(p) = projection {
                 let now = Instant::now();
                 let image = match gui.capture() {

@@ -80,6 +80,11 @@ fn other(io: &str) -> io::Error {
 }
 
 impl GenericTable {
+    /// Share the attempt timeline with the host's animation and input timers.
+    pub fn clock(&self) -> Arc<dyn Clock> {
+        self.attempt.clock()
+    }
+
     pub fn new(game_id: &str, seed: u64) -> io::Result<Self> {
         Self::new_with_clock(game_id, seed, Arc::new(SystemClock))
     }

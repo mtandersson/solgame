@@ -200,7 +200,7 @@ pub(crate) fn see_turn(matrix: &Mat4) {
 
 /// Put the drawings that are done on the graphics card, and let go of old ones.
 pub(crate) fn begin_frame() {
-    let now = CLOCK.get() + f64::from(get_frame_time().min(0.1));
+    let now = CLOCK.get() + f64::from(crate::ui_time::delta().min(0.1));
     CLOCK.set(now);
     CACHE.with(|cache| {
         for entry in cache.borrow_mut().iter_mut() {

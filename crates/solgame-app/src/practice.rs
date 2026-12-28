@@ -226,7 +226,7 @@ impl Practice {
             self.update(
                 pressed(0, KeyCode::Space),
                 pressed(1, KeyCode::Right),
-                get_frame_time().min(0.1),
+                crate::ui_time::delta().min(0.1),
             );
         }
         board::set_visible_span(0., 1000.);

@@ -8,7 +8,6 @@ use crate::{
     table_input::DRAG_DISTANCE,
 };
 use macroquad::prelude::*;
-use solgame_app::clock::{Clock, SystemClock};
 use solgame_app::{announcer::card_name, generic_board::GenericBoard, generic_table::GenericTable};
 use solgame_core::engine::{Fit, RuleGame, ZoneId};
 use std::cell::Cell;
@@ -75,7 +74,7 @@ pub fn press() -> Option<Press> {
 
 /// The pile to show the cards for in this frame.
 fn target(game: &RuleGame) -> Option<ZoneId> {
-    let press = press().filter(|press| press.shows(SystemClock.now().as_secs_f64()))?;
+    let press = press().filter(|press| press.shows(crate::ui_time::seconds()))?;
     (game.is_full_cell(press.zone) || game.takes_cards(press.zone)).then_some(press.zone)
 }
 

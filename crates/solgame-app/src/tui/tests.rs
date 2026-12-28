@@ -115,22 +115,23 @@ fn only_the_top_card_of_a_draw_can_be_clicked() {
 
 #[test]
 fn auto_goes_on_at_the_next_move_after_an_undo() {
-    let mut app = app("klondike-draw1", 5);
-    app.session_auto = true;
+    let clock = std::sync::Arc::new(solgame_app::clock::ManualClock::default());
+    let table = GenericTable::new_with_clock("klondike-draw1", 5, clock.clone()).unwrap();
+    let mut app = App::new(table, Err(io::Error::other("no history")), true);
     app.table.inherit_autoplay(true, true);
     for key in ['d', 'u'] {
         press(&mut app, KeyCode::Char(key));
         app.tick();
     }
     let home = app.table.game.cards_home();
-    std::thread::sleep(Duration::from_millis(300));
+    clock.advance(Duration::from_millis(300));
     app.tick();
     assert_eq!(app.table.game.cards_home(), home, "paused by the undo");
     press(&mut app, KeyCode::Char('d'));
     app.tick();
     // The ace of hearts is open in this deal.
     for _ in 0..3 {
-        std::thread::sleep(Duration::from_millis(300));
+        clock.advance(Duration::from_millis(300));
         app.tick();
     }
     assert!(app.table.game.cards_home() > home);
@@ -151,4 +152,24 @@ fn terminal_win_reports_storage_failure_once_without_opening_a_window_dialog() {
     assert!(app.error.is_none());
     #[cfg(feature = "window")]
     assert!(!crate::win_dialog::pending());
+}
+
+#[test]
+fn finish_waits_for_the_table_clock() {
+    let clock = std::sync::Arc::new(solgame_app::clock::ManualClock::default());
+    let mut table = GenericTable::new_with_clock("klondike-draw1", 5, clock.clone()).unwrap();
+    crate::frontend::play_until(&mut table, |table| {
+        solgame_core::engine::assist::finish_plan(&table.game).is_some_and(|plan| plan.len() > 2)
+    });
+    table.toggle_finish();
+    let mut app = App::new(table, Err(io::Error::other("no history")), false);
+    app.tick();
+    let remaining = app.table.finish_remaining();
+    assert!(remaining >= 2);
+    clock.advance(Duration::from_millis(149));
+    app.tick();
+    assert_eq!(app.table.finish_remaining(), remaining);
+    clock.advance(Duration::from_millis(1));
+    app.tick();
+    assert_eq!(app.table.finish_remaining(), remaining - 1);
 }

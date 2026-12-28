@@ -385,8 +385,7 @@ impl App {
 
     /// Play for the player where Auto or Finish does.
     fn tick(&mut self) {
-        use solgame_app::clock::{Clock, SystemClock};
-        let now = SystemClock.now();
+        let now = self.table.clock().now();
         let blocked = self.chooser.is_some() || self.help.is_some() || self.confirm.is_some();
         self.table.set_clock_paused(
             self.chooser.is_some()

@@ -107,7 +107,7 @@ impl Catalog {
             return false;
         }
         use KeyCode::*;
-        let now = get_time();
+        let now = crate::ui_time::seconds();
         let mut used = false;
         for key in [Backspace, Delete, Left, Right, Home, End] {
             if self.caret.typed(key, now) {
@@ -187,7 +187,7 @@ impl Catalog {
         } else {
             words(&self.query[start..end], x, y, size, rgb(p.ink));
         }
-        if focused && self.caret.lit(get_time()) {
+        if focused && self.caret.lit(crate::ui_time::seconds()) {
             let x = x + text_width(&self.query[start..caret], size);
             draw_line(x, y - size, x, y + size / 4., 2., rgb(p.ink));
         }

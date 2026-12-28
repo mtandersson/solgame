@@ -398,7 +398,7 @@ pub fn menu_input(mouse: Vec2, pressed: bool, enabled: bool) -> MenuInput {
             None
         };
         if m.hover.map(|(t, _)| t) != hovered {
-            m.hover = hovered.map(|t| (t, get_time()));
+            m.hover = hovered.map(|t| (t, crate::ui_time::seconds()));
         }
         result
     })
@@ -504,7 +504,10 @@ pub fn draw_menu(mouse: Vec2) {
             return;
         }
         let Some(open) = m.open else {
-            if let Some((tool, _)) = m.hover.filter(|(_, t)| get_time() - t >= 0.5) {
+            if let Some((tool, _)) = m
+                .hover
+                .filter(|(_, t)| crate::ui_time::seconds() - t >= 0.5)
+            {
                 let label = format!("{} ({})", item_label(tool), tool.key());
                 let w = crate::art::text_width(&label, 15.) + 20.;
                 let x = (tool.rect().center().x - w / 2.).clamp(0., crate::W - w);

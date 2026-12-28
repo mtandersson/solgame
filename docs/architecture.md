@@ -81,7 +81,13 @@ attempt and must leave the original result intact.
 [Frontend](../crates/solgame-app/src/frontend.rs) shares command handling,
 Auto and win recording between the graphical board (`BoardFrame`) and the
 terminal (`tui::App`). Each interface runs its own event loop, translates
-input, supplies the clock for Auto and decides how to present a win.
+input and decides how to present a win.
+
+The table's [Clock](../crates/solgame-app/src/clock.rs) drives Auto and Finish.
+The start screen and game loop each sample it once per frame. Nested UI code
+uses `ui_time::seconds()` and `ui_time::delta()` for effects and input timing.
+Tests advance `ManualClock` explicitly. Searches that need to yield within a
+frame measure their work with a live monotonic `platform::Instant` instead.
 
 - `generic_table::GenericTable` holds the deal being played: focus, selection,
   undo, Auto and saving. Mouse and keyboard end in the same calls.

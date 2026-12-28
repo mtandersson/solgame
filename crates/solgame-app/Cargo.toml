@@ -46,7 +46,7 @@ accesskit_unix = { version = "0.24", optional = true }
 # The version piet-common uses, so that Pango and Cairo are built once.
 pangocairo = { version = "0.21", optional = true }
 # Asks the desktop for a dark or light look. The screen reader needs it too.
-zbus = { version = "5", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
+zbus = { version = "5.19.1", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
 x11rb = { version = "0.14", features = ["randr", "res"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

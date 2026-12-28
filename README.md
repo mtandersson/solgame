@@ -123,17 +123,24 @@ clipboard stays inside the private display. The first prototype forwards ASCII
 keyboard commands, click/drag, scroll and modifiers, not desktop file drops or
 full Unicode/IME input. Ordered mouse and key events have a short best-effort
 GUI-frame dwell (not a hard real-time acknowledgement). Severe input overload
-cancels pending gestures rather than replaying stale clicks. Resize letterboxes the same virtual GUI framebuffer;
+cancels pending gestures rather than replaying stale clicks. The GUI fills the
+terminal pane, and resize changes the same private GUI window and its input
+projection without starting a new game; oversized panes scale the image to
+fit a bounded 3840×2160 virtual framebuffer.
 Ctrl+C ends the experiment, Ctrl+Q follows the normal GUI exit. Ordinary
 interrupt/termination signals after successful GUI startup also run cleanup;
 SIGKILL, interruption during startup or machine failure
 may leave temporary files or terminal state behind. The child lifeline and
 private X server still keep normal shutdown independent of the desktop. The bridge
-limits capture to at most 10 per second, at most 1280×960 and at most 1 MB
-compressed base64 payload per frame; unchanged pictures are skipped. It does
-not implement partial-frame/delta encoding yet. The cap is not guaranteed
-achieved FPS. Xvfb and a negotiated compressed Kitty graphics protocol are
-required; otherwise ordinary text mode starts before any GUI game begins.
+captures the newest frame at up to approximately 30 reads per second, compares
+cell-aligned native pixel tiles, then losslessly compresses **only changed
+rectangles**. It edits the same Kitty root image in place in a synchronized
+update; no image-ID swap, terminal clear or retransmission of unchanged pixels
+during ordinary rendering. (The existing GUI still renders normally; this
+optimization is in the terminal transport.) The capture limit is not guaranteed
+display FPS. Xvfb and a negotiated compressed Kitty graphics protocol with
+a successful in-place root-frame edit probe are required; otherwise ordinary
+text mode starts before any GUI game begins.
 The ordinary GUI and text/card-only terminal modes remain unchanged.
 
 ### In a browser

@@ -12,6 +12,10 @@ pub enum Closing {
     Loses = 2,
 }
 
+/// Bound the private framebuffer without constraining the ordinary desktop.
+pub const PRIVATE_GUI_MAX_WIDTH: u16 = 3840;
+pub const PRIVATE_GUI_MAX_HEIGHT: u16 = 2160;
+
 /// Internal, Linux-only disposable framebuffer experiment child. The bridge
 /// starts it with a private authenticated display and a separate profile.
 pub fn offscreen_child() -> bool {

@@ -128,7 +128,8 @@ full Unicode/IME input. Ordered mouse and key events have a short best-effort
 GUI-frame dwell (not a hard real-time acknowledgement). Severe input overload
 cancels pending gestures rather than replaying stale clicks. Resize letterboxes the same virtual GUI framebuffer;
 Ctrl+C ends the experiment, Ctrl+Q follows the normal GUI exit. Ordinary
-interrupt/termination signals also run cleanup; SIGKILL or machine failure
+interrupt/termination signals after successful GUI startup also run cleanup;
+SIGKILL, interruption during startup or machine failure
 may leave temporary files or terminal state behind. The child lifeline and
 private X server still keep normal shutdown independent of the desktop. The bridge
 limits capture to at most 10 per second, at most 1280×960 and at most 1 MB

@@ -49,20 +49,17 @@ impl Store {
     /// Games with the player's own rules that have an unfinished deal in a slot.
     pub fn own_rules_slots() -> Vec<SpecGame> {
         Self::for_user()
-            .map(|main| Self::own_rules_in(&main.0.with_file_name("saves")))
+            .map(|main| Self::own_rules_in(fs::storage(), &main.0.with_file_name("saves")))
             .unwrap_or_default()
     }
 
-    fn own_rules_in(dir: &Path) -> Vec<SpecGame> {
-        let Ok(files) = fs::read_dir(dir) else {
+    fn own_rules_in(storage: &dyn fs::Storage, dir: &Path) -> Vec<SpecGame> {
+        let Ok(files) = storage.list(dir) else {
             return Vec::new();
         };
         let mut games: Vec<_> = files
-            .flatten()
-            .filter_map(|file| {
-                let name = file.file_name();
-                SpecGame::from_id(name.to_str()?.strip_suffix(".bin")?)
-            })
+            .into_iter()
+            .filter_map(|name| SpecGame::from_id(name.to_str()?.strip_suffix(".bin")?))
             .filter(|game| game.has_own_rules())
             .collect();
         games.sort_unstable();
@@ -75,14 +72,11 @@ impl Store {
 
     /// Delete the slot. A missing file is success.
     pub fn clear(&self) -> io::Result<()> {
-        match fs::remove_file(&self.0) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        }
+        fs::storage().remove(&self.0)
     }
 
     pub(super) fn read(&self) -> io::Result<Option<Vec<u8>>> {
-        fs::read_limited(&self.0, save::MAX_FILE as u64)
+        fs::storage().read(&self.0, save::MAX_FILE as u64)
     }
 
     pub(super) fn write_atomic(&self, bytes: &[u8], label: &str) -> io::Result<()> {
@@ -136,18 +130,19 @@ impl Store {
 
 #[test]
 fn slots_of_own_rules_are_found_by_file_name() -> io::Result<()> {
-    let dir = std::env::temp_dir().join(format!("solgame-own-slots-{}", std::process::id()));
-    fs::create_dir_all(&dir)?;
+    use fs::Storage as _;
+    let storage = fs::isolated_storage();
+    let dir = Path::new("/data/solgame/saves");
     for name in [
         "freecell--ek.bin",
         "freecell.bin",
         "freecell--zz.bin",
         "x.tmp",
     ] {
-        fs::write(dir.join(name), b"")?;
+        storage.replace(&dir.join(name), b"", None)?;
     }
-    let found = Store::own_rules_in(&dir);
+    let found = Store::own_rules_in(&storage, dir);
     assert_eq!(found, [SpecGame::from_id("freecell--ek").unwrap()]);
-    assert!(Store::own_rules_in(&dir.join("missing")).is_empty());
-    fs::remove_dir_all(dir)
+    assert!(Store::own_rules_in(&storage, &dir.join("missing")).is_empty());
+    Ok(())
 }

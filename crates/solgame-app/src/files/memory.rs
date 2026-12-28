@@ -20,10 +20,84 @@ enum Node {
 }
 
 type Tree = BTreeMap<PathBuf, Node>;
-static TREE: Mutex<Tree> = Mutex::new(BTreeMap::new());
+use super::Storage;
+
+pub(super) static BROWSER: MemoryStorage = MemoryStorage {
+    files: Mutex::new(BTreeMap::new()),
+    notify: changed,
+};
+
+pub(super) struct MemoryStorage {
+    files: Mutex<Tree>,
+    notify: fn(&Tree, &Path),
+}
+
+impl MemoryStorage {
+    #[cfg(test)]
+    pub(super) fn isolated() -> Self {
+        Self {
+            files: Mutex::new(Tree::new()),
+            notify: |_, _| {},
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Tree> {
+        self.files.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 fn tree() -> MutexGuard<'static, Tree> {
-    TREE.lock().unwrap_or_else(PoisonError::into_inner)
+    BROWSER.lock()
+}
+
+impl Storage for MemoryStorage {
+    fn read(&self, path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
+        let tree = self.lock();
+        match tree.get(path) {
+            Some(Node::File { bytes, .. }) if bytes.len() as u64 <= limit => {
+                Ok(Some(bytes.clone()))
+            }
+            None if !is_dir(&tree, path) => Ok(None),
+            _ => error(ErrorKind::InvalidData),
+        }
+    }
+
+    fn replace(&self, path: &Path, bytes: &[u8], modified: Option<SystemTime>) -> io::Result<()> {
+        let mut tree = self.lock();
+        if is_dir(&tree, path) {
+            return error(ErrorKind::IsADirectory);
+        }
+        ensure_dirs(&mut tree, path.parent().ok_or(ErrorKind::InvalidInput)?)?;
+        tree.insert(
+            path.into(),
+            Node::File {
+                bytes: bytes.to_vec(),
+                modified: modified.unwrap_or_else(platform::wall_clock),
+            },
+        );
+        (self.notify)(&tree, path);
+        Ok(())
+    }
+
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        let mut tree = self.lock();
+        match tree.get(path) {
+            Some(Node::File { .. }) => {
+                tree.remove(path);
+                (self.notify)(&tree, path);
+                Ok(())
+            }
+            Some(Node::Dir) => error(ErrorKind::IsADirectory),
+            None => Ok(()),
+        }
+    }
+
+    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>> {
+        Ok(entries(&self.lock(), dir)?
+            .into_iter()
+            .map(|e| e.file_name())
+            .collect())
+    }
 }
 
 /// Take over the files of earlier visits. Call once, before any file is used.
@@ -242,17 +316,6 @@ pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<(
     Ok(())
 }
 
-/// Write a whole file that was last changed at `modified`.
-pub fn write_dated(path: &Path, contents: &[u8], modified: SystemTime) -> io::Result<()> {
-    write(path, contents)?;
-    let mut tree = tree();
-    if let Some(Node::File { modified: time, .. }) = tree.get_mut(path) {
-        *time = modified;
-    }
-    changed(&tree, path);
-    Ok(())
-}
-
 pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
     let path = path.as_ref();
     let mut tree = tree();
@@ -312,8 +375,10 @@ pub fn create_dir(path: impl AsRef<Path>) -> io::Result<()> {
 }
 
 pub fn create_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
-    let path = path.as_ref();
-    let mut tree = tree();
+    ensure_dirs(&mut tree(), path.as_ref())
+}
+
+fn ensure_dirs(tree: &mut Tree, path: &Path) -> io::Result<()> {
     for dir in path.ancestors() {
         if matches!(tree.get(dir), Some(Node::File { .. })) {
             return error(ErrorKind::AlreadyExists);
@@ -360,9 +425,11 @@ impl DirEntry {
 }
 
 pub fn read_dir(path: impl AsRef<Path>) -> io::Result<impl Iterator<Item = io::Result<DirEntry>>> {
-    let path = path.as_ref();
-    let tree = tree();
-    if !is_dir(&tree, path) {
+    Ok(entries(&tree(), path.as_ref())?.into_iter().map(Ok))
+}
+
+fn entries(tree: &Tree, path: &Path) -> io::Result<Vec<DirEntry>> {
+    if !is_dir(tree, path) {
         return error(if tree.contains_key(path) {
             ErrorKind::NotADirectory
         } else {
@@ -374,9 +441,9 @@ pub fn read_dir(path: impl AsRef<Path>) -> io::Result<impl Iterator<Item = io::R
         .map(|(entry, _)| entry)
         .take_while(|entry| entry.starts_with(path))
         .filter(|entry| entry.parent() == Some(path))
-        .map(|entry| Ok(DirEntry(entry.clone())))
+        .map(|entry| DirEntry(entry.clone()))
         .collect();
-    Ok(entries.into_iter())
+    Ok(entries)
 }
 
 #[cfg(test)]
@@ -442,7 +509,9 @@ mod tests {
     fn a_dated_file_keeps_its_date() {
         let path = Path::new("/dated/x");
         create_dir_all("/dated").unwrap();
-        write_dated(path, b"win", SystemTime::UNIX_EPOCH).unwrap();
+        BROWSER
+            .replace(path, b"win", Some(SystemTime::UNIX_EPOCH))
+            .unwrap();
         assert_eq!(read(path).unwrap(), b"win");
         let modified = symlink_metadata(path).unwrap().modified().unwrap();
         assert_eq!(modified, SystemTime::UNIX_EPOCH);

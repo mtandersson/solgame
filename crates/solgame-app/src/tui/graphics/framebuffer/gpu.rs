@@ -11,6 +11,41 @@ use std::{
 };
 
 const TIMEOUT: Duration = Duration::from_secs(2);
+
+fn authenticate(socket: &UnixStream, expected_pid: u32) -> Result<()> {
+    let peer = rustix::net::sockopt::get_socket_peercred(socket)?;
+    if peer.pid.as_raw_nonzero().get() as u32 != expected_pid {
+        return Err("private GPU socket peer is not the owned child".into());
+    }
+    Ok(())
+}
+
+// The timeout covers the whole message, not each individual partial read.
+fn read_until(socket: &UnixStream, mut buffer: &mut [u8], deadline: Instant) -> io::Result<()> {
+    while !buffer.is_empty() {
+        let remain = deadline.saturating_duration_since(Instant::now());
+        if remain.is_zero() {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "private GPU frame timeout",
+            ));
+        }
+        socket.set_read_timeout(Some(remain))?;
+        let mut reader = socket;
+        match reader.read(buffer) {
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "private GPU disconnected",
+                ));
+            }
+            Ok(n) => buffer = &mut buffer[n..],
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
 pub(super) struct GpuListener(UnixListener);
 impl GpuListener {
     pub fn bind(path: &Path) -> io::Result<Self> {
@@ -22,7 +57,10 @@ impl GpuListener {
         let deadline = Instant::now() + TIMEOUT;
         loop {
             match self.0.accept() {
-                Ok((socket, _)) => return GpuFrames::handshake(socket),
+                Ok((socket, _)) => {
+                    authenticate(&socket, child.0.id())?;
+                    return GpuFrames::handshake(socket);
+                }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     if child.finished()? || Instant::now() >= deadline {
                         return Err("private GPU frame producer did not connect".into());
@@ -57,12 +95,13 @@ fn hardware_renderer(renderer: &str) -> bool {
         .any(|tag| name.contains(tag))
 }
 impl GpuFrames {
-    fn handshake(mut stream: UnixStream) -> Result<Self> {
+    fn handshake(stream: UnixStream) -> Result<Self> {
         stream.set_nonblocking(false)?;
         stream.set_read_timeout(Some(TIMEOUT))?;
         stream.set_write_timeout(Some(TIMEOUT))?;
+        let deadline = Instant::now() + TIMEOUT;
         let mut header = [0; 7];
-        stream.read_exact(&mut header)?;
+        read_until(&stream, &mut header, deadline)?;
         if &header[..5] != b"MQFP1" {
             return Err("private GPU frame protocol mismatch".into());
         }
@@ -71,7 +110,7 @@ impl GpuFrames {
             return Err("invalid private GPU renderer length".into());
         }
         let mut bytes = vec![0; length];
-        stream.read_exact(&mut bytes)?;
+        read_until(&stream, &mut bytes, deadline)?;
         let renderer = String::from_utf8(bytes)?;
         if !hardware_renderer(&renderer) {
             return Err(format!("offscreen EGL selected a CPU renderer: {renderer}").into());
@@ -87,9 +126,10 @@ impl GpuFrames {
         // under a new input projection. The parent never queues requests.
         for _ in 0..3 {
             let mut socket = &self.stream;
+            let deadline = Instant::now() + TIMEOUT;
             socket.write_all(b"F")?;
             let mut header = [0; 16];
-            socket.read_exact(&mut header)?;
+            read_until(socket, &mut header, deadline)?;
             if &header[..4] != b"RGBA" {
                 return Err("private GPU pixel protocol mismatch".into());
             }
@@ -106,7 +146,7 @@ impl GpuFrames {
             }
             let size = (width as u16, height as u16);
             let mut rgba = vec![0; length as usize];
-            socket.read_exact(&mut rgba)?;
+            read_until(socket, &mut rgba, deadline)?;
             if size == expected {
                 return RawFrame::new_gpu(size, rgba);
             }
@@ -117,6 +157,12 @@ impl GpuFrames {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn socket_requires_the_owned_peer_process() {
+        let (socket, _peer) = UnixStream::pair().unwrap();
+        assert!(authenticate(&socket, std::process::id()).is_ok());
+        assert!(authenticate(&socket, std::process::id().wrapping_add(1)).is_err());
+    }
     #[test]
     fn rejects_known_cpu_renderers() {
         for name in [

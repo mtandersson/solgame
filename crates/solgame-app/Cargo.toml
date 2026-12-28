@@ -60,7 +60,7 @@ pangocairo = { version = "0.21", optional = true }
 zbus = { version = "5.19.1", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
 x11rb = { optional = true, version = "0.14", features = ["randr", "res"] }
 signal-hook = { optional = true, version = "0.3" }
-rustix = { optional = true, version = "0.38", features = ["event"] }
+rustix = { optional = true, version = "0.38", features = ["event", "net"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { optional = true, version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }

@@ -690,6 +690,8 @@ where
         }
     }
     if offscreen {
+        // Drop the actual GUI while its GL context is still current.
+        drop(event_handler);
         (egl_lib.eglMakeCurrent)(
             egl_display,
             std::ptr::null_mut(),

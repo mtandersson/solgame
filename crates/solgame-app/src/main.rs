@@ -371,13 +371,6 @@ fn current_save(table: &GenericTable) -> Result<solgame_core::engine::save::Save
     table.save().map_err(|e| e.to_string())
 }
 
-/// The deal a browser must keep while it is played: unfinished, with moves.
-#[cfg(target_arch = "wasm32")]
-fn open_deal(table: &GenericTable) -> Option<Result<solgame_core::engine::save::SaveGame, String>> {
-    let open = table.game.outcome() == GenericOutcome::Playing && table.attempt_state().1.is_some();
-    open.then(|| current_save(table))
-}
-
 /// Result of switching games with automatic per-game saves.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct SwitchOutcome {

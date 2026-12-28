@@ -56,6 +56,12 @@ pub(super) mod run_clear;
 pub(super) mod screen_reader;
 pub(super) mod series_dialog;
 pub(super) mod services;
+#[cfg(target_arch = "wasm32")]
+#[path = "session/browser.rs"]
+mod session;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "session/native.rs"]
+mod session;
 pub(super) mod shortcut_help;
 pub(super) mod sound;
 pub(super) mod spacing_setting;
@@ -806,8 +812,7 @@ pub(super) fn run() {
 async fn window() {
     #[cfg(screen_reader)]
     let mut reader = screen_reader::Reader::new();
-    #[cfg(target_arch = "wasm32")]
-    solgame_app::files::load();
+    session::load();
     // Before any setting, record or saved deal is read.
     let imported = solgame_app::backup::Folders::for_user()
         .ok()
@@ -839,11 +844,7 @@ async fn window() {
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut quiet_resume = false;
     if !explicit_seed {
-        #[cfg(not(target_arch = "wasm32"))]
-        let last = autosave::restore_last(view_options::current().autosave, &history);
-        #[cfg(target_arch = "wasm32")]
-        let last =
-            autosave::TableFile::for_user().restore(view_options::current().autosave, &history);
+        let last = session::restore(view_options::current().autosave, &history);
         if let Ok(Some(saved)) = last {
             saved.install(&mut table);
             quiet_resume = true;
@@ -923,8 +924,7 @@ async fn window() {
     let mut ledger = deal_ledger::Ledger::new(quiet_resume);
     let mut lost_warning = lost_warning::Watch::default();
     let mut hints = Hints::default();
-    #[cfg(target_arch = "wasm32")]
-    let mut table_file = autosave::TableFile::for_user();
+    let mut session = session::Session::new();
     let clock = table.clock();
     let mut frames = FrameTicks::new(clock.as_ref());
     loop {
@@ -932,26 +932,12 @@ async fn window() {
         let now = frame.now.as_secs_f64();
         let dt = frame.delta.as_secs_f32();
         art::begin_card_frame();
-        if restart && cfg!(target_arch = "wasm32") {
-            restart = false;
-            solgame_app::platform::restart();
-        }
+        session::handle_restart(&mut restart);
         if restart || exit_requested() {
             break;
         }
         clipboard::settle(&mut checkpoint_status);
-        #[cfg(target_arch = "wasm32")]
-        {
-            view_options::sync_fullscreen();
-            let deal = table_file.update(
-                open_deal(&table),
-                window.focused,
-                view_options::current().autosave,
-            );
-            let note = matches!(&dialog, Some(Dialog::Play(open)) if open.unsaved());
-            use solgame_app::platform::{closing, Closing};
-            closing(if note { Closing::Loses } else { deal });
-        }
+        session.update(&table, window.focused, dialog.as_ref());
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
         // Consume once each frame, including frames dispatched to another
         // modal. Typing in a field cannot open Help later after that field closes.

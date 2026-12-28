@@ -83,17 +83,7 @@ impl StartScreen<'_> {
             ui_time::begin(&mut frames);
             macroquad::input::utils::repeat_all_miniquad_input(self.window, self.subscriber);
             self.window.question = false;
-            #[cfg(target_arch = "wasm32")]
-            {
-                view_options::sync_fullscreen();
-                use solgame_app::platform::{closing, Closing};
-                let text = matches!(&dialog, Some(Dialog::Play(open)) if open.unsaved());
-                closing(if text {
-                    Closing::Loses
-                } else {
-                    Closing::LosesNothing
-                });
-            }
+            session::start_frame(dialog.as_ref());
             #[cfg(screen_reader)]
             {
                 // A notice is read out until the next key or click.

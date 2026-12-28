@@ -2,7 +2,7 @@
 //! point at the kings in the middle and fanned outwards, so the outer edge of
 //! every covered card shows. The ring is as round as the window allows and
 //! widens to an ellipse on a low table.
-use macroquad::prelude::{vec2, Rect, Vec2};
+use crate::geometry::{vec2, Rect, Vec2};
 use std::f32::consts::{PI, TAU};
 
 const HOURS: usize = 12;

@@ -5,7 +5,7 @@
 //! geometry of its own. Cards are as wide as the window lets the columns be.
 
 use crate::board::{BoardLayout, MAX_PITCH, NARROW_CARD};
-use macroquad::prelude::Rect;
+use crate::geometry::Rect;
 use solgame_core::engine::{GameSpec, Layout, ZoneId, ZoneRole, ZoneSpec};
 
 /// The first row of piles, below the toolbar.

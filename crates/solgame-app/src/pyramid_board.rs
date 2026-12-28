@@ -1,6 +1,6 @@
 //! Where a pyramid without side columns puts its piles. The pyramid scales with
 //! the window height, so it has its own geometry instead of a fixed grid.
-use macroquad::prelude::Rect;
+use crate::geometry::Rect;
 use solgame_core::engine::{GameSpec, ZoneId, ZoneRole};
 use solgame_core::pyramid::Position;
 
@@ -180,7 +180,7 @@ mod tests {
     use super::*;
     use crate::generic_board::{GenericBoard, Hit};
     use crate::generic_table::GenericTable;
-    use macroquad::prelude::vec2;
+    use crate::geometry::vec2;
     use solgame_core::engine::pyramid::PYRAMID;
 
     #[test]

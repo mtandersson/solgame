@@ -12,26 +12,30 @@ path = "src/main.rs"
 [features]
 default = ["window", "system-text", "screen-reader"]
 # Without it, the program only plays in a terminal and needs `tui`.
-window = ["dep:zbus"]
+window = [
+    "dep:zbus", "dep:macroquad", "dep:image", "dep:flate2", "dep:roxmltree", "dep:image-webp",
+    "dep:resvg", "dep:x11rb", "dep:objc2", "dep:objc2-app-kit", "dep:windows-sys",
+]
 # Draw text with the engine of the system, on Linux Pango and Cairo. The bundled
 # font is used without it. The browser always has its own.
 system-text = ["dep:piet-common", "dep:pangocairo"]
-screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit/NSAccessibility", "objc2-app-kit/NSAccessibilityConstants", "objc2-app-kit/NSWindow", "objc2-app-kit/NSWorkspace"]
+screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit?/NSAccessibility", "objc2-app-kit?/NSAccessibilityConstants", "objc2-app-kit?/NSWindow", "objc2-app-kit?/NSWorkspace"]
 accesskit = ["screen-reader"]
 # Play in a terminal with `solgame --tui`.
 tui = ["dep:ratatui"]
 
 [build-dependencies]
-flate2 = "1"
-roxmltree = "0.21"
+flate2 = { optional = true, version = "1" }
+roxmltree = { optional = true, version = "0.21" }
 
 [dependencies]
-macroquad = { version = "0.4", default-features = false }
+glam = "0.27"
+macroquad = { optional = true, version = "0.4", default-features = false }
 # The version Macroquad uses, so that it is built once.
-image = { version = "0.24", default-features = false, features = ["bmp", "jpeg", "png"] }
-flate2 = "1"
-image-webp = "0.2"
-resvg = { version = "0.51", default-features = false, features = ["raster-images", "text"] }
+image = { optional = true, version = "0.24", default-features = false, features = ["bmp", "jpeg", "png"] }
+flate2 = { optional = true, version = "1" }
+image-webp = { optional = true, version = "0.2" }
+resvg = { optional = true, version = "0.51", default-features = false, features = ["raster-images", "text"] }
 solgame-core = { path = "../solgame-core" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -47,15 +51,15 @@ accesskit_unix = { version = "0.24", optional = true }
 pangocairo = { version = "0.21", optional = true }
 # Asks the desktop for a dark or light look. The screen reader needs it too.
 zbus = { version = "5.19.1", optional = true, default-features = false, features = ["async-io", "blocking-api"] }
-x11rb = { version = "0.14", features = ["randr", "res"] }
+x11rb = { optional = true, version = "0.14", features = ["randr", "res"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { optional = true, version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
+objc2 = { optional = true, version = "0.6" }
 objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSDictionary", "NSString", "NSValue"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSResponder", "NSScreen"] }
+objc2-app-kit = { optional = true, version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSResponder", "NSScreen"] }
 
 [lints.rust]
 unsafe_code = "deny"

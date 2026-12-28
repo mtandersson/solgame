@@ -1,5 +1,5 @@
 //! Shared board geometry. Rule commands and card selection stay in controllers.
-use macroquad::prelude::{Rect, Vec2};
+use crate::geometry::{Rect, Vec2};
 use solgame_core::Suit;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -792,7 +792,7 @@ impl BoardLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macroquad::prelude::vec2;
+    use crate::geometry::vec2;
 
     struct Sample(&'static [bool]);
     impl TableauView for Sample {

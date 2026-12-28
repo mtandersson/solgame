@@ -1,10 +1,26 @@
 //! Platform hosts translate events into these values. No window, renderer
 //! context or platform event loop is needed to evaluate them.
+use crate::geometry::{Rect, Vec2};
 use crate::{
     generic_board::{GenericBoard, Hit},
     generic_table::GenericTable,
 };
-use macroquad::prelude::{KeyCode, Rect, Vec2};
+#[cfg(feature = "window")]
+use macroquad::input::KeyCode;
+
+/// The subset of keys that acts directly on the table on both front ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayKey {
+    Enter,
+    Space,
+    Tab,
+    Left,
+    Right,
+    Up,
+    Down,
+    D,
+    Q,
+}
 use solgame_core::engine::{RuleGame, ZoneId};
 
 const X0: f32 = 14.;
@@ -99,7 +115,10 @@ impl Command {
     pub const fn rect(self) -> Rect {
         Rect::new(X0 + PITCH * self.index() as f32, Y, WIDTH, HEIGHT)
     }
+}
 
+#[cfg(feature = "window")]
+impl Command {
     pub const fn command(self) -> (&'static str, KeyCode, bool) {
         match self {
             Self::Games => ("Games", KeyCode::F10, false),
@@ -269,8 +288,8 @@ pub enum Navigation {
     Activate,
 }
 
-pub fn navigation(pressed: impl Fn(KeyCode) -> bool, shift: bool) -> Option<Navigation> {
-    use KeyCode::*;
+pub fn navigation(pressed: impl Fn(PlayKey) -> bool, shift: bool) -> Option<Navigation> {
+    use PlayKey::*;
     if pressed(Enter) || pressed(Space) {
         Some(Navigation::Activate)
     } else if pressed(Tab) || pressed(Left) || pressed(Right) {
@@ -310,17 +329,42 @@ impl PlayKeyEffect {
     }
 }
 
+#[cfg(feature = "window")]
 pub fn shared_keys(
     active: &mut GenericTable,
     pressed: impl Fn(KeyCode) -> bool,
     shift: bool,
 ) -> PlayKeyEffect {
+    play_keys(
+        active,
+        |key| {
+            pressed(match key {
+                PlayKey::Enter => KeyCode::Enter,
+                PlayKey::Space => KeyCode::Space,
+                PlayKey::Tab => KeyCode::Tab,
+                PlayKey::Left => KeyCode::Left,
+                PlayKey::Right => KeyCode::Right,
+                PlayKey::Up => KeyCode::Up,
+                PlayKey::Down => KeyCode::Down,
+                PlayKey::D => KeyCode::D,
+                PlayKey::Q => KeyCode::Q,
+            })
+        },
+        shift,
+    )
+}
+
+pub fn play_keys(
+    active: &mut GenericTable,
+    pressed: impl Fn(PlayKey) -> bool,
+    shift: bool,
+) -> PlayKeyEffect {
     let nav = navigation(&pressed, shift);
-    if nav.is_none() && !pressed(KeyCode::D) && !pressed(KeyCode::Q) {
+    if nav.is_none() && !pressed(PlayKey::D) && !pressed(PlayKey::Q) {
         return PlayKeyEffect::Unhandled;
     }
     active.begin_command();
-    if active.uses_group_selection() && pressed(KeyCode::Enter) {
+    if active.uses_group_selection() && pressed(PlayKey::Enter) {
         active.confirm_group();
     } else if let Some(nav) = nav {
         match nav {
@@ -332,7 +376,7 @@ pub fn shared_keys(
             Navigation::Depth(d) => active.change_depth(d),
             Navigation::Activate => active.activate(active.focus),
         }
-    } else if pressed(KeyCode::D) {
+    } else if pressed(PlayKey::D) {
         active.draw();
         return PlayKeyEffect::KeepFocusVisibility;
     } else {
@@ -394,6 +438,7 @@ impl Commands<'_> {
     }
     /// Resolve a native menu/accelerator event once. A menu notification
     /// takes precedence even if stale, so its key never falls through.
+    #[cfg(feature = "window")]
     pub fn resolve(
         &self,
         menu: Option<Command>,
@@ -625,25 +670,28 @@ impl BoardView<'_> {
 mod tests {
     use super::*;
     use crate::board::BoardLayout;
-    use macroquad::prelude::vec2;
-    use solgame_core::engine::{Game as _, ZoneRole};
+    use crate::geometry::vec2;
+    #[cfg(feature = "window")]
+    use solgame_core::engine::Game as _;
+    use solgame_core::engine::ZoneRole;
 
     #[test]
     fn a_key_that_leaves_focus_on_stock_retires_the_draw() {
-        for key in [KeyCode::Up, KeyCode::Q] {
+        for key in [PlayKey::Up, PlayKey::Q] {
             let mut table = GenericTable::new("klondike-draw1", 42).unwrap();
-            shared_keys(&mut table, |k| k == KeyCode::D, false);
+            play_keys(&mut table, |k| k == PlayKey::D, false);
             let draw = table.announcement();
             assert!(draw.starts_with("Drew "));
-            shared_keys(&mut table, |_| false, false);
+            play_keys(&mut table, |_| false, false);
             assert_eq!(table.announcement(), draw);
-            shared_keys(&mut table, |k| k == key, false);
+            play_keys(&mut table, |k| k == key, false);
             assert_eq!(table.announcement(), "Stock, 23 cards");
             assert!(table.message.is_empty());
         }
     }
 
     #[test]
+    #[cfg(feature = "window")]
     fn one_dispatch_for_menu_and_shortcut_with_the_same_save_timeline() {
         let mut table = GenericTable::new("klondike-draw1", 5).unwrap();
         let commands = Commands {

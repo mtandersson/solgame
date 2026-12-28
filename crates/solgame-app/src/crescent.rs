@@ -2,8 +2,8 @@
 //! inside it. The columns in the middle start lower, so every one of them can
 //! still grow downwards.
 
+use crate::geometry::Rect;
 use crate::large_board::{Piles, Row, ASPECT, CARD_WIDTH, LONG_COLUMN, MAX_CARD_WIDTH, ROW_GAP};
-use macroquad::prelude::Rect;
 use solgame_core::engine::{GameSpec, ZoneRole};
 
 /// Foundations in each of the two rows inside the arc.

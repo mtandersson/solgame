@@ -9,9 +9,9 @@ use crate::clock_board;
 use crate::crescent;
 use crate::desktop;
 use crate::dial::{self, Dial};
+use crate::geometry::{Rect, Vec2};
 use crate::large_board;
 use crate::table_motion::SweptRun;
-use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
     registry::{BoardProfile, DesktopProfile, Grid, Strip},
     DealRowWidth, EmptyAccepts, GameSpec, Layout, RuleGame, ZoneId, ZoneRole, ZoneSpec,
@@ -1239,7 +1239,7 @@ impl GenericBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macroquad::prelude::vec2;
+    use crate::geometry::vec2;
     use solgame_core::engine::{registry, Action, Game as _};
     use solgame_core::Suit;
 

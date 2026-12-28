@@ -8,55 +8,9 @@ use solgame_core::{
 };
 use std::f32::consts::{PI, TAU};
 
-/// The player's choice of animation (#900).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Style {
-    #[default]
-    Falling,
-    Fountain,
-    Wheel,
-    Wave,
-    /// Another one of these every time.
-    Random,
-}
+pub use crate::view_options::Style;
 
 impl Style {
-    pub const ALL: [Self; 5] = [
-        Self::Falling,
-        Self::Fountain,
-        Self::Wheel,
-        Self::Wave,
-        Self::Random,
-    ];
-
-    pub fn next(self) -> Self {
-        Self::ALL[(self as usize + 1) % Self::ALL.len()]
-    }
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Falling => "Win animation: Falling",
-            Self::Fountain => "Win animation: Fountain",
-            Self::Wheel => "Win animation: Wheel",
-            Self::Wave => "Win animation: Wave",
-            Self::Random => "Win animation: Random",
-        }
-    }
-
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::Falling => "falling",
-            Self::Fountain => "fountain",
-            Self::Wheel => "wheel",
-            Self::Wave => "wave",
-            Self::Random => "random",
-        }
-    }
-
-    pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|style| style.key() == key)
-    }
-
     /// One that can be played.
     fn pick(self, random: u64) -> Self {
         match self {

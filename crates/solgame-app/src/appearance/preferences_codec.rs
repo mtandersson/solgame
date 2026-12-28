@@ -10,75 +10,49 @@ use crate::themes::Theme;
 use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 
 impl Appearance {
-    pub(super) fn parse(input: &str) -> Self {
-        let mut result = Self::default();
-        for line in input.lines() {
-            match line {
-                "style=Classic" => result.style = Style::Classic,
-                // Dark was a style of its own before every style had a dark version.
-                "style=Dark" | "mode=Dark" => result.mode = Mode::Dark,
-                "mode=Light" => result.mode = Mode::Light,
-                "draw=3" => result.draw = DrawProfile::Three,
-                line if line.starts_with("face=") => {
-                    if let Some(theme) = FaceTheme::from_key(&line[5..]) {
-                        result.face = theme;
-                    }
+    pub(super) fn parse_visual(&mut self, line: &str) {
+        match line {
+            "style=Classic" => self.style = Style::Classic,
+            // Dark was a style of its own before every style had a dark version.
+            "style=Dark" | "mode=Dark" => self.mode = Mode::Dark,
+            "mode=Light" => self.mode = Mode::Light,
+            line if line.starts_with("face=") => {
+                if let Some(theme) = FaceTheme::from_key(&line[5..]) {
+                    self.face = theme;
                 }
-                line if line.starts_with("table=") => {
-                    if let Some(theme) = TableTheme::from_key(&line[6..]) {
-                        result.table = theme;
-                    }
-                }
-                line if line.starts_with("back=") => {
-                    if let Some(theme) = BackTheme::from_key(&line[5..]) {
-                        result.back = theme;
-                    }
-                }
-                line if line.starts_with("picture-fit=") => {
-                    if let Some(fit) = Fit::from_key(&line[12..]) {
-                        result.picture.fit = fit;
-                    }
-                }
-                line if line.starts_with("picture-shade=") => {
-                    let shade = line[14..].parse().ok();
-                    if let Some(shade) = shade.filter(|shade| SHADES.contains(shade)) {
-                        result.picture.shade = shade;
-                    }
-                }
-                line if line.starts_with("theme-") => {
-                    let own = line[6..].split_once('=').and_then(|(place, theme)| {
-                        let place = place.parse::<usize>().ok()?.checked_sub(1)?;
-                        Some((result.own.get_mut(place)?, Theme::parse(theme)?))
-                    });
-                    if let Some((place, theme)) = own {
-                        *place = Some(theme);
-                    }
-                }
-                "motion=reduced" => result.reduced_motion = true,
-                "suits=four-colour" => result.four_colour = true,
-                "auto-move=on" => result.auto_move = true,
-                "forced-reveals=on" => result.forced_reveals = true,
-                "right-foundation=on" => result.right_foundation = Some(true),
-                "right-foundation=off" => result.right_foundation = Some(false),
-                "double-foundation=on" => result.double_foundation = Some(true),
-                "double-foundation=off" => result.double_foundation = Some(false),
-                "input=click" => result.input = InputStyle::Click,
-                "input=drag" => result.input = InputStyle::Drag,
-                "single=on" => result.single = true,
-                "double-tableau=on" => result.double_tableau = true,
-                "right-tableau=on" => result.right_tableau = true,
-                "drop-hints=on" => result.drop_hints = true,
-                "stuck=off" => result.show_stuck = false,
-                "warn-lost=on" => result.warn_lost = true,
-                "timer=off" => result.show_timer = false,
-                "klondike-score=none" => result.scoring = ScoringMode::None,
-                "klondike-score=standard" => result.scoring = ScoringMode::Standard,
-                "klondike-score=vegas" => result.scoring = ScoringMode::Vegas,
-                "confirm-abandon=off" => result.confirm_abandon = false,
-                _ => {}
             }
+            line if line.starts_with("table=") => {
+                if let Some(theme) = TableTheme::from_key(&line[6..]) {
+                    self.table = theme;
+                }
+            }
+            line if line.starts_with("back=") => {
+                if let Some(theme) = BackTheme::from_key(&line[5..]) {
+                    self.back = theme;
+                }
+            }
+            line if line.starts_with("picture-fit=") => {
+                if let Some(fit) = Fit::from_key(&line[12..]) {
+                    self.picture.fit = fit;
+                }
+            }
+            line if line.starts_with("picture-shade=") => {
+                let shade = line[14..].parse().ok();
+                if let Some(shade) = shade.filter(|shade| SHADES.contains(shade)) {
+                    self.picture.shade = shade;
+                }
+            }
+            line if line.starts_with("theme-") => {
+                let own = line[6..].split_once('=').and_then(|(place, theme)| {
+                    let place = place.parse::<usize>().ok()?.checked_sub(1)?;
+                    Some((self.own.get_mut(place)?, Theme::parse(theme)?))
+                });
+                if let Some((place, theme)) = own {
+                    *place = Some(theme);
+                }
+            }
+            _ => {}
         }
-        result
     }
 
     pub(super) fn encode(self) -> String {

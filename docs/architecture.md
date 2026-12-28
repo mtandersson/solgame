@@ -13,7 +13,7 @@ needs no new code in the app.
 | `solgame-core` | Cards, shuffling, rules, the games, scoring, the save format, hints and Auto's safe moves | Reads the clock, the disk or the screen |
 | `solgame-app` | Window, input, drawing, animation, sound, dialogs, files, history and statistics | Decides whether a move is legal |
 
-`solgame-app` builds one program, `solgame`, for the desktop and the browser.
+`solgame-app` builds one program, `solgame`, for the desktop, terminal and browser.
 
 ## A game is data
 
@@ -86,7 +86,8 @@ attempt and must leave the original result intact.
 - `host.rs` holds what the window shares with the table: the menu commands, the
   keys, the confirmation dialogs, and `Projection`, which turns window
   coordinates into board coordinates.
-- `main.rs` holds the window's loop. `open_dialog.rs` says what lies over the table:
+- `main.rs` selects the interface and handles shared session commands.
+  `window.rs` holds the graphical loop. `open_dialog.rs` says what lies over the table:
   one dialog at a time, which takes all input. `menu_frame.rs` carries out the menu
   choices, and `deal_ledger.rs` writes down deals that were lost, given up or won.
 - `board_frame.rs` runs a frame as dispatch, tick and draw. `board_render.rs`
@@ -95,7 +96,9 @@ attempt and must leave the original result intact.
   `toolkit/adapter.rs`, and a test guards that.
 - `tui`, behind the Cargo feature of that name, plays on the same `GenericTable` in
   a terminal. `tui/board.rs` turns the places from `GenericBoard` into character
-  cells, so a new game needs nothing there either.
+  cells. Both interfaces map keyboard input to `host::PlayKey`. Board
+  coordinates use `glam` vectors. With the window disabled, `geometry.rs`
+  supplies rectangle operations for layout and hit testing without Macroquad.
 - `art` draws cards and text. Text goes through `art::words` and its siblings.
 
 ### Files

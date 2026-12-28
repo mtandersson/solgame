@@ -102,7 +102,7 @@ mod tests {
                         .unwrap_or_else(|| board.slot(zone).unwrap());
                     assert!(area.x >= left && area.right() <= left + width, "{id}");
                     if interactive {
-                        let point = macroquad::prelude::vec2(area.center().x, area.y + 4.);
+                        let point = crate::geometry::vec2(area.center().x, area.y + 4.);
                         assert_eq!(
                             board.hit(&table.game, point).map(|h| h.zone),
                             Some(zone),

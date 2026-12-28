@@ -55,7 +55,7 @@ mod tests {
     use super::*;
     #[test]
     fn one_navigation_command_per_frame() {
-        use KeyCode::*;
+        use solgame_app::host::PlayKey::*;
         assert_eq!(
             navigation(|key| key == Tab, true),
             Some(Navigation::Pile(-1))

@@ -74,19 +74,23 @@ mod native {
             .finish()
     }
 
+    #[cfg(feature = "window")]
     pub fn copy(text: &str) {
         macroquad::miniquad::window::clipboard_set(text);
     }
 
+    #[cfg(feature = "window")]
     pub fn copied() -> Option<bool> {
         Some(true)
     }
 
     /// Ask for the text on the clipboard; [`pasted`] gives it.
+    #[cfg(feature = "window")]
     pub fn paste() {}
 
     /// The answer to [`paste`], or `None` while it is on its way. Without an
     /// answer inside, there is no text or it could not be read.
+    #[cfg(feature = "window")]
     pub fn pasted() -> Option<Option<String>> {
         Some(macroquad::miniquad::window::clipboard_get())
     }
@@ -315,7 +319,7 @@ mod web {
         size: f32,
         scale: f32,
         (width, height): (u16, u16),
-        start: macroquad::prelude::Vec2,
+        start: crate::geometry::Vec2,
     ) -> Vec<u8> {
         let mut rgba = vec![0; usize::from(width) * usize::from(height) * 4];
         // SAFETY: the page decodes the live text, and checks the length of the

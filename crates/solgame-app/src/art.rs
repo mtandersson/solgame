@@ -755,28 +755,8 @@ pub(crate) fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     })
 }
 
-/// What a joker shows in its corners and on the strip of it that a column leaves.
-const JOKER: &str = "Joker";
-
-pub(crate) fn rank_label(rank: u8) -> &'static str {
-    match rank {
-        1 => "A",
-        2 => "2",
-        3 => "3",
-        4 => "4",
-        5 => "5",
-        6 => "6",
-        7 => "7",
-        8 => "8",
-        9 => "9",
-        10 => "10",
-        11 => "J",
-        12 => "Q",
-        13 => "K",
-        _ => JOKER,
-    }
-}
-
+pub(crate) use crate::rank::rank_label;
+use crate::rank::JOKER;
 fn band_metrics(height: f32, large: bool) -> (f32, f32, f32) {
     let font = (height * if large { 0.96 } else { 0.87 }).round();
     let baseline = height * 0.81;

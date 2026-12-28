@@ -43,6 +43,7 @@ Pango and Cairo for text on Linux.
 cargo run --locked -p solgame-app --no-default-features --features tui
 ```
 
+This build needs no graphical session and excludes Macroquad and Miniquad.
 Use a UTF-8 terminal with 256 colours and at least 80 × 24 cells. Press
 **?** for shortcuts. The terminal and desktop apps share saves and history.
 

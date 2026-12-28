@@ -1,10 +1,13 @@
 mod config_fs;
+#[cfg(feature = "window")]
 mod preferences_codec;
 #[cfg(test)]
 pub(crate) use config_fs::test_folder::TestFolder;
 pub(crate) use config_fs::{atomic_save, read_choice, read_game_keys, save_config, user_config};
+#[cfg(feature = "window")]
 use preferences_codec::uses_legacy_contrast;
 
+#[cfg(feature = "window")]
 use crate::{
     art::{BackTheme, FaceTheme},
     own_picture::Showing,
@@ -14,6 +17,7 @@ use crate::{
 const FILE: &str = "appearance.conf";
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(feature = "window")]
 use crate::palette::{Mode, Style};
 use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 thread_local! {static DEFAULT_DRAW:std::cell::Cell<DrawProfile>=const{std::cell::Cell::new(DrawProfile::One)};}
@@ -31,9 +35,12 @@ pub fn four_colour_suits() -> bool {
 impl Appearance {
     /// Publish the setting that command handlers read without threading `Appearance` through.
     pub fn publish(self) {
-        crate::palette::publish(self.style, self.mode);
-        self.table.publish();
-        crate::own_picture::publish(self.picture);
+        #[cfg(feature = "window")]
+        {
+            crate::palette::publish(self.style, self.mode);
+            self.table.publish();
+            crate::own_picture::publish(self.picture);
+        }
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
         FOUR_COLOUR.store(self.four_colour, Ordering::Relaxed);
@@ -59,11 +66,16 @@ impl InputStyle {
 pub struct Appearance {
     pub input: InputStyle,
     pub single: bool,
+    #[cfg(feature = "window")]
     pub style: Style,
+    #[cfg(feature = "window")]
     pub mode: Mode,
     pub draw: DrawProfile,
+    #[cfg(feature = "window")]
     pub table: TableTheme,
+    #[cfg(feature = "window")]
     pub face: FaceTheme,
+    #[cfg(feature = "window")]
     pub back: BackTheme,
     /// Skip glides and celebrations; saved so it survives relaunch.
     pub reduced_motion: bool,
@@ -88,19 +100,26 @@ pub struct Appearance {
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
     /// How their own table picture is shown.
+    #[cfg(feature = "window")]
     pub picture: Showing,
     /// Themes that the player has put together.
+    #[cfg(feature = "window")]
     pub own: crate::themes::Own,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            #[cfg(feature = "window")]
             style: Style::default(),
+            #[cfg(feature = "window")]
             mode: Mode::default(),
             draw: DrawProfile::One,
+            #[cfg(feature = "window")]
             table: TableTheme::default(),
+            #[cfg(feature = "window")]
             face: FaceTheme::default(),
+            #[cfg(feature = "window")]
             back: BackTheme::default(),
             reduced_motion: false,
             auto_move: false,
@@ -118,7 +137,9 @@ impl Default for Appearance {
             show_stuck: true,
             warn_lost: false,
             four_colour: false,
+            #[cfg(feature = "window")]
             picture: Showing::default(),
+            #[cfg(feature = "window")]
             own: [None; crate::themes::OWN],
         }
     }
@@ -126,6 +147,7 @@ impl Default for Appearance {
 
 impl Appearance {
     /// Use the usual faces where a set of the player's own was, since it is gone.
+    #[cfg(feature = "window")]
     pub fn forget_faces(&mut self, place: u8) {
         let own = self.own.iter_mut().flatten().map(|theme| &mut theme.face);
         for face in own.chain([&mut self.face]) {
@@ -133,6 +155,41 @@ impl Appearance {
                 *face = FaceTheme::default();
             }
         }
+    }
+
+    fn parse(input: &str) -> Self {
+        let mut result = Self::default();
+        for line in input.lines() {
+            match line {
+                "draw=3" => result.draw = DrawProfile::Three,
+                "motion=reduced" => result.reduced_motion = true,
+                "suits=four-colour" => result.four_colour = true,
+                "auto-move=on" => result.auto_move = true,
+                "forced-reveals=on" => result.forced_reveals = true,
+                "right-foundation=on" => result.right_foundation = Some(true),
+                "right-foundation=off" => result.right_foundation = Some(false),
+                "double-foundation=on" => result.double_foundation = Some(true),
+                "double-foundation=off" => result.double_foundation = Some(false),
+                "input=click" => result.input = InputStyle::Click,
+                "input=drag" => result.input = InputStyle::Drag,
+                "single=on" => result.single = true,
+                "double-tableau=on" => result.double_tableau = true,
+                "right-tableau=on" => result.right_tableau = true,
+                "drop-hints=on" => result.drop_hints = true,
+                "stuck=off" => result.show_stuck = false,
+                "warn-lost=on" => result.warn_lost = true,
+                "timer=off" => result.show_timer = false,
+                "klondike-score=none" => result.scoring = ScoringMode::None,
+                "klondike-score=standard" => result.scoring = ScoringMode::Standard,
+                "klondike-score=vegas" => result.scoring = ScoringMode::Vegas,
+                "confirm-abandon=off" => result.confirm_abandon = false,
+                #[cfg(feature = "window")]
+                _ => result.parse_visual(line),
+                #[cfg(not(feature = "window"))]
+                _ => {}
+            }
+        }
+        result
     }
 
     pub fn load() -> Self {
@@ -143,6 +200,7 @@ impl Appearance {
             .is_some_and(|file| file.take(4096).read_to_string(&mut input).is_ok())
         {
             // The old 'Contrast' window style is now the High contrast setting.
+            #[cfg(feature = "window")]
             if uses_legacy_contrast(&input) {
                 let migrated = Self::parse(&input);
                 // Keep the user's high contrast choice even if the config can't be rewritten.
@@ -156,12 +214,22 @@ impl Appearance {
         }
     }
 
+    #[cfg(feature = "window")]
     pub fn save(self) -> std::io::Result<()> {
         save_config(FILE, &self.encode())
     }
 }
 
-#[cfg(test)]
+#[test]
+fn play_preferences_survive_window_settings() {
+    let look = Appearance::parse("style=Classic\ndraw=3\nface=Classic\nklondike-score=vegas\nauto-move=on\nforced-reveals=on\nconfirm-abandon=off");
+    assert_eq!(look.draw, DrawProfile::Three);
+    assert_eq!(look.scoring, ScoringMode::Vegas);
+    assert!(look.auto_move && look.forced_reveals);
+    assert!(!look.confirm_abandon);
+}
+
+#[cfg(all(test, feature = "window"))]
 mod tests {
     use super::*;
     #[test]
@@ -238,11 +306,16 @@ mod tests {
     #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
+            #[cfg(feature = "window")]
             style: Style::Classic,
+            #[cfg(feature = "window")]
             mode: Mode::Dark,
             draw: DrawProfile::Three,
+            #[cfg(feature = "window")]
             table: TableTheme::Walnut,
+            #[cfg(feature = "window")]
             face: FaceTheme::LargeIndex,
+            #[cfg(feature = "window")]
             back: BackTheme::Beacon,
             reduced_motion: true,
             auto_move: true,
@@ -260,10 +333,12 @@ mod tests {
             show_stuck: false,
             warn_lost: true,
             four_colour: true,
+            #[cfg(feature = "window")]
             picture: Showing {
                 fit: crate::own_picture::Fit::Tiles,
                 shade: 60,
             },
+            #[cfg(feature = "window")]
             own: [
                 None,
                 Some(crate::themes::READY[11].1),
@@ -283,8 +358,11 @@ mod tests {
             }
         }
         let all = Appearance {
+            #[cfg(feature = "window")]
             table: TableTheme::ClassicGreen,
+            #[cfg(feature = "window")]
             face: FaceTheme::Traditional,
+            #[cfg(feature = "window")]
             back: BackTheme::VioletPlaid,
             ..Appearance::default()
         };
@@ -294,6 +372,7 @@ mod tests {
             assert_eq!(Appearance::parse(&themed.encode()), themed);
         }
         let mut own = Appearance {
+            #[cfg(feature = "window")]
             face: FaceTheme::Own(2),
             ..all
         };

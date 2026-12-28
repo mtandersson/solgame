@@ -2240,6 +2240,7 @@ dependencies = [
  "accesskit",
  "accesskit_unix",
  "flate2",
+ "glam",
  "image",
  "image-webp",
  "jiff",

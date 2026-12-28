@@ -62,9 +62,19 @@ fn viewport(kind: ProtocolType, font: FontSize, area: Rect) -> Option<Rect> {
     }
     let pixels_per_cell = u64::from(font.width) * u64::from(font.height);
     let budget = u64::from(MAX_PIXELS) / pixels_per_cell;
+    // XTerm's default Sixel graphics geometry clips each dimension at
+    // 1000 pixels, regardless of terminal size. Do not send an image larger
+    // than that without a negotiated graphics-geometry contract.
+    let cell_limit = |pixels_per_cell: u16| {
+        if kind == ProtocolType::Sixel {
+            MAX_CELLS.min(1000 / u64::from(pixels_per_cell))
+        } else {
+            MAX_CELLS
+        }
+    };
     let (mut width, mut height) = (
-        u64::from(area.width).min(MAX_CELLS),
-        u64::from(area.height).min(MAX_CELLS),
+        u64::from(area.width).min(cell_limit(font.width)),
+        u64::from(area.height).min(cell_limit(font.height)),
     );
     if width < MIN_W || height < MIN_H || budget < MIN_W * MIN_H {
         return None;
@@ -74,10 +84,8 @@ fn viewport(kind: ProtocolType, font: FontSize, area: Rect) -> Option<Rect> {
         width = ((width as f64 * factor).floor() as u64)
             .max(MIN_W)
             .min(budget / MIN_H);
+        height = height.min(((height as f64 * factor).floor() as u64).max(MIN_H));
         height = height.min(budget / width);
-        height = height.min(
-            ((u64::from(area.height).min(MAX_CELLS) as f64 * factor).floor() as u64).max(MIN_H),
-        );
     }
     let (width, height) = (width as u16, height as u16);
     Some(Rect::new(
@@ -736,6 +744,16 @@ mod tests {
                 .hit(at.x, at.y)
                 .is_some_and(|spot| spot.zone == table.focus.zone)));
         }
+        let large = Rect::new(0, 1, 230, 64);
+        let xterm = viewport(ProtocolType::Sixel, FontSize::new(10, 20), large).unwrap();
+        assert_eq!((xterm.width, xterm.height), (100, 50));
+        assert_eq!((xterm.x, xterm.y), (65, 8));
+        assert!(
+            viewport(ProtocolType::Kitty, FontSize::new(10, 20), large)
+                .unwrap()
+                .width
+                > xterm.width
+        );
         assert!(viewport(ProtocolType::Kitty, font, Rect::new(0, 0, 10, 10)).is_none());
     }
 

@@ -2,7 +2,9 @@
 //! X11 BGRX bytes before converting/compressing, keep each unchanged image
 //! resident, and edit all changed rectangles of the stable bounded root bands in one
 //! synchronized batch. There is no image-ID or placement swap during play.
-use super::{ImageOrder, Projection, Result};
+#[cfg(test)]
+use super::PixelLayout;
+use super::{Projection, RawFrame, Result};
 use crate::tui::graphics::{
     drag::{put_with_quiet, upload, upload_with_quiet, Placement},
     kitty_delete,
@@ -54,88 +56,6 @@ pub(super) fn grid(projection: Projection) -> Vec<Tile> {
         }
     }
     tiles
-}
-
-/// Xvfb's verified 24-bit RGB visual has 32-bit padded pixels, with
-/// B,G,R,X on little endian and X,R,G,B on big endian. Keeping those bytes
-/// unchanged avoids converting millions of untouched pixels every frame.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PixelLayout {
-    X11(ImageOrder),
-    GpuRgbaBottomUp,
-}
-
-pub(super) struct RawFrame {
-    size: (u16, u16),
-    layout: PixelLayout,
-    bytes: Vec<u8>,
-}
-impl RawFrame {
-    pub fn new(size: (u16, u16), order: ImageOrder, bytes: Vec<u8>) -> Result<Self> {
-        Self::with_layout(size, PixelLayout::X11(order), bytes)
-    }
-    pub fn new_gpu(size: (u16, u16), bytes: Vec<u8>) -> Result<Self> {
-        Self::with_layout(size, PixelLayout::GpuRgbaBottomUp, bytes)
-    }
-    fn with_layout(size: (u16, u16), layout: PixelLayout, bytes: Vec<u8>) -> Result<Self> {
-        if bytes.len() != usize::from(size.0) * usize::from(size.1) * 4 {
-            return Err("unexpected private X11 pixel stride".into());
-        }
-        Ok(Self {
-            size,
-            layout,
-            bytes,
-        })
-    }
-    pub(super) fn size(&self) -> (u16, u16) {
-        self.size
-    }
-    fn row(&self, tile: Rect, y: u16) -> &[u8] {
-        // OpenGL reads bottom-up; native X11 rows are top-down. Keep both
-        // raw without a full-frame conversion or copying/flipping.
-        let y = if self.layout == PixelLayout::GpuRgbaBottomUp {
-            self.size.1 - 1 - y
-        } else {
-            y
-        };
-        let start = (usize::from(y) * usize::from(self.size.0) + usize::from(tile.x)) * 4;
-        &self.bytes[start..start + usize::from(tile.width) * 4]
-    }
-    fn rgb(&self, p: [u8; 4]) -> [u8; 3] {
-        match self.layout {
-            PixelLayout::X11(ImageOrder::LSB_FIRST) => [p[2], p[1], p[0]],
-            PixelLayout::X11(_) => [p[1], p[2], p[3]],
-            PixelLayout::GpuRgbaBottomUp => [p[0], p[1], p[2]],
-        }
-    }
-    pub fn differs(&self, old: &Self, tile: Rect) -> bool {
-        if self.size != old.size || self.layout != old.layout {
-            return true;
-        }
-        (tile.top()..tile.bottom()).any(|y| {
-            let row = self.row(tile, y);
-            let old = old.row(tile, y);
-            // Fast path: normal Xvfb padding is stable. Padding is not visible;
-            // if only those bytes differ the image is still identical.
-            row != old
-                && row
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .zip(old.as_chunks::<4>().0)
-                    .any(|(&a, &b)| self.rgb(a) != self.rgb(b))
-        })
-    }
-    pub(super) fn rgba(&self, tile: Rect) -> RgbaImage {
-        let mut bytes = Vec::with_capacity(usize::from(tile.width) * usize::from(tile.height) * 4);
-        for y in tile.top()..tile.bottom() {
-            for &p in self.row(tile, y).as_chunks::<4>().0 {
-                let [r, g, b] = self.rgb(p);
-                bytes.extend_from_slice(&[r, g, b, 255]);
-            }
-        }
-        RgbaImage::from_raw(tile.width.into(), tile.height.into(), bytes).expect("exact tile bytes")
-    }
 }
 
 #[derive(Default, Debug)]
@@ -270,7 +190,7 @@ impl TiledOutput {
         projection: Projection,
         checked: bool,
     ) -> Result<Update> {
-        if frame.size != projection.pixels {
+        if frame.size() != projection.pixels {
             return Err("GUI frame dimensions differ from input projection".into());
         }
         self.clear(out)?;
@@ -330,7 +250,7 @@ impl TiledOutput {
         frame: RawFrame,
         projection: Projection,
     ) -> Result<Update> {
-        if frame.size != projection.pixels {
+        if frame.size() != projection.pixels {
             return Err("GUI frame dimensions differ from input projection".into());
         }
         if self.previous.as_ref().is_none_or(|(p, _)| *p != projection) {
@@ -503,7 +423,7 @@ fn reply(mut bytes: &[u8], id: u32, kind: ReplyKind) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn frame(w: u16, h: u16, order: ImageOrder, fill: [u8; 4]) -> RawFrame {
+    fn frame(w: u16, h: u16, order: PixelLayout, fill: [u8; 4]) -> RawFrame {
         RawFrame::new((w, h), order, fill.repeat(usize::from(w) * usize::from(h))).unwrap()
     }
     #[test]
@@ -572,12 +492,12 @@ mod tests {
         assert_eq!(bands.len(), 2);
         let mut output = TiledOutput::new(100);
         let mut wire = Vec::new();
-        let initial = frame(1900, 1100, ImageOrder::LSB_FIRST, [0, 0, 1, 0]);
+        let initial = frame(1900, 1100, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
         output.present(&mut wire, initial, p).unwrap();
         let text = String::from_utf8_lossy(&wire);
         assert!(text.contains("a=p,q=2,i=100,") && text.contains("a=p,q=2,i=101,"));
-        let mut changed = frame(1900, 1100, ImageOrder::LSB_FIRST, [0, 0, 1, 0]);
-        changed.bytes[usize::from(bands[1].pixels.y) * 1900 * 4] = 255;
+        let mut changed = frame(1900, 1100, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
+        changed.bytes_mut()[usize::from(bands[1].pixels.y) * 1900 * 4] = 255;
         wire.clear();
         assert_eq!(output.present(&mut wire, changed, p).unwrap().tiles, 1);
         let text = String::from_utf8_lossy(&wire);
@@ -593,12 +513,22 @@ mod tests {
     #[test]
     fn gpu_rgba_rows_are_read_top_down_without_full_frame_flip() {
         // GPU row 0 is bottom, row 1 is top; alpha does not affect output.
-        let frame = RawFrame::new_gpu((1, 2), vec![10, 20, 30, 0, 40, 50, 60, 128]).unwrap();
+        let frame = RawFrame::new(
+            (1, 2),
+            PixelLayout::RgbaBottomUp,
+            vec![10, 20, 30, 0, 40, 50, 60, 128],
+        )
+        .unwrap();
         assert_eq!(
             frame.rgba(Rect::new(0, 0, 1, 2)).as_raw(),
             &[40, 50, 60, 255, 10, 20, 30, 255]
         );
-        let changed = RawFrame::new_gpu((1, 2), vec![10, 20, 31, 255, 40, 50, 60, 0]).unwrap();
+        let changed = RawFrame::new(
+            (1, 2),
+            PixelLayout::RgbaBottomUp,
+            vec![10, 20, 31, 255, 40, 50, 60, 0],
+        )
+        .unwrap();
         assert!(!frame.differs(&changed, Rect::new(0, 0, 1, 1)));
         assert!(frame.differs(&changed, Rect::new(0, 1, 1, 1)));
     }
@@ -606,12 +536,12 @@ mod tests {
     fn x11_raw_bytes_convert_only_the_requested_tile_and_ignore_padding() {
         for (order, a, b) in [
             (
-                ImageOrder::LSB_FIRST,
+                PixelLayout::BgrxTopDown,
                 [0x11, 0x22, 0x33, 0],
                 [0x11, 0x22, 0x33, 127],
             ),
             (
-                ImageOrder::MSB_FIRST,
+                PixelLayout::XrgbTopDown,
                 [0, 0x33, 0x22, 0x11],
                 [127, 0x33, 0x22, 0x11],
             ),
@@ -623,11 +553,11 @@ mod tests {
             assert_eq!(first.rgba(tile).as_raw(), &[0x33, 0x22, 0x11, 255]);
             let mut third = second;
             let at = (3 + 1) * 4;
-            third.bytes[at + 2] ^= 0x80;
+            third.bytes_mut()[at + 2] ^= 0x80;
             assert!(first.differs(&third, tile));
             assert!(!first.differs(&third, Rect::new(0, 0, 1, 1)));
         }
-        assert!(RawFrame::new((1, 1), ImageOrder::LSB_FIRST, vec![1, 2, 3]).is_err());
+        assert!(RawFrame::new((1, 1), PixelLayout::BgrxTopDown, vec![1, 2, 3]).is_err());
     }
     #[test]
     fn only_dirty_rectangles_edit_one_stable_placed_root() {
@@ -637,19 +567,19 @@ mod tests {
         };
         let mut output = TiledOutput::new(42);
         let mut wire = Vec::new();
-        let first = frame(800, 400, ImageOrder::LSB_FIRST, [0, 0, 1, 0]);
+        let first = frame(800, 400, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
         let initial = output.present(&mut wire, first, p).unwrap();
         assert_eq!(initial.tiles, grid(p).len());
         assert_eq!(initial.bytes, wire.len());
         let initial = String::from_utf8_lossy(&wire);
         assert!(initial.contains("a=t,i=42,"));
         assert!(initial.contains("a=p,q=2,i=42,"));
-        let mutated = frame(800, 400, ImageOrder::LSB_FIRST, [0, 0, 1, 0]);
+        let mutated = frame(800, 400, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
         wire.clear();
         assert_eq!(output.present(&mut wire, mutated, p).unwrap().tiles, 0);
         assert!(wire.is_empty());
-        let mut mutated = frame(800, 400, ImageOrder::LSB_FIRST, [0, 0, 1, 0]);
-        mutated.bytes[0] = 255;
+        let mut mutated = frame(800, 400, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
+        mutated.bytes_mut()[0] = 255;
         wire.clear();
         let update = output.present(&mut wire, mutated, p).unwrap();
         assert_eq!(update.tiles, 1);

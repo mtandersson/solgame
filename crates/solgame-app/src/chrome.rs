@@ -339,8 +339,6 @@ impl MenuState {
     }
 }
 pub fn menu_input(mouse: Vec2, pressed: bool, enabled: bool) -> MenuInput {
-    let alt = is_key_down(KeyCode::LeftAlt) || is_key_down(KeyCode::RightAlt);
-    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
     let moved = MENU.with(|m| m.borrow_mut().last_mouse.replace(mouse) != Some(mouse));
     let mut result = menu_input_with(
         pressed && enabled,
@@ -372,7 +370,8 @@ pub fn menu_input(mouse: Vec2, pressed: bool, enabled: bool) -> MenuInput {
             // Dispatch on the next frame, after Enter and mouse presses have cleared.
             if !pressed && pending.is_none() {
                 for k in get_keys_pressed() {
-                    if m.keyboard(k, alt, ctrl) {
+                    let mods = crate::toolkit::keys::modifiers(k);
+                    if m.keyboard(k, mods.alt, mods.ctrl) {
                         result.pauses_auto = true;
                         if m.pending.is_some() {
                             break;

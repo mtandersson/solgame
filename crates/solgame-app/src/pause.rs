@@ -25,7 +25,7 @@ fn frame() -> crate::viewport::ModalFrame {
 /// That press or key is consumed here, so it cannot also act on a card.
 pub fn resume_requested(pressed: bool) -> bool {
     let mouse = frame().cursor();
-    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+    let ctrl = keys::modifiers(KeyCode::P).ctrl;
     (is_key_pressed(KeyCode::P) && !ctrl)
         || keys::confirm()
         || is_key_pressed(KeyCode::Space)
@@ -34,7 +34,7 @@ pub fn resume_requested(pressed: bool) -> bool {
 
 /// True when this frame's key press asks to pause (plain P; Ctrl+P is Pile help).
 pub fn key_pressed() -> bool {
-    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+    let ctrl = keys::modifiers(KeyCode::P).ctrl;
     is_key_pressed(KeyCode::P) && !ctrl
 }
 

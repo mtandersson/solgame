@@ -137,7 +137,7 @@ impl Options {
         } else if clicked || appearance_panel::cursor() != self.keys.1 {
             self.keys.0 = false;
         }
-        let control = is_key_down(LeftControl) || is_key_down(RightControl);
+        let control = keys::modifiers(Tab).ctrl;
         let back = pressed(Left) || pressed(Up) || (pressed(Tab) && keys::shift());
         let sideways = pressed(Left) || pressed(Right);
         if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {

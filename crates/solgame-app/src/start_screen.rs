@@ -79,6 +79,8 @@ impl StartScreen<'_> {
         let mut spoken = None;
         loop {
             ui_time::begin(&mut frames);
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::toolkit::keys::begin_frame();
             macroquad::input::utils::repeat_all_miniquad_input(self.window, self.subscriber);
             self.window.question = false;
             #[cfg(not(target_arch = "wasm32"))]
@@ -374,10 +376,12 @@ fn offered(saved_deal: bool) -> Vec<Tool> {
 /// The command whose key or toolbar button was pressed on its own. The menus
 /// take the keys with Ctrl themselves.
 fn pressed_tool(offered: &[Tool], mouse: Vec2, click: bool) -> Option<Tool> {
-    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
     // S is held to see the hidden cards; it does not change the setting.
     let key = |tool: &Tool| {
-        !ctrl && !tool.command().2 && *tool != Tool::Reveal && is_key_pressed(tool.code())
+        !crate::toolkit::keys::modifiers(tool.code()).ctrl
+            && !tool.command().2
+            && *tool != Tool::Reveal
+            && is_key_pressed(tool.code())
     };
     let button = |tool: &Tool| {
         click

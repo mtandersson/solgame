@@ -110,13 +110,13 @@ fn panel_for(anchor: Vec2, view: Rect) -> Rect {
 impl Peek {
     pub fn request(mouse: Vec2) -> Option<Self> {
         use KeyCode::*;
-        let ctrl = is_key_down(LeftControl) || is_key_down(RightControl);
-        if ctrl && is_mouse_button_pressed(MouseButton::Right) {
+        let mods = crate::toolkit::keys::modifiers(V);
+        if crate::toolkit::keys::right_control() && is_mouse_button_pressed(MouseButton::Right) {
             Some(Self::Pointer {
                 point: mouse,
                 until: crate::ui_time::seconds() + 1.2,
             })
-        } else if !ctrl && !is_key_down(LeftAlt) && !is_key_down(RightAlt) && is_key_pressed(V) {
+        } else if !mods.ctrl && !mods.alt && is_key_pressed(V) {
             Some(Self::Keyboard(0))
         } else {
             None

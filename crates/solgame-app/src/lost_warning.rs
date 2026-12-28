@@ -49,8 +49,8 @@ impl Watch {
         history: &Store,
         said: impl FnOnce() -> String,
     ) {
-        let start = macroquad::time::get_time();
-        let in_time = || macroquad::time::get_time() - start < SHARE;
+        let start = solgame_app::platform::Instant::now();
+        let in_time = || start.elapsed().as_secs_f64() < SHARE;
         self.update(on, busy, game, deal, history, said, in_time);
     }
 

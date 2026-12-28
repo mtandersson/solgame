@@ -74,10 +74,13 @@ pub(super) struct StartScreen<'a> {
 impl StartScreen<'_> {
     pub(super) async fn run(mut self) -> Start {
         let offered = offered(Store::for_user().is_ok_and(|store| store.exists()));
+        let clock = self.table.clock();
+        let mut frames = FrameTicks::new(clock.as_ref());
         let mut dialog = Some(self.library());
         #[cfg(screen_reader)]
         let mut spoken = None;
         loop {
+            ui_time::begin(&mut frames);
             macroquad::input::utils::repeat_all_miniquad_input(self.window, self.subscriber);
             self.window.question = false;
             #[cfg(target_arch = "wasm32")]

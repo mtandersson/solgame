@@ -114,7 +114,7 @@ impl Peek {
         if ctrl && is_mouse_button_pressed(MouseButton::Right) {
             Some(Self::Pointer {
                 point: mouse,
-                until: get_time() + 1.2,
+                until: crate::ui_time::seconds() + 1.2,
             })
         } else if !ctrl && !is_key_down(LeftAlt) && !is_key_down(RightAlt) && is_key_pressed(V) {
             Some(Self::Keyboard(0))
@@ -129,7 +129,7 @@ impl Peek {
             || is_key_pressed(KeyCode::V)
             || is_mouse_button_pressed(MouseButton::Left)
             || is_mouse_button_pressed(MouseButton::Right)
-            || matches!(self,Self::Pointer{until,..} if !is_mouse_button_down(MouseButton::Right)&&get_time()>=*until)
+            || matches!(self,Self::Pointer{until,..} if !is_mouse_button_down(MouseButton::Right)&&crate::ui_time::seconds()>=*until)
     }
 
     pub fn draw(&mut self, theme: FaceTheme, board: impl FnOnce()) -> bool {

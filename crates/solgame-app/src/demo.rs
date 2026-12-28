@@ -11,8 +11,7 @@ use crate::{
     ui::table::board::{render_generic, shell},
     viewport, Appearance, DealMotion,
 };
-use macroquad::{miniquad::date, prelude::*};
-use solgame_app::clock::{Clock, SystemClock};
+use macroquad::prelude::*;
 use solgame_app::generic_table::GenericTable;
 use solgame_core::engine::{
     demo::{caption, Search},
@@ -72,10 +71,10 @@ impl Choice {
 
     /// Whether a deal has been chosen, which is then in `best`.
     fn work(&mut self, deal: &dyn Fn(u64) -> GenericTable) -> bool {
-        let start = date::now();
+        let start = solgame_app::platform::Instant::now();
         loop {
             self.search.step();
-            let now = self.spent + date::now() - start;
+            let now = self.spent + start.elapsed().as_secs_f64();
             if self.search.is_done() || now > LIMIT {
                 let table = deal(random_deal(Some(self.table.progress().deal.seed)));
                 let search = Search::new(&table.game);
@@ -89,7 +88,7 @@ impl Choice {
                     return true;
                 }
             }
-            if date::now() - start > SLICE {
+            if start.elapsed().as_secs_f64() > SLICE {
                 self.spent = now;
                 return false;
             }
@@ -260,7 +259,7 @@ impl Demo {
             fresh: pressed(3, KeyCode::N),
         };
         let dt = if focused {
-            get_frame_time().min(0.1)
+            crate::ui_time::delta().min(0.1)
         } else {
             0.
         };
@@ -340,10 +339,7 @@ fn draw_show(show: &Show, look: Appearance, reduced: bool) {
             flights.reset();
         }
         flights.set_back(look.back);
-        flights.begin(
-            SystemClock.now().as_secs_f64(),
-            !(staged || reduced || dealing),
-        );
+        flights.begin(crate::ui_time::seconds(), !(staged || reduced || dealing));
     });
     render_generic(&show.table, false, None, look, show.motion);
     art::draw_flights(look.face);

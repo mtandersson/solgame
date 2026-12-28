@@ -825,7 +825,7 @@ impl Catalog {
         if click {
             let field = self.layout.control(FILTER);
             if field.contains(mouse) {
-                self.focus_search(get_time());
+                self.focus_search(crate::ui_time::seconds());
                 self.place_caret(field, mouse.x);
                 return CatalogAction::KeepOpen;
             }
@@ -859,7 +859,7 @@ impl Catalog {
                 self.focus = Focus::Gallery;
                 self.highlight(index);
                 // A second click on the same tile runs Start once, like Enter.
-                let now = get_time();
+                let now = crate::ui_time::seconds();
                 if is_double_click(self.last_tile.take(), index, now) {
                     if let Some(action) = self.begin() {
                         return action;
@@ -871,11 +871,12 @@ impl Catalog {
             }
         }
         let wheel = mouse_wheel().1;
-        if self.scroll_at(get_time(), mouse, wheel) || self.scroll_rail(mouse, wheel) {
+        if self.scroll_at(crate::ui_time::seconds(), mouse, wheel) || self.scroll_rail(mouse, wheel)
+        {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F3) {
-            self.focus_search(get_time());
+            self.focus_search(crate::ui_time::seconds());
             return CatalogAction::KeepOpen;
         }
         if self.search_input(&typed[..typed_len]) {

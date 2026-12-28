@@ -52,7 +52,7 @@ fn moment(still: bool) -> (f32, bool) {
     if still {
         return (0.8, false);
     }
-    let rounds = get_time() / ROUND;
+    let rounds = crate::ui_time::seconds() / ROUND;
     (rounds.fract() as f32, rounds as u64 % 2 == 1)
 }
 
@@ -220,7 +220,7 @@ impl Scene {
         draw_rectangle(bar.x, bar.y, bar.w, bar.h, rgb(p.bar));
         words("Moves 12", bar.x + 16., bar.y + 18., 14., rgb(p.ink));
         if on {
-            let time = format!("Time 02:{:02}", get_time() as u64 % 60);
+            let time = format!("Time 02:{:02}", crate::ui_time::seconds() as u64 % 60);
             words(&time, bar.x + 130., bar.y + 18., 14., rgb(p.ink));
         }
         words("F1 Help", bar.right() - 70., bar.y + 18., 14., rgb(p.ink));

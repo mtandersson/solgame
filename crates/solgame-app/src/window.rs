@@ -66,7 +66,8 @@ pub(super) mod table_theme;
 pub(super) mod themes;
 pub(super) mod toolkit;
 pub(super) mod ui;
-use solgame_app::clock::{Clock, FrameTicks, SystemClock};
+pub(super) mod ui_time;
+use solgame_app::clock::FrameTicks;
 use solgame_app::table_motion::TableMotion;
 use table_input::{release, Gesture};
 pub(super) use ui::checkpoint_dialog::{
@@ -472,7 +473,7 @@ pub(super) fn animate_table(
             TableMotion::Swept(run) if counter => run_clear::queue(
                 board.swept_rects(&run),
                 spider::completed_runs_dest(),
-                SystemClock.now().as_secs_f64(),
+                crate::ui_time::seconds(),
             ),
             _ => {}
         }
@@ -914,9 +915,10 @@ async fn window() {
     let mut hints = Hints::default();
     #[cfg(target_arch = "wasm32")]
     let mut table_file = autosave::TableFile::for_user();
-    let mut frames = FrameTicks::new(&SystemClock);
+    let clock = table.clock();
+    let mut frames = FrameTicks::new(clock.as_ref());
     loop {
-        let frame = frames.next_frame();
+        let frame = ui_time::begin(&mut frames);
         let now = frame.now.as_secs_f64();
         let dt = frame.delta.as_secs_f32();
         art::begin_card_frame();

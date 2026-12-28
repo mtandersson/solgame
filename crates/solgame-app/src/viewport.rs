@@ -71,7 +71,7 @@ pub fn scroll() {
             dir(KeyCode::Down) - dir(KeyCode::Up),
         );
         if delta != Vec2::ZERO {
-            PAN.set(PAN.get() + delta * get_frame_time() * 1.6);
+            PAN.set(PAN.get() + delta * crate::ui_time::delta() * 1.6);
             macroquad::input::clear_input_queue();
         }
     }

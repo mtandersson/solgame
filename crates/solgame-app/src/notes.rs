@@ -323,7 +323,7 @@ impl Notes {
                 SIZE,
                 rgb(p.muted),
             );
-        } else if ((get_time() * 2.) as u64).is_multiple_of(2) {
+        } else if ((crate::ui_time::seconds() * 2.) as u64).is_multiple_of(2) {
             // A caret after the last character.
             let last = lines.last().map_or("", String::as_str);
             let x = TEXT.x + 10. + crate::art::text_end(last, SIZE) + 1.;

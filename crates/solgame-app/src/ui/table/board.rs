@@ -11,7 +11,6 @@ use crate::{
     view_options, viewport, Action, AutoIndicator, CH, CW, TOP,
 };
 use macroquad::prelude::*;
-use solgame_app::clock::{Clock, SystemClock};
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::GenericTable;
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
@@ -428,7 +427,7 @@ pub(crate) fn render_generic(
     }
     hand_points(game, &b);
     if counter {
-        run_clear::draw(SystemClock.now().as_secs_f64(), look);
+        run_clear::draw(crate::ui_time::seconds(), look);
     }
     if klondike && titled {
         klondike_captions(game, &b, amounts);

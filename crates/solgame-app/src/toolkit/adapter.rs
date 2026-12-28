@@ -4,9 +4,9 @@
 //! `art`, and `viewport` places a dialog in the window.
 pub use macroquad::prelude::{
     draw_circle, draw_circle_lines, draw_line, draw_rectangle, draw_rectangle_lines, draw_triangle,
-    get_char_pressed, get_frame_time, get_keys_pressed, get_time, is_key_down, is_key_pressed,
-    is_mouse_button_pressed, mouse_position, mouse_wheel, screen_height, screen_width, vec2, Color,
-    KeyCode, MouseButton, Rect, Vec2, BLACK, LIGHTGRAY, WHITE,
+    get_char_pressed, get_keys_pressed, is_key_down, is_key_pressed, is_mouse_button_pressed,
+    mouse_position, mouse_wheel, screen_height, screen_width, vec2, Color, KeyCode, MouseButton,
+    Rect, Vec2, BLACK, LIGHTGRAY, WHITE,
 };
 
 /// The file dropped on the window, if any. Solgame does not take dropped files

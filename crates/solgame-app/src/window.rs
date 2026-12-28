@@ -828,9 +828,9 @@ async fn window() {
         question: false,
     };
     let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
-    let mut audio = sound::Player::load();
     let mut table = GenericTable::classic(look.draw, start_seed(), look.scoring)
         .expect("Klondike is a registered game");
+    let mut audio = sound::Player::load(table.clock());
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut quiet_resume = false;
     if !explicit_seed {

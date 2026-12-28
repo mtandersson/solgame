@@ -1,5 +1,6 @@
 //! Local Solgame application services.
 pub mod announcer;
+pub mod audio;
 #[doc(hidden)]
 pub mod auto_pacing;
 pub mod backup;

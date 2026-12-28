@@ -1,7 +1,7 @@
 # Solgame sound effects
 
 All seven effects are original synthesized tones defined in
-[`src/sound.rs`](../../src/sound.rs). No recordings, external samples, or
+[`src/audio.rs`](../../src/audio.rs). No recordings, external samples, or
 third-party music are included. Each tone combines a sine wave and a quiet
 second harmonic, with a short attack and quadratic decay. The note sequences
 and envelopes are generated at playback time as 24 kHz mono signed PCM.

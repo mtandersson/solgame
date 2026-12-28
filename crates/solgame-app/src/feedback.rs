@@ -1,4 +1,4 @@
-//! One presentation cue per frame. Only the desktop player consumes these.
+//! One presentation cue per frame. The graphical player consumes these on desktop and web.
 //! The caller checks the live attempt and move count to discard replay/probe events.
 use solgame_core::engine::{Event, RuleGame, ZoneRole};
 use std::cell::Cell;

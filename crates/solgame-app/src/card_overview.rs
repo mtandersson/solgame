@@ -161,10 +161,8 @@ impl Overview {
     }
 
     pub fn key_pressed() -> bool {
-        let down = |a, b| is_key_down(a) || is_key_down(b);
-        is_key_pressed(KeyCode::O)
-            && !down(KeyCode::LeftControl, KeyCode::RightControl)
-            && !down(KeyCode::LeftAlt, KeyCode::RightAlt)
+        let mods = crate::toolkit::keys::modifiers(KeyCode::O);
+        is_key_pressed(KeyCode::O) && !mods.ctrl && !mods.alt
     }
 
     /// One frame of input while open; true when it should close. A click

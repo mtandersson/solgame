@@ -37,16 +37,13 @@ pub struct ContextMenu {
     last_mouse: Option<Vec2>,
 }
 
-fn ctrl() -> bool {
-    is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl)
-}
-
 /// True when this frame asks to open the menu: Ctrl+right-click, the Menu key,
 /// or Ctrl+Enter. Plain right-click is left alone for quick moves.
 pub fn open_requested() -> bool {
-    (is_mouse_button_pressed(MouseButton::Right) && ctrl())
+    use crate::toolkit::keys::{modifiers, right_control};
+    (is_mouse_button_pressed(MouseButton::Right) && right_control())
         || is_key_pressed(KeyCode::Menu)
-        || (ctrl() && is_key_pressed(KeyCode::Enter))
+        || (modifiers(KeyCode::Enter).ctrl && is_key_pressed(KeyCode::Enter))
 }
 
 fn size() -> Vec2 {

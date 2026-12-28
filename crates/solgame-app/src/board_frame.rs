@@ -11,7 +11,7 @@ use super::{
     GenericSpot, GenericTable, Gesture, Hints, History, InputStyle, Win, BTNS, RULES_BUTTON,
 };
 use crate::frontend::{Frontend, Saved};
-use macroquad::prelude::{is_key_down, is_key_pressed, KeyCode, Vec2};
+use macroquad::prelude::{is_key_pressed, KeyCode, Vec2};
 
 pub(super) struct BoardFrame<'a> {
     pub(super) now: f64,
@@ -126,9 +126,9 @@ impl BoardFrame<'_> {
             }
         }
         let pressed = is_key_pressed;
-        let undo = pressed(U)
-            || ((is_key_down(LeftControl) || is_key_down(RightControl))
-                && pressed(chrome::Tool::Undo.code()));
+        let undo_key = chrome::Tool::Undo.code();
+        let undo =
+            pressed(U) || (crate::toolkit::keys::modifiers(undo_key).ctrl && pressed(undo_key));
         let was_holding = prev_held.is_some();
         let auto_toggle = !input.pause
             && !input.generic_auto_motion

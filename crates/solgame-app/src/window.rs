@@ -330,10 +330,12 @@ impl AutoIndicator {
 
 /// Draw the toolbar buttons a game offers. A pending confirmation highlights its button.
 fn redo_pressed() -> bool {
-    use KeyCode::*;
-    (is_key_down(LeftControl) || is_key_down(RightControl))
-        && (is_key_pressed(chrome::Tool::Redo.code())
-            || (crate::toolkit::keys::shift() && is_key_pressed(chrome::Tool::Undo.code())))
+    use crate::toolkit::keys::modifiers;
+    let redo = chrome::Tool::Redo.code();
+    let undo = chrome::Tool::Undo.code();
+    let mods = modifiers(undo);
+    (is_key_pressed(redo) && modifiers(redo).ctrl)
+        || (is_key_pressed(undo) && mods.ctrl && mods.shift)
 }
 pub(super) fn toolbar(
     can_redo: bool,
@@ -510,7 +512,20 @@ impl macroquad::miniquad::EventHandler for WindowInput {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    fn key_down_event(&mut self, key: KeyCode, mods: macroquad::miniquad::KeyMods, repeat: bool) {
+        if self.focused {
+            crate::toolkit::keys::key_down(key, mods, repeat);
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn key_up_event(&mut self, key: KeyCode, _: macroquad::miniquad::KeyMods) {
+        crate::toolkit::keys::key_up(key);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     fn mouse_button_down_event(&mut self, button: MouseButton, x: f32, y: f32) {
+        if button == MouseButton::Right {
+            crate::toolkit::keys::right_down();
+        }
         self.pointer_edges.down(button, vec2(x, y));
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -524,6 +539,7 @@ impl macroquad::miniquad::EventHandler for WindowInput {
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.pointer_edges = table_input::PointerEdges::default();
+            crate::toolkit::keys::focus_lost();
         }
     }
 
@@ -816,7 +832,7 @@ fn exit_requested() -> bool {
         return false;
     }
     is_quit_requested()
-        || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
+        || (crate::toolkit::keys::modifiers(chrome::Tool::Exit.code()).ctrl
             && is_key_pressed(chrome::Tool::Exit.code()))
 }
 
@@ -953,11 +969,17 @@ async fn window() {
         #[cfg(target_arch = "wasm32")]
         let _ = resources_changed;
         session::handle_restart(&mut restart);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::toolkit::keys::begin_frame();
+            macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
+        }
         if restart || exit_requested() {
             break;
         }
         clipboard::settle(&mut checkpoint_status);
         session.update(&table, window.focused, dialog.as_ref());
+        #[cfg(target_arch = "wasm32")]
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
         #[cfg(not(target_arch = "wasm32"))]
         let edges = std::mem::take(&mut window.pointer_edges);
@@ -1524,9 +1546,7 @@ async fn window() {
                 || deal_motion.active(),
         );
         let right_allowed = right_click_allowed(
-            right_pressed
-                && !is_key_down(KeyCode::LeftControl)
-                && !is_key_down(KeyCode::RightControl),
+            right_pressed && !crate::toolkit::keys::right_control(),
             overlay,
             raw_press
                 || raw_hold
@@ -1545,11 +1565,11 @@ async fn window() {
             table.advance_autoplay(timing.now, true);
         }
         deal_motion.advance(timing.delta, interrupted);
-        let control = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+        let control_key = |key| is_key_pressed(key) && crate::toolkit::keys::modifiers(key).ctrl;
         let open_picker = menu.tool == Some(chrome::Tool::SelectDeal)
-            || control && is_key_pressed(chrome::Tool::SelectDeal.code());
-        let copy = menu.tool == Some(chrome::Tool::CopyDeal)
-            || control && is_key_pressed(chrome::Tool::CopyDeal.code());
+            || control_key(chrome::Tool::SelectDeal.code());
+        let copy =
+            menu.tool == Some(chrome::Tool::CopyDeal) || control_key(chrome::Tool::CopyDeal.code());
         let deal_input = !pause && !victory_busy && (open_picker || copy);
         let help_frame = HelpFrame::new(client);
         let panel = dialog.as_ref().and_then(Dialog::panel);

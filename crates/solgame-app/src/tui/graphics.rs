@@ -47,18 +47,45 @@ fn accepted_protocol(kind: ProtocolType, caps: &[Capability], allow_iterm2: bool
     }
 }
 
-fn eligible(protocol: ProtocolType, font: FontSize, area: Rect) -> bool {
-    let width = u32::from(area.width) * u32::from(font.width);
-    let height = u32::from(area.height) * u32::from(font.height);
-    protocol != ProtocolType::Halfblocks
-        && (4..=64).contains(&font.width)
-        && (6..=128).contains(&font.height)
-        && area.width >= 48
-        && area.height >= 12
-        // Kitty's unicode-placeholder table also has a finite size.
-        && area.width <= 200
-        && area.height <= 200
-        && width.checked_mul(height).is_some_and(|pixels| pixels <= MAX_PIXELS)
+/// Keep the *painted* rectangle bounded, rather than rejecting a large
+/// terminal. The surrounding cells remain ordinary terminal felt. The same
+/// viewport is provided to projection, painting and hit testing.
+fn viewport(kind: ProtocolType, font: FontSize, area: Rect) -> Option<Rect> {
+    const MIN_W: u64 = 48;
+    const MIN_H: u64 = 12;
+    const MAX_CELLS: u64 = 200; // below Kitty's finite placeholder table
+    if kind == ProtocolType::Halfblocks
+        || !(4..=256).contains(&font.width)
+        || !(6..=256).contains(&font.height)
+    {
+        return None;
+    }
+    let pixels_per_cell = u64::from(font.width) * u64::from(font.height);
+    let budget = u64::from(MAX_PIXELS) / pixels_per_cell;
+    let (mut width, mut height) = (
+        u64::from(area.width).min(MAX_CELLS),
+        u64::from(area.height).min(MAX_CELLS),
+    );
+    if width < MIN_W || height < MIN_H || budget < MIN_W * MIN_H {
+        return None;
+    }
+    if width * height > budget {
+        let factor = (budget as f64 / (width * height) as f64).sqrt();
+        width = ((width as f64 * factor).floor() as u64)
+            .max(MIN_W)
+            .min(budget / MIN_H);
+        height = height.min(budget / width);
+        height = height.min(
+            ((u64::from(area.height).min(MAX_CELLS) as f64 * factor).floor() as u64).max(MIN_H),
+        );
+    }
+    let (width, height) = (width as u16, height as u16);
+    Some(Rect::new(
+        area.x.saturating_add((area.width - width) / 2),
+        area.y.saturating_add((area.height - height) / 2),
+        width,
+        height,
+    ))
 }
 
 #[derive(Default)]
@@ -71,6 +98,14 @@ impl Art {
     fn card(&mut self, design: usize, width: u32, height: u32) -> Option<&RgbaImage> {
         if self.size != (width, height) {
             self.size = (width, height);
+            self.cards.clear();
+        }
+        // Bound the cache independently of the composite. A few very large
+        // cards may be reused, but the complete deck cannot grow without limit.
+        const CACHE_BYTES: u64 = 32 * 1024 * 1024;
+        let bytes = u64::from(width) * u64::from(height) * 4;
+        if !self.cards.contains_key(&design) && bytes * (self.cards.len() as u64 + 1) > CACHE_BYTES
+        {
             self.cards.clear();
         }
         if let std::collections::hash_map::Entry::Vacant(entry) = self.cards.entry(design) {
@@ -118,6 +153,97 @@ fn mark_color(mark: Color) -> Rgba<u8> {
     Rgba([rgb[0], rgb[1], rgb[2], 255])
 }
 
+/// A small pixel marker, not replacement card artwork. Use this for pile
+/// counts and ranks/suits that the rules display on otherwise empty slots.
+fn glyph(c: char) -> [u8; 7] {
+    match c {
+        '0' => [14, 17, 19, 21, 25, 17, 14],
+        '1' => [4, 12, 4, 4, 4, 4, 14],
+        '2' => [14, 17, 1, 2, 4, 8, 31],
+        '3' => [30, 1, 1, 14, 1, 1, 30],
+        '4' => [2, 6, 10, 18, 31, 2, 2],
+        '5' => [31, 16, 16, 30, 1, 1, 30],
+        '6' => [14, 16, 16, 30, 17, 17, 14],
+        '7' => [31, 1, 2, 4, 8, 8, 8],
+        '8' => [14, 17, 17, 14, 17, 17, 14],
+        '9' => [14, 17, 17, 15, 1, 1, 14],
+        'A' => [14, 17, 17, 31, 17, 17, 17],
+        'J' => [7, 2, 2, 2, 2, 18, 12],
+        'Q' => [14, 17, 17, 17, 21, 18, 13],
+        'K' => [17, 18, 20, 24, 20, 18, 17],
+        'T' => [31, 4, 4, 4, 4, 4, 4],
+        'o' => [0, 0, 14, 17, 17, 17, 14],
+        '/' => [1, 2, 2, 4, 8, 8, 16],
+        '♣' => [4, 14, 4, 31, 14, 4, 14],
+        '♦' => [4, 14, 31, 31, 31, 14, 4],
+        '♥' => [0, 10, 31, 31, 14, 4, 0],
+        '♠' => [4, 14, 31, 31, 10, 4, 14],
+        _ => [0; 7],
+    }
+}
+
+fn label(
+    image: &mut RgbaImage,
+    at: (i64, i64),
+    card: (u32, u32),
+    text: &str,
+    badge: bool,
+    em: u32,
+) {
+    let count = text.chars().count() as u32;
+    if count == 0 {
+        return;
+    }
+    let scale = (em / 4)
+        .max(1)
+        .min(card.0 / (6 * count + 2))
+        .min(card.1 / 9);
+    if scale == 0 {
+        return;
+    }
+    let w = (6 * count + 2) * scale;
+    let h = 9 * scale;
+    let (x0, y0) = (at.0 + i64::from(scale), at.1 + i64::from(scale));
+    let put = |image: &mut RgbaImage, x: i64, y: i64, colour: Rgba<u8>| {
+        if x >= 0 && y >= 0 && x < i64::from(image.width()) && y < i64::from(image.height()) {
+            image.put_pixel(x as u32, y as u32, colour);
+        }
+    };
+    if badge {
+        for y in 0..h {
+            for x in 0..w {
+                put(
+                    image,
+                    x0 + i64::from(x),
+                    y0 + i64::from(y),
+                    Rgba([15, 40, 35, 255]),
+                );
+            }
+        }
+    }
+    let ink = if badge {
+        Rgba([255, 255, 255, 255])
+    } else {
+        SLOT
+    };
+    for (column, c) in text.chars().enumerate() {
+        for (row, bits) in glyph(c).into_iter().enumerate() {
+            for bit in 0..5 {
+                if bits & (1 << (4 - bit)) == 0 {
+                    continue;
+                }
+                let sx = (1 + column as u32 * 6 + bit) * scale;
+                let sy = (1 + row as u32) * scale;
+                for y in 0..scale {
+                    for x in 0..scale {
+                        put(image, x0 + i64::from(sx + x), y0 + i64::from(sy + y), ink);
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage> {
     let (fw, fh) = (u32::from(font.width), u32::from(font.height));
     let (width, height) = (
@@ -148,7 +274,7 @@ fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage
         match card.look {
             Look::Face(face) => imageops::overlay(
                 &mut image,
-                art.card(card_art::english_index(face)?, cw, ch)?,
+                art.card(card_art::terminal_index(face), cw, ch)?,
                 x,
                 y,
             ),
@@ -159,7 +285,7 @@ fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage
                 // muted stencil, rather than inventing a second card font.
                 outline(&mut image, x, y, cw, ch, SLOT, 1);
                 if let Some(face) = card.empty_card {
-                    let source = art.card(card_art::english_index(face)?, cw, ch)?;
+                    let source = art.card(card_art::terminal_index(face), cw, ch)?;
                     for cy in 0..ch / 3 {
                         for cx in 0..cw / 3 {
                             let pixel = source.get_pixel(cx, cy);
@@ -178,6 +304,18 @@ fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage
                     }
                 }
             }
+        }
+        if matches!(card.look, Look::Back(_))
+            || card.look == Look::Empty && card.empty_card.is_none()
+        {
+            label(
+                &mut image,
+                (x, y),
+                (cw, ch),
+                &card.label,
+                matches!(card.look, Look::Back(_)),
+                fw,
+            );
         }
         if let Some(mark) = card.mark {
             outline(
@@ -206,6 +344,8 @@ pub(super) struct Graphics {
     font: FontSize,
     art: Art,
     current: Option<(Picture, Protocol)>,
+    container: Option<Rect>,
+    fallback: Option<&'static str>,
     // Hold one ID through successive pictures; never allocate a new Kitty
     // image on every status update, and free the one owned image on exit.
     id: u32,
@@ -217,29 +357,29 @@ pub(super) struct Graphics {
 impl Graphics {
     /// Explicit opt-in; call only after the terminal entered raw mode, before
     /// any crossterm reader starts consuming the capability response.
-    pub(super) fn detect(allow_iterm2: bool) -> Option<Self> {
-        if !io::stdin().is_terminal()
-            || !io::stdout().is_terminal()
-            || multiplexer(
-                &std::env::var("TERM").unwrap_or_default(),
-                &std::env::var("TERM_PROGRAM").unwrap_or_default(),
-                std::env::var_os("TMUX").is_some_and(|v| !v.is_empty()),
-                std::env::var_os("STY").is_some_and(|v| !v.is_empty()),
-            )
-        {
-            return None;
+    pub(super) fn detect(allow_iterm2: bool) -> Result<Self, &'static str> {
+        if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+            return Err("not an interactive terminal");
+        }
+        if multiplexer(
+            &std::env::var("TERM").unwrap_or_default(),
+            &std::env::var("TERM_PROGRAM").unwrap_or_default(),
+            std::env::var_os("TMUX").is_some_and(|v| !v.is_empty()),
+            std::env::var_os("STY").is_some_and(|v| !v.is_empty()),
+        ) {
+            return Err("multiplexer; try a direct terminal");
         }
         let picker = Picker::from_query_stdio_with_options(QueryStdioOptions {
             timeout_ms: 1000,
             kitty_compression: true,
             ..Default::default()
         })
-        .ok()?;
+        .map_err(|_| "terminal capability query failed")?;
         if !accepted_protocol(picker.protocol_type(), picker.capabilities(), allow_iterm2) {
-            return None;
+            return Err("no supported graphics reply (Kitty/Sixel)");
         }
         let font = picker.font_size();
-        Some(Self {
+        Ok(Self {
             kind: picker.protocol_type(),
             compress: picker
                 .capabilities()
@@ -247,6 +387,8 @@ impl Graphics {
             font,
             art: Art::default(),
             current: None,
+            container: None,
+            fallback: None,
             id: (solgame_app::platform::random() as u32).max(1),
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
@@ -284,25 +426,32 @@ impl Graphics {
     ) -> bool {
         let font_changed = detected.width != self.font.width || detected.height != self.font.height;
         self.font = detected;
-        let next = if !self.failed
-            && allowed
-            && table.variant().id() == solgame_core::engine::freecell::FREECELL
-            && eligible(self.kind, self.font, area)
-        {
-            let picture = Board::graphical(table, area).picture(table, hint);
-            (picture.height >= 3).then_some(picture)
+        let next = if self.failed {
+            self.fallback = Some("image encoding failed; restart in text");
+            None
+        } else if !allowed {
+            self.fallback = Some("dialog");
+            None
+        } else if let Some(viewport) = viewport(self.kind, self.font, area) {
+            self.fallback = None;
+            Some(Board::graphical(table, viewport).picture(table, hint))
         } else {
+            self.fallback = Some("pane or font too small/large; resize");
             None
         };
         let clear = self.current.as_ref().is_some_and(|(previous, _)| {
-            font_changed || next.as_ref().is_none_or(|next| previous.area != next.area)
+            font_changed
+                || self.container != Some(area)
+                || next.as_ref().is_none_or(|next| previous.area != next.area)
         });
+        self.container = Some(area);
         let Some(next) = next else {
             self.displayed.set(false);
             self.current = None;
             return clear;
         };
-        if !font_changed
+        if !clear
+            && !font_changed
             && self
                 .current
                 .as_ref()
@@ -311,9 +460,10 @@ impl Graphics {
             return false;
         }
         self.displayed.set(false);
-        let size = Size::new(area.width, area.height);
+        let size = Size::new(next.area.width, next.area.height);
         let Some(image) = compose(&next, self.font, &mut self.art) else {
             self.failed = true;
+            self.fallback = Some("image encoding failed; restart in text");
             return self.current.take().is_some();
         };
         let image = DynamicImage::ImageRgba8(image);
@@ -332,6 +482,7 @@ impl Graphics {
             }
             _ => {
                 self.failed = true;
+                self.fallback = Some("image encoding failed; restart in text");
                 self.current.take().is_some()
             }
         }
@@ -348,24 +499,32 @@ impl Graphics {
         hint: Option<Action>,
         area: Rect,
     ) -> bool {
-        table.variant().id() == solgame_core::engine::freecell::FREECELL
-            && self.displayed.get()
+        self.displayed.get()
+            && self.container == Some(area)
             && self.current.as_ref().is_some_and(|(picture, _)| {
-                picture.area == area
-                    && *picture == Board::graphical(table, area).picture(table, hint)
+                *picture == Board::graphical(table, picture.area).picture(table, hint)
             })
     }
 
+    pub(super) fn board_area(&self, area: Rect) -> Option<Rect> {
+        (self.container == Some(area)).then_some(self.current.as_ref()?.0.area)
+    }
+
     pub(super) fn ready(&self, area: Rect) -> bool {
-        self.current
-            .as_ref()
-            .is_some_and(|(picture, _)| picture.area == area)
+        self.board_area(area).is_some()
+    }
+
+    pub(super) fn fallback(&self) -> Option<&'static str> {
+        self.fallback
     }
 
     pub(super) fn render(&self, frame: &mut Frame, area: Rect) {
         if let Some((picture, protocol)) = &self.current {
-            if picture.area == area {
-                frame.render_widget(Image::new(protocol), area);
+            if self.container == Some(area) {
+                frame
+                    .buffer_mut()
+                    .set_style(area, ratatui::style::Style::new().bg(super::board::FELT));
+                frame.render_widget(Image::new(protocol), picture.area);
                 self.transmitted.set(true);
                 self.displayed.set(true);
             }
@@ -444,20 +603,17 @@ mod tests {
             ProtocolType::Sixel,
             ProtocolType::Iterm2,
         ] {
-            assert!(eligible(protocol, font, area));
+            assert_eq!(viewport(protocol, font, area), Some(area));
         }
-        assert!(!eligible(ProtocolType::Halfblocks, font, area));
-        assert!(!eligible(ProtocolType::Kitty, FontSize::new(0, 16), area));
-        assert!(!eligible(
-            ProtocolType::Kitty,
-            font,
-            Rect::new(0, 1, 20, 20)
-        ));
-        assert!(!eligible(
+        assert!(viewport(ProtocolType::Halfblocks, font, area).is_none());
+        assert!(viewport(ProtocolType::Kitty, FontSize::new(0, 16), area).is_none());
+        assert!(viewport(ProtocolType::Kitty, font, Rect::new(0, 1, 20, 20)).is_none());
+        assert!(viewport(
             ProtocolType::Kitty,
             FontSize::new(64, 128),
             Rect::new(0, 1, 200, 200)
-        ));
+        )
+        .is_none());
     }
 
     #[test]
@@ -469,24 +625,39 @@ mod tests {
             height: 4,
             cards: vec![
                 Visual {
+                    spot: solgame_app::generic_table::Spot {
+                        zone: solgame_core::engine::ZoneId(0),
+                        index: 0,
+                    },
                     x: -2,
                     y: -1,
                     look: Look::Face(card(Rank::Ace, Suit::Hearts)),
                     empty_card: None,
+                    label: String::new(),
                     mark: None,
                 },
                 Visual {
+                    spot: solgame_app::generic_table::Spot {
+                        zone: solgame_core::engine::ZoneId(0),
+                        index: 0,
+                    },
                     x: -1,
                     y: 1,
                     look: Look::Face(card(Rank::King, Suit::Spades)),
                     empty_card: None,
+                    label: String::new(),
                     mark: Some(Color::Indexed(220)),
                 },
                 Visual {
+                    spot: solgame_app::generic_table::Spot {
+                        zone: solgame_core::engine::ZoneId(0),
+                        index: 0,
+                    },
                     x: 6,
                     y: 6,
                     look: Look::Back(1),
                     empty_card: None,
+                    label: String::new(),
                     mark: None,
                 },
             ],
@@ -508,6 +679,68 @@ mod tests {
             "back is visible and clipped"
         );
         assert_eq!(compose(&picture, FontSize::new(8, 16), art).unwrap(), image);
+    }
+
+    #[test]
+    fn large_terminals_use_a_bounded_viewport_instead_of_text_fallback() {
+        let font = FontSize::new(12, 24);
+        for area in [
+            Rect::new(0, 1, 320, 100),
+            Rect::new(3, 5, 800, 200),
+            Rect::new(1, 2, 100, 100),
+        ] {
+            let paint =
+                viewport(ProtocolType::Kitty, font, area).expect("large panes remain graphical");
+            assert!(paint.width <= 200 && paint.height <= 200);
+            assert!(area.contains((paint.x, paint.y).into()));
+            assert!(area.contains((paint.right() - 1, paint.bottom() - 1).into()));
+            assert!(u32::from(paint.width) * u32::from(paint.height) * 288 <= MAX_PIXELS);
+            let table = GenericTable::new("freecell", 42).unwrap();
+            let board = Board::graphical(&table, paint);
+            assert!(paint.positions().any(|at| board
+                .hit(at.x, at.y)
+                .is_some_and(|spot| spot.zone == table.focus.zone)));
+        }
+        assert!(viewport(ProtocolType::Kitty, font, Rect::new(0, 0, 10, 10)).is_none());
+    }
+
+    #[test]
+    fn every_registered_game_uses_visible_only_card_projection_and_focus() {
+        use solgame_app::spec_game::SpecGame;
+        let area = Rect::new(0, 1, 100, 32);
+        for &variant in SpecGame::all() {
+            let table = GenericTable::new(variant.id(), 1).unwrap();
+            let board = Board::graphical(&table, area);
+            let picture = board.picture(&table, None);
+            assert!(
+                picture.height >= 3 && !picture.cards.is_empty(),
+                "{} no image",
+                variant.id()
+            );
+            for card in &picture.cards {
+                let state = table.game.zone(card.spot.zone).get(card.spot.index);
+                match card.look {
+                    Look::Face(face) => assert!(
+                        state.is_some_and(|state| state.face_up && state.card == face),
+                        "{} hidden rank leaked",
+                        variant.id()
+                    ),
+                    Look::Back(_) => assert!(
+                        state.is_some_and(|state| !state.face_up),
+                        "{} invalid back",
+                        variant.id()
+                    ),
+                    Look::Empty => assert!(state.is_none()),
+                }
+            }
+            assert!(
+                area.positions().any(|at| board
+                    .hit(at.x, at.y)
+                    .is_some_and(|spot| spot.zone == table.focus.zone)),
+                "{} hidden focus",
+                variant.id()
+            );
+        }
     }
 
     #[test]
@@ -574,6 +807,8 @@ mod tests {
                 compress: false,
                 art: Art::default(),
                 current: None,
+                container: None,
+                fallback: None,
                 id: 42,
                 transmitted: std::cell::Cell::new(false),
                 displayed: std::cell::Cell::new(false),
@@ -606,6 +841,8 @@ mod tests {
             compress: false,
             art: Art::default(),
             current: None,
+            container: None,
+            fallback: None,
             id: 42,
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
@@ -637,6 +874,8 @@ mod tests {
             compress: false,
             art: Art::default(),
             current: None,
+            container: None,
+            fallback: None,
             id: 42,
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
@@ -655,6 +894,8 @@ mod tests {
         assert!(!graphics.has_picture());
         let other = GenericTable::new("klondike-draw1", 42).unwrap();
         assert!(!graphics.prepare_with_font(&other, None, resized, true, font));
+        assert!(graphics.has_picture());
+        assert!(graphics.prepare_with_font(&other, None, Rect::new(0, 1, 20, 10), true, font));
         assert!(!graphics.has_picture());
     }
 }

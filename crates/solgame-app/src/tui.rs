@@ -77,7 +77,14 @@ pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
         .map_err(|error| io::Error::other(format!("could not use the terminal: {error}")))?;
     #[cfg(feature = "tui-graphics")]
     if graphics_requested {
-        app.graphics = graphics::Graphics::detect(_allow_iterm2);
+        match graphics::Graphics::detect(_allow_iterm2) {
+            Ok(graphics) => app.graphics = Some(graphics),
+            Err(reason) => app.graphics_fallback = Some(reason),
+        }
+    }
+    #[cfg(not(feature = "tui-graphics"))]
+    if graphics_requested {
+        app.graphics_fallback = Some("build with tui-graphics");
     }
     let result = execute!(io::stdout(), EnableMouseCapture)
         .and_then(|()| app.play(&mut terminal))
@@ -97,6 +104,7 @@ pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
 
 struct App {
     graphics_requested: bool,
+    graphics_fallback: Option<&'static str>,
     #[cfg(feature = "tui-graphics")]
     graphics: Option<graphics::Graphics>,
     table: GenericTable,
@@ -186,6 +194,7 @@ impl App {
     fn new(table: GenericTable, history: io::Result<History>, auto: bool) -> Self {
         Self {
             graphics_requested: false,
+            graphics_fallback: None,
             #[cfg(feature = "tui-graphics")]
             graphics: None,
             seen: (table.attempt_state().0, 0),
@@ -526,10 +535,22 @@ impl App {
 
     fn board(&self, area: Rect) -> Board {
         #[cfg(feature = "tui-graphics")]
-        if self.graphics.as_ref().is_some_and(|g| g.ready(area)) {
-            return Board::graphical(&self.table, area);
+        if let Some(viewport) = self.graphics.as_ref().and_then(|g| g.board_area(area)) {
+            return Board::graphical(&self.table, viewport);
         }
         Board::new(&self.table, area)
+    }
+
+    fn graphic_fallback(&self) -> &'static str {
+        #[cfg(feature = "tui-graphics")]
+        if let Some(reason) = self
+            .graphics
+            .as_ref()
+            .and_then(graphics::Graphics::fallback)
+        {
+            return reason;
+        }
+        self.graphics_fallback.unwrap_or("waiting for redraw")
     }
 
     fn graphic_active(&self, _area: Rect) -> bool {
@@ -575,12 +596,12 @@ impl App {
         );
         let mode = if self.graphics_requested {
             if self.graphic_active(middle) {
-                " [graphics]"
+                " [graphics]".to_owned()
             } else {
-                " [text]"
+                format!(" [text: {}]", self.graphic_fallback())
             }
         } else {
-            ""
+            String::new()
         };
         let title = Span::styled(
             format!(" {}{mode}", self.table.variant().title()),

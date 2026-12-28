@@ -316,29 +316,51 @@ impl Board {
         Self::scaled(table, area, 1)
     }
 
-    /// The same projection and hit testing, with larger cells for pixel cards.
+    /// The shared layout chooses the largest complete board when possible.
+    /// Unlike text, pixels must keep a recognisable face even when scrolling.
     #[cfg(feature = "tui-graphics")]
     pub(super) fn graphical(table: &GenericTable, area: Rect) -> Self {
-        let scale = if area.width >= 94 && area.height >= 28 {
-            2
-        } else {
-            1
-        };
-        Self::scaled(table, area, scale)
+        let game = &table.game;
+        let geometry = GenericBoard::for_game(game);
+        let room = (i32::from(area.width), i32::from(area.height));
+        for scale in (1..=4).rev() {
+            for &density in DENSITIES.iter().filter(|d| d.height >= 3) {
+                let (placed, size) = lay_out(game, &geometry, density);
+                if size.0 * scale <= room.0 && size.1 * scale <= room.1 {
+                    return Self::placed(table, area, scale, density.height, placed, size);
+                }
+            }
+        }
+        // Never squash a graphical card into an unreadable strip just to fit.
+        // Scroll to the focused pile, exactly as the text board already does.
+        let density = DENSITIES[3];
+        let (placed, size) = lay_out(game, &geometry, density);
+        Self::placed(table, area, 1, density.height, placed, size)
     }
 
     fn scaled(table: &GenericTable, area: Rect, scale: i32) -> Self {
         let game = &table.game;
         let geometry = GenericBoard::for_game(game);
-        let room = (i32::from(area.width), i32::from(area.height));
         let mut layouts = DENSITIES
             .iter()
             .map(|&density| (density.height, lay_out(game, &geometry, density)));
-        let fitting = layouts.find(|(_, (_, size))| size.1 * scale <= room.1);
-        let (height, (mut placed, size)) = fitting.unwrap_or_else(|| {
+        let fitting = layouts.find(|(_, (_, size))| size.1 * scale <= i32::from(area.height));
+        let (height, (placed, size)) = fitting.unwrap_or_else(|| {
             let last = DENSITIES[DENSITIES.len() - 1];
             (last.height, lay_out(game, &geometry, last))
         });
+        Self::placed(table, area, scale, height, placed, size)
+    }
+
+    fn placed(
+        table: &GenericTable,
+        area: Rect,
+        scale: i32,
+        height: i32,
+        mut placed: Vec<Placed>,
+        size: (i32, i32),
+    ) -> Self {
+        let room = (i32::from(area.width), i32::from(area.height));
         let size = (size.0 * scale, size.1 * scale);
         for card in &mut placed {
             card.x *= scale;
@@ -434,6 +456,7 @@ impl Board {
             cards: self
                 .marked(table, hint)
                 .map(|(card, mark)| Visual {
+                    spot: card.spot,
                     x: self.origin.0 + card.x - i32::from(self.area.x),
                     y: self.origin.1 + card.y - i32::from(self.area.y),
                     look: card.look,
@@ -446,6 +469,11 @@ impl Board {
                         })
                     } else {
                         None
+                    },
+                    label: match card.look {
+                        Look::Back(count) if count > 1 => count.to_string(),
+                        Look::Empty => empty_label(&table.game, card.spot.zone),
+                        _ => String::new(),
                     },
                     mark,
                 })
@@ -562,10 +590,12 @@ fn empty_label(game: &RuleGame, zone: ZoneId) -> String {
 #[cfg(feature = "tui-graphics")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Visual {
+    pub spot: Spot,
     pub x: i32,
     pub y: i32,
     pub look: Look,
     pub empty_card: Option<Card>,
+    pub label: String,
     pub mark: Option<Color>,
 }
 

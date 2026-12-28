@@ -79,6 +79,21 @@ fn pack_cards() {
         &fs::read_to_string(dir.join("Back09.svg")).unwrap(),
         "Back09",
     );
+    // Two ancillary Joker faces from the same authorized original. Existing
+    // window atlas indices 0..58 stay unchanged.
+    for id in ["g42416", "g42242"] {
+        let node = doc
+            .descendants()
+            .find(|n| n.attribute("id") == Some(id))
+            .unwrap();
+        pack(
+            &format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="5110" height="2883">{}</svg>"#,
+                &sheet[node.range()]
+            ),
+            id,
+        );
+    }
     list.push(']');
     fs::write(out.join("cards.rs"), list).unwrap();
 }

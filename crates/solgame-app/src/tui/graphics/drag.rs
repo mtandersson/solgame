@@ -60,10 +60,10 @@ fn sprite(board: &Picture, drag: DragPreview) -> Option<Picture> {
 /// The part of the sprite visible within the same board viewport, at a
 /// terminal cell coordinate. Kitty's source rectangle is in image pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Placement {
-    area: Rect,
-    offset: (u32, u32),
-    pixels: (u32, u32),
+pub(super) struct Placement {
+    pub(super) area: Rect,
+    pub(super) offset: (u32, u32),
+    pub(super) pixels: (u32, u32),
 }
 
 fn placement(source: Rect, viewport: Rect, drag: DragPreview, font: FontSize) -> Option<Placement> {
@@ -90,7 +90,7 @@ fn placement(source: Rect, viewport: Rect, drag: DragPreview, font: FontSize) ->
     })
 }
 
-fn upload(image: &RgbaImage, id: u32, compress: bool) -> io::Result<Vec<u8>> {
+pub(super) fn upload(image: &RgbaImage, id: u32, compress: bool) -> io::Result<Vec<u8>> {
     let (width, height) = image.dimensions();
     let bytes = if compress {
         let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
@@ -120,7 +120,13 @@ fn upload(image: &RgbaImage, id: u32, compress: bool) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
-fn put(out: &mut impl Write, id: u32, placement_id: u8, z: u8, p: Placement) -> io::Result<()> {
+pub(super) fn put(
+    out: &mut impl Write,
+    id: u32,
+    placement_id: u8,
+    z: u8,
+    p: Placement,
+) -> io::Result<()> {
     // The pair of image and placement IDs is stable: a new put replaces the
     // old placement. Explicit cursor save/restore and C=1 avoid moving text.
     write!(out,"\x1b7\x1b[{};{}H\x1b_Ga=p,q=2,i={id},p={placement_id},C=1,z={z},x={},y={},w={},h={},c={},r={};\x1b\\\x1b8",

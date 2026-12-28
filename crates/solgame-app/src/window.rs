@@ -584,7 +584,9 @@ fn settings() -> Conf {
             let value = std::env::var("SOLGAME_PRIVATE_GUI_SIZE").ok()?;
             let (w, h) = value.split_once('x')?;
             let (w, h): (i32, i32) = (w.parse().ok()?, h.parse().ok()?);
-            ((1..=1280).contains(&w) && (1..=960).contains(&h)).then_some((w, h))
+            ((1..=i32::from(solgame_app::platform::PRIVATE_GUI_MAX_WIDTH)).contains(&w)
+                && (1..=i32::from(solgame_app::platform::PRIVATE_GUI_MAX_HEIGHT)).contains(&h))
+            .then_some((w, h))
         })
         .flatten();
     let (window_width, window_height) = size.unwrap_or_else(window_size::initial_size);
@@ -592,7 +594,7 @@ fn settings() -> Conf {
         window_title: "Solgame".to_owned(),
         window_width,
         window_height,
-        window_resizable: !offscreen,
+        window_resizable: true,
         high_dpi: !offscreen,
         icon: Some(app_icon::for_window()),
         platform: macroquad::miniquad::conf::Platform {

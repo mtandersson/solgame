@@ -7,6 +7,7 @@ use crate::{
 #[cfg(any(test, target_arch = "wasm32"))]
 use solgame_app::platform::Closing;
 use solgame_app::{
+    clock::{Clock, SystemClock},
     files as fs,
     history::{AttemptId, History},
     resume::Store,
@@ -20,7 +21,7 @@ use solgame_core::{
     },
     scoring::Mode,
 };
-use std::{io, path::Path};
+use std::{io, path::Path, sync::Arc};
 
 pub fn id(variant: SpecGame, mode: Mode) -> &'static str {
     match (variant, mode) {
@@ -62,7 +63,13 @@ pub fn restore_last(
     let Some(path) = user_config("last-game") else {
         return Ok(None);
     };
-    load_last(enabled, &path, history, Store::for_game)
+    load_last(
+        enabled,
+        &path,
+        history,
+        Store::for_game,
+        Arc::new(SystemClock),
+    )
 }
 
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -71,6 +78,7 @@ fn load_last(
     path: &std::path::Path,
     history: &io::Result<History>,
     slot: impl FnOnce(&str) -> io::Result<Store>,
+    clock: Arc<dyn Clock>,
 ) -> Result<Option<PreparedCheckpoint>, String> {
     if !enabled {
         return Ok(None);
@@ -93,13 +101,14 @@ fn load_last(
     }
     // Keep the valid save on disk; quit or switch will update it, and winning
     // or an explicit replacement already clears it through the active loop.
-    unfinished(save, history)
+    unfinished(save, history, clock)
 }
 
 /// The deal in `save`, unless it has ended.
 fn unfinished(
     save: SaveGame,
     history: &io::Result<History>,
+    clock: Arc<dyn Clock>,
 ) -> Result<Option<PreparedCheckpoint>, String> {
     if let Some(attempt) = AttemptId::from_bytes(&save.attempt) {
         if history
@@ -117,7 +126,7 @@ fn unfinished(
         Ok(_) | Err(solgame_core::engine::save::SaveError::AlreadyFinished) => return Ok(None),
         Err(error) => return Err(error.to_string()),
     }
-    PreparedCheckpoint::prepare(save, history, false).map(Some)
+    PreparedCheckpoint::prepare_with_clock(save, history, false, clock).map(Some)
 }
 
 /// A browser closes a page without telling the program, so there the deal on the
@@ -168,7 +177,7 @@ impl TableFile {
         }
         let store = self.store.as_ref().map_err(ToString::to_string)?;
         match store.load().map_err(|e| e.to_string())? {
-            Some(save) => unfinished(save, history),
+            Some(save) => unfinished(save, history, Arc::new(SystemClock)),
             None => Ok(None),
         }
     }
@@ -467,11 +476,11 @@ fn empty_wrong_game_and_corrupt_slots_are_never_consumed() -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::column_spot;
+    use solgame_app::clock::ManualClock;
     use solgame_app::generic_table::{GenericTable, Spot};
     use solgame_app::history::{AttemptId, Deal, Win};
     use solgame_core::engine::ZoneRole;
     use solgame_core::{scoring::Mode, DrawProfile};
-    use std::time::Instant;
 
     struct Scratch(std::path::PathBuf);
     impl Drop for Scratch {
@@ -494,7 +503,10 @@ mod tests {
         let marker = root.join("last-game.conf");
         let slot = |id: &str| Store::in_dir(root, id);
         let history = Ok(History::new(root.join("history")));
-        let load = |enabled| load_last(enabled, &marker, &history, slot).map_err(io::Error::other);
+        let clock = Arc::new(ManualClock::default());
+        let load = |enabled| {
+            load_last(enabled, &marker, &history, slot, clock.clone()).map_err(io::Error::other)
+        };
 
         let mut vegas = GenericTable::classic(DrawProfile::Three, 19, Mode::Vegas)?;
         vegas.draw();
@@ -508,12 +520,11 @@ mod tests {
         );
         assert!(slot(vegas.deal.game.as_str())?.exists());
         fs::write(&marker, token(&vegas))?;
-        let resuming = Instant::now();
         let Some(PreparedCheckpoint(restored)) = load(true)? else {
             panic!("expected Vegas")
         };
         assert_eq!(restored.scoring_mode(), Mode::Vegas);
-        assert_resumed_save(restored.save()?, &vegas, resuming);
+        assert_eq!(restored.save()?, vegas);
 
         let mut free = GenericTable::new("freecell", 5)?;
         let cell = Spot {
@@ -527,14 +538,15 @@ mod tests {
         slot(save.deal.game.as_str())?.save_generic(&save)?;
         fs::write(&marker, token(&save))?;
         assert!(load(false)?.is_none());
-        let resuming = Instant::now();
         let Some(PreparedCheckpoint(mut resumed)) = load(true)? else {
             panic!("expected FreeCell")
         };
         assert_eq!(resumed.game.zone(cell.zone), free.game.zone(cell.zone));
         let restored = resumed.save()?;
         assert_eq!(restored.deal.seed, save.deal.seed);
-        assert_resumed_clock(restored.elapsed_ms, save.elapsed_ms, resuming);
+        assert_eq!(restored.elapsed_ms, 9_876);
+        clock.advance(std::time::Duration::from_millis(24));
+        assert_eq!(resumed.save()?.elapsed_ms, 9_900);
         assert_eq!(restored.actions, save.actions);
         resumed.undo();
         assert!(resumed.save()?.actions.is_empty());

@@ -11,9 +11,10 @@ use super::{
     GenericSpot, GenericTable, Gesture, Hints, History, InputStyle, Win, BTNS, RULES_BUTTON,
 };
 use crate::frontend::{Frontend, Saved};
-use macroquad::prelude::{get_time, is_key_down, is_key_pressed, KeyCode, Vec2};
+use macroquad::prelude::{is_key_down, is_key_pressed, KeyCode, Vec2};
 
 pub(super) struct BoardFrame<'a> {
+    pub(super) now: f64,
     pub(super) history: &'a std::io::Result<History>,
     pub(super) reduced_motion: bool,
     pub(super) active: &'a mut GenericTable,
@@ -191,7 +192,7 @@ impl BoardFrame<'_> {
                 if input.right_allowed {
                     let plays = self.look.input != InputStyle::Drag;
                     fit_cues::set(generic_hit(self.active, input.mouse).map(|spot| {
-                        fit_cues::Press::right(spot.zone, input.mouse, get_time(), plays)
+                        fit_cues::Press::right(spot.zone, input.mouse, self.now, plays)
                     }));
                 } else if input.left_pressed {
                     *self.keys = false;
@@ -200,7 +201,7 @@ impl BoardFrame<'_> {
                         generic_hit(self.active, input.mouse).map(|spot| (spot, input.mouse));
                     fit_cues::set(
                         self.generic_down
-                            .map(|(spot, at)| fit_cues::Press::left(spot.zone, at, get_time())),
+                            .map(|(spot, at)| fit_cues::Press::left(spot.zone, at, self.now)),
                     );
                 }
             }
@@ -280,7 +281,7 @@ impl BoardFrame<'_> {
         if !stopped
             && released
             && press.plays
-            && !press.shows(get_time())
+            && !press.shows(self.now)
             && shared_right_click(self.active, press.at, *self.look)
         {
             *self.keys = false;
@@ -295,7 +296,7 @@ impl BoardFrame<'_> {
             before.progress,
             self.look.auto_move && *self.session_auto,
             self.look.forced_reveals,
-            get_time(),
+            self.now,
             input.pause
                 || run_clear::active()
                 || input.generic_auto_motion
@@ -310,7 +311,7 @@ impl BoardFrame<'_> {
                 || input.request_hint
                 || self.confirm.is_some(),
         );
-        let now = get_time();
+        let now = self.now;
         if input.menu_pauses_auto
             || input.interrupted
             || input.left_down
@@ -342,7 +343,7 @@ impl BoardFrame<'_> {
             }
             f.set_back(self.look.back);
             f.begin(
-                get_time(),
+                self.now,
                 !(staged
                     || self.reduced_motion
                     || self.cascade.active()
@@ -370,10 +371,10 @@ impl BoardFrame<'_> {
             self.foundation_motion.observe(
                 before.foundations,
                 FoundationMotion::lengths(&self.active.game),
-                get_time(),
+                self.now,
             );
             if self.confirm.is_none() {
-                draw_foundation_motion(self.foundation_motion, get_time());
+                draw_foundation_motion(self.foundation_motion, self.now);
             }
         }
         if *self.history_save_failed {

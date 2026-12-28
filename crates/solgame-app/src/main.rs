@@ -182,11 +182,25 @@ impl PreparedCheckpoint {
         history: &std::io::Result<History>,
         unrecorded_win: bool,
     ) -> Result<Self, String> {
+        Self::prepare_with_clock(
+            save,
+            history,
+            unrecorded_win,
+            std::sync::Arc::new(solgame_app::clock::SystemClock),
+        )
+    }
+
+    fn prepare_with_clock(
+        save: solgame_core::engine::save::SaveGame,
+        history: &std::io::Result<History>,
+        unrecorded_win: bool,
+        clock: std::sync::Arc<dyn solgame_app::clock::Clock>,
+    ) -> Result<Self, String> {
         if unrecorded_win {
             return Err("A win could not be recorded this session".into());
         }
         let history = history.as_ref().map_err(ToString::to_string)?;
-        GenericTable::from_save(save, history)
+        GenericTable::from_save_with_clock(save, history, clock)
             .map(Self)
             .map_err(|e| e.to_string())
     }

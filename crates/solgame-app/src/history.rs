@@ -1,8 +1,9 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
 use crate::{
+    clock::{Clock, SystemClock},
     files::{self, Storage},
-    platform::{self, Instant},
+    platform,
     spec_game::SpecGame,
 };
 use solgame_core::scoring::Natural;
@@ -305,14 +306,20 @@ pub struct Win {
 pub struct Attempt {
     id: AttemptId,
     deal: Deal,
-    running_since: Option<Instant>,
+    clock: Arc<dyn Clock>,
+    running_since: Option<Duration>,
     elapsed_before: Duration,
     first_win: Option<Win>,
 }
 
 impl Attempt {
     pub fn start(deal: Deal) -> Self {
+        Self::start_with_clock(deal, Arc::new(SystemClock))
+    }
+
+    pub fn start_with_clock(deal: Deal, clock: Arc<dyn Clock>) -> Self {
         Self {
+            clock,
             id: AttemptId::new(),
             deal,
             running_since: None,
@@ -322,35 +329,43 @@ impl Attempt {
     }
 
     pub fn resume_unwon(id: AttemptId, deal: Deal, elapsed_ms: u64) -> Self {
+        Self::resume_with_clock(id, deal, elapsed_ms, Arc::new(SystemClock))
+    }
+
+    pub(crate) fn resume_with_clock(
+        id: AttemptId,
+        deal: Deal,
+        elapsed_ms: u64,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        let now = clock.now();
         Self {
+            clock,
             id,
             deal,
-            running_since: Some(Instant::now()),
+            running_since: Some(now),
             elapsed_before: Duration::from_millis(elapsed_ms),
             first_win: None,
         }
     }
 
     pub fn elapsed_ms(&self) -> u64 {
-        self.elapsed_at(Instant::now())
+        self.elapsed_at(self.clock.now())
             .as_millis()
             .min(u128::from(u64::MAX)) as u64
     }
 
-    fn elapsed_at(&self, now: Instant) -> Duration {
-        self.elapsed_before
-            .saturating_add(self.running_since.map_or(Duration::ZERO, |started| {
-                now.saturating_duration_since(started)
-            }))
+    fn elapsed_at(&self, now: Duration) -> Duration {
+        self.elapsed_before.saturating_add(
+            self.running_since
+                .map_or(Duration::ZERO, |started| now.saturating_sub(started)),
+        )
     }
 
     /// Pauses exclude background and modal time. Each transition is
     /// idempotent and preserves the same attempt and the existing save format.
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.set_clock_paused_at(paused, Instant::now());
-    }
-
-    fn set_clock_paused_at(&mut self, paused: bool, now: Instant) {
+        let now = self.clock.now();
         if paused || self.first_win.is_some() {
             self.elapsed_before = self.elapsed_at(now);
             self.running_since = None;
@@ -1000,41 +1015,41 @@ mod tests {
 
     #[test]
     fn fresh_deals_wait_and_wins_freeze_the_clock() {
-        let mut a = Attempt::start(deal());
-        assert_eq!(
-            a.elapsed_at(Instant::now() + Duration::from_secs(30)),
-            Duration::ZERO
-        );
+        let clock = Arc::new(crate::clock::ManualClock::default());
+        let mut a = Attempt::start_with_clock(deal(), clock.clone());
+        clock.advance(Duration::from_secs(30));
+        assert_eq!(a.elapsed_ms(), 0);
         a.set_clock_paused(false);
         assert!(a.running_since.is_some());
+        clock.advance(Duration::from_millis(750));
         let win = a.won(9);
+        assert_eq!(win.elapsed_ms, 750);
+        clock.advance(Duration::from_secs(90));
         a.set_clock_paused(false);
         assert!(a.running_since.is_none());
         assert_eq!(a.elapsed_ms(), win.elapsed_ms);
     }
     #[test]
     fn help_pause_excludes_wall_time_and_does_not_change_a_resumed_attempt() {
-        let start = Instant::now();
+        let clock = Arc::new(crate::clock::ManualClock::default());
         let deal = Deal {
             variant: SpecGame::from_game_id("freecell").unwrap(),
             seed: 33,
             shuffle_version: 1,
         };
         let id = AttemptId::new();
-        let mut attempt = Attempt::resume_unwon(id, deal, 4000);
-        attempt.running_since = Some(start);
-        attempt.set_clock_paused_at(true, start + Duration::from_millis(1200));
-        attempt.set_clock_paused_at(true, start + Duration::from_secs(8));
-        assert_eq!(
-            attempt.elapsed_at(start + Duration::from_secs(20)),
-            Duration::from_millis(5200)
-        );
-        attempt.set_clock_paused_at(false, start + Duration::from_secs(20));
-        attempt.set_clock_paused_at(false, start + Duration::from_secs(22));
-        assert_eq!(
-            attempt.elapsed_at(start + Duration::from_secs(23)),
-            Duration::from_millis(8200)
-        );
+        let mut attempt = Attempt::resume_with_clock(id, deal, 4000, clock.clone());
+        assert_eq!(attempt.elapsed_ms(), 4000);
+        clock.advance(Duration::from_millis(1200));
+        attempt.set_clock_paused(true);
+        clock.advance(Duration::from_secs(18));
+        attempt.set_clock_paused(true);
+        assert_eq!(attempt.elapsed_ms(), 5200);
+        attempt.set_clock_paused(false);
+        clock.advance(Duration::from_secs(2));
+        attempt.set_clock_paused(false);
+        clock.advance(Duration::from_secs(1));
+        assert_eq!(attempt.elapsed_ms(), 8200);
         assert_eq!(attempt.id(), id);
         assert_eq!(attempt.deal(), deal);
     }

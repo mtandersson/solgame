@@ -66,6 +66,7 @@ pub(super) mod table_theme;
 pub(super) mod themes;
 pub(super) mod toolkit;
 pub(super) mod ui;
+use solgame_app::clock::{Clock, FrameTicks, SystemClock};
 use solgame_app::table_motion::TableMotion;
 use table_input::{release, Gesture};
 pub(super) use ui::checkpoint_dialog::{
@@ -471,7 +472,7 @@ pub(super) fn animate_table(
             TableMotion::Swept(run) if counter => run_clear::queue(
                 board.swept_rects(&run),
                 spider::completed_runs_dest(),
-                get_time(),
+                SystemClock.now().as_secs_f64(),
             ),
             _ => {}
         }
@@ -913,7 +914,11 @@ async fn window() {
     let mut hints = Hints::default();
     #[cfg(target_arch = "wasm32")]
     let mut table_file = autosave::TableFile::for_user();
+    let mut frames = FrameTicks::new(&SystemClock);
     loop {
+        let frame = frames.next_frame();
+        let now = frame.now.as_secs_f64();
+        let dt = frame.delta.as_secs_f32();
         art::begin_card_frame();
         if restart && cfg!(target_arch = "wasm32") {
             restart = false;
@@ -939,7 +944,7 @@ async fn window() {
         // Consume once each frame, including frames dispatched to another
         // modal. Typing in a field cannot open Help later after that field closes.
         let question = std::mem::take(&mut window.question);
-        let timing = dialogs.begin_frame(window.focused, get_time(), get_frame_time());
+        let timing = dialogs.begin_frame(window.focused, now, dt);
         let pending_checkpoint = dialogs.pending().map(|d| d.command);
         let pause = dialog.is_some()
             || !dialogs.board_enabled(window.focused)
@@ -1076,7 +1081,7 @@ async fn window() {
                     || reduced_motion
                     || !motion_speed::animated()
                     || !get_keys_pressed().is_empty();
-                active.advance_supermove(get_frame_time(), skip);
+                active.advance_supermove(dt, skip);
                 if pointer || active.supermove_frame().is_some() {
                     let _ = deal_pointer.filter_left(true, raw_press, hold, release);
                     generic_down = None;
@@ -1167,7 +1172,7 @@ async fn window() {
                                     &mut deal_motion,
                                     &mut session_auto,
                                     reduced_motion,
-                                    get_time(),
+                                    now,
                                 );
                             }
                         }
@@ -1190,7 +1195,7 @@ async fn window() {
                                     &mut deal_motion,
                                     &mut session_auto,
                                     reduced_motion,
-                                    get_time(),
+                                    now,
                                 );
                             }
                             Err(error) => {
@@ -1217,9 +1222,7 @@ async fn window() {
             let skip = raw_press || get_last_key_pressed().is_some();
             win_dialog::set_celebrating(victory_busy);
             if victory_busy {
-                deal_ui
-                    .cascade
-                    .advance(get_frame_time(), skip || reduced_motion);
+                deal_ui.cascade.advance(dt, skip || reduced_motion);
             } else {
                 win_dialog::input(raw_press);
             }
@@ -1480,7 +1483,7 @@ async fn window() {
             || switching
             || victory_busy;
         clicks.update(
-            get_time(),
+            now,
             mouse,
             raw_press,
             overlay
@@ -1601,7 +1604,7 @@ async fn window() {
             };
             board.publish();
             generic_down = None;
-            deal_ui.next_auto = get_time() + 0.22;
+            deal_ui.next_auto = now + 0.22;
             render_generic(&table, keys, deal_ui.confirm, board, DealMotion::default());
             look.publish();
             match &dialog {
@@ -1686,7 +1689,7 @@ async fn window() {
             } else if let Some(status) = &checkpoint_status {
                 checkpoint_message(status);
             }
-            deal_ui.next_auto = get_time() + 0.22;
+            deal_ui.next_auto = now + 0.22;
             present().await;
             continue;
         }
@@ -1712,7 +1715,7 @@ async fn window() {
             match picker.input(frame, cursor, modal_pressed, &history) {
                 CatalogAction::Close => {
                     dialog = None;
-                    deal_ui.next_auto = get_time() + 0.22;
+                    deal_ui.next_auto = now + 0.22;
                 }
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
@@ -1745,7 +1748,7 @@ async fn window() {
                         &mut deal_motion,
                         &mut session_auto,
                         reduced_motion,
-                        get_time(),
+                        now,
                     );
                     dialog = None;
                 }
@@ -1823,7 +1826,7 @@ async fn window() {
                         past_deals::Outcome::Open => {}
                         past_deals::Outcome::Close => {
                             dialog = None;
-                            deal_ui.next_auto = get_time() + 0.22;
+                            deal_ui.next_auto = now + 0.22;
                         }
                         past_deals::Outcome::Replay(deal) => {
                             dialog = None;
@@ -1868,7 +1871,7 @@ async fn window() {
                     &mut deal_motion,
                     &mut session_auto,
                     reduced_motion,
-                    get_time(),
+                    now,
                 );
                 dialog = None;
             }
@@ -1896,7 +1899,7 @@ async fn window() {
         if request_hint {
             table.stop_finish();
         }
-        let left_pressed = left_pressed && !request_hint && !clicks.repeats_move(get_time(), mouse);
+        let left_pressed = left_pressed && !request_hint && !clicks.repeats_move(now, mouse);
         let mode_key = is_key_pressed(chrome::Tool::Change.code())
             || (left_pressed && MODE_RECT.contains(mouse));
         if klondike_family(&table.game) && !is_key_pressed(KeyCode::Escape) && mode_key {
@@ -1919,7 +1922,7 @@ async fn window() {
                 deal_ui.cascade = victory::PileCascade::default();
                 deal_ui.history_save_failed = false;
                 switching = false;
-                deal_ui.next_auto = get_time() + 0.22;
+                deal_ui.next_auto = now + 0.22;
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
                 present().await;
@@ -1962,6 +1965,7 @@ async fn window() {
             key_count: keys_pressed.len(),
         };
         let mut board = board_frame::BoardFrame {
+            now,
             history: &history,
             reduced_motion,
             active: &mut table,

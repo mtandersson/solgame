@@ -12,6 +12,7 @@ use crate::{
     viewport, Appearance, DealMotion,
 };
 use macroquad::{miniquad::date, prelude::*};
+use solgame_app::clock::{Clock, SystemClock};
 use solgame_app::generic_table::GenericTable;
 use solgame_core::engine::{
     demo::{caption, Search},
@@ -339,7 +340,10 @@ fn draw_show(show: &Show, look: Appearance, reduced: bool) {
             flights.reset();
         }
         flights.set_back(look.back);
-        flights.begin(get_time(), !(staged || reduced || dealing));
+        flights.begin(
+            SystemClock.now().as_secs_f64(),
+            !(staged || reduced || dealing),
+        );
     });
     render_generic(&show.table, false, None, look, show.motion);
     art::draw_flights(look.face);

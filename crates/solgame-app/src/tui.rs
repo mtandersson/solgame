@@ -40,10 +40,7 @@ use solgame_app::{
     spec_game::SpecGame,
 };
 use solgame_core::engine::{Game as _, Outcome, RuleGame};
-use std::{
-    io,
-    time::{Duration, Instant},
-};
+use std::{io, time::Duration};
 
 const BAR: Style = Style::new().bg(Color::Indexed(236)).fg(Color::Indexed(252));
 const DIM: Style = Style::new().fg(Color::Indexed(245));
@@ -110,8 +107,7 @@ struct App {
     kept: Option<RuleGame>,
     /// The attempt and its moves at the last tick.
     seen: (AttemptId, usize),
-    next_finish: Instant,
-    started: Instant,
+    next_finish: Duration,
     quit: bool,
 }
 
@@ -190,8 +186,7 @@ impl App {
             last_loss: None,
             last_played: None,
             kept: None,
-            next_finish: Instant::now(),
-            started: Instant::now(),
+            next_finish: Duration::ZERO,
             quit: false,
         }
     }
@@ -390,6 +385,8 @@ impl App {
 
     /// Play for the player where Auto or Finish does.
     fn tick(&mut self) {
+        use solgame_app::clock::{Clock, SystemClock};
+        let now = SystemClock.now();
         let blocked = self.chooser.is_some() || self.help.is_some() || self.confirm.is_some();
         self.table.set_clock_paused(
             self.chooser.is_some()
@@ -400,12 +397,12 @@ impl App {
             self.seen,
             self.session_auto,
             self.forced_reveals,
-            self.started.elapsed().as_secs_f64(),
+            now.as_secs_f64(),
             blocked,
         );
-        if self.table.is_finishing() && !blocked && Instant::now() >= self.next_finish {
+        if self.table.is_finishing() && !blocked && now >= self.next_finish {
             self.table.tick_finish();
-            self.next_finish = Instant::now() + Duration::from_millis(150);
+            self.next_finish = now + Duration::from_millis(150);
         }
         // Moves made here are not the player's.
         self.seen = self.table.move_stamp();

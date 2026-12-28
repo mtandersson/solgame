@@ -5,6 +5,7 @@
 
 use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
+use crate::clock::{Clock, SystemClock};
 use crate::desktop;
 use crate::freecell_motion::{Frame, Supermove};
 use crate::geometry::Rect;
@@ -22,6 +23,7 @@ use solgame_core::scoring::{Mode as ScoringMode, Natural, Score};
 use solgame_core::DrawProfile;
 use std::collections::VecDeque;
 use std::io;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Spot {
@@ -958,6 +960,15 @@ impl GenericTable {
     }
 
     pub fn from_save(save: SaveGame, history: &History) -> io::Result<Self> {
+        Self::from_save_with_clock(save, history, Arc::new(SystemClock))
+    }
+
+    /// Replay the same save, advancing its stored elapsed time on the host clock.
+    pub fn from_save_with_clock(
+        save: SaveGame,
+        history: &History,
+        clock: Arc<dyn Clock>,
+    ) -> io::Result<Self> {
         let attempt =
             AttemptId::from_bytes(&save.attempt).ok_or_else(|| other("Save has no attempt id"))?;
         if history.get(attempt)?.is_some() {
@@ -986,7 +997,8 @@ impl GenericTable {
         }
         let mut table = Self::from_game(game)?;
         table.scoring = (mode != ScoringMode::None).then_some(scores);
-        table.attempt = Attempt::resume_unwon(attempt, table.attempt.deal(), save.elapsed_ms);
+        table.attempt =
+            Attempt::resume_with_clock(attempt, table.attempt.deal(), save.elapsed_ms, clock);
         table.timeline = save.actions;
         table.touched = true;
         table.message = "Saved deal resumed.";
@@ -2545,10 +2557,13 @@ mod tests {
             std::env::temp_dir().join(format!("solgame-generic-table-{}", std::process::id()));
         let history = History::new(dir.clone());
         let decoded = SaveGame::decode(&bytes).map_err(|e| other(&e.to_string()))?;
-        let mut resumed = GenericTable::from_save(decoded, &history)?;
+        let clock = Arc::new(crate::clock::ManualClock::default());
+        let mut resumed = GenericTable::from_save_with_clock(decoded, &history, clock.clone())?;
         assert_eq!(resumed.game, t.game);
         assert_eq!(resumed.save()?.attempt, save.attempt);
-        assert!(resumed.save()?.elapsed_ms >= save.elapsed_ms);
+        assert_eq!(resumed.save()?, save);
+        clock.advance(std::time::Duration::from_millis(317));
+        assert_eq!(resumed.save()?.elapsed_ms, save.elapsed_ms + 317);
         resumed.undo();
         assert_eq!(resumed.game, GenericTable::new(KLONDIKE_DRAW3, 42)?.game);
         assert!(resumed.save()?.actions.is_empty());

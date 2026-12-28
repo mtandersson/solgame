@@ -29,7 +29,8 @@ flate2 = { optional = true, version = "1" }
 roxmltree = { optional = true, version = "0.21" }
 
 [dependencies]
-glam = "0.34"
+# Layout passes Vec2 across the Macroquad boundary; these must be the same type.
+glam = "0.27"
 macroquad = { optional = true, version = "0.4", default-features = false }
 # The version Macroquad uses, so that it is built once.
 image = { optional = true, version = "0.24", default-features = false, features = ["bmp", "jpeg", "png"] }

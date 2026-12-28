@@ -201,10 +201,15 @@ mod tests {
         assert_eq!(motion.source_layers(0), 0);
         assert_eq!(motion.waiting(TOTAL), TOTAL);
         assert_eq!(motion.source_layers(TOTAL), TOTAL);
+        use solgame_app::clock::{FrameTicks, ManualClock};
+        use std::time::Duration;
+        let clock = ManualClock::default();
+        let mut frames = FrameTicks::new(&clock);
         let mut previous = TOTAL;
         let mut saw_empty_source_with_flight = false;
         while motion.active() {
-            motion.advance(0.025, false);
+            clock.advance(Duration::from_millis(25));
+            motion.advance(frames.next_frame().delta.as_secs_f32(), false);
             let waiting = (0..TOTAL)
                 .filter(|&rank| motion.place(DECK, rank, TOTAL, TARGET) == Dealt::Waiting)
                 .count();

@@ -5,6 +5,12 @@
   ],
   "packageRules": [
     {
+      "description": "Board layout and Macroquad exchange Vec2 values directly. Keep glam on Macroquad's compatible line until both can move together.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["glam"],
+      "allowedVersions": "<0.28"
+    },
+    {
       "description": "Stay on the version Macroquad uses. 0.25 also takes cut-off JPEGs for whole pictures and refuses some whole ones; see the tests in own_picture.",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["image"],

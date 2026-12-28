@@ -1,8 +1,8 @@
 //! Three rows of piles that take a few cards each (Picture Gallery), over a row of
 //! reserves that can grow long. The stock, the waste and the Aces stand at the right.
 
+use crate::geometry::Rect;
 use crate::large_board::{Piles, Row, ASPECT, MAX_CARD_WIDTH, ROW_GAP};
-use macroquad::prelude::Rect;
 use solgame_core::engine::{GameSpec, ZoneRole};
 
 /// Height of a row for the height of a card: a pile shows an edge of three cards.

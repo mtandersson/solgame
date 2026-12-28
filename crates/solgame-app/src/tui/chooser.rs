@@ -1,6 +1,6 @@
 //! The list of games: type to search, Enter plays.
 use super::{panel, BAR, DIM};
-use crate::catalog::{family_name, search};
+use crate::game_names::{family_name, search};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::{Constraint, Layout, Rect},

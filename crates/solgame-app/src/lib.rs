@@ -16,6 +16,7 @@ pub mod freecell_motion;
 pub mod gallery_board;
 pub mod generic_board;
 pub mod generic_table;
+pub mod geometry;
 pub mod history;
 pub mod host;
 mod large_board;

@@ -1,6 +1,6 @@
 use crate::board::BoardLayout;
 use crate::generic_board::GenericBoard;
-use macroquad::prelude::Rect;
+use crate::geometry::Rect;
 use solgame_core::engine::{Action, Game as _, MaxRun, RuleGame, ZoneId, ZoneRole};
 use solgame_core::Card;
 

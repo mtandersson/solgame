@@ -53,7 +53,8 @@ impl Engine {
             size,
             start,
         );
-        for pixel in bytes.chunks_exact_mut(4) {
+        let (rgba, _) = bytes.as_chunks_mut::<4>();
+        for pixel in rgba {
             let alpha = u16::from(pixel[3]);
             for channel in &mut pixel[..3] {
                 *channel = (u16::from(*channel) * alpha / 255) as u8;

@@ -2,7 +2,7 @@
 //!
 //! The piles come from [`GenericBoard`], as in the window, so no game needs
 //! anything of its own here. Only the distances are made to fit whole cells.
-use crate::art::rank_label;
+use crate::rank::rank_label;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
@@ -152,7 +152,7 @@ fn cards(game: &RuleGame, board: &GenericBoard, zone: ZoneId, squeezed: bool) ->
 
 fn lay_out(game: &RuleGame, board: &GenericBoard, density: Density) -> (Vec<Placed>, (i32, i32)) {
     struct Pile {
-        slot: macroquad::math::Rect,
+        slot: solgame_app::geometry::Rect,
         x: i32,
         y: i32,
         cards: Vec<Placed>,
@@ -244,7 +244,10 @@ fn lay_out(game: &RuleGame, board: &GenericBoard, density: Density) -> (Vec<Plac
 }
 
 /// Lay the cards of the last draw side by side where there is room for them.
-fn spread_waste(game: &RuleGame, piles: &mut [(i32, macroquad::math::Rect, &mut Vec<Placed>)]) {
+fn spread_waste(
+    game: &RuleGame,
+    piles: &mut [(i32, solgame_app::geometry::Rect, &mut Vec<Placed>)],
+) {
     /// Shows the corner of a Ten.
     const STEP: i32 = 4;
     let Some(waste) = game.spec().first_of(ZoneRole::Waste) else {

@@ -79,7 +79,15 @@ Use `files` instead of `std::fs` for anything the player keeps. Phones and table
 
 ### In a terminal
 
-Built with the feature `tui`, Solgame can also be played in a terminal:
+For a terminal without a graphical session, build with only `tui`. This
+excludes Macroquad, Miniquad and the card artwork build step.
+
+```sh
+cargo run --locked -p solgame-app --no-default-features --features tui
+```
+
+To include both interfaces, keep the default features and select the terminal
+at launch:
 
 ```sh
 cargo run --locked -p solgame-app --features tui -- --tui
@@ -137,7 +145,8 @@ cargo build --locked -p solgame-app
 cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
 cargo clippy --locked -p solgame-app --features tui --all-targets -- -D warnings
 cargo test --locked -p solgame-app --features tui --bin solgame tui::
-cargo clippy --locked -p solgame-app --no-default-features --features tui -- -D warnings
+cargo clippy --locked -p solgame-app --no-default-features --features tui --all-targets -- -D warnings
+./scripts/check-terminal.sh
 cargo clippy --locked -p solgame-app --no-default-features --features window --all-targets -- -D warnings
 ```
 

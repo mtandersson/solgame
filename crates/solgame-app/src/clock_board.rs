@@ -2,8 +2,8 @@
 //! Clock) or the stock and waste to its left (Dial). A thirteenth foundation stands
 //! in the middle.
 
+use crate::geometry::Rect;
 use crate::large_board::{Piles, Row, ASPECT, MAX_CARD_WIDTH};
-use macroquad::prelude::Rect;
 use solgame_core::engine::{GameSpec, ZoneRole};
 use std::f32::consts::TAU;
 

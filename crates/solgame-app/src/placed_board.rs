@@ -1,8 +1,8 @@
 //! Tables with a shape of their own (a braid, a casket, a well): every pile stands
 //! where its rules put it, in halves of a card across and quarters of a card down.
 
+use crate::geometry::Rect;
 use crate::large_board::{Piles, Row, ASPECT, MAX_CARD_WIDTH, ROW_GAP};
-use macroquad::prelude::Rect;
 use solgame_core::engine::{GameSpec, Layout};
 
 /// How far a column at the bottom reaches past its first card, in card heights.

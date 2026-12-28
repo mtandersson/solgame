@@ -1,5 +1,5 @@
 //! Real X11 input on an isolated display. See docs/linux-playtest.md.
-#![cfg(target_os = "linux")]
+#![cfg(all(target_os = "linux", feature = "window"))]
 
 use macroquad::prelude::Vec2;
 use solgame_app::{board::BoardLayout, generic_board::GenericBoard, pyramid_board, resume::Store};

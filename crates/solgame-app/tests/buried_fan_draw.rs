@@ -1,4 +1,4 @@
-use macroquad::math::vec2;
+use solgame_app::geometry::vec2;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},

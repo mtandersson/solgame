@@ -52,7 +52,10 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
                         board
                             .hit(
                                 rules,
-                                macroquad::prelude::vec2(rect.x + x * rect.w, rect.y + y * rect.h),
+                                solgame_app::geometry::vec2(
+                                    rect.x + x * rect.w,
+                                    rect.y + y * rect.h,
+                                ),
                             )
                             .is_some_and(|h| h.zone == zone && h.index == index)
                     })

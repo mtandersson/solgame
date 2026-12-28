@@ -7,10 +7,10 @@ use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
 use crate::desktop;
 use crate::freecell_motion::{Frame, Supermove};
+use crate::geometry::Rect;
 use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Win};
 use crate::spec_game::SpecGame;
 use crate::table_motion::{self, StockShape, TableMotion};
-use macroquad::prelude::Rect;
 use solgame_core::engine::registry::{Activation, BoardProfile, Strip};
 use solgame_core::engine::{
     assist, klondike, registry,

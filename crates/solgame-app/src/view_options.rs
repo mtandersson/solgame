@@ -1,9 +1,57 @@
 //! Window settings are independent of the appearance preview and its Cancel action.
-use crate::{
-    appearance::{save_config, user_config},
-    chrome::Tool,
-    victory::Style,
-};
+use crate::appearance::{save_config, user_config};
+#[cfg(feature = "window")]
+use crate::chrome::Tool;
+/// The player's choice of animation (#900).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Style {
+    #[default]
+    Falling,
+    Fountain,
+    Wheel,
+    Wave,
+    /// Another one of these every time.
+    Random,
+}
+
+impl Style {
+    pub const ALL: [Self; 5] = [
+        Self::Falling,
+        Self::Fountain,
+        Self::Wheel,
+        Self::Wave,
+        Self::Random,
+    ];
+
+    pub fn next(self) -> Self {
+        Self::ALL[(self as usize + 1) % Self::ALL.len()]
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Falling => "Win animation: Falling",
+            Self::Fountain => "Win animation: Fountain",
+            Self::Wheel => "Win animation: Wheel",
+            Self::Wave => "Win animation: Wave",
+            Self::Random => "Win animation: Random",
+        }
+    }
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Falling => "falling",
+            Self::Fountain => "fountain",
+            Self::Wheel => "wheel",
+            Self::Wave => "wave",
+            Self::Random => "random",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.key() == key)
+    }
+}
+
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
@@ -150,6 +198,7 @@ impl View {
         save_config("view.conf", &text)
     }
 }
+#[cfg(feature = "window")]
 pub fn load() {
     load_quietly();
     if current().fullscreen {
@@ -195,6 +244,7 @@ pub fn follow(game: &str) {
         }
     });
 }
+#[cfg(feature = "window")]
 pub fn toggle(tool: Tool) {
     let mut view = current();
     match tool {
@@ -245,6 +295,7 @@ fn view_options_round_trip() {
 }
 
 #[test]
+#[cfg(feature = "window")]
 fn each_game_keeps_its_own_zoom_when_that_is_on() {
     let zoom_in = |times| (0..times).for_each(|_| toggle(Tool::ZoomIn));
     // Settings from before: one zoom for all games.

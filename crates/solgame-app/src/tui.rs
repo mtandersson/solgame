@@ -9,14 +9,13 @@ mod chooser;
 mod tests;
 
 use crate::{
-    abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, catalog, command,
-    deal_picker, keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said,
-    save_win, series, start_seed, switch_game_with_autosave, view_options, Action, Appearance,
+    abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, command, deal_number,
+    keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, save_win,
+    saved_rules, series, start_seed, switch_game_with_autosave, view_options, Action, Appearance,
     Hints, SwitchOutcome,
 };
 use board::Board;
 use chooser::{Choice, Chooser};
-use macroquad::input::KeyCode as Key;
 use ratatui::{
     crossterm::{
         event::{
@@ -31,10 +30,11 @@ use ratatui::{
     widgets::{Clear, Padding, Paragraph, Wrap},
     DefaultTerminal, Frame,
 };
+use solgame_app::host::PlayKey as Key;
 use solgame_app::{
     generic_table::GenericTable,
     history::{AttemptId, History, Win},
-    host::shared_keys,
+    host::play_keys,
     resume::Store,
     spec_game::SpecGame,
 };
@@ -117,7 +117,7 @@ struct App {
 impl App {
     fn start() -> Self {
         view_options::load_quietly();
-        catalog::load_own_rules();
+        saved_rules::load();
         auto_policy::load();
         motion_speed::load();
         series::load();
@@ -316,9 +316,9 @@ impl App {
             }
             _ => {}
         }
-        if let Some(pressed) = window_key(code) {
+        if let Some(pressed) = play_key(code) {
             let shift = code == KeyCode::BackTab;
-            shared_keys(&mut self.table, |key| key == pressed, shift);
+            play_keys(&mut self.table, |key| key == pressed, shift);
         }
     }
 
@@ -340,7 +340,7 @@ impl App {
                 true,
             )
         } else {
-            let seed = deal_picker::random_deal(Some(self.table.game.seed()));
+            let seed = deal_number::random_deal(Some(self.table.game.seed()));
             self.table = new_table(game, seed, self.table.next_scoring());
             Ok(SwitchOutcome::default())
         };
@@ -600,7 +600,7 @@ fn parts(area: Rect) -> [Rect; 3] {
 }
 
 /// The keys that mean the same as in the window.
-fn window_key(code: KeyCode) -> Option<Key> {
+fn play_key(code: KeyCode) -> Option<Key> {
     Some(match code {
         KeyCode::Enter => Key::Enter,
         KeyCode::Char(' ') => Key::Space,

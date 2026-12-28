@@ -47,6 +47,12 @@ fn accepted_protocol(kind: ProtocolType, caps: &[Capability], allow_iterm2: bool
     }
 }
 
+/// Kitty's Unicode placements use ANSI foreground RGB as the image ID.
+fn colour_fallback(kind: ProtocolType, no_colour: Option<&str>) -> Option<&'static str> {
+    (kind == ProtocolType::Kitty && no_colour.is_some_and(|value| !value.is_empty()))
+        .then_some("Kitty requires colour; unset NO_COLOR")
+}
+
 /// Keep the *painted* rectangle bounded, rather than rejecting a large
 /// terminal. The surrounding cells remain ordinary terminal felt. The same
 /// viewport is provided to projection, painting and hit testing.
@@ -388,6 +394,12 @@ impl Graphics {
         if !accepted_protocol(picker.protocol_type(), picker.capabilities(), allow_iterm2) {
             return Err("no supported graphics reply (Kitty/Sixel)");
         }
+        if let Some(reason) = colour_fallback(
+            picker.protocol_type(),
+            std::env::var("NO_COLOR").ok().as_deref(),
+        ) {
+            return Err(reason);
+        }
         let font = picker.font_size();
         Ok(Self {
             kind: picker.protocol_type(),
@@ -635,6 +647,17 @@ mod tests {
             &[CellSize(Some((8, 16)))],
             true
         ));
+    }
+
+    #[test]
+    fn no_colour_cannot_silently_hide_kitty_placements() {
+        assert_eq!(
+            colour_fallback(ProtocolType::Kitty, Some("1")),
+            Some("Kitty requires colour; unset NO_COLOR")
+        );
+        assert_eq!(colour_fallback(ProtocolType::Kitty, None), None);
+        assert_eq!(colour_fallback(ProtocolType::Kitty, Some("")), None);
+        assert_eq!(colour_fallback(ProtocolType::Sixel, Some("1")), None);
     }
 
     #[test]

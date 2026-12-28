@@ -287,17 +287,11 @@ impl App {
     // A graphics session draws each event's new snapshot before processing
     // further input, including a queued resize. Text-only keeps its batching.
     fn redraw_between_events(&self) -> bool {
-        if self.mouse_press.is_some() {
-            return true;
-        }
         #[cfg(feature = "tui-graphics")]
-        {
-            self.graphics.is_some()
-        }
+        let graphical = self.graphics.is_some();
         #[cfg(not(feature = "tui-graphics"))]
-        {
-            false
-        }
+        let graphical = false;
+        self.mouse_press.is_some() || graphical
     }
 
     /// How long nothing needs to be drawn when no key is pressed.

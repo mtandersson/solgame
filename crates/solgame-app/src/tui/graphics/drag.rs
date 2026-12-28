@@ -91,6 +91,14 @@ fn placement(source: Rect, viewport: Rect, drag: DragPreview, font: FontSize) ->
 }
 
 pub(super) fn upload(image: &RgbaImage, id: u32, compress: bool) -> io::Result<Vec<u8>> {
+    upload_with_quiet(image, id, compress, 2)
+}
+pub(super) fn upload_with_quiet(
+    image: &RgbaImage,
+    id: u32,
+    compress: bool,
+    quiet: u8,
+) -> io::Result<Vec<u8>> {
     let (width, height) = image.dimensions();
     let bytes = if compress {
         let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
@@ -103,7 +111,7 @@ pub(super) fn upload(image: &RgbaImage, id: u32, compress: bool) -> io::Result<V
     let n = chunks.len();
     let mut out = Vec::new();
     for (i, chunk) in chunks.enumerate() {
-        write!(out, "\x1b_Gq=2,")?;
+        write!(out, "\x1b_Gq={quiet},")?;
         if i == 0 {
             write!(out, "a=t,i={id},f=32,t=d,s={width},v={height},")?;
             if compress {
@@ -127,9 +135,19 @@ pub(super) fn put(
     z: u8,
     p: Placement,
 ) -> io::Result<()> {
+    put_with_quiet(out, id, placement_id, z, p, 2)
+}
+pub(super) fn put_with_quiet(
+    out: &mut impl Write,
+    id: u32,
+    placement_id: u8,
+    z: u8,
+    p: Placement,
+    quiet: u8,
+) -> io::Result<()> {
     // The pair of image and placement IDs is stable: a new put replaces the
     // old placement. Explicit cursor save/restore and C=1 avoid moving text.
-    write!(out,"\x1b7\x1b[{};{}H\x1b_Ga=p,q=2,i={id},p={placement_id},C=1,z={z},x={},y={},w={},h={},c={},r={};\x1b\\\x1b8",
+    write!(out,"\x1b7\x1b[{};{}H\x1b_Ga=p,q={quiet},i={id},p={placement_id},C=1,z={z},x={},y={},w={},h={},c={},r={};\x1b\\\x1b8",
         u32::from(p.area.y)+1,u32::from(p.area.x)+1,p.offset.0,p.offset.1,p.pixels.0,p.pixels.1,p.area.width,p.area.height)
 }
 

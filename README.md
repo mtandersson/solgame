@@ -134,13 +134,21 @@ may leave temporary files or terminal state behind. The child lifeline and
 private X server still keep normal shutdown independent of the desktop. The bridge
 captures the newest frame at up to approximately 30 reads per second, compares
 cell-aligned native pixel tiles, then losslessly compresses **only changed
-rectangles**. It edits the same Kitty root image in place in a synchronized
-update; no image-ID swap, terminal clear or retransmission of unchanged pixels
-during ordinary rendering. (The existing GUI still renders normally; this
+rectangles**. It edits stable, cell-aligned Kitty root-image bands in place
+in a synchronized update; no image-ID swap, terminal clear or retransmission
+of unchanged pixels during ordinary rendering. Each band is bounded below
+8 MiB raw, because Herdr 0.9.5 can acknowledge a single oversized root but
+fail to display it on a near-4K pane. The whole native-resolution framebuffer
+is retained, split only for terminal transport. (The existing GUI still renders normally; this
 optimization is in the terminal transport.) The capture limit is not guaranteed
-display FPS. Xvfb and a negotiated compressed Kitty graphics protocol with
-a successful in-place root-frame edit probe are required; otherwise ordinary
-text mode starts before any GUI game begins.
+display FPS. Xvfb and a negotiated compressed Kitty graphics protocol are
+required; otherwise ordinary text mode starts before any GUI game begins.
+In-place transport requires a successful edit probe and actual-size initial
+upload/placement acknowledgments (which still cannot certify outer rendering
+through a multiplexer). If that negotiation fails, the same GUI falls back
+to the original bounded 1280×960 full-frame Unicode-placeholder graphics.
+To force that known-good diagnostic mode, append `--full-gui-baseline` to the
+command above. That smaller fallback is centered rather than full-pane.
 The ordinary GUI and text/card-only terminal modes remain unchanged.
 
 ### In a browser

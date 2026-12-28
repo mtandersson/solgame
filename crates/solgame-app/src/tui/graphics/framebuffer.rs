@@ -3,7 +3,9 @@
 //! owns a disposable private X11 display; this layer only transfers its pixels
 //! and translates terminal input. A native offscreen GL context could replace
 //! Xvfb behind these same low-level frame/input boundaries later.
-use super::{FontSize, Graphics, ProtocolType};
+use super::{viewport, FontSize, Graphics, ProtocolType};
+mod baseline;
+use baseline::BaselineOutput;
 mod tiles;
 use ratatui::{
     crossterm::{
@@ -148,6 +150,26 @@ impl Projection {
         Some(Self {
             cells: area,
             pixels,
+        })
+    }
+    /// Reproduce the original 1280×960 centered, Unicode-placeholder
+    /// full frame; intentionally smaller but known working on large terminals.
+    fn baseline(area: Rect, font: FontSize) -> Option<Self> {
+        if font.width == 0 || font.height == 0 {
+            return None;
+        }
+        let w = area.width.min(1280 / font.width);
+        let h = area.height.min(960 / font.height);
+        let capped = Rect::new(
+            area.x + (area.width - w) / 2,
+            area.y + (area.height - h) / 2,
+            w,
+            h,
+        );
+        let cells = viewport(ProtocolType::Kitty, font, capped)?;
+        Some(Self {
+            cells,
+            pixels: (cells.width * font.width, cells.height * font.height),
         })
     }
     fn point(self, x: u16, y: u16) -> Option<(i16, i16)> {
@@ -802,17 +824,38 @@ struct Stats {
     read_time: Duration,
     present_time: Duration,
 }
+enum Images {
+    Dirty(TiledOutput),
+    Baseline(BaselineOutput),
+}
+impl Images {
+    fn ready(&self) -> bool {
+        match self {
+            Self::Dirty(images) => images.ready(),
+            Self::Baseline(images) => images.ready(),
+        }
+    }
+    fn projection(&self, area: Rect, font: FontSize) -> Option<Projection> {
+        match self {
+            Self::Dirty(_) => Projection::initial(area, font),
+            Self::Baseline(_) => Projection::baseline(area, font),
+        }
+    }
+    fn clear(&mut self) -> Result<()> {
+        match self {
+            Self::Dirty(images) => images.clear(&mut io::stdout().lock())?,
+            Self::Baseline(images) => images.clear()?,
+        }
+        Ok(())
+    }
+}
 struct KittyOutput<'a> {
     terminal: &'a mut TerminalGuard,
-    images: TiledOutput,
+    images: Images,
     stats: Stats,
 }
-impl FrameOutput for KittyOutput<'_> {
-    fn present(&mut self, image: RawFrame, projection: Projection) -> Result<()> {
-        let now = Instant::now();
-        let update = self
-            .images
-            .present(&mut io::stdout().lock(), image, projection)?;
+impl KittyOutput<'_> {
+    fn record(&mut self, update: tiles::Update, now: Instant) {
         self.stats.total_tiles += update.total_tiles as u64;
         if update.tiles == 0 {
             self.stats.unchanged += 1;
@@ -822,13 +865,31 @@ impl FrameOutput for KittyOutput<'_> {
             self.stats.wire_bytes += update.bytes as u64;
             self.stats.present_time += now.elapsed();
         }
+    }
+    fn checked_first(&mut self, frame: RawFrame, projection: Projection) -> Result<()> {
+        let now = Instant::now();
+        if let Images::Dirty(images) = &mut self.images {
+            let update = images.present_checked(&mut io::stdout().lock(), frame, projection)?;
+            self.record(update, now);
+        }
+        Ok(())
+    }
+    fn forget(&mut self) -> Result<()> {
+        self.images.clear()?;
+        self.terminal.terminal.clear()?;
         Ok(())
     }
 }
-impl KittyOutput<'_> {
-    fn forget(&mut self) -> Result<()> {
-        self.images.clear(&mut io::stdout().lock())?;
-        self.terminal.terminal.clear()?;
+impl FrameOutput for KittyOutput<'_> {
+    fn present(&mut self, image: RawFrame, projection: Projection) -> Result<()> {
+        let now = Instant::now();
+        let update = match &mut self.images {
+            Images::Dirty(images) => images.present(&mut io::stdout().lock(), image, projection)?,
+            Images::Baseline(images) => {
+                images.present(&mut self.terminal.terminal, image, projection)?
+            }
+        };
+        self.record(update, now);
         Ok(())
     }
 }
@@ -853,11 +914,26 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     if graphics.kind != ProtocolType::Kitty || !graphics.compress {
         return Err("the full-GUI prototype needs Kitty images with compressed transport".into());
     }
-    if !tiles::probe(graphics.id).map_err(|error| error.to_string())? {
-        return Err("the full GUI needs in-place Kitty root-frame edits".into());
-    }
+    // Explicit diagnostic option, or automatically keep the original
+    // full-frame graphics path if the tiny root edit is not supported.
+    let forced = std::env::args_os().any(|arg| arg == "--full-gui-baseline");
+    let mut fallback = if forced {
+        Some("diagnostic baseline requested".to_owned())
+    } else {
+        match tiles::probe(graphics.id) {
+            Ok(true) => None,
+            Ok(false) => Some("terminal root edit probe failed".to_owned()),
+            Err(error) => Some(format!("terminal root edit probe: {error}")),
+        }
+    };
+    let images = if fallback.is_some() {
+        Images::Baseline(BaselineOutput::new(graphics.id))
+    } else {
+        Images::Dirty(TiledOutput::new(graphics.id))
+    };
     let font = latest_font(graphics.font);
-    let initial = Projection::initial(terminal.area().map_err(|e| e.to_string())?, font)
+    let mut initial = images
+        .projection(terminal.area().map_err(|e| e.to_string())?, font)
         .ok_or("terminal pane is too small")?;
     let mut gui = PrivateGui::start(initial.pixels).map_err(|e| e.to_string())?;
     // signal-hook cannot restore prior handlers on unregister. Install only
@@ -880,16 +956,43 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     }
     let mut output = KittyOutput {
         terminal: &mut terminal,
-        images: TiledOutput::new(graphics.id),
+        images,
         stats: Stats::default(),
     };
     let started = Instant::now();
-    let result = play(&mut gui, &mut output, initial, font, &stop);
+    // Before crossterm starts reading input, check real-size root uploads AND
+    // placements. Herdr may ACK a huge unforwardable image; our bounded bands
+    // are essential in addition to this check. On parser rejection, retain
+    // the same GUI/controller but switch to its known full-frame transport.
+    let result = (|| -> Result<()> {
+        if matches!(output.images, Images::Dirty(_)) {
+            thread::sleep(KEY_HOLD);
+            let now = Instant::now();
+            let frame = gui.capture()?;
+            output.stats.read += 1;
+            output.stats.read_time += now.elapsed();
+            if let Err(error) = output.checked_first(frame, initial) {
+                fallback = Some(format!("initial dirty GUI presentation: {error}"));
+                output.forget()?;
+                output.images =
+                    Images::Baseline(BaselineOutput::new(graphics.id.wrapping_add(100).max(1)));
+                initial = output
+                    .images
+                    .projection(output.terminal.area()?, font)
+                    .ok_or("terminal pane too small for diagnostic baseline")?;
+                gui.resize(initial.pixels)?;
+            }
+        }
+        play(&mut gui, &mut output, initial, font, &stop)
+    })();
     gui.shutdown();
     let stats = std::mem::take(&mut output.stats);
     drop(output);
     drop(terminal);
     drop(gui);
+    if let Some(reason) = fallback {
+        eprintln!("Full GUI used full-frame baseline ({reason}); byte count is compressed payload estimate.");
+    }
     eprintln!("Full GUI terminal (disposable profile): {:.2?}, {} captures, {} frames sent, {} identical skipped, {}/{} dirty/total tiles, {} graphics wire bytes (headers included), read {:.2?}, encode/send {:.2?}",started.elapsed(),stats.read,stats.sent,stats.unchanged,stats.dirty_tiles,stats.total_tiles,stats.wire_bytes,stats.read_time,stats.present_time);
     Ok(result.map_err(|e| io::Error::other(e.to_string())))
 }
@@ -917,7 +1020,9 @@ fn play(
             if matches!(input, Event::Resize(..)) {
                 gui.cancel()?;
                 output.forget()?;
-                projection = Projection::initial(output.terminal.area()?, latest_font(font));
+                projection = output
+                    .images
+                    .projection(output.terminal.area()?, latest_font(font));
                 gui.focus(projection.is_some())?;
                 if let Some(p) = projection {
                     gui.resize(p.pixels)?;

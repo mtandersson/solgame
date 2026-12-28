@@ -61,6 +61,56 @@ assert.equal(kept.modified, 1234);
 env.solgame_forget(32, key.length);
 assert.equal(changes.get("/data/solgame/å"), null);
 
+// Exercise the actual queue and IndexedDB method selection with two writers.
+// A duplicate add aborts the transaction, whereas put would destroy the win.
+const queue = html.slice(html.indexOf("function change("), html.indexOf("// Two open copies"));
+const records = new Map();
+const failures = [];
+function writer() {
+    const database = {
+        transaction() {
+            const tx = {
+                objectStore: () => ({
+                    add(file, path) {
+                        if (records.has(path)) {
+                            tx.error = new Error("ConstraintError");
+                            queueMicrotask(() => tx.onabort());
+                        } else records.set(path, file);
+                    },
+                    put(file, path) { records.set(path, file); },
+                    delete(path) { records.delete(path); },
+                }),
+            };
+            return tx;
+        },
+    };
+    return runInNewContext(queue + "\nchange", {
+        database, changes: new Map(), STORE: "files", queueMicrotask,
+        notSaving(error) { failures.push(error.message); },
+    });
+}
+const first = writer();
+const second = writer();
+page.change = first;
+bytes[0] = 9;
+env.solgame_keep(32, key.length, 0, 1, 5678, 1);
+page.change = second;
+bytes[0] = 7;
+env.solgame_keep(32, key.length, 0, 1, 9876, 1);
+second("/data/solgame/å", { bytes: [8], modified: 9999 });
+await new Promise(resolve => setImmediate(resolve));
+assert.deepEqual(failures, ["ConstraintError"]);
+assert.deepEqual([...records.get("/data/solgame/å").bytes], [9]);
+assert.equal(records.get("/data/solgame/å").modified, 5678);
+first("setting", { bytes: [1] });
+await Promise.resolve();
+first("setting", { bytes: [2] });
+await Promise.resolve();
+assert.deepEqual(records.get("setting").bytes, [2]);
+first("setting", null);
+await Promise.resolve();
+assert.equal(records.has("setting"), false);
+
 // Announcements must be copied out of Wasm as plain UTF-8 before memory changes.
 const message = "Åtta <b>♥</b>\u2060";
 const encoded = new TextEncoder().encode(message);

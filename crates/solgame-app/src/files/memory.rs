@@ -31,7 +31,7 @@ pub(super) static BROWSER: LazyLock<Arc<MemoryStorage>> = LazyLock::new(|| {
 
 pub(super) struct MemoryStorage {
     files: Mutex<Tree>,
-    notify: fn(&Tree, &Path),
+    notify: fn(&Tree, &Path, bool),
 }
 
 impl MemoryStorage {
@@ -39,7 +39,7 @@ impl MemoryStorage {
     pub(super) fn isolated() -> Self {
         Self {
             files: Mutex::new(Tree::new()),
-            notify: |_, _| {},
+            notify: |_, _, _| {},
         }
     }
 
@@ -69,7 +69,7 @@ impl Storage for MemoryStorage {
                 modified: modified.unwrap_or_else(platform::wall_clock),
             },
         );
-        (self.notify)(&tree, path);
+        (self.notify)(&tree, path, true);
         Ok(())
     }
 
@@ -97,8 +97,8 @@ impl Storage for MemoryStorage {
         check_parent(&tree, to)?;
         tree.remove(from);
         tree.insert(to.into(), node);
-        (self.notify)(&tree, from);
-        (self.notify)(&tree, to);
+        (self.notify)(&tree, from, false);
+        (self.notify)(&tree, to, false);
         Ok(())
     }
 
@@ -126,7 +126,7 @@ impl Storage for MemoryStorage {
                 modified: modified.unwrap_or_else(platform::wall_clock),
             },
         );
-        (self.notify)(&tree, path);
+        (self.notify)(&tree, path, false);
         Ok(())
     }
 
@@ -135,7 +135,7 @@ impl Storage for MemoryStorage {
         match tree.get(path) {
             Some(Node::File { .. }) => {
                 tree.remove(path);
-                (self.notify)(&tree, path);
+                (self.notify)(&tree, path, false);
                 Ok(())
             }
             Some(Node::Dir) => error(ErrorKind::IsADirectory),
@@ -143,11 +143,12 @@ impl Storage for MemoryStorage {
         }
     }
 
-    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>> {
-        Ok(entries(&self.lock(), dir, count)?
-            .into_iter()
-            .map(|e| e.file_name())
-            .collect())
+    fn entries(&self, dir: &Path, count: usize) -> io::Result<super::Names> {
+        Ok(Box::new(
+            entries(&self.lock(), dir, count)?
+                .into_iter()
+                .map(|e| Ok(e.file_name())),
+        ))
     }
 }
 
@@ -172,16 +173,16 @@ fn restore(tree: &mut Tree, path: PathBuf, bytes: Vec<u8>, modified: SystemTime)
 
 /// Pass a changed or removed file on to browser storage.
 #[cfg(target_arch = "wasm32")]
-fn changed(tree: &Tree, path: &Path) {
+fn changed(tree: &Tree, path: &Path, exclusive: bool) {
     let Some(name) = path.to_str() else { return };
     if let Some(Node::File { bytes, modified }) = tree.get(path) {
-        platform::keep_file(name, bytes, *modified);
+        platform::keep_file(name, bytes, *modified, exclusive);
     } else {
         platform::forget_file(name);
     }
 }
 #[cfg(not(target_arch = "wasm32"))]
-fn changed(_: &Tree, _: &Path) {}
+fn changed(_: &Tree, _: &Path, _: bool) {}
 
 fn error<T>(kind: ErrorKind) -> io::Result<T> {
     Err(kind.into())
@@ -290,7 +291,7 @@ impl Write for File {
         };
         bytes.extend_from_slice(data);
         *modified = platform::wall_clock();
-        changed(&tree, &self.path);
+        changed(&tree, &self.path, false);
         Ok(data.len())
     }
     fn flush(&mut self) -> io::Result<()> {
@@ -325,7 +326,7 @@ impl OpenOptions {
         let mut tree = tree();
         check_new(&tree, path)?;
         tree.insert(path.into(), new_file(Vec::new()));
-        changed(&tree, path);
+        changed(&tree, path, false);
         Ok(File {
             path: path.into(),
             unread: io::Cursor::default(),
@@ -363,7 +364,7 @@ pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<(
     }
     check_parent(&tree, path)?;
     tree.insert(path.into(), new_file(contents.as_ref().to_vec()));
-    changed(&tree, path);
+    changed(&tree, path, false);
     Ok(())
 }
 
@@ -373,7 +374,7 @@ pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
     match tree.get(path) {
         Some(Node::File { .. }) => {
             tree.remove(path);
-            changed(&tree, path);
+            changed(&tree, path, false);
             Ok(())
         }
         Some(Node::Dir) => error(ErrorKind::IsADirectory),
@@ -394,7 +395,7 @@ pub fn hard_link(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()>
     let node = file_node(&tree, from.as_ref())?;
     check_new(&tree, to)?;
     tree.insert(to.into(), node);
-    changed(&tree, to);
+    changed(&tree, to, false);
     Ok(())
 }
 

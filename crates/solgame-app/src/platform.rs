@@ -197,7 +197,14 @@ mod web {
             path_len: usize,
             len: usize,
         ) -> f64;
-        fn solgame_keep(path: *const u8, path_len: usize, bytes: *const u8, len: usize, ms: f64);
+        fn solgame_keep(
+            path: *const u8,
+            path_len: usize,
+            bytes: *const u8,
+            len: usize,
+            ms: f64,
+            exclusive: u32,
+        );
         fn solgame_forget(path: *const u8, path_len: usize);
         safe fn solgame_keeps_files() -> u32;
         safe fn solgame_restart();
@@ -386,7 +393,7 @@ mod web {
     /// Keep a file for later visits. The page stores everything that changed in
     /// one frame together.
     #[expect(unsafe_code)]
-    pub fn keep_file(path: &str, bytes: &[u8], modified: SystemTime) {
+    pub fn keep_file(path: &str, bytes: &[u8], modified: SystemTime, exclusive: bool) {
         let ms = modified
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -394,7 +401,14 @@ mod web {
             * 1000.;
         // SAFETY: the page decodes the path and copies the bytes before storing them.
         unsafe {
-            solgame_keep(path.as_ptr(), path.len(), bytes.as_ptr(), bytes.len(), ms);
+            solgame_keep(
+                path.as_ptr(),
+                path.len(),
+                bytes.as_ptr(),
+                bytes.len(),
+                ms,
+                exclusive.into(),
+            );
         }
     }
 

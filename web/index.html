@@ -153,9 +153,16 @@ function notSaving(error) {
     notice.hidden = false;
     window.dispatchEvent(new Event("resize"));
 }
-function change(path, file) {
+function change(path, file, exclusive = false) {
+    // Preserve create-only semantics through later writes in the same frame.
+    // A cancelled creation must not delete another tab's record.
+    const pending = changes.get(path);
+    if (pending?.exclusive && !file) {
+        changes.delete(path);
+        return;
+    }
     if (changes.size === 0) queueMicrotask(writeChanges);
-    changes.set(path, file);
+    changes.set(path, { file, exclusive: exclusive || !!pending?.exclusive });
 }
 // Runs after the frame that made the changes, so they are stored together and
 // scratch files that came and went are never written.
@@ -166,8 +173,12 @@ function writeChanges() {
     try {
         const transaction = database.transaction(STORE, "readwrite");
         const store = transaction.objectStore(STORE);
-        for (const [path, file] of batch) {
-            if (file) store.put(file, path); else store.delete(path);
+        for (const [path, { file, exclusive }] of batch) {
+            // With Web Locks unavailable, another tab can win this race.
+            // A duplicate add aborts the transaction and triggers notSaving.
+            if (exclusive) store.add(file, path);
+            else if (file) store.put(file, path);
+            else store.delete(path);
         }
         transaction.onabort = () => notSaving(transaction.error);
     } catch (error) {
@@ -312,8 +323,8 @@ miniquad_add_plugin({
                 bytes.set(file.bytes);
                 return file.modified;
             },
-            solgame_keep(path, pathLength, content, length, modified) {
-                change(new TextDecoder().decode(memory(path, pathLength)), { bytes: memory(content, length).slice(), modified });
+            solgame_keep(path, pathLength, content, length, modified, exclusive) {
+                change(new TextDecoder().decode(memory(path, pathLength)), { bytes: memory(content, length).slice(), modified }, !!exclusive);
             },
             solgame_forget(path, pathLength) {
                 change(new TextDecoder().decode(memory(path, pathLength)), null);
@@ -426,7 +437,7 @@ miniquad_add_plugin({
     }
     try {
         // Change this version when the browser import signatures change.
-        const response = await fetch("./solgame.wasm?abi=4");
+        const response = await fetch("./solgame.wasm?abi=5");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         bytes = await response.arrayBuffer();
     } catch (error) {

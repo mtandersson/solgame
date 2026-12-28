@@ -54,11 +54,17 @@ impl Store {
     }
 
     fn own_rules_in(storage: &dyn fs::Storage, dir: &Path) -> Vec<SpecGame> {
-        let Ok(files) = storage.list(dir) else {
+        let Ok(files) = storage.entries(dir, usize::MAX) else {
             return Vec::new();
         };
+        Self::own_rules_from(files)
+    }
+
+    fn own_rules_from(
+        files: impl Iterator<Item = io::Result<std::ffi::OsString>>,
+    ) -> Vec<SpecGame> {
         let mut games: Vec<_> = files
-            .into_iter()
+            .flatten()
             .filter_map(|name| SpecGame::from_id(name.to_str()?.strip_suffix(".bin")?))
             .filter(|game| game.has_own_rules())
             .collect();
@@ -145,4 +151,17 @@ fn slots_of_own_rules_are_found_by_file_name() -> io::Result<()> {
     assert_eq!(found, [SpecGame::from_id("freecell--ek").unwrap()]);
     assert!(Store::own_rules_in(&storage, &dir.join("missing")).is_empty());
     Ok(())
+}
+
+#[test]
+fn an_unreadable_entry_does_not_hide_custom_slots() {
+    let names = [
+        Ok("freecell--ek.bin".into()),
+        Err(io::Error::other("entry unavailable")),
+        Ok("freecell.bin".into()),
+    ];
+    assert_eq!(
+        Store::own_rules_from(names.into_iter()),
+        [SpecGame::from_id("freecell--ek").unwrap()]
+    );
 }

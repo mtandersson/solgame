@@ -54,6 +54,8 @@ fn absolute_env(key: &str) -> Option<PathBuf> {
         .filter(|path| path.is_absolute())
 }
 
+pub type Names = Box<dyn Iterator<Item = io::Result<OsString>>>;
+
 /// Whole player files, addressed by trusted application paths. The caller
 /// validates game IDs and backup names before constructing a path.
 pub trait Storage: Send + Sync {
@@ -83,7 +85,11 @@ pub trait Storage: Send + Sync {
     fn list(&self, dir: &Path) -> io::Result<Vec<OsString>> {
         self.list_up_to(dir, usize::MAX)
     }
-    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>>;
+    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>> {
+        self.entries(dir, count)?.collect()
+    }
+    /// Keep per-entry errors distinct from failure to open the directory.
+    fn entries(&self, dir: &Path, count: usize) -> io::Result<Names>;
 }
 
 #[cfg(test)]
@@ -143,7 +149,13 @@ impl Storage for FileStorage {
     }
 
     fn replace(&self, path: &Path, bytes: &[u8], modified: Option<SystemTime>) -> io::Result<()> {
-        publish_file(path, bytes, modified, |scratch, dest| rename(scratch, dest))
+        publish_file(path, bytes, modified, |scratch, dest| rename(scratch, dest))?;
+        // Once renamed, callers must treat the replacement as committed.
+        // In particular a staged import will be applied on the next launch.
+        if let Err(error) = sync_parent(path) {
+            eprintln!("Replacement committed but directory sync failed: {error}");
+        }
+        Ok(())
     }
 
     fn create_once_dated(
@@ -156,7 +168,8 @@ impl Storage for FileStorage {
             hard_link(scratch, dest)?;
             let _ = remove_file(scratch);
             Ok(())
-        })
+        })?;
+        sync_parent(path)
     }
 
     fn modified(&self, path: &Path) -> io::Result<Option<SystemTime>> {
@@ -177,11 +190,12 @@ impl Storage for FileStorage {
         }
     }
 
-    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>> {
-        read_dir(dir)?
-            .take(count)
-            .map(|entry| entry.map(|e| e.file_name()))
-            .collect()
+    fn entries(&self, dir: &Path, count: usize) -> io::Result<Names> {
+        Ok(Box::new(
+            read_dir(dir)?
+                .take(count)
+                .map(|entry| entry.map(|e| e.file_name())),
+        ))
     }
 }
 
@@ -225,7 +239,13 @@ fn publish_file(
     if result.is_err() {
         let _ = remove_file(&scratch);
     }
-    result?;
+    result
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn sync_parent(path: &Path) -> io::Result<()> {
+    #[cfg(not(unix))]
+    let _ = path;
     #[cfg(unix)]
     if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
         File::open(dir)?.sync_all()?;
@@ -315,6 +335,23 @@ mod tests {
         store.replace(&path, b"one", None)?;
         assert_eq!(memory::MemoryStorage::isolated().read(&path, 3)?, None);
         Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn published_replacement_succeeds_in_a_write_only_directory() -> io::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("solgame-publish-{}", std::process::id()));
+        create_dir(&dir)?;
+        let path = dir.join("staged");
+        write(&path, b"old")?;
+        set_permissions(&dir, Permissions::from_mode(0o300))?;
+        let result = storage().replace(&path, b"new", None);
+        set_permissions(&dir, Permissions::from_mode(0o700))?;
+        let bytes = read(path)?;
+        remove_dir_all(dir)?;
+        assert_eq!(bytes, b"new");
+        result
     }
 
     #[cfg(not(target_arch = "wasm32"))]

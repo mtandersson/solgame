@@ -306,9 +306,21 @@ impl LookPicker {
     }
 
     pub fn draw(self, look: Appearance) {
-        frame().show(|mouse| {
-            self.paint(look, mouse);
-        });
+        let frame = frame();
+        if self.kind == Kind::Tables {
+            // Keep the full-size preview at its normal brightness.
+            frame.paint(|| self.paint(look, frame.cursor()));
+        } else {
+            frame.show(|mouse| self.paint(look, mouse));
+        }
+    }
+
+    pub(crate) fn board_look(self, look: Appearance) -> Appearance {
+        if self.kind == Kind::Tables {
+            self.with(self.selected, look)
+        } else {
+            look
+        }
     }
 
     fn label(self, index: usize, look: &Appearance) -> String {
@@ -469,6 +481,12 @@ mod tests {
                 picker.point(slot(5, kind.len()).center(), &mut look),
                 Action::KeepOpen
             );
+            let preview = picker.board_look(look);
+            if kind == Kind::Tables {
+                assert_eq!(preview.table, TableTheme::ALL[5]);
+            } else {
+                assert_eq!(preview, look);
+            }
             assert_eq!(picker.point(BACK.center(), &mut look), Action::Cancel);
             assert_eq!(look, Appearance::default());
             assert_eq!(picker.point(APPLY.center(), &mut look), Action::Accept);

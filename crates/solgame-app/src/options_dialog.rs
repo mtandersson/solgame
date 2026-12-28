@@ -214,6 +214,13 @@ impl Options {
         saved.is_ok()
     }
 
+    pub(crate) fn board_look(&self, look: Appearance) -> Appearance {
+        match self.look {
+            Some(picker) if self.picture.is_none() => picker.board_look(look),
+            _ => look,
+        }
+    }
+
     pub(crate) fn draw(&self, look: Appearance, still: bool) {
         if let Some(dialog) = &self.picture {
             dialog.draw(look);

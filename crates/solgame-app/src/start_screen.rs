@@ -333,7 +333,11 @@ impl StartScreen<'_> {
     }
 
     fn draw(&self, offered: &[Tool], dialog: Option<&mut Dialog>, mouse: Vec2) {
-        ui::table::board::background(*self.look);
+        let board = match dialog.as_deref() {
+            Some(Dialog::Options(open)) => open.board_look(*self.look),
+            _ => *self.look,
+        };
+        ui::table::board::background(board);
         chrome::header_bar();
         offered.iter().copied().for_each(chrome::note_shown);
         for tool in ui::table::board::TOOLBAR {

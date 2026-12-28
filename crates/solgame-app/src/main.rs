@@ -491,7 +491,7 @@ fn main() {
         || std::env::args().skip(1).any(|arg| {
             matches!(
                 arg.as_str(),
-                "--tui" | "--tui-graphics" | "--tui-graphics=iterm2"
+                "--tui" | "--tui-graphics" | "--tui-graphics=iterm2" | "--herdr-right-click"
             )
         })
     {

@@ -22,8 +22,8 @@ const PAPER: Color = Color::Indexed(255);
 /// Not the terminal's own black, which is grey in bold.
 pub const BLACK: Color = Color::Indexed(16);
 const FOCUS: Color = Color::Indexed(220);
-const HELD: Color = Color::Indexed(117);
-const HINT: Color = Color::Indexed(213);
+pub(super) const HELD: Color = Color::Indexed(117);
+pub(super) const HINT: Color = Color::Indexed(213);
 /// A card's width, and the distance to the one beside it.
 const WIDTH: i32 = 5;
 const PITCH: f32 = 6.;
@@ -109,7 +109,7 @@ pub(super) struct DragPreview {
 }
 
 impl DragPreview {
-    fn carries(self, spot: Spot) -> bool {
+    pub(super) fn carries(self, spot: Spot) -> bool {
         spot.zone == self.zone && (self.first..=self.last).contains(&spot.index)
     }
 }

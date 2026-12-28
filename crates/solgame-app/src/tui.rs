@@ -65,6 +65,39 @@ Ctrl+Q        quit; the deal is kept
 
 The mouse works too: drag a card or run, or click it then where it goes.";
 
+/// Collapse contiguous queued left-button motion, not release, resize or
+/// other input. Keep the first non-motion event for the very next dispatch.
+/// A round trip back to the press cell is still a drag, not a click.
+fn coalesce_drag(
+    mut event: Event,
+    mut next: impl FnMut() -> io::Result<Option<Event>>,
+) -> io::Result<(Event, Option<Event>, bool)> {
+    let Some(mut position) = drag_position(&event) else {
+        return Ok((event, None, false));
+    };
+    let mut excursion = false;
+    // Bound a continuously arriving stream so it cannot starve the renderer.
+    for _ in 0..64 {
+        let Some(following) = next()? else { break };
+        let Some(at) = drag_position(&following) else {
+            return Ok((event, Some(following), excursion));
+        };
+        excursion |= at != position;
+        position = at;
+        event = following;
+    }
+    Ok((event, None, excursion))
+}
+
+fn drag_position(event: &Event) -> Option<(u16, u16)> {
+    match event {
+        Event::Mouse(mouse) if mouse.kind == MouseEventKind::Drag(MouseButton::Left) => {
+            Some((mouse.column, mouse.row))
+        }
+        _ => None,
+    }
+}
+
 pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     let mut app = App::start();
     app.graphics_requested = graphics_requested;
@@ -235,6 +268,7 @@ impl App {
     }
 
     fn play(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+        let mut pending = None;
         while !self.quit {
             #[cfg(feature = "tui-graphics")]
             let drag = self.drag_visual();
@@ -255,20 +289,38 @@ impl App {
                     graphics.erase()?;
                     terminal.clear()?;
                 }
+                graphics.before_draw()?;
             }
             terminal.draw(|frame| self.draw(frame))?;
-            if event::poll(self.patience())? {
+            #[cfg(feature = "tui-graphics")]
+            if let Some(graphics) = &mut self.graphics {
+                graphics.after_draw()?;
+            }
+            if pending.is_some() || event::poll(self.patience())? {
                 let size = terminal.size()?;
                 let area = Rect::new(0, 0, size.width, size.height);
                 // Everything that waits is handled before the next drawing.
                 loop {
-                    let input = event::read()?;
+                    let input = pending.take().map(Ok).unwrap_or_else(event::read)?;
+                    let (input, following, excursion) = coalesce_drag(input, || {
+                        if event::poll(Duration::ZERO)? {
+                            event::read().map(Some)
+                        } else {
+                            Ok(None)
+                        }
+                    })?;
+                    pending = following;
+                    if excursion {
+                        if let Some(press) = &mut self.mouse_press {
+                            press.moved = true;
+                        }
+                    }
                     let resized = matches!(input, Event::Resize(..) | Event::FocusLost);
                     self.event(input, area);
                     if self.quit
                         || resized
                         || self.redraw_between_events()
-                        || !event::poll(Duration::ZERO)?
+                        || (pending.is_none() && !event::poll(Duration::ZERO)?)
                     {
                         break;
                     }
@@ -296,7 +348,7 @@ impl App {
 
     /// How long nothing needs to be drawn when no key is pressed.
     fn patience(&self) -> Duration {
-        let moving = self.table.autoplay || self.table.is_finishing();
+        let moving = self.table.autoplay || self.table.is_finishing() || self.mouse_press.is_some();
         Duration::from_millis(if moving { 50 } else { 1000 })
     }
 
@@ -349,7 +401,6 @@ impl App {
                     &self.table,
                     self.hints.actions.get(self.hints.index).copied(),
                     _middle,
-                    self.drag_visual(),
                 );
             }
         }

@@ -1,19 +1,21 @@
 //! The normal board frame, reached only after modal and menu input has had first refusal.
 //! Dispatch owns gestures, tick advances the game, and draw presents the settled result.
 //! A paint may itself advance visual effects; never run it for a consumed modal frame.
+use super::win_dialog;
 use super::{
-    animate_table, button_rect, card_flight, checkpoint_message, chrome, command, cycle_appearance,
+    animate_table, button_rect, card_flight, checkpoint_message, chrome, cycle_appearance,
     drag_held, draw_flights, draw_foundation_motion, fit_cues, generic_drop, generic_held,
     generic_hit, generic_layout, generic_release_is_click, held, klondike_family, motion_speed,
-    redo_pressed, release, render_generic, run_clear, save_win, shared_auto_key, shared_click,
-    shared_keys, shared_right_click, table_input, victory, Action, Appearance, DealMotion,
-    FoundationMotion, GenericOutcome, GenericSpot, GenericTable, Gesture, Hints, History,
-    InputStyle, Win, BTNS, RULES_BUTTON,
+    redo_pressed, release, render_generic, run_clear, shared_auto_key, shared_click, shared_keys,
+    shared_right_click, table_input, victory, Action, Appearance, DealMotion, FoundationMotion,
+    GenericSpot, GenericTable, Gesture, Hints, History, InputStyle, Win, BTNS, RULES_BUTTON,
 };
+use crate::frontend::{Frontend, Saved};
 use macroquad::prelude::{get_time, is_key_down, is_key_pressed, KeyCode, Vec2};
-use solgame_core::engine::Game as _;
 
 pub(super) struct BoardFrame<'a> {
+    pub(super) history: &'a std::io::Result<History>,
+    pub(super) reduced_motion: bool,
     pub(super) active: &'a mut GenericTable,
     pub(super) look: &'a mut Appearance,
     pub(super) keys: &'a mut bool,
@@ -46,7 +48,6 @@ pub(super) struct BoardInput {
     pub(super) right_down: bool,
     pub(super) right_released: bool,
     pub(super) request_hint: bool,
-    pub(super) reduced_motion: bool,
     pub(super) menu_pauses_auto: bool,
     pub(super) key_count: usize,
     pub(super) mouse: Vec2,
@@ -54,7 +55,7 @@ pub(super) struct BoardInput {
 
 pub(super) struct MoveFrame {
     klondike: bool,
-    progress: Win,
+    progress: (crate::AttemptId, usize),
     foundations: [usize; 4],
     was_holding: bool,
     undo: bool,
@@ -67,6 +68,37 @@ fn ends_earlier_press(pressed: bool, released: bool) -> bool {
     released && !pressed
 }
 
+impl Frontend for BoardFrame<'_> {
+    const SHOW_RECORDS: bool = true;
+
+    fn controls(&mut self) -> (&mut GenericTable, &mut Option<Action>) {
+        (self.active, self.confirm)
+    }
+
+    fn history(&self) -> &std::io::Result<History> {
+        self.history
+    }
+
+    fn deal_replaced(&mut self) {
+        self.deal_motion.begin(self.reduced_motion);
+        card_flight::with(|f| f.reset());
+        *self.history_save_failed = false;
+    }
+
+    fn show_win(&mut self, win: Win, result: Saved) {
+        *self.cascade = victory::PileCascade::new(
+            &self.active.game,
+            Some(generic_layout(self.active)),
+            crate::view_options::current().win,
+            self.reduced_motion,
+        );
+        *self.history_save_failed = !result.saved;
+        *self.unrecorded_win |= !result.saved;
+        win_dialog::set_celebrating(!self.reduced_motion);
+        win_dialog::open(win, result);
+    }
+}
+
 impl BoardFrame<'_> {
     pub(super) fn dispatch(
         &mut self,
@@ -75,10 +107,10 @@ impl BoardFrame<'_> {
     ) -> MoveFrame {
         let klondike = klondike_family(&self.active.game);
         use KeyCode::*;
-        let before_move = self.active.progress();
+        let before_move = self.active.move_stamp();
         let before_foundations = FoundationMotion::lengths(&self.active.game);
         self.active
-            .set_supermove_speed(if input.reduced_motion || self.deal_motion.active() {
+            .set_supermove_speed(if self.reduced_motion || self.deal_motion.active() {
                 0.
             } else {
                 motion_speed::scale()
@@ -146,20 +178,13 @@ impl BoardFrame<'_> {
         if pressed(Escape) || (action.is_some() && !input.left_pressed) {
             *self.keys = true;
         }
-        if pressed(Escape) || action.is_some() {
-            self.active.begin_command();
-        }
         if pressed(Escape) {
+            self.active.begin_command();
             if self.confirm.take().is_none() {
                 self.active.cancel();
             }
         } else if let Some(action) = action {
-            if command(self.active, action, self.confirm) {
-                self.deal_motion.begin(input.reduced_motion);
-                // The opening motion starts at the source, not at an old layout.
-                card_flight::with(|f| f.reset());
-                *self.history_save_failed = false;
-            }
+            self.handle_action(action);
         } else if self.confirm.is_none() {
             let effect = shared_keys(self.active, pressed, crate::toolkit::keys::shift());
             if !effect.apply_focus_visibility(self.keys) {
@@ -265,26 +290,11 @@ impl BoardFrame<'_> {
             fit_cues::set(None);
         }
     }
-    pub(super) fn tick(
-        &mut self,
-        input: &BoardInput,
-        before: &MoveFrame,
-        history: &std::io::Result<History>,
-    ) {
-        if self.look.auto_move
-            && *self.session_auto
-            && self.active.safe_home()
-            // Not while moves are being redone: Auto would discard the rest.
-            && !self.active.can_redo()
-            && self.active.progress().attempt == before.progress.attempt
-            && self.active.progress().moves > before.progress.moves
-            && self.active.game.outcome() != GenericOutcome::Won
-        {
-            self.active.resume_autoplay();
-        }
-        self.active.set_forced_reveals(self.look.forced_reveals);
-        self.active.set_animation_scale(motion_speed::scale());
-        self.active.advance_autoplay(
+    pub(super) fn tick(&mut self, input: &BoardInput, before: &MoveFrame) {
+        self.advance_auto(
+            before.progress,
+            self.look.auto_move && *self.session_auto,
+            self.look.forced_reveals,
             get_time(),
             input.pause
                 || run_clear::active()
@@ -314,17 +324,8 @@ impl BoardFrame<'_> {
             *self.next_auto = now + 0.22;
         }
         *self.session_auto = self.active.autoplay_enabled();
-        if let Some(win) = self.active.observe_win() {
-            *self.cascade = victory::PileCascade::new(
-                &self.active.game,
-                Some(generic_layout(self.active)),
-                crate::view_options::current().win,
-                input.reduced_motion,
-            );
-            *self.history_save_failed = !save_win(history, win, input.reduced_motion);
-            *self.unrecorded_win |= *self.history_save_failed;
-        }
-        animate_table(self.active, self.deal_motion, input.reduced_motion);
+        self.settle_win();
+        animate_table(self.active, self.deal_motion, self.reduced_motion);
     }
     pub(super) fn draw(
         &mut self,
@@ -343,7 +344,7 @@ impl BoardFrame<'_> {
             f.begin(
                 get_time(),
                 !(staged
-                    || input.reduced_motion
+                    || self.reduced_motion
                     || self.cascade.active()
                     || self.deal_motion.active()),
             );
@@ -360,7 +361,7 @@ impl BoardFrame<'_> {
         if !before.klondike
             || before.undo
             || before.action == Some(Action::Undo)
-            || input.reduced_motion
+            || self.reduced_motion
             || self.cascade.active()
             || self.deal_motion.active()
         {

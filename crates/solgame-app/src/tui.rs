@@ -8,11 +8,12 @@ mod chooser;
 #[cfg(test)]
 mod tests;
 
+use crate::frontend::{Frontend, Saved};
 use crate::{
-    abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, command, deal_number,
-    keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, save_win,
-    saved_rules, series, start_seed, switch_game_with_autosave, view_options, Action, Appearance,
-    Hints, SwitchOutcome,
+    abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, deal_number,
+    keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, saved_rules,
+    series, start_seed, switch_game_with_autosave, view_options, Action, Appearance, Hints,
+    SwitchOutcome,
 };
 use board::Board;
 use chooser::{Choice, Chooser};
@@ -112,6 +113,30 @@ struct App {
     next_finish: Instant,
     started: Instant,
     quit: bool,
+}
+
+impl Frontend for App {
+    const SHOW_RECORDS: bool = false;
+
+    fn controls(&mut self) -> (&mut GenericTable, &mut Option<Action>) {
+        (&mut self.table, &mut self.confirm)
+    }
+
+    fn history(&self) -> &io::Result<History> {
+        &self.history
+    }
+
+    fn deal_replaced(&mut self) {
+        self.dealt(false);
+    }
+
+    fn show_win(&mut self, win: Win, result: Saved) {
+        if !result.saved {
+            self.unrecorded_win = true;
+            self.error = Some("This win could not be recorded.".into());
+        }
+        self.forget(win.attempt);
+    }
 }
 
 impl App {
@@ -284,10 +309,7 @@ impl App {
             _ => None,
         };
         if let Some(action) = action {
-            self.table.begin_command();
-            if command(&mut self.table, action, &mut self.confirm) {
-                self.dealt(false);
-            }
+            self.handle_action(action);
             if action == Action::Auto {
                 self.session_auto = self.table.autoplay_enabled();
                 auto_policy::remember(self.table.variant().id(), self.session_auto);
@@ -374,42 +396,26 @@ impl App {
                 || self.help.is_some()
                 || self.table.game.outcome() != Outcome::Playing,
         );
-        let (attempt, moves) = self.seen;
-        let now = (self.table.attempt_state().0, self.table.game.move_count());
-        // Undo, redo and Finish pause Auto until the player's next move, but
-        // not while moves are being redone: Auto would discard the rest.
-        if self.session_auto
-            && self.table.safe_home()
-            && !self.table.can_redo()
-            && now.0 == attempt
-            && now.1 > moves
-            && !self.table.game.is_won()
-        {
-            self.table.resume_autoplay();
-        }
-        self.table.set_forced_reveals(self.forced_reveals);
-        self.table.set_animation_scale(motion_speed::scale());
-        self.table
-            .advance_autoplay(self.started.elapsed().as_secs_f64(), blocked);
+        self.advance_auto(
+            self.seen,
+            self.session_auto,
+            self.forced_reveals,
+            self.started.elapsed().as_secs_f64(),
+            blocked,
+        );
         if self.table.is_finishing() && !blocked && Instant::now() >= self.next_finish {
             self.table.tick_finish();
             self.next_finish = Instant::now() + Duration::from_millis(150);
         }
         // Moves made here are not the player's.
-        self.seen = (self.table.attempt_state().0, self.table.game.move_count());
+        self.seen = self.table.move_stamp();
         self.settle();
     }
 
     /// Record what the last change on the table means for the history.
     fn settle(&mut self) {
         self.hints.update(false, &self.table.game);
-        if let Some(win) = self.table.observe_win() {
-            if !save_win(&self.history, win, true) {
-                self.unrecorded_win = true;
-                self.error = Some("This win could not be recorded.".into());
-            }
-            self.forget(win.attempt);
-        }
+        self.settle_win();
         let (id, record) = self.table.attempt_state();
         let state = Some((id, record.filter(|_| self.table.counts_as_played())));
         let abandoned = abandoned_on_replacement(self.open_attempt, state);

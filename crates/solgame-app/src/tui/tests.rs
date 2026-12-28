@@ -135,3 +135,20 @@ fn auto_goes_on_at_the_next_move_after_an_undo() {
     }
     assert!(app.table.game.cards_home() > home);
 }
+
+#[test]
+fn terminal_win_reports_storage_failure_once_without_opening_a_window_dialog() {
+    let mut app = app("klondike-draw1", 5);
+    app.history = Err(io::Error::other("history unavailable"));
+    crate::frontend::play_until(&mut app.table, |_| false);
+    app.settle_win();
+    assert!(app.unrecorded_win);
+    assert_eq!(
+        app.error.take().as_deref(),
+        Some("This win could not be recorded.")
+    );
+    app.settle_win();
+    assert!(app.error.is_none());
+    #[cfg(feature = "window")]
+    assert!(!crate::win_dialog::pending());
+}

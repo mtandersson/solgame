@@ -1012,6 +1012,10 @@ impl GenericTable {
             .set_clock_paused(pause || self.game.move_count() == 0);
     }
 
+    pub fn move_stamp(&self) -> (AttemptId, usize) {
+        (self.attempt.id(), self.game.move_count())
+    }
+
     pub fn progress(&self) -> Win {
         let mut record = self.attempt.progress(self.game.move_count() as u64);
         record.score = Self::recorded_score(self.score(), record.elapsed_ms)

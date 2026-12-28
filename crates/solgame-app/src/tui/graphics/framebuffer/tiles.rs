@@ -306,7 +306,7 @@ pub(super) fn probe(id: u32) -> io::Result<bool> {
             break false;
         }
         let mut bytes = [0u8; 256];
-        let count = rustix::io::read(&fd, &mut bytes)?;
+        let count = rustix::io::read(fd, &mut bytes)?;
         if count == 0 {
             break false;
         }

@@ -87,6 +87,33 @@ pub struct Board {
     area: Rect,
 }
 
+/// The actual cell projection of the table (for stale-input rejection).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Projection {
+    area: Rect,
+    origin: (i32, i32),
+    size: (i32, i32),
+    width: i32,
+    height: i32,
+}
+
+/// A presentation-only gesture, never an engine move. Source cards stay in
+/// their original piles until the controller accepts the release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct DragPreview {
+    pub zone: ZoneId,
+    pub first: usize,
+    pub last: usize,
+    pub origin: (u16, u16),
+    pub pointer: (u16, u16),
+}
+
+impl DragPreview {
+    fn carries(self, spot: Spot) -> bool {
+        spot.zone == self.zone && (self.first..=self.last).contains(&spot.index)
+    }
+}
+
 /// What a pile shows, as distances from its slot.
 fn cards(game: &RuleGame, board: &GenericBoard, zone: ZoneId, squeezed: bool) -> Vec<Placed> {
     let pile = game.zone(zone);
@@ -323,19 +350,32 @@ impl Board {
         let game = &table.game;
         let geometry = GenericBoard::for_game(game);
         let room = (i32::from(area.width), i32::from(area.height));
-        for scale in (1..=4).rev() {
-            for &density in DENSITIES.iter().filter(|d| d.height >= 3) {
-                let (placed, size) = lay_out(game, &geometry, density);
-                if size.0 * scale <= room.0 && size.1 * scale <= room.1 {
-                    return Self::placed(table, area, scale, density.height, placed, size);
+        let mut best = None;
+        for &density in DENSITIES.iter().filter(|d| d.height >= 3) {
+            let (placed, size) = lay_out(game, &geometry, density);
+            if let Some(scale) = (1..=4)
+                .rev()
+                .find(|&scale| size.0 * scale <= room.0 && size.1 * scale <= room.1)
+            {
+                if best
+                    .as_ref()
+                    .is_none_or(|(old_scale, _, _, _)| scale > *old_scale)
+                {
+                    best = Some((scale, density.height, placed, size));
+                }
+                if scale == 4 {
+                    break;
                 }
             }
         }
-        // Never squash a graphical card into an unreadable strip just to fit.
-        // Scroll to the focused pile, exactly as the text board already does.
-        let density = DENSITIES[3];
-        let (placed, size) = lay_out(game, &geometry, density);
-        Self::placed(table, area, 1, density.height, placed, size)
+        let (scale, height, placed, size) = best.unwrap_or_else(|| {
+            // Never squash a graphical card into an unreadable strip just to fit.
+            // Scroll to the focused pile, exactly as the text board already does.
+            let density = DENSITIES[3];
+            let (placed, size) = lay_out(game, &geometry, density);
+            (1, density.height, placed, size)
+        });
+        Self::placed(table, area, scale, height, placed, size)
     }
 
     fn scaled(table: &GenericTable, area: Rect, scale: i32) -> Self {
@@ -391,6 +431,16 @@ impl Board {
         }
     }
 
+    pub(super) fn projection(&self) -> Projection {
+        Projection {
+            area: self.area,
+            origin: self.origin,
+            size: self.size,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
     /// Whether some of the table is out of sight.
     pub fn is_cut(&self) -> bool {
         self.size.0 > self.area.width.into() || self.size.1 > self.area.height.into()
@@ -415,9 +465,15 @@ impl Board {
             .map(|card| card.spot)
     }
 
-    pub fn draw(&self, table: &GenericTable, hint: Option<Action>, buffer: &mut Buffer) {
+    pub fn draw(
+        &self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        drag: Option<DragPreview>,
+        buffer: &mut Buffer,
+    ) {
         buffer.set_style(self.area, Style::new().bg(FELT));
-        for (card, mark) in self.marked(table, hint) {
+        for (card, mark) in self.marked(table, hint, drag) {
             self.draw_card(table, card, mark, buffer);
         }
     }
@@ -426,16 +482,24 @@ impl Board {
         &'a self,
         table: &'a GenericTable,
         hint: Option<Action>,
+        drag: Option<DragPreview>,
     ) -> impl Iterator<Item = (&'a Placed, Option<Color>)> + 'a {
         let hinted = hinted(&table.game, hint);
+        let target = drag.and_then(|drag| {
+            self.hit(drag.pointer.0, drag.pointer.1)
+                .filter(|to| to.zone != drag.zone)
+        });
         self.placed.iter().map(move |card| {
             let zone = card.spot.zone;
             let held = table
                 .selected
                 .is_some_and(|held| held.zone == zone && card.spot.index >= held.index)
-                || table.group_selection().contains(&zone);
+                || table.group_selection().contains(&zone)
+                || drag.is_some_and(|d| d.carries(card.spot));
             let mark = if held {
                 Some(HELD)
+            } else if target.is_some_and(|spot| card.covers(spot)) {
+                Some(HINT)
             } else if card.covers(table.focus) {
                 Some(FOCUS)
             } else {
@@ -448,13 +512,18 @@ impl Board {
     /// A snapshot of exactly what the terminal may show, in draw order.
     /// Hidden cards never include the concealed rank or suit.
     #[cfg(feature = "tui-graphics")]
-    pub(super) fn picture(&self, table: &GenericTable, hint: Option<Action>) -> Picture {
-        Picture {
+    pub(super) fn picture(
+        &self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        drag: Option<DragPreview>,
+    ) -> Picture {
+        let mut picture = Picture {
             area: self.area,
             width: self.width,
             height: self.height,
             cards: self
-                .marked(table, hint)
+                .marked(table, hint, drag)
                 .map(|(card, mark)| Visual {
                     spot: card.spot,
                     x: self.origin.0 + card.x - i32::from(self.area.x),
@@ -478,7 +547,26 @@ impl Board {
                     mark,
                 })
                 .collect(),
+        };
+        if let Some(drag) = drag {
+            let dx = i32::from(drag.pointer.0) - i32::from(drag.origin.0);
+            let dy = i32::from(drag.pointer.1) - i32::from(drag.origin.1);
+            // The moving picture is not a target. Hit testing deliberately
+            // uses the unchanged board beneath it. Never synthesize faces.
+            let mut lifted: Vec<_> = picture
+                .cards
+                .iter()
+                .filter(|card| drag.carries(card.spot))
+                .cloned()
+                .collect();
+            for card in &mut lifted {
+                card.x += dx;
+                card.y += dy;
+                card.mark = Some(HELD);
+            }
+            picture.cards.extend(lifted);
         }
+        picture
     }
 
     fn draw_card(

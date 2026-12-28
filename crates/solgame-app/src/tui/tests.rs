@@ -173,3 +173,307 @@ fn finish_waits_for_the_table_clock() {
     app.tick();
     assert_eq!(app.table.finish_remaining(), remaining - 1);
 }
+
+fn pointer_modes() -> impl Iterator<Item = bool> {
+    [false, true]
+        .into_iter()
+        .filter(|graphics| !graphics || cfg!(feature = "tui-graphics"))
+}
+
+fn show_pointer_board(app: &mut App, area: Rect) {
+    #[cfg(feature = "tui-graphics")]
+    {
+        let drag = app.drag_visual();
+        if let Some(graphics) = &mut app.graphics {
+            graphics.show_for_test(
+                &app.table,
+                app.hints.actions.get(app.hints.index).copied(),
+                parts(area)[1],
+                app.chooser.is_none() && app.help.is_none(),
+                drag,
+            );
+        }
+    }
+    #[cfg(not(feature = "tui-graphics"))]
+    let _ = (app, area);
+}
+
+fn pointer_app(id: &str, seed: u64, graphical: bool, area: Rect) -> App {
+    let table = GenericTable::new(id, seed).unwrap();
+    // An isolated test must not touch the user's persistent game records.
+    let mut app = App::new(table, Err(io::Error::other("no history")), false);
+    app.table.inherit_autoplay(false, false);
+    #[cfg(feature = "tui-graphics")]
+    if graphical {
+        app.graphics = Some(graphics::Graphics::for_test());
+    }
+    let _ = graphical;
+    show_pointer_board(&mut app, area);
+    app
+}
+
+fn pointer_at(app: &App, area: Rect, spot: Spot) -> Option<(u16, u16)> {
+    let middle = parts(area)[1];
+    let board = app.board(middle);
+    middle
+        .positions()
+        .find(|at| board.hit(at.x, at.y) == Some(spot))
+        .map(|at| (at.x, at.y))
+}
+
+fn pointer(app: &mut App, area: Rect, kind: MouseEventKind, at: (u16, u16)) {
+    app.event(
+        Event::Mouse(ratatui::crossterm::event::MouseEvent {
+            kind,
+            column: at.0,
+            row: at.1,
+            modifiers: KeyModifiers::NONE,
+        }),
+        area,
+    );
+    show_pointer_board(app, area);
+}
+
+fn drag(app: &mut App, area: Rect, from: (u16, u16), to: (u16, u16)) {
+    pointer(app, area, MouseEventKind::Down(MouseButton::Left), from);
+    pointer(app, area, MouseEventKind::Drag(MouseButton::Left), to);
+    assert!(
+        app.drag_visual().is_some(),
+        "liftable cards should show a drag preview"
+    );
+    pointer(app, area, MouseEventKind::Up(MouseButton::Left), to);
+    assert!(app.mouse_press.is_none());
+}
+
+#[test]
+fn freecell_drag_commits_once_on_release_and_clicks_still_work() {
+    let area = Rect::new(0, 0, 100, 34);
+    for mode in pointer_modes() {
+        let mut app = pointer_app("freecell", 42, mode, area);
+        let zone = app.table.game.spec().first_of(ZoneRole::Tableau).unwrap();
+        let cell = app.table.game.spec().first_of(ZoneRole::Cell).unwrap();
+        let from = Spot {
+            zone,
+            index: app.table.game.zone(zone).len() - 1,
+        };
+        let to = Spot {
+            zone: cell,
+            index: 0,
+        };
+        let at = pointer_at(&app, area, from).unwrap();
+        let target = pointer_at(&app, area, to).unwrap();
+        let before = app.table.game.clone();
+        let face = before.zone(zone)[from.index].card;
+        pointer(&mut app, area, MouseEventKind::Down(MouseButton::Left), at);
+        assert_eq!(app.table.game, before);
+        pointer(
+            &mut app,
+            area,
+            MouseEventKind::Drag(MouseButton::Left),
+            target,
+        );
+        assert!(app.drag_visual().is_some());
+        assert_eq!(app.table.game, before);
+        app.tick();
+        assert_eq!(app.table.game, before);
+        pointer(
+            &mut app,
+            area,
+            MouseEventKind::Up(MouseButton::Left),
+            target,
+        );
+        assert_eq!(app.table.game.zone(cell)[0].card, face);
+        assert_eq!(app.table.game.move_count(), 1);
+        press(&mut app, KeyCode::Char('u'));
+        assert_eq!(app.table.game.zone(zone), before.zone(zone));
+        assert!(app.table.game.zone(cell).is_empty());
+        show_pointer_board(&mut app, area);
+        let at = pointer_at(&app, area, from).unwrap();
+        let target = pointer_at(&app, area, to).unwrap();
+        for point in [at, target] {
+            pointer(
+                &mut app,
+                area,
+                MouseEventKind::Down(MouseButton::Left),
+                point,
+            );
+            pointer(&mut app, area, MouseEventKind::Up(MouseButton::Left), point);
+        }
+        assert_eq!(app.table.game.zone(cell)[0].card, face);
+    }
+}
+
+#[test]
+fn legal_freecell_stack_transfers_as_one_engine_move() {
+    let (seed, action) = (0..256).find_map(|seed| {
+        let table = GenericTable::new("freecell", seed).unwrap();
+        table.game.legal_actions().into_iter().find(|action| {
+            matches!(action, solgame_core::engine::Action::Move { count, .. } | solgame_core::engine::Action::CompoundMove { count, .. } if *count > 1)
+        }).map(|action| (seed, action))
+    }).expect("at least one seeded FreeCell has an opening stack move");
+    let (from, count, to) = match action {
+        solgame_core::engine::Action::Move {
+            from, count, to, ..
+        }
+        | solgame_core::engine::Action::CompoundMove { from, count, to } => {
+            (from, usize::from(count), to)
+        }
+        _ => unreachable!(),
+    };
+    let area = Rect::new(0, 0, 100, 36);
+    for mode in pointer_modes() {
+        let mut app = pointer_app("freecell", seed, mode, area);
+        let origin = Spot {
+            zone: from,
+            index: app.table.game.zone(from).len() - count,
+        };
+        let dest = Spot {
+            zone: to,
+            index: app.table.game.zone(to).len().saturating_sub(1),
+        };
+        let mut expected = app.table.game.clone();
+        expected.apply(action).unwrap();
+        let start = pointer_at(&app, area, origin).unwrap();
+        let end = pointer_at(&app, area, dest).unwrap();
+        drag(&mut app, area, start, end);
+        assert_eq!(app.table.game, expected);
+    }
+}
+
+#[test]
+fn outside_release_resize_keyboard_and_focus_loss_cancel_a_drag() {
+    let area = Rect::new(0, 0, 100, 34);
+    for mode in pointer_modes() {
+        let mut app = pointer_app("freecell", 42, mode, area);
+        let zone = app.table.game.spec().first_of(ZoneRole::Tableau).unwrap();
+        let cell = app.table.game.spec().first_of(ZoneRole::Cell).unwrap();
+        let before = app.table.game.clone();
+        for interrupt in [
+            None,
+            Some(Event::Resize(110, 40)),
+            Some(Event::FocusLost),
+            Some(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))),
+        ] {
+            let at = pointer_at(
+                &app,
+                area,
+                Spot {
+                    zone,
+                    index: before.zone(zone).len() - 1,
+                },
+            )
+            .unwrap();
+            let target = pointer_at(
+                &app,
+                area,
+                Spot {
+                    zone: cell,
+                    index: 0,
+                },
+            )
+            .unwrap();
+            pointer(&mut app, area, MouseEventKind::Down(MouseButton::Left), at);
+            pointer(
+                &mut app,
+                area,
+                MouseEventKind::Drag(MouseButton::Left),
+                target,
+            );
+            if let Some(event) = interrupt {
+                app.event(event, area);
+                show_pointer_board(&mut app, area);
+                pointer(
+                    &mut app,
+                    area,
+                    MouseEventKind::Up(MouseButton::Left),
+                    target,
+                );
+            } else {
+                pointer(
+                    &mut app,
+                    area,
+                    MouseEventKind::Up(MouseButton::Left),
+                    (0, 0),
+                );
+            }
+            assert_eq!(app.table.game, before);
+            assert!(app.mouse_press.is_none());
+        }
+    }
+}
+
+#[test]
+fn stock_drag_does_not_draw_but_click_does() {
+    let area = Rect::new(0, 0, 100, 34);
+    for mode in pointer_modes() {
+        let mut app = pointer_app("klondike-draw3", 5, mode, area);
+        let stock = app.table.game.spec().first_of(ZoneRole::Stock).unwrap();
+        let from = Spot {
+            zone: stock,
+            index: app.table.game.zone(stock).len() - 1,
+        };
+        let at = pointer_at(&app, area, from).unwrap();
+        let before = app.table.game.clone();
+        pointer(&mut app, area, MouseEventKind::Down(MouseButton::Left), at);
+        pointer(
+            &mut app,
+            area,
+            MouseEventKind::Drag(MouseButton::Left),
+            (0, 0),
+        );
+        pointer(
+            &mut app,
+            area,
+            MouseEventKind::Up(MouseButton::Left),
+            (0, 0),
+        );
+        assert_eq!(app.table.game, before);
+        pointer(&mut app, area, MouseEventKind::Down(MouseButton::Left), at);
+        pointer(&mut app, area, MouseEventKind::Up(MouseButton::Left), at);
+        assert_eq!(app.table.game.move_count(), 1);
+    }
+}
+
+#[test]
+fn legal_pyramid_pair_drag_and_golf_move_match_the_engine() {
+    use solgame_core::engine::Action as Move;
+    let area = Rect::new(0, 0, 100, 34);
+    for mode in pointer_modes() {
+        for id in ["pyramid-single-pass", "golf-non-wrapping"] {
+            let (mut app, action, start, end) = (0..100)
+                .find_map(|seed| {
+                    let app = pointer_app(id, seed, mode, area);
+                    app.table
+                        .game
+                        .legal_actions()
+                        .into_iter()
+                        .find_map(|action| {
+                            let (from, to) = match action {
+                                Move::Pair(a, b) if id.starts_with("pyramid") => (a, b),
+                                Move::Move { from, to, count: 1 } if id.starts_with("golf") => {
+                                    (from, to)
+                                }
+                                _ => return None,
+                            };
+                            let tip = |zone| Spot {
+                                zone,
+                                index: app.table.game.zone(zone).len().saturating_sub(1),
+                            };
+                            let origin = tip(from);
+                            app.table.lift(origin)?;
+                            Some((
+                                action,
+                                pointer_at(&app, area, origin)?,
+                                pointer_at(&app, area, tip(to))?,
+                            ))
+                        })
+                        .map(|(action, start, end)| (app, action, start, end))
+                })
+                .unwrap_or_else(|| panic!("no visible legal drag for {id}"));
+            let mut expected = app.table.game.clone();
+            expected.apply(action).unwrap();
+            drag(&mut app, area, start, end);
+            assert_eq!(app.table.game, expected, "{id}");
+        }
+    }
+}

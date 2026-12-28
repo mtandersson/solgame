@@ -1,7 +1,7 @@
 //! Direct hardware-pbuffer frame source. The private X11 server is retained
 //! for native GUI input/focus/resize only. Pixel transfer uses a private
 //! request/reply Unix stream with at most one complete frame in flight.
-use super::{MAX_H, MAX_W, OwnedProcess, RawFrame, Result};
+use super::{OwnedProcess, RawFrame, Result, MAX_H, MAX_W};
 use std::{
     io::{self, Read, Write},
     os::unix::net::{UnixListener, UnixStream},

@@ -80,12 +80,12 @@ pub(super) mod ui;
 pub(super) mod ui_time;
 use solgame_app::clock::FrameTicks;
 use solgame_app::table_motion::TableMotion;
-use table_input::{Gesture, release};
+use table_input::{release, Gesture};
 pub(super) use ui::checkpoint_dialog::{
     accept_checkpoint, checkpoint_dialog, checkpoint_frame, checkpoint_input,
 };
 pub(super) use ui::help_dialog::{
-    HelpFrame, HelpOverlay, active_rules, help_panel_route, render_rules_dialog,
+    active_rules, help_panel_route, render_rules_dialog, HelpFrame, HelpOverlay,
 };
 pub(super) use ui::play_overlay::{self, PlayOverlay};
 pub(super) use ui::table::board::{draw_foundation_motion, paint_dealt, render_generic};

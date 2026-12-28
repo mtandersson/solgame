@@ -34,8 +34,32 @@ mod native {
     /// `time` moved by the offset of the player's time zone at that time, so that
     /// reading it as UTC gives the local date and time. Only for showing it.
     pub fn local_time(time: SystemTime) -> SystemTime {
-        let there = chrono::DateTime::<chrono::Local>::from(time);
-        super::moved(time, there.offset().local_minus_utc().into())
+        time_in_zone(time, &jiff::tz::TimeZone::system())
+    }
+
+    fn time_in_zone(time: SystemTime, zone: &jiff::tz::TimeZone) -> SystemTime {
+        let Ok(instant) = jiff::Timestamp::try_from(time) else {
+            return time;
+        };
+        super::moved(time, zone.to_offset(instant).seconds().into())
+    }
+
+    #[test]
+    fn local_time_uses_the_offset_at_the_deal_start() {
+        use std::time::Duration;
+
+        // A fixed rule avoids depending on the test machine's time zone database.
+        let zone = jiff::tz::TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap();
+        let spring = SystemTime::UNIX_EPOCH + Duration::from_secs(1_710_054_000);
+        let before = spring - Duration::from_millis(1);
+        assert_eq!(
+            time_in_zone(before, &zone),
+            before - Duration::from_secs(5 * 3600)
+        );
+        assert_eq!(
+            time_in_zone(spring, &zone),
+            spring - Duration::from_secs(4 * 3600)
+        );
     }
 
     /// Tells attempts apart that start at the same time in two running copies.

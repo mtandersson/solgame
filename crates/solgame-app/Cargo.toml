@@ -37,7 +37,7 @@ solgame-core = { path = "../solgame-core" }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 piet-common = { version = "0.8", optional = true }
 # Only for the time zone of the computer.
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+jiff = "1"
 ratatui = { version = "0.30", optional = true, default-features = false, features = ["crossterm"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

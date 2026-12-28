@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target=wasm32-unknown-unknown
+revision=""
+if [[ "$(git rev-parse --show-toplevel 2>/dev/null || true)" == "$PWD" ]] &&
+    changes=$(git status --porcelain) && [[ -z "$changes" ]]; then
+    revision=$(git rev-parse HEAD)
+fi
 cargo build --locked --release --target "$target" -p solgame-app --bin solgame
 # The page script must match the Miniquad version in Cargo.lock.
 metadata=$(cargo metadata --locked --format-version 1 --filter-platform "$target")
@@ -14,13 +19,7 @@ rm -rf "$out"
 mkdir -p "$out/licenses"
 cp web/index.html "$miniquad/js/gl.js" "${CARGO_TARGET_DIR:-target}/$target/release/solgame.wasm" "$out/"
 cp artwork/icon/solgame.svg "$out/icon.svg"
-cp LICENSE "$out/licenses/solgame.txt"
-python3 scripts/library-licenses.py <<< "$metadata" > "$out/licenses/libraries.txt"
-cp web/licenses.html "$out/licenses/index.html"
-cp crates/solgame-app/assets/fonts/LICENSE-DejaVu.txt "$out/licenses/fonts.txt"
-cp crates/solgame-app/assets/cards/LICENSE-CARDMEISTER.txt "$out/licenses/cardmeister.txt"
-cp crates/solgame-app/assets/cards/README.md "$out/licenses/cards.md"
-cp -r crates/solgame-app/assets/cards/provenance "$out/licenses/"
+bash scripts/install-licenses.sh "$out/licenses" "$revision" <<< "$metadata"
 echo "Built $out"
 if [[ "${1:-}" == --serve ]]; then
     port=${2:-8000}

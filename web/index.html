@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Solgame</title>
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="license" href="./licenses/">
 <style>
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: #214d40; font: 14px system-ui, sans-serif; overflow: hidden; }
@@ -19,7 +20,7 @@ button { font: inherit; padding: 2px 10px; cursor: pointer; }
 <div id="stage" role="application" aria-label="Solgame">
 <canvas id="glcanvas" tabindex="0" aria-label="Solgame card table"></canvas>
 <div id="announcement" role="status" aria-live="polite" aria-atomic="true"></div>
-<p id="status" role="status">Loading Solgame…</p>
+<p id="status" role="status">Loading Solgame… <a href="./licenses/" style="color:inherit">Source and licences</a></p>
 </div>
 <script src="./gl.js"></script>
 <script>

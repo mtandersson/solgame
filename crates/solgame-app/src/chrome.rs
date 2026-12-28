@@ -474,9 +474,9 @@ pub fn draw_menu(mouse: Vec2) {
                 "Free software: GNU General Public License, version 3 only",
                 "Illustrated cards: Adrian Kennard (CC0), CardMeister (Unlicense)",
                 if cfg!(target_arch = "wasm32") {
-                    "Full texts: add licenses/ to the address of this page"
+                    "Source and licences: add licenses/ to the page address"
                 } else {
-                    "Full text: LICENSE in the source tree"
+                    "See LICENSE or share/doc/solgame in the Nix package"
                 },
                 if cfg!(target_arch = "wasm32") {
                     "They cover Solgame, card art, fonts and libraries."

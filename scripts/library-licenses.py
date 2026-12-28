@@ -1,7 +1,7 @@
-"""Print the licence texts of the libraries built into the browser version.
+"""Print notices for the chosen target from Cargo metadata on stdin.
 
-Reads `cargo metadata` on standard input. Of a choice of licences it prints the
-MIT one where offered. Fails when a library brings no text, so none is missed.
+Include normal dependencies conservatively, including procedural macros.
+Keep supplemental notices even when a crate offers alternative licences.
 """
 import json
 import sys
@@ -28,22 +28,41 @@ SOFTWARE.
 """
 
 
+# Upstream files missing from published archives. See licenses/README.md.
+NOTICES = {
+    ("accesskit", "0.25.2"): "accesskit-unic.txt",
+    ("accesskit_atspi_common", "0.21.2"): "accesskit-unic.txt",
+    ("accesskit_consumer", "0.39.3"): "accesskit-unic.txt",
+    ("accesskit_unix", "0.24.2"): "accesskit-unic.txt",
+    ("unic-bidi", "0.9.0"): "accesskit-unic.txt",
+    ("unic-char-property", "0.9.0"): "accesskit-unic.txt",
+    ("unic-char-range", "0.9.0"): "accesskit-unic.txt",
+    ("unic-common", "0.9.0"): "accesskit-unic.txt",
+    ("unic-ucd-bidi", "0.9.0"): "accesskit-unic.txt",
+    ("unic-ucd-version", "0.9.0"): "accesskit-unic.txt",
+    ("piet", "0.8.0"): "piet.txt",
+    ("xi-unicode", "0.3.0"): "xi-editor.txt",
+}
+
+
 def text(package):
     folder = Path(package["manifest_path"]).parent
     files = sorted(
-        path
-        for path in folder.iterdir()
-        if path.is_file() and path.name.upper().startswith(("LICENSE", "LICENCE", "COPYING"))
+        p for p in folder.iterdir()
+        if p.is_file() and p.name.upper().startswith(("LICENSE", "LICENCE", "COPYING"))
     )
-    if files:
-        # False sorts first: MIT, then anything but Apache's text without names.
-        best = min(files, key=lambda p: ("MIT" not in p.name, "APACHE" in p.name))
-        # Some crates also pass on the terms of code they include.
-        included = sorted(p for p in folder.glob("licenses/**/*") if p.is_file())
-        return "\n\n".join(p.read_text(encoding="utf-8").strip() for p in [best, *included])
-    if package["license"] == "MIT" and package["authors"]:
-        return f"MIT License\n\nCopyright (c) {', '.join(package['authors'])}\n\n{MIT}"
-    sys.exit(f"No licence text for {package['name']} {package['version']}")
+    key = package["name"], package["version"]
+    if not files and key in NOTICES:
+        files.append(Path(__file__).parent / "licenses" / NOTICES[key])
+    parts = [p.read_text(encoding="utf-8").strip() for p in files]
+    if not parts and key == ("quad-rand", "0.2.3") and package["license"] == "MIT":
+        parts.append(f"MIT License\n\nCopyright (c) {', '.join(package['authors'])}\n\n{MIT}")
+    if not parts or not all(parts):
+        sys.exit(f"No licence text for {package['name']} {package['version']}")
+    notices = [p for p in folder.iterdir() if p.name.upper().startswith("NOTICE")]
+    notices.extend(folder.glob("licenses/**/*"))
+    parts.extend(p.read_text(encoding="utf-8").strip() for p in sorted(notices) if p.is_file())
+    return "\n\n".join(parts)
 
 
 def main():
@@ -62,7 +81,7 @@ def main():
             for dependency in nodes[package]["deps"]
             if any(kind["kind"] is None for kind in dependency["dep_kinds"])
         ]
-    print("Libraries built into the browser version of Solgame, with their licences.")
+    print("Solgame dependency notices for this target (including procedural macros).")
     for package in sorted((packages[i] for i in used), key=lambda p: (p["name"], p["version"])):
         # Solgame's own crates come without a source registry.
         if package["source"]:
@@ -70,4 +89,5 @@ def main():
             print(f"\n{'=' * 78}\n{title}\n{'=' * 78}\n\n{text(package).strip()}")
 
 
-main()
+if __name__ == "__main__":
+    main()

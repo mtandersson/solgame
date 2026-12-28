@@ -21,11 +21,14 @@
           cargoBuildFlags = [ "-p" "solgame-app" ];
           # The tests take minutes; see Development checks in the README.
           doCheck = false;
-          nativeBuildInputs = with pkgs; [ pkg-config makeWrapper ];
+          nativeBuildInputs = with pkgs; [ pkg-config makeWrapper python3 ];
           buildInputs = with pkgs; [ cairo pango ];
           postInstall = ''
             install -Dm644 linux/Solgame.desktop -t $out/share/applications
             install -Dm644 artwork/icon/solgame.svg -t $out/share/icons/hicolor/scalable/apps
+            cargo metadata --offline --locked --format-version 1 \
+              --filter-platform ${pkgs.stdenv.hostPlatform.rust.rustcTarget} \
+              | bash scripts/install-licenses.sh "$out/share/doc/solgame" "${self.rev or ""}"
             wrapProgram $out/bin/solgame \
               --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath libraries} \
               --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.alsa-utils ]}

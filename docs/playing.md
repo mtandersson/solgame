@@ -58,14 +58,36 @@ selected card to its foundation, and **D** plays the stock.
 ## Scores and past deals
 
 The win panel shows time, moves and the score recorded for that deal when available.
-Spider starts at 500 points, minus one per move and plus 100 per finished run. Golf counts the cards left and Pyramid five points per cleared card. Every other game gives five points per card brought home, whether that means placed on a foundation, removed or cleared from the board; the rules help says which. Klondike does the same unless you choose Standard or Vegas under Score in Options. Klondike Vegas also shows the running total over all your finished Vegas deals; resetting the statistics for Klondike starts it over.
+
+Most games award five points for each card brought home or removed from play.
+The in-game rules explain which cards count.
+
+- Spider and Spiderette start at 500 points. Each move costs one point and
+  each completed run earns 100.
+- Golf counts the cards left in the columns. A lower score is better.
+- Pyramid awards five points per card cleared from the pyramid.
+- Memory games award five points per card found and deduct one for each
+  unsuccessful pair of flips. The score cannot fall below zero.
+- Games scored by hands add up the values of the hands.
+- Klondike uses five points per card brought home unless you choose Standard
+  or Vegas under Score in Options. Vegas also shows the running total over
+  all your finished Vegas deals. Resetting Klondike statistics clears it.
+
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
 
 Press **L**, or choose **Past deals** in the View menu, for your past deals stored locally: wins, losses and abandoned deals, newest start first, with the local date and time each was started and a result column; **F** (or the Show button) filters by result and **G** limits the list to the game on the board. Replaying a deal
 starts a separate attempt; undoing and winning again keeps the first result.
 Replacing a deal after at least one move without winning records it once as **abandoned** (its own category, not a loss); quitting the app does not. The statistics (**F5**) show played, won, abandoned, current and best win streak, and quickest win per game; abandoning resets the streak. Click a column title, or press **←** and **→**, to sort by it; **Space** turns the order round. **F** limits the table to games that you have played, won or not yet won, **S** counts only this session, and **C** shows charts of wins per day, week or month and of how deals ended, for all games or the selected one.
 
-**Tab** moves on from past deals to the **high scores** of the game selected in the summary; Enter in the summary opens them directly. Each row shows the score, deal number, date, time and moves, and can be replayed. Equal scores are ordered by fewer moves, then time. Unfinished deals count too, except in Spider and Klondike Standard. The summary also shows an **overall score**: the best score in each built-in game added up. Golf adds five points per card cleared. Vegas points and your own rules are not part of it, and deals finished before a game had a score are not listed.
+Press **Tab** in past deals or **Enter** in the summary to open the
+**high scores** for the selected game. Each row shows the score, deal number,
+date, time and moves. Select a row to replay that deal. Ties are broken by
+fewer moves, then time. Spider, Spiderette and Klondike Standard require a
+win. Vegas scores do not qualify. Other games count unfinished deals too.
+
+The **overall score** adds up your best score in each built-in game. Golf
+contributes five points per card cleared. The total excludes Vegas and games
+with your own rules. Deals played before a game had scoring are not listed.
 
 ## Klondike and other games
 

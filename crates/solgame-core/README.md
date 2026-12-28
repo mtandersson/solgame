@@ -1,8 +1,8 @@
 # solgame-core
 
-Display-independent draw-one Klondike. The game accepts typed actions; clients never edit a pile directly. Both mouse and keyboard clients can use the same `can_apply` and `apply` methods.
+The display-independent rules engine for all games in the [catalog](src/engine/registry.rs). The game accepts typed actions; clients never edit a pile directly. Both mouse and keyboard clients can use the same `can_apply` and `apply` methods.
 
-## Rules in this variant
+## Example rules for draw-one Klondike
 
 - Seven tableau columns start with one to seven cards; only the last card of each column is face up.
 - Build down in alternating colours. Move a single exposed card or a face-up alternating descending run. Only a king or a king-led run can move to an empty column.
@@ -13,7 +13,7 @@ Display-independent draw-one Klondike. The game accepts typed actions; clients n
 
 ## Deterministic play
 
-Shuffle version 1 and a 64-bit seed identify a deal. Seed 5 has a full 127-action winning replay in `tests/fixtures/seed-5.replay`. Treat changing the shuffle or initial dealing order as a replay-format change. The headless integration test checks the whole replay and rewinds it to its initial deal.
+A [deal](src/engine/spec.rs) is identified by its game ID, rules revision, shuffle revision and 64-bit seed. In draw-one Klondike, seed 5 has a full 127-action winning replay in `tests/fixtures/seed-5.replay`. Treat changing the shuffle or initial dealing order as a replay-format change. The headless integration test checks the whole replay and rewinds it to its initial deal.
 
 Run `cargo test -p solgame-core` from the workspace.
 

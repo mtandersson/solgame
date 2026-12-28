@@ -1,45 +1,9 @@
 # Woodcut playing cards
 
-A French-suited 52-card deck in SVG, plus two jokers and a back. CC0.
-
-![The full deck](preview.png)
-
-### Faces
-
-<p>
-<img width="115" src="cards/JS.svg"> <img width="115" src="cards/QS.svg"> <img width="115" src="cards/KS.svg"> <img width="115" src="cards/JH.svg"> <img width="115" src="cards/QH.svg"> <img width="115" src="cards/KH.svg">
-</p>
-<p>
-<img width="115" src="cards/JD.svg"> <img width="115" src="cards/QD.svg"> <img width="115" src="cards/KD.svg"> <img width="115" src="cards/JC.svg"> <img width="115" src="cards/QC.svg"> <img width="115" src="cards/KC.svg">
-</p>
-<p>
-<img width="115" src="cards/joker-1.svg"> <img width="115" src="cards/joker-2.svg"> <img width="115" src="cards/AS.svg"> <img width="115" src="cards/back.svg"> <img width="115" src="bonus/imperial-bower.svg"> <img width="115" src="bonus/dodal-fool.svg">
-</p>
-
-### Colori
-
-<p>
-<img width="115" src="colori/KH.svg"> <img width="115" src="colori/QS.svg"> <img width="115" src="colori/JC.svg"> <img width="115" src="colori/QD.svg"> <img width="115" src="colori/joker-1.svg"> <img width="115" src="colori/joker-2.svg">
-</p>
-
-`colori/` holds the twelve courts and both jokers in full stencil colour —
-each ink pulled as its own plate from the scans and stacked beneath the
-keyline. (The number cards, aces and back are original vector work and
-already carry their colour.) Small red ovals are library ownership stamps,
-left in place.
-
-Court cards and jokers are traced from public-domain scans of historical decks
-(1650–1860s). Number cards, aces, frames, and the back are original vector
-work. Everything is flat single-colour path data; retint with a find-and-replace.
-
-```
-cards/       AS.svg … KC.svg (rank + suit initial), joker-1.svg, joker-2.svg, back.svg
-bonus/       two extra traced cards, not part of the standard deck
-sources/     traced artwork as SVG fragments + the tracing recipe (PIPELINE.md)
-tools/       generate.mjs — rebuilds cards/ and bonus/ from the fragments
-```
-
-Cards are `viewBox="0 0 250 350"`, self-contained. Rebuild: `node tools/generate.mjs`.
+Source notes adapted from the [upstream README](https://github.com/SONDLecT/woodcut-cards/blob/29f062e550f0b8add3a9ba31f706cc610e370b39/README.md).
+See the [original deck preview](https://github.com/SONDLecT/woodcut-cards/blob/29f062e550f0b8add3a9ba31f706cc610e370b39/preview.png)
+and [Solgame’s changes to the playable deck](woodcut.md). The source list
+also covers jokers and bonus cards that Solgame does not ship.
 
 ## Sources
 
@@ -56,11 +20,11 @@ Cards are `viewBox="0 0 250 350"`, self-contained. Rebuild: `node tools/generate
 All scans are marked public domain at their hosts. The ♥/♦ symbols on the red
 courts were printed only on the red stencil plate; they are traced from that
 plate in a second pass, so those shapes are also original. Method and per-card
-thresholds: [`sources/PIPELINE.md`](sources/PIPELINE.md).
+thresholds: [`sources/PIPELINE.md`](https://github.com/SONDLecT/woodcut-cards/blob/29f062e550f0b8add3a9ba31f706cc610e370b39/sources/PIPELINE.md).
 
 ## License
 
-[CC0 1.0](LICENSE). The sources' copyrights expired long ago; this
-repository's own contributions are dedicated to the public domain.
+The upstream author dedicated the Woodcut artwork to the public domain
+under [CC0 1.0](LICENSE-WOODCUT.txt).
 
 First made for [Dicebox](https://dicebox.cc).

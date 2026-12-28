@@ -7,12 +7,14 @@ terminal or in a desktop browser.
 
 ## Find a game
 
-Open the game library with **F10**. Type a name to search, try **For beginners**,
-or filter by difficulty and number of decks. Press **Enter** to play. On the
-desktop, **F1** opens help at the table and **F5** shows your statistics.
+Press **F10** to open the game library. Type a name to search and press
+**Enter** to play. In the desktop app and browser you can also try **For
+beginners** or filter by difficulty and number of decks. On the desktop,
+**F1** opens help at the table and **F5** shows your statistics.
 
 - Pick up a saved deal, replay a past game or try the daily patience.
-- Select a game that supports custom rules and press **F8** in the library.
+- In the desktop app or browser, select a game that supports custom rules
+  and press **F8** in the library.
   Give your variant a name and keep its saves and statistics separate.
 - Play with the keyboard or mouse. Adjust zoom, contrast, motion, card faces
   and table backgrounds in the desktop app.

@@ -1,7 +1,7 @@
 # Native Linux playtest
 
 Run this from the checkout root in a terminal on a graphical Linux desktop.
-Use the repo's [direnv setup](../README.md#run-locally), or enter the same shell
+Use the repo's [direnv setup](development.md#run-locally), or enter the same shell
 with `nix develop --no-write-lock-file` if you do not use direnv.
 
 ## 1. Build and launch with disposable app data
@@ -10,7 +10,7 @@ In the same terminal:
 
 ```sh
 cargo build --locked -p solgame-app
-cargo test --locked --workspace complete_known_deal_via_keyboard_controls
+cargo test --locked -p solgame-app --test klondike_table a_known_deal_is_won_with_the_keyboard_alone
 
 solgame_smoke="$(mktemp -d /tmp/solgame-smoke.XXXXXXXX)" &&
   mkdir -p -- "$solgame_smoke/config" "$solgame_smoke/data" &&
@@ -26,8 +26,9 @@ absolute `XDG_CONFIG_HOME` for appearance and catalog favorites and absolute
 overrides apply only to the launched process and do not touch your default
 Solgame files. Do not copy test files back into your real profile.
 
-The Cargo test above verifies the seeded keyboard replay in the controller,
-not graphics, native input, Nix or direnv.
+Check that the test reports **1 passed**. It replays the seeded deal through
+the keyboard controls of the shared table. The steps below cover the window
+and native input.
 
 ### Finish a known draw-one deal
 

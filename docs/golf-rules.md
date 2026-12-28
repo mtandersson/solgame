@@ -1,6 +1,6 @@
 # Golf: non-wrapping profile
 
-This is a headless Golf engine, not yet available in the game catalog.
+Choose **Golf** in the game library for this non-wrapping variant.
 
 - Use one standard 52-card deck. Lay out seven columns of five face-up cards
   each, then one face-up card to start the waste. The remaining 16 cards

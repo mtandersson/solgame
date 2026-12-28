@@ -303,6 +303,18 @@ fn label(
     }
 }
 
+/// Match terminal cells outside the bounded pixel viewport to the shared
+/// table's exact felt. Plain text and the ordinary graphical pilot retain
+/// their existing indexed background.
+fn board_background(shared: bool) -> Color {
+    if shared {
+        let [r, g, b, _] = PILOT.background;
+        Color::Rgb(r, g, b)
+    } else {
+        super::board::FELT
+    }
+}
+
 fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage> {
     let background = if art.shared {
         Rgba(PILOT.background)
@@ -728,9 +740,10 @@ impl Graphics {
     pub(super) fn render(&self, frame: &mut Frame, area: Rect) {
         if let Some((picture, protocol)) = &self.current {
             if self.container == Some(area) {
-                frame
-                    .buffer_mut()
-                    .set_style(area, ratatui::style::Style::new().bg(super::board::FELT));
+                frame.buffer_mut().set_style(
+                    area,
+                    ratatui::style::Style::new().bg(board_background(self.art.shared)),
+                );
                 frame.render_widget(Image::new(protocol), picture.area);
                 self.transmitted.set(true);
                 self.displayed.set(true);
@@ -835,6 +848,13 @@ mod tests {
             Rect::new(0, 1, 200, 200)
         )
         .is_none());
+    }
+
+    #[test]
+    fn shared_scene_background_matches_margin_without_changing_normal_mode() {
+        assert_eq!(board_background(false), super::super::board::FELT);
+        let [r, g, b, _] = PILOT.background;
+        assert_eq!(board_background(true), Color::Rgb(r, g, b));
     }
 
     #[test]

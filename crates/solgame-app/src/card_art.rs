@@ -5,9 +5,11 @@ use resvg::{tiny_skia, usvg};
 use solgame_core::{Card, Suit};
 use std::io::Read as _;
 
-const SOURCES: [&[u8]; 58] = include!(concat!(env!("OUT_DIR"), "/cards.rs"));
+const SOURCES: [&[u8]; 60] = include!(concat!(env!("OUT_DIR"), "/cards.rs"));
 /// Number of bundled English faces and illustrated backs.
 pub const DESIGNS: usize = SOURCES.len();
+/// Face/back designs in the existing desktop atlases, excluding SVG-only Jokers.
+pub const ATLAS_DESIGNS: usize = 58;
 
 /// A face, in the order of `SOURCES`.
 pub fn english_index(card: Card) -> Option<usize> {
@@ -23,8 +25,13 @@ pub fn english_index(card: Card) -> Option<usize> {
     Some(row * 13 + usize::from(card.rank.value() - 1))
 }
 
+/// A terminal face including the two original English-pattern Jokers.
+pub fn terminal_index(card: Card) -> usize {
+    english_index(card).unwrap_or(if card.suit.is_red() { 59 } else { 58 })
+}
+
 /// Paint one design into exactly the requested pixel rectangle.
-/// Faces are 0–51 (Spades, Hearts, Diamonds, Clubs); backs are 52–57.
+/// Faces are 0–51 (Spades, Hearts, Diamonds, Clubs); backs are 52–57, black/red Jokers 58–59.
 pub fn raster(index: usize, width: u32, height: u32) -> Option<Vec<u8>> {
     if width == 0 || height == 0 {
         return None;
@@ -107,6 +114,23 @@ mod tests {
             }),
             None
         );
+        for suit in [Suit::Clubs, Suit::Hearts] {
+            let joker = raster(
+                terminal_index(Card {
+                    suit,
+                    rank: Rank::Joker,
+                }),
+                60,
+                84,
+            )
+            .unwrap();
+            assert!(joker
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|p| p[3] > 200 && p[..3].iter().any(|&v| v < 128)));
+            assert!(designs.insert(joker));
+        }
         assert!(raster(DESIGNS, 60, 84).is_none());
         assert!(raster(0, 0, 84).is_none());
     }

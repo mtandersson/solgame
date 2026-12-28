@@ -145,7 +145,7 @@ fn can_pair(
     let first = needed.trailing_zeros() as usize;
     let mut choices = links[first] & left;
     while choices != 0 {
-        let partner = choices & choices.wrapping_neg();
+        let partner = choices.isolate_lowest_one();
         let gone = partner | 1 << first;
         if can_pair(needed & !gone, left & !gone, links, failed) {
             return true;

@@ -4,14 +4,13 @@
 //! and translates terminal input. The opt-in GPU source uses a hardware EGL
 //! pbuffer and direct request/reply pixel transfer; Xvfb supplies only input
 //! events in that mode, while the known software path remains available.
-use super::{FontSize, Graphics, ProtocolType, viewport};
+use super::{viewport, FontSize, Graphics, ProtocolType};
 mod baseline;
 use baseline::BaselineOutput;
 mod gpu;
 use gpu::{GpuFrames, GpuListener};
 mod tiles;
 use ratatui::{
-    DefaultTerminal,
     crossterm::{
         cursor::{Hide, Show},
         event::{
@@ -23,6 +22,7 @@ use ratatui::{
         terminal::{disable_raw_mode, LeaveAlternateScreen},
     },
     layout::Rect,
+    DefaultTerminal,
 };
 use std::{
     collections::VecDeque,
@@ -35,9 +35,8 @@ use std::{
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
-        Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc,
+        mpsc, Arc,
     },
     thread,
     time::{Duration, Instant},
@@ -1240,9 +1239,8 @@ mod tests {
             keys.keys(KeyEvent::new(KeyCode::Char('Q'), KeyModifiers::NONE)),
             Some(vec![8, 10])
         );
-        assert!(
-            keys.keys(KeyEvent::new(KeyCode::Char('å'), KeyModifiers::NONE))
-                .is_none()
-        );
+        assert!(keys
+            .keys(KeyEvent::new(KeyCode::Char('å'), KeyModifiers::NONE))
+            .is_none());
     }
 }

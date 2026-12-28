@@ -109,7 +109,7 @@ impl Command {
     /// Whether this build can carry the command out. Only the browser itself can
     /// close its tabs.
     pub const fn available(self) -> bool {
-        !(cfg!(target_arch = "wasm32") && matches!(self, Self::Exit))
+        crate::platform::CAN_EXIT || !matches!(self, Self::Exit)
     }
 
     pub const fn rect(self) -> Rect {
@@ -141,12 +141,7 @@ impl Command {
             Self::SelectDeal => ("Select deal…", KeyCode::G, true),
             Self::CopyDeal => ("Copy deal", KeyCode::C, true),
             // Browsers keep Ctrl+T and Ctrl+W for their own tabs.
-            #[cfg(target_arch = "wasm32")]
-            Self::Toolbar => ("Toolbar", KeyCode::A, true),
-            #[cfg(target_arch = "wasm32")]
-            Self::AutoStart => ("Auto on new deals", KeyCode::V, true),
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::Toolbar => ("Toolbar", KeyCode::T, true),
+            Self::Toolbar => ("Toolbar", crate::platform::TAB_KEYS.0, true),
             Self::Status => ("Status bar", KeyCode::B, true),
             Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
             Self::About => ("About Solgame", KeyCode::I, true),
@@ -170,8 +165,7 @@ impl Command {
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::Series => ("Series…", KeyCode::Period, true),
             Self::OwnGame => ("Make your own game…", KeyCode::W, false),
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
+            Self::AutoStart => ("Auto on new deals", crate::platform::TAB_KEYS.1, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
             Self::Mark => ("Mark position", KeyCode::D, true),
             Self::ReturnToMark => ("Return to mark", KeyCode::U, true),

@@ -1,8 +1,8 @@
 //! Shared session commands and startup for the terminal and window.
 // The terminal reads the same preferences but only exposes some commands.
 #![cfg_attr(not(feature = "window"), allow(dead_code))]
-#[cfg(not(any(feature = "window", feature = "tui")))]
-compile_error!("turn on the feature `window`, `tui` or both");
+#[cfg(not(any(feature = "window", all(feature = "tui", not(target_arch = "wasm32")))))]
+compile_error!("enable window for WebAssembly or choose window, tui or both on desktop");
 
 #[cfg(feature = "window")]
 use solgame_app::generic_board::GenericBoard;
@@ -86,7 +86,6 @@ struct Hints {
     actions: Vec<EngineAction>,
     index: usize,
     /// Asked for by the last command, so a screen reader says it.
-    #[cfg(screen_reader)]
     fresh: bool,
 }
 impl Hints {
@@ -107,7 +106,6 @@ impl Hints {
         }
     }
     /// The hint in words, until the next command.
-    #[cfg(screen_reader)]
     fn spoken(&self, game: &RuleGame) -> Option<String> {
         if !self.fresh || self.position.as_ref() != Some(game) {
             return None;
@@ -369,13 +367,6 @@ fn replace_catalog_deal(table: &mut GenericTable, variant: SpecGame) {
 /// The active deal in the generic save format, whichever table holds it.
 fn current_save(table: &GenericTable) -> Result<solgame_core::engine::save::SaveGame, String> {
     table.save().map_err(|e| e.to_string())
-}
-
-/// The deal a browser must keep while it is played: unfinished, with moves.
-#[cfg(target_arch = "wasm32")]
-fn open_deal(table: &GenericTable) -> Option<Result<solgame_core::engine::save::SaveGame, String>> {
-    let open = table.game.outcome() == GenericOutcome::Playing && table.attempt_state().1.is_some();
-    open.then(|| current_save(table))
 }
 
 /// Result of switching games with automatic per-game saves.

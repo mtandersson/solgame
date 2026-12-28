@@ -140,15 +140,15 @@ impl LookPicker {
         let selected = match kind {
             // A look of one's own mixing starts at the place where it can be kept.
             Kind::Themes => themes::position(look)
-                .or_else(|| Some(READY.len() + look.own.iter().position(Option::is_none)?))
+                .or_else(|| Some(READY.len() + look.visual.own.iter().position(Option::is_none)?))
                 .unwrap_or(0),
-            Kind::Tables => look.table.index(),
+            Kind::Tables => look.visual.table.index(),
             Kind::Faces => {
                 let choices = FaceTheme::choices();
-                let now = choices.iter().position(|&face| face == look.face);
+                let now = choices.iter().position(|&face| face == look.visual.face);
                 now.unwrap_or(choices.len())
             }
-            Kind::Backs => look.back.index(),
+            Kind::Backs => look.visual.back.index(),
         };
         Self {
             kind,
@@ -178,7 +178,7 @@ impl LookPicker {
         READY
             .get(index)
             .map(|&(_, theme)| theme)
-            .or_else(|| look.own[index.checked_sub(READY.len())?])
+            .or_else(|| look.visual.own[index.checked_sub(READY.len())?])
     }
 
     /// `look` with choice number `index`. An empty place changes nothing.
@@ -189,9 +189,9 @@ impl LookPicker {
                     theme.apply(&mut look);
                 }
             }
-            Kind::Tables => look.table = at(&TableTheme::ALL, index, TableTheme::Picture),
-            Kind::Faces => look.face = at(&FaceTheme::choices(), index, look.face),
-            Kind::Backs => look.back = at(&BackTheme::ALL, index, BackTheme::Picture),
+            Kind::Tables => look.visual.table = at(&TableTheme::ALL, index, TableTheme::Picture),
+            Kind::Faces => look.visual.face = at(&FaceTheme::choices(), index, look.visual.face),
+            Kind::Backs => look.visual.back = at(&BackTheme::ALL, index, BackTheme::Picture),
         }
         look
     }
@@ -199,7 +199,7 @@ impl LookPicker {
     fn accept(self, look: &mut Appearance) -> Action {
         *look = self.with(self.selected, *look);
         if let Some(place) = self.own() {
-            look.own[place].get_or_insert(Theme::of(look));
+            look.visual.own[place].get_or_insert(Theme::of(look));
         }
         Action::Accept
     }
@@ -224,12 +224,12 @@ impl LookPicker {
     }
 
     fn removable(self, look: &Appearance) -> Option<usize> {
-        self.own().filter(|&place| look.own[place].is_some())
+        self.own().filter(|&place| look.visual.own[place].is_some())
     }
 
     fn remove(self, look: &mut Appearance) {
         if let Some(place) = self.removable(look) {
-            look.own[place] = None;
+            look.visual.own[place] = None;
         }
     }
 
@@ -320,7 +320,7 @@ impl LookPicker {
             Kind::Themes if Self::theme(index, look).is_none() => "Keep this look".to_owned(),
             Kind::Themes => themes::name(index),
             Kind::Tables => TableTheme::ALL[index].label().to_owned(),
-            Kind::Faces => at(&FaceTheme::choices(), index, look.face).name(),
+            Kind::Faces => at(&FaceTheme::choices(), index, look.visual.face).name(),
             Kind::Backs => BackTheme::ALL[index].label().to_owned(),
         }
     }
@@ -338,10 +338,10 @@ impl LookPicker {
         };
         words(text, 170., 148., 17., rgb(ink));
         let shown = self.board_look(look);
-        shown.table.draw(PREVIEW);
-        card_back_themed(sample_rect(0), shown.back);
+        shown.visual.table.draw(PREVIEW);
+        card_back_themed(sample_rect(0), shown.visual.back);
         for (index, card) in SAMPLE.into_iter().enumerate() {
-            face_themed(sample_rect(index + 1), card, shown.face);
+            face_themed(sample_rect(index + 1), card, shown.visual.face);
         }
         for index in 0..self.kind.len() {
             self.paint_slot(index, &look, mouse);
@@ -394,7 +394,7 @@ impl LookPicker {
         if self.kind != Kind::Faces && !empty {
             let choice = self.with(index, *look);
             let table = Rect::new(r.x + 5., r.y + 5., 46., r.h - 10.);
-            choice.table.draw(table);
+            choice.visual.table.draw(table);
             if self.kind != Kind::Tables {
                 let h = (table.h - 3.).min(31.);
                 let back = Rect::new(
@@ -403,7 +403,7 @@ impl LookPicker {
                     0.7 * h,
                     h,
                 );
-                card_back_themed(back, choice.back);
+                card_back_themed(back, choice.visual.back);
             }
             left = table.right() + 6.;
         }
@@ -486,8 +486,12 @@ mod tests {
     #[test]
     fn a_picture_in_use_stays_chosen_until_another_is_picked() {
         let own = Appearance {
-            table: TableTheme::Picture,
-            back: BackTheme::Picture,
+            visual: crate::appearance::Visual {
+                table: TableTheme::Picture,
+                back: BackTheme::Picture,
+                ..Default::default()
+            },
+
             ..Appearance::default()
         };
         for kind in [Kind::Tables, Kind::Backs] {
@@ -508,18 +512,22 @@ mod tests {
     #[test]
     fn a_look_of_ones_own_can_be_kept_used_and_removed() {
         let mixed = Appearance {
-            table: TableTheme::Autumn,
+            visual: crate::appearance::Visual {
+                table: TableTheme::Autumn,
+                ..Default::default()
+            },
+
             ..Appearance::default()
         };
         let mut look = mixed;
         let mut picker = LookPicker::new(Kind::Themes, &look);
         assert_eq!(picker.own(), Some(0));
         picker.accept(&mut look);
-        assert_eq!(look.own[0], Some(Theme::of(&mixed)));
+        assert_eq!(look.visual.own[0], Some(Theme::of(&mixed)));
         READY[3].1.apply(&mut look);
         // Using it later does not overwrite it with the look of the moment.
         picker.accept(&mut look);
-        assert_eq!(look.table, TableTheme::Autumn);
+        assert_eq!(look.visual.table, TableTheme::Autumn);
         picker.point(REMOVE.center(), &mut look);
         assert_eq!(look, mixed);
     }

@@ -55,6 +55,13 @@ pub(super) mod rules_help;
 pub(super) mod run_clear;
 pub(super) mod screen_reader;
 pub(super) mod series_dialog;
+pub(super) mod services;
+#[cfg(target_arch = "wasm32")]
+#[path = "session/browser.rs"]
+mod session;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "session/native.rs"]
+mod session;
 pub(super) mod shortcut_help;
 pub(super) mod sound;
 pub(super) mod spacing_setting;
@@ -378,12 +385,16 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
 }
 pub(super) fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
     match index {
-        0 => look.table = look.table.next(),
-        1 => look.face = look.face.next(),
-        2 => look.back = look.back.next(),
+        0 => look.visual.table = look.visual.table.next(),
+        1 => look.visual.face = look.visual.face.next(),
+        2 => look.visual.back = look.visual.back.next(),
         11 => {
             *look = Appearance {
-                own: look.own,
+                visual: crate::appearance::Visual {
+                    own: look.visual.own,
+                    ..Default::default()
+                },
+
                 ..Appearance::default()
             }
         }
@@ -424,10 +435,7 @@ impl Hints {
         waste: Option<Rect>,
     ) {
         self.update(request, game);
-        #[cfg(screen_reader)]
-        {
-            self.fresh |= request;
-        }
+        self.fresh |= screen_reader::ENABLED && request;
         if self.position.is_none() {
             return;
         }
@@ -799,10 +807,8 @@ pub(super) fn run() {
     macroquad::Window::from_config(settings(), window());
 }
 async fn window() {
-    #[cfg(screen_reader)]
     let mut reader = screen_reader::Reader::new();
-    #[cfg(target_arch = "wasm32")]
-    solgame_app::files::load();
+    session::load();
     // Before any setting, record or saved deal is read.
     let imported = solgame_app::backup::Folders::for_user()
         .ok()
@@ -834,11 +840,7 @@ async fn window() {
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut quiet_resume = false;
     if !explicit_seed {
-        #[cfg(not(target_arch = "wasm32"))]
-        let last = autosave::restore_last(view_options::current().autosave, &history);
-        #[cfg(target_arch = "wasm32")]
-        let last =
-            autosave::TableFile::for_user().restore(view_options::current().autosave, &history);
+        let last = session::restore(view_options::current().autosave, &history);
         if let Ok(Some(saved)) = last {
             saved.install(&mut table);
             quiet_resume = true;
@@ -850,7 +852,6 @@ async fn window() {
             let start = StartScreen {
                 window: &mut window,
                 subscriber,
-                #[cfg(screen_reader)]
                 reader: &mut reader,
                 look: &mut look,
                 table: &mut table,
@@ -887,12 +888,16 @@ async fn window() {
     let checkpoint_store = Store::for_user();
     let mut dialogs = Dialogs::new(host::WindowId(1));
     let lost = [
-        (look.table == table_theme::TableTheme::Picture, Place::Table),
-        (look.back == art::BackTheme::Picture, Place::Back),
+        (
+            look.visual.table == table_theme::TableTheme::Picture,
+            Place::Table,
+        ),
+        (look.visual.back == art::BackTheme::Picture, Place::Back),
     ]
     .into_iter()
     .any(|(used, place)| used && own_picture::current(place).is_none());
-    let lost_faces = matches!(look.face, art::FaceTheme::Own(place) if !own_faces::has(place));
+    let lost_faces =
+        matches!(look.visual.face, art::FaceTheme::Own(place) if !own_faces::has(place));
     let mut checkpoint_status = imported.or_else(|| {
         if lost_faces {
             return Some("Your card faces are missing or damaged. Add them again.".into());
@@ -914,8 +919,7 @@ async fn window() {
     let mut ledger = deal_ledger::Ledger::new(quiet_resume);
     let mut lost_warning = lost_warning::Watch::default();
     let mut hints = Hints::default();
-    #[cfg(target_arch = "wasm32")]
-    let mut table_file = autosave::TableFile::for_user();
+    let mut session = session::Session::new();
     let clock = table.clock();
     let mut frames = FrameTicks::new(clock.as_ref());
     loop {
@@ -923,26 +927,12 @@ async fn window() {
         let now = frame.now.as_secs_f64();
         let dt = frame.delta.as_secs_f32();
         art::begin_card_frame();
-        if restart && cfg!(target_arch = "wasm32") {
-            restart = false;
-            solgame_app::platform::restart();
-        }
+        session::handle_restart(&mut restart);
         if restart || exit_requested() {
             break;
         }
         clipboard::settle(&mut checkpoint_status);
-        #[cfg(target_arch = "wasm32")]
-        {
-            view_options::sync_fullscreen();
-            let deal = table_file.update(
-                open_deal(&table),
-                window.focused,
-                view_options::current().autosave,
-            );
-            let note = matches!(&dialog, Some(Dialog::Play(open)) if open.unsaved());
-            use solgame_app::platform::{closing, Closing};
-            closing(if note { Closing::Loses } else { deal });
-        }
+        session.update(&table, window.focused, dialog.as_ref());
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
         // Consume once each frame, including frames dispatched to another
         // modal. Typing in a field cannot open Help later after that field closes.
@@ -953,47 +943,45 @@ async fn window() {
             || !dialogs.board_enabled(window.focused)
             || deal_ui.confirm.is_some()
             || switching;
-        #[cfg(screen_reader)]
-        let command = table.take_command();
-        #[cfg(screen_reader)]
-        {
+        if screen_reader::ENABLED {
+            let command = table.take_command();
             hints.fresh &= !command;
-        }
-        #[cfg(screen_reader)]
-        reader.update(window.focused, command, || {
-            use screen_reader::View;
-            let title = if let Some(open) = &dialog {
-                open.title()
-            } else if deal_ui.confirm.is_some() {
-                // It stands on the message line, and the toolbar still answers.
+            reader.update(window.focused, command, || {
+                use screen_reader::View;
+                let title = if let Some(open) = &dialog {
+                    open.title()
+                } else if deal_ui.confirm.is_some() {
+                    // It stands on the message line, and the toolbar still answers.
+                    table.clear_feedback();
+                    return View::Board("Repeat the command to confirm or Esc to cancel.".into());
+                } else if win_dialog::is_open() {
+                    Some("You won!")
+                } else {
+                    pending_checkpoint
+                        .map(|command| command.prompt())
+                        .or_else(chrome::open_title)
+                };
+                let Some(title) = title else {
+                    let text = table.announcement();
+                    return View::Board(
+                        if table.game.outcome() == GenericOutcome::Won && !text.contains("You won")
+                        {
+                            format!("You won! {text}")
+                        } else if lost_warning::showing() {
+                            said(lost_warning::TEXT, text)
+                        } else if let Some(status) = &checkpoint_status {
+                            status.clone()
+                        } else if let Some(hint) = hints.spoken(&table.game) {
+                            hint
+                        } else {
+                            said(table.message, text)
+                        },
+                    );
+                };
                 table.clear_feedback();
-                return View::Board("Repeat the command to confirm or Esc to cancel.".into());
-            } else if win_dialog::is_open() {
-                Some("You won!")
-            } else {
-                pending_checkpoint
-                    .map(|command| command.prompt())
-                    .or_else(chrome::open_title)
-            };
-            let Some(title) = title else {
-                let text = table.announcement();
-                return View::Board(
-                    if table.game.outcome() == GenericOutcome::Won && !text.contains("You won") {
-                        format!("You won! {text}")
-                    } else if lost_warning::showing() {
-                        said(lost_warning::TEXT, text)
-                    } else if let Some(status) = &checkpoint_status {
-                        status.clone()
-                    } else if let Some(hint) = hints.spoken(&table.game) {
-                        hint
-                    } else {
-                        said(table.message, text)
-                    },
-                );
-            };
-            table.clear_feedback();
-            View::Dialog(title)
-        });
+                View::Dialog(title)
+            });
+        }
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
         lost_warning.frame(
             look.show_stuck && look.warn_lost && stuck.is_none(),
@@ -1036,7 +1024,7 @@ async fn window() {
         let client = vec2(screen_width(), screen_height());
         let viewport = Viewport::new(client, vec2(W, H));
         solgame_app::board::set_index_strip(
-            art::index_share(look.face),
+            art::index_share(look.visual.face),
             client.x / viewport::projected().w,
         );
         set_camera(&viewport.camera());
@@ -1101,7 +1089,7 @@ async fn window() {
             if !window.focused || active.dismiss() {
                 dialog = None;
                 draw_board!();
-            } else if !active.draw(look.face, || draw_board!()) {
+            } else if !active.draw(look.visual.face, || draw_board!()) {
                 dialog = None;
             }
             present().await;
@@ -1231,7 +1219,7 @@ async fn window() {
             }
             draw_board!();
             for (card, r, angle) in deal_ui.cascade.cards(viewport::projected()) {
-                art::turned(r, angle, || face_themed(r, card, look.face));
+                art::turned(r, angle, || face_themed(r, card, look.visual.face));
             }
             if !win_dialog::pending() {
                 chrome::message(view_options::current().win.label());
@@ -1325,7 +1313,7 @@ async fn window() {
         {
             if let Some(mut request) = card_peek::Peek::request(mouse) {
                 clicks = table_input::Clicks::default();
-                if request.draw(look.face, || draw_board!()) {
+                if request.draw(look.visual.face, || draw_board!()) {
                     dialog = Some(Dialog::Peek(request));
                     present().await;
                     continue;

@@ -238,7 +238,7 @@ impl Dialog {
         words(
             if self.picker.external() {
                 "Choose a zip with one picture for each card, or drop one here · Esc to go back"
-            } else if cfg!(windows) {
+            } else if !solgame_app::platform::CAN_DROP_FILES {
                 // Files cannot be dropped on the window on Windows.
                 "Choose a zip or folder with one picture for each card · Esc to go back"
             } else {

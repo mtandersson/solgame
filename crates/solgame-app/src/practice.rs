@@ -193,7 +193,7 @@ impl Practice {
                     y += 49.;
                 }
                 let x = 170. + (i % 12) as f32 * 66.;
-                let ink = face_ink(c.card.suit, look.face);
+                let ink = face_ink(c.card.suit, look.visual.face);
                 plate(
                     Rect::new(x, y, 60., 41.),
                     6.,

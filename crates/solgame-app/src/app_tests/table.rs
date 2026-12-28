@@ -288,9 +288,9 @@ fn option_preview_and_default_draw_leave_replay_and_current_deal_intact() {
     let mut confirm = Some(Action::Restart);
     preview_choice(&mut look, 10, false);
     preview_choice(&mut look, appearance_panel::STYLE, true);
-    assert_eq!(look.style, palette::Style::Classic);
+    assert_eq!(look.visual.style, palette::Style::Classic);
     preview_choice(&mut look, appearance_panel::MODE, true);
-    assert_eq!(look.mode, palette::Mode::Dark);
+    assert_eq!(look.visual.mode, palette::Mode::Dark);
     assert_eq!(look.draw, DrawProfile::Three);
     assert_eq!(appearance::default_draw(), DrawProfile::One);
     look.publish();

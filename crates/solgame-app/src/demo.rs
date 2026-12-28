@@ -338,11 +338,11 @@ fn draw_show(show: &Show, look: Appearance, reduced: bool) {
         if staged {
             flights.reset();
         }
-        flights.set_back(look.back);
+        flights.set_back(look.visual.back);
         flights.begin(crate::ui_time::seconds(), !(staged || reduced || dealing));
     });
     render_generic(&show.table, false, None, look, show.motion);
-    art::draw_flights(look.face);
+    art::draw_flights(look.visual.face);
     let flying = card_flight::with(|flights| flights.active());
     if let Some(action) = show.action().filter(|_| !(staged || dealing || flying)) {
         draw_hint(&show.table.game, generic_layout(&show.table), None, action);

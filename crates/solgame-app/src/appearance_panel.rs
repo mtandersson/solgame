@@ -181,7 +181,7 @@ fn usual_settings(page: Page, look: &Appearance) -> Vec<Setting> {
                     "Always light windows and a light table.",
                     "Always dark windows and a dark table.",
                 ],
-                look.mode as usize,
+                look.visual.mode as usize,
             ),
             choice(
                 STYLE,
@@ -192,7 +192,7 @@ fn usual_settings(page: Page, look: &Appearance) -> Vec<Setting> {
                     "Cool colours with blue buttons.",
                     "Warm colours with green buttons.",
                 ],
-                look.style as usize,
+                look.visual.style as usize,
             ),
             choice(
                 SUITS,
@@ -343,8 +343,8 @@ fn usual_settings(page: Page, look: &Appearance) -> Vec<Setting> {
 pub fn set(look: &mut Appearance, id: usize, index: usize) {
     let on = index == 1;
     match id {
-        MODE => look.mode = palette::Mode::ALL[index],
-        STYLE => look.style = palette::Style::ALL[index],
+        MODE => look.visual.mode = palette::Mode::ALL[index],
+        STYLE => look.visual.style = palette::Style::ALL[index],
         SUITS => look.four_colour = on,
         MOTION => look.reduced_motion = on,
         CONFIRM => look.confirm_abandon = on,
@@ -709,12 +709,12 @@ fn paint_setting(row: Rect, setting: &Setting, focused: bool, mouse: Vec2) {
 fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
     let theme = crate::themes::position(&look)
         .map_or_else(|| "Your own mix".to_owned(), crate::themes::name);
-    let face_name = look.face.name();
+    let face_name = look.visual.face.name();
     for (index, (heading, key, label)) in [
         ("Theme", "T", theme.as_str()),
-        ("Table", "F2", look.table.label()),
+        ("Table", "F2", look.visual.table.label()),
         ("Card faces", "F3", face_name.as_str()),
-        ("Card backs", "F4", look.back.label()),
+        ("Card backs", "F4", look.visual.back.label()),
     ]
     .into_iter()
     .enumerate()
@@ -744,18 +744,18 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
                 suit: Suit::Hearts,
                 rank: Rank::Seven,
             };
-            face_themed(r, card, look.face);
+            face_themed(r, card, look.visual.face);
         };
         match index {
             0 => {
-                look.table.draw(picture);
+                look.visual.table.draw(picture);
                 let card = Rect::new(picture.x + 7., picture.y + 8., 39., 54.);
-                card_back_themed(card, look.back);
+                card_back_themed(card, look.visual.back);
                 face(card.offset(vec2(17., 28.)));
             }
-            1 => look.table.draw(picture),
+            1 => look.visual.table.draw(picture),
             2 => face(picture),
-            _ => card_back_themed(picture, look.back),
+            _ => card_back_themed(picture, look.visual.back),
         }
         let text_x = picture.right() + 8.;
         let room = r.right() - text_x - 5.;

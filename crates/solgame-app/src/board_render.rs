@@ -518,12 +518,14 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     phase,
                     state.card,
                     face_up,
-                    paint.look.face,
-                    paint.look.back,
+                    paint.look.visual.face,
+                    paint.look.visual.back,
                 ),
-                (_, false, _) => card_back_themed(rect, paint.look.back),
-                (_, true, Some(band)) => covered_face(rect, band.h, state.card, paint.look.face),
-                (_, true, None) => face_themed(rect, state.card, paint.look.face),
+                (_, false, _) => card_back_themed(rect, paint.look.visual.back),
+                (_, true, Some(band)) => {
+                    covered_face(rect, band.h, state.card, paint.look.visual.face)
+                }
+                (_, true, None) => face_themed(rect, state.card, paint.look.visual.face),
             });
             if state.face_up && (paint.dimmed)(zone, index) {
                 art::turned(rect, angle, || {
@@ -625,7 +627,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         let delta = depth as f32 * layer_step;
         card_back_themed(
             Rect::new(origin.x + delta, origin.y + delta, origin.w, origin.h),
-            paint.look.back,
+            paint.look.visual.back,
         );
     }
     draw_dealing(paint.look);

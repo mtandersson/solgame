@@ -103,7 +103,7 @@ pub fn draw(now: f64, look: Appearance) {
             let start = *sweep.start.get_or_insert(now);
             for index in 0..sweep.cards.len() {
                 if let Some(rect) = sweep.place(index, now - start) {
-                    face_themed(rect, sweep.cards[index].0, look.face);
+                    face_themed(rect, sweep.cards[index].0, look.visual.face);
                 }
             }
         }

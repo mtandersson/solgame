@@ -67,7 +67,7 @@ impl Dialog {
     pub fn open(place: Place, look: &Appearance) -> Self {
         let mut dialog = Self {
             place,
-            before: (own_picture::chosen(place), look.picture),
+            before: (own_picture::chosen(place), look.visual.picture),
             picker: file_picker::system(),
             files: FileList::new(PICTURES, LIST.point(), LIST.w),
             next: None,
@@ -89,7 +89,7 @@ impl Dialog {
         match bytes.and_then(|bytes| Picture::read(&bytes, self.place)) {
             Ok(picture) => {
                 if self.place == Place::Table {
-                    look.picture.shade = picture.shade;
+                    look.visual.picture.shade = picture.shade;
                 }
                 own_picture::choose(self.place, Some(picture));
                 self.message = None;
@@ -117,15 +117,15 @@ impl Dialog {
             return Outcome::Open;
         }
         match self.place {
-            Place::Table => look.table = TableTheme::Picture,
-            Place::Back => look.back = BackTheme::Picture,
+            Place::Table => look.visual.table = TableTheme::Picture,
+            Place::Back => look.visual.back = BackTheme::Picture,
         }
         Outcome::Use
     }
 
     fn back(&self, look: &mut Appearance) -> Outcome {
         own_picture::choose(self.place, self.before.0.clone());
-        look.picture = self.before.1;
+        look.visual.picture = self.before.1;
         Outcome::Back
     }
 
@@ -185,10 +185,10 @@ impl Dialog {
         }
         if self.place == Place::Table {
             if is_key_pressed(F) {
-                look.picture.fit = after(&Fit::ALL, look.picture.fit);
+                look.visual.picture.fit = after(&Fit::ALL, look.visual.picture.fit);
             }
             if is_key_pressed(S) {
-                look.picture.shade = after(&SHADES, look.picture.shade);
+                look.visual.picture.shade = after(&SHADES, look.visual.picture.shade);
             }
         }
     }
@@ -203,12 +203,12 @@ impl Dialog {
         if self.place == Place::Table {
             for (index, fit) in Fit::ALL.into_iter().enumerate() {
                 if segment(0, index).contains(mouse) {
-                    look.picture.fit = fit;
+                    look.visual.picture.fit = fit;
                 }
             }
             for (index, shade) in SHADES.into_iter().enumerate() {
                 if segment(1, index).contains(mouse) {
-                    look.picture.shade = shade;
+                    look.visual.picture.shade = shade;
                 }
             }
         }
@@ -240,7 +240,7 @@ impl Dialog {
         words(
             if self.picker.external() {
                 "Choose a picture or drop one on the page · Esc to go back"
-            } else if cfg!(windows) {
+            } else if !solgame_app::platform::CAN_DROP_FILES {
                 // Files cannot be dropped on the window on Windows.
                 "Enter opens a folder or picture · Esc to go back"
             } else {
@@ -273,7 +273,7 @@ impl Dialog {
         let there = own_picture::current(self.place).is_some();
         let table = match self.place {
             Place::Table => TableTheme::Picture,
-            Place::Back => look.table,
+            Place::Back => look.visual.table,
         };
         if !there {
             plate(PREVIEW, 5., rgb(palette().bar));
@@ -290,8 +290,8 @@ impl Dialog {
         };
         match self.place {
             Place::Table => {
-                card_back_themed(card(72., 60., 92.), look.back);
-                face_themed(card(178., 60., 92.), ace, look.face);
+                card_back_themed(card(72., 60., 92.), look.visual.back);
+                face_themed(card(178., 60., 92.), ace, look.visual.face);
                 centered(
                     "24 cards",
                     card(72., 60., 92.).center().x,
@@ -318,10 +318,14 @@ fn paint_showing(look: Appearance, mouse: Vec2) {
         dialog_style::button(r, label, 15., on, false, mouse);
     };
     for (index, fit) in Fit::ALL.into_iter().enumerate() {
-        option(segment(0, index), fit.label(), fit == look.picture.fit);
+        option(
+            segment(0, index),
+            fit.label(),
+            fit == look.visual.picture.fit,
+        );
     }
     for (index, shade) in SHADES.into_iter().enumerate() {
-        let on = shade == look.picture.shade;
+        let on = shade == look.visual.picture.shade;
         option(segment(1, index), &format!("{shade}%"), on);
     }
 }

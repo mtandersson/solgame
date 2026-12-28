@@ -126,9 +126,9 @@ pub(crate) fn draw_dealing(look: Appearance) {
     for (rect, angle, face) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
         art::turned(rect, angle, || {
             if let Some(card) = face {
-                face_themed(rect, card, look.face);
+                face_themed(rect, card, look.visual.face);
             } else {
-                card_back_themed(rect, look.back);
+                card_back_themed(rect, look.visual.back);
             }
         });
     }
@@ -152,11 +152,11 @@ pub(crate) const TOOLBAR: [chrome::Tool; 12] = [
 
 /// The table without anything on it.
 pub(crate) fn background(look: Appearance) {
-    clear_background(look.table.margin());
+    clear_background(look.visual.table.margin());
     if view_options::current().contrast {
         clear_background(BLACK);
     } else {
-        look.table.draw(viewport::visible());
+        look.visual.table.draw(viewport::visible());
     }
 }
 
@@ -434,7 +434,7 @@ pub(crate) fn render_generic(
     }
     if let Some(step) = &flight {
         if let Some(rect) = step.rect(layout) {
-            face_themed(rect, step.card, look.face);
+            face_themed(rect, step.card, look.visual.face);
         }
     } else {
         if look.drop_hints {

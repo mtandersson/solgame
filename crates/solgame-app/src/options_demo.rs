@@ -69,11 +69,11 @@ impl Scene {
     }
 
     fn face(&self, p: Vec2, card: Card) {
-        face_themed(self.at(p), card, self.look.face);
+        face_themed(self.at(p), card, self.look.visual.face);
     }
 
     fn back(&self, p: Vec2) {
-        card_back_themed(self.at(p), self.look.back);
+        card_back_themed(self.at(p), self.look.visual.back);
     }
 
     /// The column and the foundation that wait for a card.
@@ -303,7 +303,7 @@ fn window(r: Rect, p: Palette) {
 /// Show what choice number `choice` of setting `id` does. Any other control
 /// shows the cards and the table. `still` is for reduced motion.
 pub fn draw(area: Rect, id: usize, choice: usize, look: Appearance, still: bool) {
-    look.table.draw(area);
+    look.visual.table.draw(area);
     let motion = id == panel::MOTION;
     let (t, odd) = moment(still && !motion);
     let scene = Scene { area, look, t };
@@ -317,10 +317,10 @@ pub fn draw(area: Rect, id: usize, choice: usize, look: Appearance, still: bool)
             let wide = Rect::new(area.x + 75., left.y, 180., left.h);
             match palette::Mode::ALL[choice] {
                 palette::Mode::System => {
-                    window(left, look.style.colors(false));
-                    window(right, look.style.colors(true));
+                    window(left, look.visual.style.colors(false));
+                    window(right, look.visual.style.colors(true));
                 }
-                mode => window(wide, look.style.colors(mode == palette::Mode::Dark)),
+                mode => window(wide, look.visual.style.colors(mode == palette::Mode::Dark)),
             }
         }
         panel::STYLE => {

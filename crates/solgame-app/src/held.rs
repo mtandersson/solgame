@@ -117,7 +117,7 @@ pub fn zone_shown(zone: ZoneId, len: usize) -> usize {
 /// Draw the held cards on top of the board.
 pub fn draw(look: Appearance) {
     if let Some(held) = current() {
-        stacked_faces(&held.rects(), look.face);
+        stacked_faces(&held.rects(), look.visual.face);
     }
 }
 

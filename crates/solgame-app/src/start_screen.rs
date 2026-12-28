@@ -56,7 +56,6 @@ const CHOOSE: Rect = Rect::new(W * 0.5 - 130., H * 0.5 - 21., 260., 42.);
 pub(super) struct StartScreen<'a> {
     pub(super) window: &'a mut WindowInput,
     pub(super) subscriber: usize,
-    #[cfg(screen_reader)]
     pub(super) reader: &'a mut screen_reader::Reader,
     pub(super) look: &'a mut Appearance,
     /// Takes the chosen deal. Until then it holds one that nobody has seen.
@@ -77,25 +76,13 @@ impl StartScreen<'_> {
         let clock = self.table.clock();
         let mut frames = FrameTicks::new(clock.as_ref());
         let mut dialog = Some(self.library());
-        #[cfg(screen_reader)]
         let mut spoken = None;
         loop {
             ui_time::begin(&mut frames);
             macroquad::input::utils::repeat_all_miniquad_input(self.window, self.subscriber);
             self.window.question = false;
-            #[cfg(target_arch = "wasm32")]
-            {
-                view_options::sync_fullscreen();
-                use solgame_app::platform::{closing, Closing};
-                let text = matches!(&dialog, Some(Dialog::Play(open)) if open.unsaved());
-                closing(if text {
-                    Closing::Loses
-                } else {
-                    Closing::LosesNothing
-                });
-            }
-            #[cfg(screen_reader)]
-            {
+            session::start_frame(dialog.as_ref());
+            if screen_reader::ENABLED {
                 // A notice is read out until the next key or click.
                 if get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left) {
                     spoken.clone_from(&self.notice);

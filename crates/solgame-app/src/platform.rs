@@ -24,6 +24,23 @@ fn moved(time: SystemTime, seconds: i64) -> SystemTime {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
+    pub type SystemAudio = crate::audio::NativeAudio;
+    pub(crate) fn storage() -> std::sync::Arc<dyn crate::files::Storage> {
+        std::sync::Arc::new(crate::files::FileStorage)
+    }
+    pub const CAN_EXIT: bool = true;
+    pub const CAN_DROP_FILES: bool = !cfg!(windows);
+    pub const LICENSE_LINES: [&str; 3] = [
+        "See LICENSE or share/doc/solgame in the Nix package",
+        "Card art: crates/solgame-app/assets/cards/README.md",
+        "Fonts: crates/solgame-app/assets/fonts/LICENSE-DejaVu.txt",
+    ];
+    #[cfg(feature = "window")]
+    pub const TAB_KEYS: (macroquad::input::KeyCode, macroquad::input::KeyCode) = {
+        use macroquad::input::KeyCode::*;
+        (T, W)
+    };
+
     use super::SystemTime;
     pub use std::time::Instant;
 
@@ -140,6 +157,23 @@ mod native {
 
 #[cfg(target_arch = "wasm32")]
 mod web {
+    pub type SystemAudio = crate::audio::BrowserAudio;
+    pub(crate) fn storage() -> std::sync::Arc<dyn crate::files::Storage> {
+        crate::files::browser_storage()
+    }
+    pub const CAN_EXIT: bool = false;
+    pub const CAN_DROP_FILES: bool = true;
+    pub const LICENSE_LINES: [&str; 3] = [
+        "Source and licences: add licenses/ to the page address",
+        "They cover Solgame, card art, fonts and libraries.",
+        "",
+    ];
+    #[cfg(feature = "window")]
+    pub const TAB_KEYS: (macroquad::input::KeyCode, macroquad::input::KeyCode) = {
+        use macroquad::input::KeyCode::*;
+        (A, V)
+    };
+
     use super::SystemTime;
     use std::{
         ops::{Add, Sub},

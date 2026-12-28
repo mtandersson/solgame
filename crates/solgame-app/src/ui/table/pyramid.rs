@@ -61,7 +61,7 @@ pub(crate) fn render_side_piles(game: &RuleGame, board: &GenericBoard, look: App
             continue;
         }
         if role == ZoneRole::Discard {
-            card_back_themed(slot, look.back);
+            card_back_themed(slot, look.visual.back);
         }
         pile_label(slot, name, count);
     }

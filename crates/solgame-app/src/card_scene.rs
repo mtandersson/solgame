@@ -100,6 +100,30 @@ fn over(dst: &mut [u8; 4], src: [u8; 4], coverage: f32) {
     dst[3] = (a * 255.).round() as u8;
 }
 
+/// Extend the colour of the nearest visible edge into transparent texels.
+/// Alpha remains zero; a GPU's linear filtering or mipmaps cannot blend a
+/// black fringe into the antialiased edge. The terminal compositor ignores
+/// transparent RGB exactly as before.
+fn bleed_edges(image: &mut [u8], width: u32) {
+    let pixels = image.as_chunks_mut::<4>().0;
+    let mut above = None;
+    for row in pixels.chunks_mut(width as usize) {
+        let seen = |p: &[u8; 4]| p[3] > 0;
+        if let (Some(first), Some(last)) = (row.iter().position(seen), row.iter().rposition(seen)) {
+            let [left, right] = [row[first], row[last]].map(|[r, g, b, _]| [r, g, b, 0]);
+            row[..first].fill(left);
+            row[last + 1..].fill(right);
+            above = Some(left);
+        } else if let Some(colour) = above {
+            row.fill(colour);
+        }
+    }
+    if let Some(first) = pixels.iter().position(|p| p[3] > 0) {
+        let [r, g, b, _] = pixels[first];
+        pixels[..first].fill([r, g, b, 0]);
+    }
+}
+
 /// Real shared drawing: artwork, rounded paper, edge, shadow, empty outline,
 /// and semantic highlights. Store only this cacheable result in a backend.
 /// Alpha remains straight, including antialiased edges and overlays.
@@ -179,6 +203,24 @@ pub fn raster(surface: Surface, theme: Theme, width: u32, height: u32) -> Option
             }
         }
     }
+    // Marks and slots are single-colour layers, so even their hollow centres
+    // must keep that RGB behind alpha zero (not black from a new buffer).
+    let tint = match surface {
+        Surface::Slot => Some(theme.slot),
+        Surface::Mark(Mark::Focus) => Some(theme.focus),
+        Surface::Mark(Mark::Selection) => Some(theme.selection),
+        Surface::Mark(Mark::Hint) => Some(theme.hint),
+        _ => None,
+    };
+    if let Some([r, g, b, _]) = tint {
+        for p in image.as_chunks_mut::<4>().0 {
+            if p[3] == 0 {
+                *p = [r, g, b, 0];
+            }
+        }
+    } else {
+        bleed_edges(&mut image, width);
+    }
     Some(image)
 }
 
@@ -198,6 +240,10 @@ mod tests {
         assert_eq!(image, raster(face, PILOT, w, h).unwrap());
         let pixels = image.as_chunks::<4>().0;
         assert_eq!(pixels[0][3], 0);
+        assert!(
+            pixels[0][..3].iter().any(|&v| v != 0),
+            "transparent edge must not bleed black"
+        );
         assert_eq!(pixels[(w * h / 2 + w / 2) as usize][3], 255);
         assert!(pixels.iter().any(|p| p[3] > 0 && p[3] < 255));
         for surface in [

@@ -341,7 +341,7 @@ impl BoardFrame<'_> {
                 // Discard the usual slab glide, including any drag release.
                 f.reset();
             }
-            f.set_back(self.look.back);
+            f.set_back(self.look.visual.back);
             f.begin(
                 self.now,
                 !(staged
@@ -357,7 +357,7 @@ impl BoardFrame<'_> {
             *self.look,
             *self.deal_motion,
         );
-        draw_flights(self.look.face);
+        draw_flights(self.look.visual.face);
         // A card arriving on a Klondike home glints; Undo does not.
         if !before.klondike
             || before.undo

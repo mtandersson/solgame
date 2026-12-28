@@ -118,14 +118,19 @@ pub const READY: [(&str, Theme); 18] = {
 
 impl Theme {
     pub fn of(look: &Appearance) -> Self {
-        theme(look.table, look.face, look.back, look.style)
+        theme(
+            look.visual.table,
+            look.visual.face,
+            look.visual.back,
+            look.visual.style,
+        )
     }
 
     pub fn apply(self, look: &mut Appearance) {
-        look.table = self.table;
-        look.face = self.face;
-        look.back = self.back;
-        look.style = self.style;
+        look.visual.table = self.table;
+        look.visual.face = self.face;
+        look.visual.back = self.back;
+        look.visual.style = self.style;
     }
 
     pub fn encode(self) -> String {
@@ -160,7 +165,7 @@ pub fn position(look: &Appearance) -> Option<usize> {
     READY
         .iter()
         .map(|&(_, theme)| Some(theme))
-        .chain(look.own)
+        .chain(look.visual.own)
         .position(|theme| theme == Some(now))
 }
 

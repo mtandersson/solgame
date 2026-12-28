@@ -37,9 +37,9 @@ impl Appearance {
     pub fn publish(self) {
         #[cfg(feature = "window")]
         {
-            crate::palette::publish(self.style, self.mode);
-            self.table.publish();
-            crate::own_picture::publish(self.picture);
+            crate::palette::publish(self.visual.style, self.visual.mode);
+            self.visual.table.publish();
+            crate::own_picture::publish(self.visual.picture);
         }
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
@@ -62,21 +62,26 @@ impl InputStyle {
     pub const ALL: [Self; 3] = [Self::Both, Self::Drag, Self::Click];
 }
 
+#[cfg(feature = "window")]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Visual {
+    pub style: Style,
+    pub mode: Mode,
+    pub table: TableTheme,
+    pub face: FaceTheme,
+    pub back: BackTheme,
+    /// How their own table picture is shown.
+    pub picture: Showing,
+    /// Themes that the player has put together.
+    pub own: crate::themes::Own,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
     pub input: InputStyle,
     pub single: bool,
     #[cfg(feature = "window")]
-    pub style: Style,
-    #[cfg(feature = "window")]
-    pub mode: Mode,
+    pub visual: Visual,
     pub draw: DrawProfile,
-    #[cfg(feature = "window")]
-    pub table: TableTheme,
-    #[cfg(feature = "window")]
-    pub face: FaceTheme,
-    #[cfg(feature = "window")]
-    pub back: BackTheme,
     /// Skip glides and celebrations; saved so it survives relaunch.
     pub reduced_motion: bool,
     /// Play safe foundation moves automatically after each move.
@@ -99,28 +104,14 @@ pub struct Appearance {
     pub warn_lost: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
-    /// How their own table picture is shown.
-    #[cfg(feature = "window")]
-    pub picture: Showing,
-    /// Themes that the player has put together.
-    #[cfg(feature = "window")]
-    pub own: crate::themes::Own,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
             #[cfg(feature = "window")]
-            style: Style::default(),
-            #[cfg(feature = "window")]
-            mode: Mode::default(),
+            visual: Visual::default(),
             draw: DrawProfile::One,
-            #[cfg(feature = "window")]
-            table: TableTheme::default(),
-            #[cfg(feature = "window")]
-            face: FaceTheme::default(),
-            #[cfg(feature = "window")]
-            back: BackTheme::default(),
             reduced_motion: false,
             auto_move: false,
             forced_reveals: false,
@@ -137,10 +128,6 @@ impl Default for Appearance {
             show_stuck: true,
             warn_lost: false,
             four_colour: false,
-            #[cfg(feature = "window")]
-            picture: Showing::default(),
-            #[cfg(feature = "window")]
-            own: [None; crate::themes::OWN],
         }
     }
 }
@@ -149,8 +136,13 @@ impl Appearance {
     /// Use the usual faces where a set of the player's own was, since it is gone.
     #[cfg(feature = "window")]
     pub fn forget_faces(&mut self, place: u8) {
-        let own = self.own.iter_mut().flatten().map(|theme| &mut theme.face);
-        for face in own.chain([&mut self.face]) {
+        let own = self
+            .visual
+            .own
+            .iter_mut()
+            .flatten()
+            .map(|theme| &mut theme.face);
+        for face in own.chain([&mut self.visual.face]) {
             if *face == FaceTheme::Own(place) {
                 *face = FaceTheme::default();
             }
@@ -276,7 +268,9 @@ mod tests {
         assert!(uses_legacy_contrast("table=felt\nstyle=Contrast\r\n"));
         assert!(!uses_legacy_contrast("style=Dark\n"));
         assert_eq!(
-            Appearance::parse("style=Contrast\ntable=walnut").style,
+            Appearance::parse("style=Contrast\ntable=walnut")
+                .visual
+                .style,
             Style::Modern
         );
         assert!(Style::ALL.iter().all(|s| s.name() != "Contrast"));
@@ -286,7 +280,7 @@ mod tests {
     fn styles_saved_before_there_was_a_mode_keep_a_dark_window_dark() {
         let look = |text: &str| {
             let look = Appearance::parse(text);
-            (look.style, look.mode)
+            (look.visual.style, look.visual.mode)
         };
         assert_eq!(look("style=Dark"), (Style::Modern, Mode::Dark));
         assert_eq!(look("style=Light"), (Style::Modern, Mode::System));
@@ -306,17 +300,26 @@ mod tests {
     #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
-            #[cfg(feature = "window")]
-            style: Style::Classic,
-            #[cfg(feature = "window")]
-            mode: Mode::Dark,
+            visual: crate::appearance::Visual {
+                style: Style::Classic,
+                mode: Mode::Dark,
+                table: TableTheme::Walnut,
+                face: FaceTheme::LargeIndex,
+                back: BackTheme::Beacon,
+                picture: Showing {
+                    fit: crate::own_picture::Fit::Tiles,
+                    shade: 60,
+                },
+                own: [
+                    None,
+                    Some(crate::themes::READY[11].1),
+                    None,
+                    Some(crate::themes::READY[2].1),
+                ],
+            },
+
             draw: DrawProfile::Three,
-            #[cfg(feature = "window")]
-            table: TableTheme::Walnut,
-            #[cfg(feature = "window")]
-            face: FaceTheme::LargeIndex,
-            #[cfg(feature = "window")]
-            back: BackTheme::Beacon,
+
             reduced_motion: true,
             auto_move: true,
             forced_reveals: true,
@@ -333,57 +336,59 @@ mod tests {
             show_stuck: false,
             warn_lost: true,
             four_colour: true,
-            #[cfg(feature = "window")]
-            picture: Showing {
-                fit: crate::own_picture::Fit::Tiles,
-                shade: 60,
-            },
-            #[cfg(feature = "window")]
-            own: [
-                None,
-                Some(crate::themes::READY[11].1),
-                None,
-                Some(crate::themes::READY[2].1),
-            ],
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         for style in Style::ALL {
             for mode in Mode::ALL {
                 let styled = Appearance {
-                    style,
-                    mode,
+                    visual: crate::appearance::Visual {
+                        style,
+                        mode,
+                        ..appearance.visual
+                    },
+
                     ..appearance
                 };
                 assert_eq!(Appearance::parse(&styled.encode()), styled);
             }
         }
         let all = Appearance {
-            #[cfg(feature = "window")]
-            table: TableTheme::ClassicGreen,
-            #[cfg(feature = "window")]
-            face: FaceTheme::Traditional,
-            #[cfg(feature = "window")]
-            back: BackTheme::VioletPlaid,
+            visual: crate::appearance::Visual {
+                table: TableTheme::ClassicGreen,
+                face: FaceTheme::Traditional,
+                back: BackTheme::VioletPlaid,
+                ..Default::default()
+            },
+
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&all.encode()), all);
         for face in FaceTheme::ALL {
-            let themed = Appearance { face, ..all };
+            let themed = Appearance {
+                visual: Visual { face, ..all.visual },
+                ..all
+            };
             assert_eq!(Appearance::parse(&themed.encode()), themed);
         }
         let mut own = Appearance {
-            #[cfg(feature = "window")]
-            face: FaceTheme::Own(2),
+            visual: crate::appearance::Visual {
+                face: FaceTheme::Own(2),
+                ..all.visual
+            },
+
             ..all
         };
-        own.own[1] = Some(crate::themes::Theme::of(&own));
+        own.visual.own[1] = Some(crate::themes::Theme::of(&own));
         assert_eq!(Appearance::parse(&own.encode()), own);
         own.forget_faces(1);
-        assert_eq!(own.face, FaceTheme::Own(2));
+        assert_eq!(own.visual.face, FaceTheme::Own(2));
         own.forget_faces(2);
-        assert!([own.face, own.own[1].unwrap().face] == [FaceTheme::Classic; 2]);
+        assert!([own.visual.face, own.visual.own[1].unwrap().face] == [FaceTheme::Classic; 2]);
         for back in BackTheme::ALL {
-            let themed = Appearance { back, ..all };
+            let themed = Appearance {
+                visual: Visual { back, ..all.visual },
+                ..all
+            };
             assert_eq!(Appearance::parse(&themed.encode()), themed);
         }
         // Names in files from older versions must keep their meaning.

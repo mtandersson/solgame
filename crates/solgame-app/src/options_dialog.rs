@@ -93,7 +93,7 @@ impl Options {
                 faces_dialog::Outcome::Open => (),
                 faces_dialog::Outcome::Back => self.faces = None,
                 faces_dialog::Outcome::Added(place) => {
-                    look.face = art::FaceTheme::Own(place);
+                    look.visual.face = art::FaceTheme::Own(place);
                     (self.faces, self.look) = (None, None);
                 }
             }
@@ -189,9 +189,9 @@ impl Options {
         let original = &self.original;
         // A picture tried and left again must not replace the stored one.
         let theme = Theme::of(look);
-        let mixes = look.own.into_iter().chain([Some(theme)]).flatten();
+        let mixes = look.visual.own.into_iter().chain([Some(theme)]).flatten();
         let new: Vec<_> = mixes
-            .filter(|mix| *mix == theme || !original.own.contains(&Some(*mix)))
+            .filter(|mix| *mix == theme || !original.visual.own.contains(&Some(*mix)))
             .collect();
         let used = |place| {
             new.iter().any(|mix| match place {
@@ -201,15 +201,15 @@ impl Options {
         };
         if own_picture::chosen(Place::Table).is_some() && !used(Place::Table) {
             // The shade was for the picture that is dropped now.
-            look.picture = original.picture;
+            look.visual.picture = original.visual.picture;
         }
         let saved = own_picture::save(used);
         if let Err(error) = &saved {
             eprintln!("Could not save your picture: {error}");
             own_picture::forget();
-            (look.table, look.back) = (original.table, original.back);
-            look.picture = original.picture;
-            look.own = original.own;
+            (look.visual.table, look.visual.back) = (original.visual.table, original.visual.back);
+            look.visual.picture = original.visual.picture;
+            look.visual.own = original.visual.own;
         }
         saved.is_ok()
     }
@@ -227,7 +227,7 @@ impl Options {
         if let Some(dialog) = &self.picture {
             dialog.draw(look);
         } else if let Some(dialog) = &self.faces {
-            dialog.draw(look.table);
+            dialog.draw(look.visual.table);
         } else if let Some(picker) = self.look {
             picker.draw(look);
         } else {

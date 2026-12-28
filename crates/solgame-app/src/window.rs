@@ -379,12 +379,16 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
 }
 pub(super) fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
     match index {
-        0 => look.table = look.table.next(),
-        1 => look.face = look.face.next(),
-        2 => look.back = look.back.next(),
+        0 => look.visual.table = look.visual.table.next(),
+        1 => look.visual.face = look.visual.face.next(),
+        2 => look.visual.back = look.visual.back.next(),
         11 => {
             *look = Appearance {
-                own: look.own,
+                visual: crate::appearance::Visual {
+                    own: look.visual.own,
+                    ..Default::default()
+                },
+
                 ..Appearance::default()
             }
         }
@@ -888,12 +892,16 @@ async fn window() {
     let checkpoint_store = Store::for_user();
     let mut dialogs = Dialogs::new(host::WindowId(1));
     let lost = [
-        (look.table == table_theme::TableTheme::Picture, Place::Table),
-        (look.back == art::BackTheme::Picture, Place::Back),
+        (
+            look.visual.table == table_theme::TableTheme::Picture,
+            Place::Table,
+        ),
+        (look.visual.back == art::BackTheme::Picture, Place::Back),
     ]
     .into_iter()
     .any(|(used, place)| used && own_picture::current(place).is_none());
-    let lost_faces = matches!(look.face, art::FaceTheme::Own(place) if !own_faces::has(place));
+    let lost_faces =
+        matches!(look.visual.face, art::FaceTheme::Own(place) if !own_faces::has(place));
     let mut checkpoint_status = imported.or_else(|| {
         if lost_faces {
             return Some("Your card faces are missing or damaged. Add them again.".into());
@@ -1037,7 +1045,7 @@ async fn window() {
         let client = vec2(screen_width(), screen_height());
         let viewport = Viewport::new(client, vec2(W, H));
         solgame_app::board::set_index_strip(
-            art::index_share(look.face),
+            art::index_share(look.visual.face),
             client.x / viewport::projected().w,
         );
         set_camera(&viewport.camera());
@@ -1102,7 +1110,7 @@ async fn window() {
             if !window.focused || active.dismiss() {
                 dialog = None;
                 draw_board!();
-            } else if !active.draw(look.face, || draw_board!()) {
+            } else if !active.draw(look.visual.face, || draw_board!()) {
                 dialog = None;
             }
             present().await;
@@ -1232,7 +1240,7 @@ async fn window() {
             }
             draw_board!();
             for (card, r, angle) in deal_ui.cascade.cards(viewport::projected()) {
-                art::turned(r, angle, || face_themed(r, card, look.face));
+                art::turned(r, angle, || face_themed(r, card, look.visual.face));
             }
             if !win_dialog::pending() {
                 chrome::message(view_options::current().win.label());
@@ -1326,7 +1334,7 @@ async fn window() {
         {
             if let Some(mut request) = card_peek::Peek::request(mouse) {
                 clicks = table_input::Clicks::default();
-                if request.draw(look.face, || draw_board!()) {
+                if request.draw(look.visual.face, || draw_board!()) {
                     dialog = Some(Dialog::Peek(request));
                     present().await;
                     continue;

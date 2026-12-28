@@ -17,6 +17,12 @@ pub fn mark(r: Rect) {
 
 /// Four corner brackets mark a possible landing during a drag.
 fn landing(r: Rect) {
+    if crate::shared_card_paint::surface(
+        r,
+        solgame_app::card_scene::Surface::Mark(solgame_app::card_scene::Mark::Hint),
+    ) {
+        return;
+    }
     for (x, dx) in [(r.x, 1.), (r.right(), -1.)] {
         for (y, dy) in [(r.y, 1.), (r.bottom(), -1.)] {
             for (width, colour) in [(8., BLACK), (4., YELLOW)] {

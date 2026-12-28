@@ -277,6 +277,12 @@ pub fn frame(r: Rect, color: Color) {
 }
 /// An inset solid edge remains visible inside the dashed focus marker.
 pub fn selection_frame(r: Rect) {
+    if crate::shared_card_paint::surface(
+        r,
+        solgame_app::card_scene::Surface::Mark(solgame_app::card_scene::Mark::Selection),
+    ) {
+        return;
+    }
     draw_rectangle_lines(r.x, r.y, r.w, r.h, 8., BLACK);
     draw_rectangle_lines(r.x + 1., r.y + 1., r.w - 2., r.h - 2., 5., rgb(0xffc967));
 }
@@ -525,6 +531,9 @@ impl BackTheme {
 }
 
 pub fn card_back_themed(r: Rect, theme: BackTheme) {
+    if crate::shared_card_paint::surface(r, solgame_app::card_scene::Surface::Back) {
+        return;
+    }
     let u = r.w.min(r.h) / 100.;
     if u <= 0. {
         return;
@@ -891,6 +900,9 @@ fn narrow_face(r: Rect, card: Card, theme: FaceTheme) {
 }
 
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
+    if crate::shared_card_paint::surface(r, solgame_app::card_scene::Surface::Face(c)) {
+        return;
+    }
     if r.w <= 0. || r.h <= 0. {
         return;
     }

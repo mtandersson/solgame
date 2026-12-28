@@ -85,6 +85,23 @@ The flag is optional and has no effect outside a verified Herdr pane. The graphi
 artwork set; it does not yet support the desktop theme chooser or animations.
 The ordinary `tui` build and launch above are unchanged.
 
+Experimental shared card-scene painter (#1202): on the experiment branch only,
+use `SOLGAME_SHARED_CARD_SCENE=1` in front of either graphical launch.
+The same visible-card layer painter supplies rounded paper, shadows, backs,
+empty outlines and focus/selection/hint artwork to the GPU texture cache and
+the terminal pixel compositor. It intentionally uses one fixed English/blue
+deck and felt palette, without changing your saved look. Desktop high contrast
+continues using the normal renderer. Terminal cell projection, counts, text,
+Kitty overlay movement and input are unchanged; desktop motion poses,
+short exposed-card labels, hint arrows and chrome are still its own. This is
+a visual experiment, not yet full renderer or theme parity. Remove the variable
+to restore the regular rendering.
+
+```sh
+SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app -- --seed 42
+SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app --no-default-features --features tui-graphics -- --tui-graphics --seed 42
+```
+
 ### In a browser
 
 ```sh

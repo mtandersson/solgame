@@ -13,7 +13,12 @@ use ratatui_image::{
     protocol::{iterm2::Iterm2, kitty::Kitty, sixel::Sixel, Protocol},
     FontSize, Image,
 };
-use solgame_app::{card_art, generic_table::GenericTable};
+use solgame_app::{
+    card_art,
+    card_scene::{self, Mark, Node, Surface, PILOT},
+    generic_table::GenericTable,
+    geometry,
+};
 use solgame_core::engine::Action;
 use std::{
     collections::HashMap,
@@ -107,24 +112,59 @@ fn viewport(kind: ProtocolType, font: FontSize, area: Rect) -> Option<Rect> {
 
 #[derive(Default)]
 struct Art {
+    shared: bool,
+    sprites: HashMap<Surface, RgbaImage>,
     size: (u32, u32),
     cards: HashMap<usize, RgbaImage>,
 }
 
 impl Art {
-    fn card(&mut self, design: usize, width: u32, height: u32) -> Option<&RgbaImage> {
+    fn resize(&mut self, width: u32, height: u32) {
         if self.size != (width, height) {
             self.size = (width, height);
             self.cards.clear();
+            self.sprites.clear();
         }
-        // Bound the cache independently of the composite. A few very large
-        // cards may be reused, but the complete deck cannot grow without limit.
+    }
+
+    fn bound_cache(&mut self, width: u32, height: u32, present: bool) {
         const CACHE_BYTES: u64 = 32 * 1024 * 1024;
         let bytes = u64::from(width) * u64::from(height) * 4;
-        if !self.cards.contains_key(&design) && bytes * (self.cards.len() as u64 + 1) > CACHE_BYTES
+        if !present
+            && bytes * (self.cards.len() as u64 + self.sprites.len() as u64 + 1) > CACHE_BYTES
         {
             self.cards.clear();
+            self.sprites.clear();
         }
+    }
+
+    fn sprite(&mut self, surface: Surface, width: u32, height: u32) -> Option<&RgbaImage> {
+        self.resize(width, height);
+        self.bound_cache(width, height, self.sprites.contains_key(&surface));
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.sprites.entry(surface) {
+            entry.insert(RgbaImage::from_raw(
+                width,
+                height,
+                card_scene::raster(surface, PILOT, width, height)?,
+            )?);
+        }
+        self.sprites.get(&surface)
+    }
+
+    fn paint(&mut self, image: &mut RgbaImage, node: Node) -> Option<()> {
+        let r = node.bounds;
+        imageops::overlay(
+            image,
+            self.sprite(node.surface, r.w as u32, r.h as u32)?,
+            r.x as i64,
+            r.y as i64,
+        );
+        Some(())
+    }
+
+    fn card(&mut self, design: usize, width: u32, height: u32) -> Option<&RgbaImage> {
+        self.resize(width, height);
+        self.bound_cache(width, height, self.cards.contains_key(&design));
         if let std::collections::hash_map::Entry::Vacant(entry) = self.cards.entry(design) {
             entry.insert(RgbaImage::from_raw(
                 width,
@@ -264,7 +304,12 @@ fn label(
 }
 
 fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage> {
-    compose_on(picture, font, art, FELT)
+    let background = if art.shared {
+        Rgba(PILOT.background)
+    } else {
+        FELT
+    };
+    compose_on(picture, font, art, background)
 }
 
 fn compose_on(
@@ -299,19 +344,33 @@ fn compose_on(
         {
             continue;
         }
+        let bounds = geometry::Rect::new(x as f32, y as f32, cw as f32, ch as f32);
+        if art.shared {
+            let surface = match card.look {
+                Look::Face(face) => Surface::Face(face),
+                Look::Back(_) => Surface::Back,
+                Look::Empty => Surface::Slot,
+            };
+            art.paint(&mut image, Node::new(bounds, surface))?;
+        }
         match card.look {
-            Look::Face(face) => imageops::overlay(
+            Look::Face(face) if !art.shared => imageops::overlay(
                 &mut image,
                 art.card(card_art::terminal_index(face), cw, ch)?,
                 x,
                 y,
             ),
-            Look::Back(_) => imageops::overlay(&mut image, art.card(BACK, cw, ch)?, x, y),
+            Look::Back(_) if !art.shared => {
+                imageops::overlay(&mut image, art.card(BACK, cw, ch)?, x, y)
+            }
+            Look::Face(_) | Look::Back(_) => {}
             Look::Empty => {
                 // Slots remain recognisably empty. A fixed foundation uses the
                 // rank and suit corner from the unmodified English Ace as a
                 // muted stencil, rather than inventing a second card font.
-                outline(&mut image, x, y, cw, ch, SLOT, 1);
+                if !art.shared {
+                    outline(&mut image, x, y, cw, ch, SLOT, 1);
+                }
                 if let Some(face) = card.empty_card {
                     let source = art.card(card_art::terminal_index(face), cw, ch)?;
                     for cy in 0..ch / 3 {
@@ -346,6 +405,15 @@ fn compose_on(
             );
         }
         if let Some(mark) = card.mark {
+            if art.shared {
+                let mark = match mark {
+                    Color::Indexed(220) => Mark::Focus,
+                    Color::Indexed(117) => Mark::Selection,
+                    _ => Mark::Hint,
+                };
+                art.paint(&mut image, Node::new(bounds, Surface::Mark(mark)))?;
+                continue;
+            }
             outline(
                 &mut image,
                 x,
@@ -423,7 +491,10 @@ impl Graphics {
                 .capabilities()
                 .contains(&Capability::KittyCompression),
             font,
-            art: Art::default(),
+            art: Art {
+                shared: card_scene::enabled(),
+                ..Art::default()
+            },
             current: None,
             base: None,
             last_preview: None,
@@ -764,6 +835,110 @@ mod tests {
             Rect::new(0, 1, 200, 200)
         )
         .is_none());
+    }
+
+    #[test]
+    fn experimental_scene_uses_same_layers_in_order_including_transparent_drag() {
+        let face = card(Rank::King, Suit::Hearts);
+        let spot = solgame_app::generic_table::Spot {
+            zone: solgame_core::engine::ZoneId(0),
+            index: 0,
+        };
+        let picture = Picture {
+            area: Rect::new(0, 0, 12, 9),
+            width: 6,
+            height: 4,
+            cards: vec![
+                Visual {
+                    spot,
+                    x: 1,
+                    y: 1,
+                    look: Look::Back(1),
+                    empty_card: None,
+                    label: String::new(),
+                    mark: None,
+                },
+                Visual {
+                    spot,
+                    x: 1,
+                    y: 2,
+                    look: Look::Face(face),
+                    empty_card: None,
+                    label: String::new(),
+                    mark: Some(Color::Indexed(117)),
+                },
+                Visual {
+                    spot,
+                    x: 7,
+                    y: 2,
+                    look: Look::Empty,
+                    empty_card: None,
+                    label: String::new(),
+                    mark: None,
+                },
+            ],
+        };
+        let font = FontSize::new(8, 16);
+        let (w, h) = (48, 64);
+        let mut art = Art {
+            shared: true,
+            ..Art::default()
+        };
+        let background = Rgba([0, 0, 0, 0]);
+        let actual = compose_on(&picture, font, &mut art, background).unwrap();
+        let mut expected = RgbaImage::from_pixel(96, 144, background);
+        // Independent expected sequence, including clipping at the right edge.
+        for (surface, x, y) in [
+            (Surface::Back, 8, 16),
+            (Surface::Face(face), 8, 32),
+            (Surface::Mark(Mark::Selection), 8, 32),
+            (Surface::Slot, 56, 32),
+        ] {
+            let sprite =
+                RgbaImage::from_raw(w, h, card_scene::raster(surface, PILOT, w, h).unwrap())
+                    .unwrap();
+            imageops::overlay(&mut expected, &sprite, x, y);
+        }
+        assert_eq!(actual, expected);
+        assert_eq!(actual.get_pixel(0, 0)[3], 0);
+        assert_eq!(art.sprites.len(), 4);
+        assert_eq!(
+            compose_on(&picture, font, &mut art, background).unwrap(),
+            actual
+        );
+        let normal = compose_on(&picture, font, &mut Art::default(), background).unwrap();
+        assert_ne!(normal, actual);
+    }
+
+    /// Optional repeatable CPU composition probe (not a time-sensitive test gate).
+    #[test]
+    #[ignore = "manual rendering performance probe"]
+    fn shared_scene_composition_timing() {
+        let table = GenericTable::new("freecell", 42).unwrap();
+        let area = Rect::new(0, 1, 100, 34);
+        let font = FontSize::new(8, 16);
+        let board = Board::graphical(&table, area);
+        let picture = board.picture(&table, None, None);
+        for shared in [false, true] {
+            let mut art = Art {
+                shared,
+                ..Art::default()
+            };
+            let start = Instant::now();
+            let image = compose(&picture, font, &mut art).unwrap();
+            let cold = start.elapsed();
+            let start = Instant::now();
+            for _ in 0..12 {
+                std::hint::black_box(compose(&picture, font, &mut art).unwrap());
+            }
+            let warm = start.elapsed() / 12;
+            eprintln!(
+                "shared={shared}: {:?} px, cold {:.2?}, warm mean {:.2?} (12 frames)",
+                image.dimensions(),
+                cold,
+                warm
+            );
+        }
     }
 
     #[test]

@@ -199,7 +199,7 @@ pub(crate) fn see_turn(matrix: &Mat4) {
 }
 
 /// Put the drawings that are done on the graphics card, and let go of old ones.
-pub(crate) fn begin_frame() {
+pub(crate) fn begin_frame() -> bool {
     let now = CLOCK.get() + f64::from(crate::ui_time::delta().min(0.1));
     CLOCK.set(now);
     CACHE.with(|cache| {
@@ -208,8 +208,10 @@ pub(crate) fn begin_frame() {
         }
     });
     STUDIO.with_borrow_mut(|studio| {
+        let mut changed = false;
         studio.begin_frame();
         while let Some((job, image)) = studio.collect() {
+            changed = true;
             crate::render_gl::prepare_upload();
             let texture = Texture2D::from_image(&image);
             texture.set_filter(FilterMode::Linear);
@@ -222,7 +224,8 @@ pub(crate) fn begin_frame() {
             };
             CACHE.with(|cache| cache.borrow_mut()[job.index] = Some(entry));
         }
-    });
+        changed
+    })
 }
 
 /// A face, in the order of `SOURCES`.

@@ -28,6 +28,8 @@ pub(super) mod file_list;
 pub(super) mod file_picker;
 pub(super) mod fit_cues;
 pub(super) mod foundation_motion;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) mod frame_pacing;
 pub(super) mod frosted;
 pub(super) mod held;
 pub(super) mod help_map;
@@ -493,6 +495,8 @@ pub(super) fn animate_table(
 struct WindowInput {
     focused: bool,
     question: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pointer_edges: table_input::PointerEdges,
 }
 
 impl macroquad::miniquad::EventHandler for WindowInput {
@@ -505,9 +509,22 @@ impl macroquad::miniquad::EventHandler for WindowInput {
         self.question |= self.focused && character == '?' && !repeat;
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn mouse_button_down_event(&mut self, button: MouseButton, x: f32, y: f32) {
+        self.pointer_edges.down(button, vec2(x, y));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn mouse_button_up_event(&mut self, button: MouseButton, x: f32, y: f32) {
+        self.pointer_edges.up(button, vec2(x, y));
+    }
+
     fn window_minimized_event(&mut self) {
         self.focused = false;
         self.question = false;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.pointer_edges = table_input::PointerEdges::default();
+        }
     }
 
     fn window_restored_event(&mut self) {
@@ -832,6 +849,8 @@ async fn window() {
     let mut window = WindowInput {
         focused: true,
         question: false,
+        #[cfg(not(target_arch = "wasm32"))]
+        pointer_edges: table_input::PointerEdges::default(),
     };
     let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
     let mut table = GenericTable::classic(look.draw, start_seed(), look.scoring)
@@ -922,11 +941,17 @@ async fn window() {
     let mut session = session::Session::new();
     let clock = table.clock();
     let mut frames = FrameTicks::new(clock.as_ref());
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut pacing = frame_pacing::QuietBoard::default();
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut last_geometry = None;
     loop {
         let frame = ui_time::begin(&mut frames);
         let now = frame.now.as_secs_f64();
         let dt = frame.delta.as_secs_f32();
-        art::begin_card_frame();
+        let resources_changed = art::begin_card_frame();
+        #[cfg(target_arch = "wasm32")]
+        let _ = resources_changed;
         session::handle_restart(&mut restart);
         if restart || exit_requested() {
             break;
@@ -934,6 +959,8 @@ async fn window() {
         clipboard::settle(&mut checkpoint_status);
         session.update(&table, window.focused, dialog.as_ref());
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
+        #[cfg(not(target_arch = "wasm32"))]
+        let edges = std::mem::take(&mut window.pointer_edges);
         // Consume once each frame, including frames dispatched to another
         // modal. Typing in a field cannot open Help later after that field closes.
         let question = std::mem::take(&mut window.question);
@@ -1030,7 +1057,15 @@ async fn window() {
         set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
         let cursor = vec2(mx, my);
+        #[cfg(target_arch = "wasm32")]
         let mouse = viewport.pointer(cursor);
+        #[cfg(not(target_arch = "wasm32"))]
+        let mouse = viewport.pointer(edges.press_at(
+            cursor,
+            screen_dpi_scale(),
+            edges.left_pressed(is_mouse_button_pressed(MouseButton::Left)),
+            edges.right_pressed(is_mouse_button_pressed(MouseButton::Right)),
+        ));
         if let Some(Dialog::Demo(running)) = &mut dialog {
             if running.frame(look, mouse, window.focused, reduced_motion) {
                 dialog = None;
@@ -1044,6 +1079,8 @@ async fn window() {
             hints.clear();
         }
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
+        #[cfg(not(target_arch = "wasm32"))]
+        let raw_press = edges.left_pressed(raw_press);
         if pause || !get_keys_pressed().is_empty() || deal_motion.active() || victory_busy {
             clicks = table_input::Clicks::default();
         }
@@ -1459,6 +1496,8 @@ async fn window() {
         );
 
         let right_pressed = is_mouse_button_pressed(MouseButton::Right);
+        #[cfg(not(target_arch = "wasm32"))]
+        let right_pressed = edges.right_pressed(right_pressed);
         let right_input = right_pressed || is_mouse_button_released(MouseButton::Right);
         let middle_or_wheel = is_mouse_button_pressed(MouseButton::Middle)
             || is_mouse_button_released(MouseButton::Middle)
@@ -1953,6 +1992,18 @@ async fn window() {
             request_hint,
             menu_pauses_auto: menu.pauses_auto,
             mouse,
+            #[cfg(not(target_arch = "wasm32"))]
+            pointer: viewport.pointer(cursor),
+            #[cfg(not(target_arch = "wasm32"))]
+            release_mouse: viewport.pointer(edges.left_release_at(
+                cursor,
+                screen_dpi_scale(),
+                raw_release,
+            )),
+            #[cfg(target_arch = "wasm32")]
+            pointer: mouse,
+            #[cfg(target_arch = "wasm32")]
+            release_mouse: mouse,
             key_count: keys_pressed.len(),
         };
         let mut board = board_frame::BoardFrame {
@@ -1976,6 +2027,44 @@ async fn window() {
         let before = board.dispatch(&input, prev_held);
         board.tick(&input, &before);
         board.draw(&input, &before, checkpoint_status.as_deref(), &mut hints);
+        // Only this ordinary playing-board path is paced. All early modal,
+        // startup, preview, deal-replacement and celebration paths already
+        // present at their original cadence. Observe the actual motion after
+        // drawing, so a newly started flight cannot be mistaken for rest.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let geometry = (cursor, client, window.focused);
+            let moved = last_geometry.replace(geometry) != Some(geometry);
+            let activity = frame_pacing::Activity {
+                input: input.raw_press
+                    || input.raw_hold
+                    || input.raw_release
+                    || input.other_pointer_input
+                    || input.right_down
+                    || input.right_released
+                    || input.key_count > 0
+                    || input.request_hint
+                    || !get_keys_down().is_empty()
+                    || is_mouse_button_down(MouseButton::Middle)
+                    || generic_down.is_some()
+                    || held::current().is_some()
+                    || fit_cues::press().is_some(),
+                geometry: moved,
+                motion: deal_motion.active()
+                    || card_flight::with(|f| f.active())
+                    || run_clear::active()
+                    || foundation_motion.active(now).next().is_some()
+                    || table.supermove_frame().is_some()
+                    || deal_ui.cascade.active(),
+                automatic: table.autoplay_pending() || table.is_finishing(),
+                modal: pause || overlay || win_dialog::pending(),
+                resources: resources_changed,
+            };
+            let idle = pacing.idle(frame.now, activity);
+            // This wait is a presentation-only schedule; gameplay and all effects
+            // still read the real monotonic clock at the next FrameTicks sample.
+            frame_pacing::wait(idle, clock.now().saturating_sub(frame.now));
+        }
         present().await;
     }
     keep_for_next_start(&table);

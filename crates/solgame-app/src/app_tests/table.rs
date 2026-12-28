@@ -101,6 +101,8 @@ fn question_help_uses_the_layout_character_and_discards_each_frame() {
     let mut window = WindowInput {
         focused: true,
         question: false,
+        #[cfg(not(target_arch = "wasm32"))]
+        pointer_edges: crate::table_input::PointerEdges::default(),
     };
     let shift = KeyMods {
         shift: true,

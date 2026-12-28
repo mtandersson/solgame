@@ -1187,6 +1187,19 @@ impl GenericTable {
         self.auto.enabled
     }
 
+    /// Whether a running Auto has more work to check without player input.
+    /// Auto can stay visibly On while stalled at this exact move count; that
+    /// does not justify continuously drawing the same board. A move, a
+    /// resumed Auto or a changed reveal policy makes it eligible again.
+    pub fn autoplay_pending(&self) -> bool {
+        self.autoplay
+            && !self.game.is_won()
+            && self.selected.is_none()
+            && self.group.is_empty()
+            && self.supermove.is_none()
+            && !self.auto.stalled(self.game.move_count())
+    }
+
     /// The preference follows the session. A loaded checkpoint is left paused.
     pub fn inherit_autoplay(&mut self, choice: bool, new_deal: bool) {
         self.auto.inherit(&mut self.autoplay, choice, new_deal);
@@ -2378,11 +2391,13 @@ mod tests {
         let mut now = 1.;
         t.toggle_autoplay();
         let moves = t.game.move_count();
+        assert!(t.autoplay_pending());
         for _ in 0..5 {
             run_ticks(&mut t, &mut now, 3);
             // Never flips to Paused and never turns the preference off.
             assert!(t.autoplay_enabled() && t.autoplay);
             assert_eq!(t.game.move_count(), moves);
+            assert!(!t.autoplay_pending(), "stalled On is a quiet board");
         }
         assert_eq!(t.message, "No proven safe automatic move.");
         // The board is not judged again until it changes.
@@ -2400,6 +2415,11 @@ mod tests {
         t.message = "";
         run_ticks(&mut t, &mut now, 3);
         assert_eq!(t.message, "No proven safe automatic move.");
+        assert!(!t.autoplay_pending());
+        // A legal new draw wakes an On-but-stalled Auto without changing the
+        // preference. It can re-evaluate the new position and animate if safe.
+        t.execute(Action::Draw).unwrap();
+        assert!(t.autoplay_enabled() && t.autoplay && t.autoplay_pending());
     }
 
     #[test]

@@ -81,6 +81,10 @@ impl StartScreen<'_> {
             ui_time::begin(&mut frames);
             macroquad::input::utils::repeat_all_miniquad_input(self.window, self.subscriber);
             self.window.question = false;
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.window.pointer_edges = crate::table_input::PointerEdges::default();
+            }
             session::start_frame(dialog.as_ref());
             if screen_reader::ENABLED {
                 // A notice is read out until the next key or click.

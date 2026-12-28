@@ -1,41 +1,41 @@
 //! Put text on the clipboard, and say it is there only after reading it back.
-use super::Copied;
+use super::{Clipboard, CopyOutcome};
 use crate::appearance::{atomic_save, user_config};
 use solgame_app::platform;
 use std::path::{Path, PathBuf};
 
-/// Copy `text` and return what to tell the player. When reading the
-/// text back fails it is saved to a file instead.
-pub fn copy(what: Copied, text: &str) -> String {
-    let error = match set(text) {
-        Ok(()) => return what.message(Some(true)).to_owned(),
-        Err(error) => error,
-    };
-    eprintln!("Clipboard: {error}");
-    let name = match what {
-        Copied::Deal => "Deal",
-        Copied::GameState => "Game state",
-        Copied::Rules => "Rules",
-    };
-    fallback(name, text, user_config("copied.txt"))
-}
+pub(super) struct NativeClipboard;
 
-fn fallback(what: &str, text: &str, path: Option<PathBuf>) -> String {
-    let saved = path.ok_or_else(|| std::io::Error::other("No user directory"));
-    let saved = saved.and_then(|path| {
-        atomic_save(&path, text.as_bytes())?;
-        Ok(path)
-    });
-    match saved {
-        Ok(path) => format!(
-            "Could not confirm the copy. {what} saved in {}",
-            short(&path)
-        ),
-        Err(error) => {
-            eprintln!("Clipboard file: {error}");
-            format!("Could not confirm the copy. {what} could not be saved to a file either.")
+impl Clipboard for NativeClipboard {
+    fn copy(&self, text: &str) -> CopyOutcome {
+        match set(text) {
+            Ok(()) => CopyOutcome::Clipboard(Some(true)),
+            Err(error) => {
+                eprintln!("Clipboard: {error}");
+                CopyOutcome::File(fallback(text, user_config("copied.txt")))
+            }
         }
     }
+
+    fn poll_copy(&self) -> Option<bool> {
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        super::keep::restore();
+        platform::copied()
+    }
+
+    fn request_paste(&self) {
+        platform::paste();
+    }
+
+    fn poll_paste(&self) -> Option<Option<String>> {
+        platform::pasted()
+    }
+}
+
+fn fallback(text: &str, path: Option<PathBuf>) -> std::io::Result<String> {
+    let path = path.ok_or_else(|| std::io::Error::other("No user directory"))?;
+    atomic_save(&path, text.as_bytes())?;
+    Ok(short(&path))
 }
 
 /// The path with the home directory as `~`, to fit the message line.
@@ -390,20 +390,24 @@ mod x11 {
 mod tests {
     use super::*;
 
+    fn fallback_message(text: &str, path: Option<PathBuf>) -> String {
+        super::super::Copied::Deal.describe(CopyOutcome::File(fallback(text, path)))
+    }
+
     #[test]
     fn text_that_cannot_be_copied_is_saved_and_the_message_says_where() {
         let dir = std::env::temp_dir().join(format!("solgame-copy-{}", std::process::id()));
         let path = dir.join("new/copied.txt");
         for text in ["first", "A♠ second"] {
-            let message = fallback("Deal", text, Some(path.clone()));
+            let message = fallback_message(text, Some(path.clone()));
             assert!(message.starts_with("Could not confirm the copy. Deal saved in "));
             assert!(message.ends_with("copied.txt"), "{message}");
             assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
         }
         // A directory in the way: nothing is saved, and nothing says it was.
-        let message = fallback("Deal", "third", Some(dir.join("new")));
+        let message = fallback_message("third", Some(dir.join("new")));
         assert!(message.ends_with("either."), "{message}");
-        assert!(fallback("Deal", "fourth", None).ends_with("either."));
+        assert!(fallback_message("fourth", None).ends_with("either."));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

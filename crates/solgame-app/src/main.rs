@@ -22,6 +22,7 @@ mod appearance;
 mod auto_policy;
 mod autosave;
 mod deal_number;
+mod frontend;
 mod game_names;
 mod motion_speed;
 mod rank;
@@ -228,45 +229,6 @@ fn is_helped(history: &std::io::Result<History>, deal: &Win) -> bool {
             true
         }
     })
-}
-
-fn save_win(history: &std::io::Result<History>, win: Win, reduced_motion: bool) -> bool {
-    #[cfg(feature = "window")]
-    let before = history
-        .as_ref()
-        .ok()
-        .and_then(|store| store.summary().ok())
-        .map(|summary| summary.for_variant(win.deal.variant));
-    let saved = history
-        .as_ref()
-        .map_err(ToString::to_string)
-        .and_then(|store| store.record(win).map_err(|error| error.to_string()));
-    let ok = saved.is_ok();
-    #[cfg(feature = "window")]
-    let recorded = matches!(saved, Ok(true));
-    if let Err(error) = saved {
-        eprintln!("Could not save local game history: {error}");
-    }
-    let helped = is_helped(history, &win);
-    let series = series::note_win(&win, helped);
-    #[cfg(not(feature = "window"))]
-    let _ = (series, reduced_motion);
-    #[cfg(feature = "window")]
-    {
-        win_dialog::set_celebrating(!reduced_motion);
-        let how = win_dialog::Saved {
-            before,
-            saved: ok,
-            recorded,
-            series,
-            helped,
-            warned: history
-                .as_ref()
-                .is_ok_and(|store| store.is_warned(win.attempt)),
-        };
-        win_dialog::open(win, how);
-    }
-    ok
 }
 
 /// The games that had the Klondike table: they offer Finish, the other draw

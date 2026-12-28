@@ -1,5 +1,6 @@
 //! The "You won!" panel shown after the celebration, for every game.
-//! State is thread-local so any game loop can open it through `save_win`.
+//! Only the graphical front end opens this panel.
+use crate::frontend::Saved;
 use crate::toolkit::*;
 use crate::{
     art::{centered, rgb, strong},
@@ -81,21 +82,6 @@ fn bests(win: &Win, before: &WinStats) -> (bool, bool, bool) {
         !first && before.fewest_moves.is_none_or(|best| win.moves < best),
         first,
     )
-}
-
-/// What saving a win told about it.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Saved {
-    /// The game's stats ahead of this win.
-    pub before: Option<WinStats>,
-    pub saved: bool,
-    /// False when the history already held this attempt.
-    pub recorded: bool,
-    pub series: bool,
-    /// Its hidden cards were shown.
-    pub helped: bool,
-    /// It was played with the warning about lost deals on.
-    pub warned: bool,
 }
 
 /// Open the panel for a fresh win.

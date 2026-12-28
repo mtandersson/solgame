@@ -1957,12 +1957,13 @@ async fn window() {
             right_down: is_mouse_button_down(MouseButton::Right),
             right_released: is_mouse_button_released(MouseButton::Right),
             request_hint,
-            reduced_motion,
             menu_pauses_auto: menu.pauses_auto,
             mouse,
             key_count: keys_pressed.len(),
         };
         let mut board = board_frame::BoardFrame {
+            history: &history,
+            reduced_motion,
             active: &mut table,
             look: &mut look,
             keys: &mut keys,
@@ -1978,7 +1979,7 @@ async fn window() {
             unrecorded_win: &mut unrecorded_win,
         };
         let before = board.dispatch(&input, prev_held);
-        board.tick(&input, &before, &history);
+        board.tick(&input, &before);
         board.draw(&input, &before, checkpoint_status.as_deref(), &mut hints);
         present().await;
     }

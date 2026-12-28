@@ -78,6 +78,11 @@ attempt and must leave the original result intact.
 
 ## The app
 
+[Frontend](../crates/solgame-app/src/frontend.rs) shares command handling,
+Auto and win recording between the graphical board (`BoardFrame`) and the
+terminal (`tui::App`). Each interface runs its own event loop, translates
+input, supplies the clock for Auto and decides how to present a win.
+
 - `generic_table::GenericTable` holds the deal being played: focus, selection,
   undo, Auto and saving. Mouse and keyboard end in the same calls.
   Animations show an accepted move. Skipping one must leave the same board.

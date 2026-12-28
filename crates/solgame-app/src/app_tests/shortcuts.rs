@@ -289,45 +289,9 @@ fn new_klondike_keeps_choice_and_undo_pauses_without_replaying() {
 fn a_command_ends_a_finish_run_even_when_it_is_then_cancelled() {
     use solgame_core::engine::assist::finish_plan;
     let mut table = GenericTable::new("klondike-draw1", 5).unwrap();
-    let tableau = table.game.spec().zones_of(ZoneRole::Tableau);
-    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
-    let waste = table.game.spec().first_of(ZoneRole::Waste).unwrap();
-    // Play the shared winning deal until Finish has something to do.
-    for token in
-        include_str!("../../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()
-    {
-        if finish_plan(&table.game).is_some_and(|plan| plan.len() > 1) {
-            break;
-        }
-        let action = match token.split_once('>') {
-            None => EngineAction::Draw,
-            Some((from, to)) => {
-                let (name, index) = from.split_once('.').map_or((from, None), |(n, i)| {
-                    (n, Some(i.parse::<usize>().unwrap() - 1))
-                });
-                let zone = |name: &str| match name {
-                    "W" => waste,
-                    "C" | "D" | "H" | "S" => *homes
-                        .iter()
-                        .find(|zone| {
-                            table.game.spec().zones[zone.index()]
-                                .fixed_suit
-                                .is_some_and(|suit| format!("{suit:?}").starts_with(name))
-                        })
-                        .unwrap(),
-                    n => tableau[n.parse::<usize>().unwrap() - 1],
-                };
-                let (from, to) = (zone(name), zone(to));
-                let count = index.map_or(1, |index| table.game.zone(from).len() - index);
-                EngineAction::Move {
-                    from,
-                    to,
-                    count: count as u8,
-                }
-            }
-        };
-        table.execute(action).unwrap();
-    }
+    crate::frontend::play_until(&mut table, |table| {
+        finish_plan(&table.game).is_some_and(|plan| plan.len() > 1)
+    });
     let mut confirm = None;
     assert!(!command(&mut table, Action::Finish, &mut confirm));
     assert!(table.is_finishing());

@@ -6,6 +6,69 @@ use solgame_app::generic_table::Spot;
 
 pub const DRAG_DISTANCE: f32 = 7.;
 
+/// Physical button edges retained by the existing input subscriber until
+/// the next GUI frame. Miniquad can deliver Down, Motion and Up together;
+/// reading only its final mouse position would change the drag's source.
+/// One command per frame remains the rule: retain the first down/up pair.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub(super) struct PointerEdges {
+    left_down: Option<Vec2>,
+    left_up: Option<Vec2>,
+    right_down: Option<Vec2>,
+    right_up: bool,
+    older_left_release: bool,
+    older_right_release: bool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PointerEdges {
+    pub(super) fn down(&mut self, button: MouseButton, at: Vec2) {
+        match button {
+            MouseButton::Left => {
+                self.older_left_release |= self.left_up.is_some() && self.left_down.is_none();
+                self.left_down.get_or_insert(at);
+            }
+            MouseButton::Right => {
+                self.older_right_release |= self.right_up && self.right_down.is_none();
+                self.right_down.get_or_insert(at);
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn up(&mut self, button: MouseButton, at: Vec2) {
+        match button {
+            MouseButton::Left => {
+                self.left_up.get_or_insert(at);
+            }
+            MouseButton::Right => self.right_up = true,
+            _ => {}
+        }
+    }
+    /// A release belonging to the previous frame must not be paired with
+    /// a subsequent press. Complete the old gesture first, never invent a
+    /// source for it from the newer press.
+    pub(super) fn left_pressed(&self, reported: bool) -> bool {
+        reported && !self.older_left_release
+    }
+    pub(super) fn right_pressed(&self, reported: bool) -> bool {
+        reported && !self.older_right_release
+    }
+    /// Macroquad divides Miniquad pointer coordinates by the same DPI scale.
+    pub(super) fn press_at(&self, cursor: Vec2, dpi: f32, left: bool, right: bool) -> Vec2 {
+        left.then_some(self.left_down)
+            .flatten()
+            .or_else(|| right.then_some(self.right_down).flatten())
+            .map_or(cursor, |at| at / dpi.max(f32::EPSILON))
+    }
+    pub(super) fn left_release_at(&self, cursor: Vec2, dpi: f32, released: bool) -> Vec2 {
+        released
+            .then_some(self.left_up)
+            .flatten()
+            .map_or(cursor, |at| at / dpi.max(f32::EPSILON))
+    }
+}
+
 #[cfg(test)]
 use solgame_app::host::{navigation, Navigation};
 
@@ -74,6 +137,37 @@ mod tests {
         );
         assert_eq!(navigation(|key| key == Q, false), None);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn queued_press_motion_release_keeps_original_source_and_target_at_hidpi() {
+        let mut edges = PointerEdges::default();
+        edges.down(MouseButton::Left, vec2(20., 40.));
+        // Motion and release reach the same UI frame, at a different pile.
+        edges.up(MouseButton::Left, vec2(220., 40.));
+        let cursor = vec2(140., 20.);
+        let origin = edges.press_at(cursor, 2., true, false);
+        let target = edges.left_release_at(cursor, 2., true);
+        assert_eq!(origin, vec2(10., 20.));
+        assert_eq!(target, vec2(110., 20.));
+        let a = spot(0, 0);
+        let b = spot(1, 0);
+        assert_eq!(
+            release(Some((a, origin)), target, None, |p| (p == target)
+                .then_some(b)),
+            Some(Gesture::Transfer(a, b))
+        );
+        // A release of an earlier pressed card does not get redirected to a
+        // newer Down that arrived afterwards in the same frame.
+        let mut edges = PointerEdges::default();
+        edges.up(MouseButton::Left, vec2(220., 40.));
+        edges.down(MouseButton::Left, vec2(20., 40.));
+        assert!(!edges.left_pressed(true));
+        assert_eq!(edges.left_release_at(cursor, 2., true), target);
+        let mut edges = PointerEdges::default();
+        edges.down(MouseButton::Right, vec2(30., 80.));
+        assert_eq!(edges.press_at(cursor, 2., false, true), vec2(15., 40.));
+    }
+
     #[test]
     fn release_preserves_run_origin_and_rejects_jitter() {
         fn check<S: PileSpot + std::fmt::Debug + Eq>(start: S, deeper: S, to: S) {

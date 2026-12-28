@@ -188,3 +188,22 @@ without a revision, provide the matching source alongside the build.
 
 Run `python3 scripts/test-library-licenses.py` after changing the generator.
 If Cargo lacks a licence file, see [upstream notices](../scripts/licenses/README.md).
+
+### Desktop frame pacing
+
+The ordinary native playing board uses a conservative quiet-frame cadence.
+After 250 ms with no input, layout change, animation, automatic play or newly
+uploaded artwork, it targets at most roughly 12.5 redraws per second. It
+subtracts time already spent processing that frame from the 80 ms interval;
+it does not add a fixed 80 ms sleep to an already slow frame. Active board
+states, input gestures, startup, menus, dialogs, previews and demonstrations
+continue at the normal frame cadence. The game and animation clocks remain
+monotonic; presentation pacing does not change saved elapsed time.
+
+This reduces redraw work without changing the existing native event loop. It
+is not zero-render event-driven invalidation: the frame loop still services
+OS events, the timer, asynchronous artwork and clipboard responses. An event
+that arrives during the quiet wait may incur up to 80 ms of additional
+scheduled waiting. A fully event-driven loop needs a reliable wake path on
+all Miniquad backends, including X11 and Wayland. Browser rendering keeps its
+existing requestAnimationFrame cadence; no sleep is introduced on WebAssembly.

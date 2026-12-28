@@ -51,6 +51,10 @@ pub(super) struct BoardInput {
     pub(super) request_hint: bool,
     pub(super) menu_pauses_auto: bool,
     pub(super) key_count: usize,
+    /// Actual pointer location, independent of the preserved Down anchor.
+    pub(super) pointer: Vec2,
+    /// Location of the Up event, not a later pointer motion.
+    pub(super) release_mouse: Vec2,
     pub(super) mouse: Vec2,
 }
 
@@ -210,25 +214,31 @@ impl BoardFrame<'_> {
                 let click = generic_release_is_click(
                     self.active,
                     self.generic_down.map(|(_, origin)| origin),
-                    input.mouse,
+                    input.release_mouse,
                     prev_held.is_some(),
                 );
                 // A flick ends before a frame has shown the cards in the air.
                 let dropped = prev_held.clone().or_else(|| {
                     let (spot, press) = (*self.generic_down)?;
-                    drag_held(None, Some(press), input.mouse, |press| {
+                    drag_held(None, Some(press), input.release_mouse, |press| {
                         generic_held(self.active, spot, press)
                     })
                 });
                 match release(
                     self.generic_down.take(),
-                    input.mouse,
+                    input.release_mouse,
                     prev_held.as_ref(),
                     |p| generic_drop(self.active, dropped.as_ref(), p),
                 ) {
                     // A drag given up over its own pile is not a click.
                     Some(Gesture::Activate(spot)) if click => {
-                        shared_click(self.active, spot, input.mouse, self.clicks, *self.look);
+                        shared_click(
+                            self.active,
+                            spot,
+                            input.release_mouse,
+                            self.clicks,
+                            *self.look,
+                        );
                     }
                     Some(Gesture::Transfer(from, to)) if self.look.input != InputStyle::Click => {
                         self.active.begin_command();
@@ -247,7 +257,7 @@ impl BoardFrame<'_> {
             held::set(drag_held(
                 prev_held,
                 self.generic_down.map(|(_, press)| press),
-                input.mouse,
+                input.pointer,
                 |press| {
                     self.generic_down
                         .and_then(|(spot, _)| generic_held(self.active, spot, press))
@@ -286,7 +296,7 @@ impl BoardFrame<'_> {
         {
             *self.keys = false;
         }
-        let dragged = !press.is_right() && press.moved(input.mouse);
+        let dragged = !press.is_right() && press.moved(input.pointer);
         if stopped || released || !down || dragged {
             fit_cues::set(None);
         }

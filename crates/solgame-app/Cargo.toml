@@ -23,6 +23,8 @@ screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", 
 accesskit = ["screen-reader"]
 # Play in a terminal with `solgame --tui`.
 tui = ["dep:ratatui"]
+# Optional pixel card artwork in a terminal; plain TUI remains independent.
+tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:flate2", "dep:resvg", "dep:roxmltree"]
 
 [build-dependencies]
 flate2 = { optional = true, version = "1" }
@@ -44,6 +46,8 @@ piet-common = { version = "0.8", optional = true }
 # Only for the time zone of the computer.
 jiff = "1"
 ratatui = { version = "0.30", optional = true, default-features = false, features = ["crossterm"] }
+ratatui-image = { version = "=12.0.0", optional = true, default-features = false, features = ["crossterm"] }
+terminal-image = { package = "image", version = "0.25", optional = true, default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit = { version = "0.25.1", optional = true }

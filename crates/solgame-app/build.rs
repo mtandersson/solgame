@@ -17,7 +17,7 @@ fn main() {
         println!("cargo:rustc-cfg=screen_reader");
     }
 
-    #[cfg(feature = "window")]
+    #[cfg(any(feature = "window", feature = "tui-graphics"))]
     pack_cards();
     println!("cargo:rerun-if-changed=build.rs");
     // The log of HEAD grows on every commit and checkout. Naming a missing file
@@ -34,7 +34,7 @@ fn main() {
 
 // Keep the original SVG paths. Splitting the sheet here lets a zoomed card
 // load independently of the jokers, background and other 57 designs.
-#[cfg(feature = "window")]
+#[cfg(any(feature = "window", feature = "tui-graphics"))]
 fn pack_cards() {
     use flate2::{write::GzEncoder, Compression};
     use std::{fmt::Write as _, fs, io::Write as _};

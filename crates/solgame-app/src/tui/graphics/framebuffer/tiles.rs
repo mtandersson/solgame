@@ -4,7 +4,7 @@
 //! synchronized batch. There is no image-ID or placement swap during play.
 use super::{ImageOrder, Projection, Result};
 use crate::tui::graphics::{
-    drag::{Placement, put_with_quiet, upload, upload_with_quiet},
+    drag::{put_with_quiet, upload, upload_with_quiet, Placement},
     kitty_delete,
 };
 use ratatui::layout::Rect;
@@ -411,7 +411,7 @@ enum ReplyKind {
     Placement,
 }
 fn wait_reply(id: u32, kind: ReplyKind) -> io::Result<bool> {
-    use rustix::event::{PollFd, PollFlags, poll};
+    use rustix::event::{poll, PollFd, PollFlags};
     use std::{
         os::fd::AsFd,
         time::{Duration, Instant},

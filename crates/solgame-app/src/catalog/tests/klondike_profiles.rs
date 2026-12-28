@@ -1,7 +1,5 @@
 use super::*;
-use crate::{
-    launch_deal, replace_catalog_deal, replace_deal, Action, GenericSpot, PreparedCheckpoint,
-};
+use crate::{launch_deal, Action, GenericSpot, PreparedCheckpoint};
 use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_table::GenericTable,
@@ -41,7 +39,11 @@ pub(super) fn start(id: &str, after: u64) -> GenericTable {
         solgame_core::scoring::Mode::None,
     )
     .unwrap();
-    replace_catalog_deal(&mut table, chosen);
+    crate::replace_catalog_deal_with(
+        &crate::deal_number::ScriptedDealNumbers::new([after]),
+        &mut table,
+        chosen,
+    );
     assert_eq!(table.game.spec().id.as_str(), id);
     assert_eq!(table.game.seed(), after + 1);
     table
@@ -107,9 +109,12 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     assert_eq!(table.game, opening.game);
     assert_ne!(table.save()?.attempt, checkpoint.attempt);
     // Restart keeps the deal; New takes the next one of the same game.
-    replace_deal(table, Action::Restart);
+    let numbers = crate::deal_number::ScriptedDealNumbers::new([checkpoint.deal.seed]);
+    crate::replace_deal_with(&numbers, table, Action::Restart);
+    assert_eq!(numbers.remaining(), 1);
     assert_eq!(table.game, opening.game);
-    replace_deal(table, Action::New);
+    crate::replace_deal_with(&numbers, table, Action::New);
+    assert_eq!(numbers.remaining(), 0);
     assert_eq!(table.game.spec().id.as_str(), id);
     assert_eq!(table.game.seed(), checkpoint.deal.seed + 1);
     std::fs::remove_dir_all(dir)

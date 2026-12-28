@@ -1125,15 +1125,33 @@ mod tests {
                 (FontSize::new(9, 18), Rect::new(3, 5, 270, 75)),
             ] {
                 let actual = viewport(ProtocolType::Kitty, font, area).unwrap();
-                let mut art = Art::default();
                 let board = Board::graphical(&table, actual);
                 let picture = board.picture(&table, None, None);
-                let image = compose(&picture, font, &mut art).unwrap();
-                assert!(
-                    image.pixels().any(|pixel| *pixel != FELT),
-                    "{id} not rendered"
-                );
-                assert!(image.width() * image.height() <= MAX_PIXELS);
+                for shared in [false, true] {
+                    let mut art = Art {
+                        shared,
+                        ..Art::default()
+                    };
+                    let image = compose(&picture, font, &mut art).unwrap();
+                    let background = if shared { Rgba(PILOT.background) } else { FELT };
+                    assert!(
+                        image.pixels().any(|pixel| *pixel != background),
+                        "{id} not rendered, shared={shared}"
+                    );
+                    assert!(image.width() * image.height() <= MAX_PIXELS);
+                    if id == "joker-freecell" {
+                        assert!(
+                            if shared {
+                                art.sprites.keys().any(
+                                    |key| matches!(key, Surface::Face(face) if face.is_joker()),
+                                )
+                            } else {
+                                art.cards.keys().any(|&key| key >= 58)
+                            },
+                            "Joker art was rasterized, shared={shared}"
+                        );
+                    }
+                }
                 assert!(
                     actual.positions().any(|at| board
                         .hit(at.x, at.y)
@@ -1148,10 +1166,6 @@ mod tests {
                             .filter(|v| matches!(v.look, Look::Face(face) if face.is_joker()))
                             .count(),
                         2
-                    );
-                    assert!(
-                        art.cards.keys().any(|&key| key >= 58),
-                        "Joker art was rasterized"
                     );
                 }
                 if id == "klondike-draw3" {

@@ -61,7 +61,8 @@ reply and relies on terminal environment hints plus a valid cell-size reply. Ter
 use text without changing passthrough settings. Unavailable protocols, very
 small terminals and image-encoding failures keep the text board. A title
 suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
-bounded image instead of disabling graphics. Dense tables scroll to the
+bounded image instead of disabling graphics (Sixel uses a conservative
+1000 × 1000 pixel maximum to avoid clipping in XTerm). Dense tables scroll to the
 keyboard-focused pile. Click cards or drag a liftable card/stack to its
 destination; an invalid drop leaves the game unchanged. Both modes use the
 same game controller and keyboard shortcuts. The graphical mode uses a fixed

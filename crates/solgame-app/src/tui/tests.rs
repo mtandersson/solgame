@@ -477,3 +477,113 @@ fn legal_pyramid_pair_drag_and_golf_move_match_the_engine() {
         }
     }
 }
+
+#[test]
+fn an_illegal_drop_on_another_pile_is_not_a_click() {
+    let area = Rect::new(0, 0, 100, 34);
+    for mode in pointer_modes() {
+        let mut app = pointer_app("freecell", 42, mode, area);
+        let zone = app.table.game.spec().first_of(ZoneRole::Tableau).unwrap();
+        let card = app.table.game.zone(zone).last().unwrap().card;
+        let home = app
+            .table
+            .game
+            .spec()
+            .zones_of(ZoneRole::Foundation)
+            .into_iter()
+            .find(|&zone| {
+                !app.table
+                    .game
+                    .can_apply(solgame_core::engine::Action::Move {
+                        from: app.table.game.spec().first_of(ZoneRole::Tableau).unwrap(),
+                        count: 1,
+                        to: zone,
+                    })
+            })
+            .expect("one wrong home for the first card");
+        let before = app.table.game.clone();
+        let at = pointer_at(
+            &app,
+            area,
+            Spot {
+                zone,
+                index: before.zone(zone).len() - 1,
+            },
+        )
+        .unwrap();
+        let target = pointer_at(
+            &app,
+            area,
+            Spot {
+                zone: home,
+                index: 0,
+            },
+        )
+        .unwrap();
+        drag(&mut app, area, at, target);
+        assert_eq!(app.table.game, before, "{card:?} must return");
+    }
+}
+
+#[test]
+fn active_auto_and_finish_wait_while_a_mouse_gesture_is_held() {
+    let area = Rect::new(0, 0, 100, 34);
+    let clock = std::sync::Arc::new(solgame_app::clock::ManualClock::default());
+    let mut table = GenericTable::new_with_clock("klondike-draw1", 5, clock.clone()).unwrap();
+    table.draw();
+    table.inherit_autoplay(true, true);
+    let mut app = App::new(table, Err(io::Error::other("no history")), true);
+    let middle = parts(area)[1];
+    let actual = middle
+        .positions()
+        .find(|at| {
+            app.board(middle)
+                .hit(at.x, at.y)
+                .is_some_and(|spot| app.table.lift(spot).is_some())
+        })
+        .unwrap();
+    pointer(
+        &mut app,
+        area,
+        MouseEventKind::Down(MouseButton::Left),
+        (actual.x, actual.y),
+    );
+    let before = app.table.game.clone();
+    clock.advance(Duration::from_secs(2));
+    app.tick();
+    assert_eq!(app.table.game, before);
+    app.event(Event::FocusLost, area);
+    for _ in 0..3 {
+        clock.advance(Duration::from_secs(2));
+        app.tick();
+    }
+    assert!(
+        app.table.game.cards_home() > before.cards_home(),
+        "a safe move was waiting"
+    );
+
+    let mut table = GenericTable::new_with_clock("klondike-draw1", 5, clock.clone()).unwrap();
+    crate::frontend::play_until(&mut table, |table| {
+        solgame_core::engine::assist::finish_plan(&table.game).is_some_and(|plan| plan.len() > 2)
+    });
+    table.toggle_finish();
+    let mut app = App::new(table, Err(io::Error::other("no history")), false);
+    assert!(app.table.is_finishing());
+    let before = app.table.finish_remaining();
+    let at = middle
+        .positions()
+        .find(|at| app.board(middle).hit(at.x, at.y).is_some())
+        .unwrap();
+    pointer(
+        &mut app,
+        area,
+        MouseEventKind::Down(MouseButton::Left),
+        (at.x, at.y),
+    );
+    clock.advance(Duration::from_secs(2));
+    app.tick();
+    assert_eq!(app.table.finish_remaining(), before);
+    app.event(Event::FocusLost, area);
+    app.tick();
+    assert_eq!(app.table.finish_remaining(), before - 1);
+}

@@ -9,13 +9,14 @@ use baseline::BaselineOutput;
 mod tiles;
 use ratatui::{
     crossterm::{
-        cursor::Hide,
+        cursor::{Hide, Show},
         event::{
             self, DisableFocusChange, DisableMouseCapture, EnableFocusChange, EnableMouseCapture,
             Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
             MouseEventKind,
         },
         execute,
+        terminal::{disable_raw_mode, LeaveAlternateScreen},
     },
     layout::Rect,
     DefaultTerminal,
@@ -805,11 +806,27 @@ impl TerminalGuard {
         Ok(Rect::new(0, 0, size.width, size.height))
     }
 }
+/// Kitty's direct graphics path hides the cursor outside Ratatui's drawing
+/// state. Restore it explicitly on the shell screen, not the alternate screen:
+/// leaving that screen may itself change the terminal's cursor visibility.
+fn restore_shell_screen(out: &mut impl Write) -> io::Result<()> {
+    let screen = execute!(out, LeaveAlternateScreen);
+    // Attempt this even if leaving the alternate screen failed.
+    let cursor = execute!(out, Show);
+    screen.and(cursor)
+}
+
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let _ = execute!(io::stdout(), DisableMouseCapture, DisableFocusChange);
         let _ = self.terminal.clear();
-        ratatui::restore();
+        // Match Ratatui's raw-mode restoration order, then explicitly show the
+        // cursor in the shell even when only direct Kitty placements were used.
+        let raw = disable_raw_mode();
+        let screen = restore_shell_screen(&mut io::stdout());
+        if let Err(error) = raw.and(screen) {
+            eprintln!("Failed to restore terminal: {error}");
+        }
     }
 }
 
@@ -1094,6 +1111,13 @@ fn play(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shell_cursor_is_shown_after_leaving_the_alternate_screen() {
+        let mut wire = Vec::new();
+        restore_shell_screen(&mut wire).unwrap();
+        assert_eq!(wire, b"\x1b[?1049l\x1b[?25h");
+    }
     #[test]
     fn authenticated_cookie_is_private_and_wildcard_has_correct_fields() {
         let cookie = [0x42; 16];

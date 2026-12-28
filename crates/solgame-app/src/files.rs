@@ -58,7 +58,16 @@ fn absolute_env(key: &str) -> Option<PathBuf> {
 /// validates game IDs and backup names before constructing a path.
 pub trait Storage: Send + Sync {
     /// Publish complete bytes atomically. An occupied name returns AlreadyExists.
-    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
+    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.create_once_dated(path, bytes, None)
+    }
+    /// Like `create_once`, restoring the original timestamp where supported.
+    fn create_once_dated(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        modified: Option<SystemTime>,
+    ) -> io::Result<()>;
     /// Missing entries are errors. An existing entry may lack a timestamp.
     fn modified(&self, path: &Path) -> io::Result<Option<SystemTime>>;
     fn create_dir(&self, path: &Path) -> io::Result<()>;
@@ -137,8 +146,13 @@ impl Storage for FileStorage {
         publish_file(path, bytes, modified, |scratch, dest| rename(scratch, dest))
     }
 
-    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        publish_file(path, bytes, None, |scratch, dest| {
+    fn create_once_dated(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        modified: Option<SystemTime>,
+    ) -> io::Result<()> {
+        publish_file(path, bytes, modified, |scratch, dest| {
             hard_link(scratch, dest)?;
             let _ = remove_file(scratch);
             Ok(())
@@ -261,11 +275,17 @@ mod tests {
         assert_eq!(store.read(&path, 4)?, None);
         #[cfg(not(target_arch = "wasm32"))]
         concurrent_publication(store, &path)?;
-        store.create_once(&path, b"deal")?;
+        let original_date = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        store.create_once_dated(&path, b"deal", Some(original_date))?;
+        let kept_date = store.modified(&path)?;
+        if let Some(date) = kept_date {
+            assert_eq!(date, original_date);
+        }
         assert_eq!(
             store.create_once(&path, b"other").unwrap_err().kind(),
             io::ErrorKind::AlreadyExists
         );
+        assert_eq!(store.modified(&path)?, kept_date);
         assert!(store.list_up_to(&dir, 0)?.is_empty());
         assert_eq!(store.read(&path, 4)?.unwrap(), b"deal");
         assert_eq!(

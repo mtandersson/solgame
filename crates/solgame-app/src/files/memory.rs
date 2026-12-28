@@ -53,11 +53,22 @@ fn tree() -> MutexGuard<'static, Tree> {
 }
 
 impl Storage for MemoryStorage {
-    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    fn create_once_dated(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        modified: Option<SystemTime>,
+    ) -> io::Result<()> {
         let mut tree = self.lock();
         ensure_dirs(&mut tree, path.parent().ok_or(ErrorKind::InvalidInput)?)?;
         check_new(&tree, path)?;
-        tree.insert(path.into(), new_file(bytes.to_vec()));
+        tree.insert(
+            path.into(),
+            Node::File {
+                bytes: bytes.to_vec(),
+                modified: modified.unwrap_or_else(platform::wall_clock),
+            },
+        );
         (self.notify)(&tree, path);
         Ok(())
     }

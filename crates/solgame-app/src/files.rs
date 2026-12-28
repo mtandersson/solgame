@@ -56,7 +56,13 @@ fn absolute_env(key: &str) -> Option<PathBuf> {
 
 /// Whole player files, addressed by trusted application paths. The caller
 /// validates game IDs and backup names before constructing a path.
-pub trait Storage {
+pub trait Storage: Send + Sync {
+    /// Publish complete bytes atomically. An occupied name returns AlreadyExists.
+    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
+    /// Missing entries are errors. An existing entry may lack a timestamp.
+    fn modified(&self, path: &Path) -> io::Result<Option<SystemTime>>;
+    fn create_dir(&self, path: &Path) -> io::Result<()>;
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// Missing files return None. Reject links, directories and oversized files.
     fn read(&self, path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>>;
     /// Create parents and replace in one step. Restore dates where supported.
@@ -65,7 +71,10 @@ pub trait Storage {
     /// Removing a missing file succeeds.
     fn remove(&self, path: &Path) -> io::Result<()>;
     /// Immediate entry names, including directories, in unspecified order.
-    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>>;
+    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>> {
+        self.list_up_to(dir, usize::MAX)
+    }
+    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>>;
 }
 
 #[cfg(test)]
@@ -73,15 +82,23 @@ pub(crate) fn isolated_storage() -> impl Storage {
     memory::MemoryStorage::isolated()
 }
 
-pub fn storage() -> &'static dyn Storage {
+static DEFAULT: std::sync::LazyLock<std::sync::Arc<dyn Storage>> = std::sync::LazyLock::new(|| {
     #[cfg(target_arch = "wasm32")]
     {
-        &memory::BROWSER
+        memory::BROWSER.clone()
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        &FileStorage
+        std::sync::Arc::new(FileStorage)
     }
+});
+
+pub(crate) fn shared_storage() -> std::sync::Arc<dyn Storage> {
+    DEFAULT.clone()
+}
+
+pub fn storage() -> &'static dyn Storage {
+    DEFAULT.as_ref()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -117,40 +134,26 @@ impl Storage for FileStorage {
     }
 
     fn replace(&self, path: &Path, bytes: &[u8], modified: Option<SystemTime>) -> io::Result<()> {
-        use std::{
-            io::Write,
-            sync::atomic::{AtomicU64, Ordering},
-        };
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        if let Some(parent) = path.parent() {
-            create_dir_all(parent)?;
-        }
-        let nonce = crate::platform::wall_clock()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let scratch = path.with_file_name(format!(
-            ".solgame-{}-{nonce}-{}.tmp",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&scratch)?;
-        let result = (|| {
-            file.write_all(bytes)?;
-            if let Some(date) = modified {
-                let _ = file.set_modified(date);
-            }
-            file.sync_all()
-        })();
-        drop(file);
-        let result = result.and_then(|()| rename(&scratch, path));
-        if result.is_err() {
-            let _ = remove_file(&scratch);
-        }
-        result
+        publish_file(path, bytes, modified, |scratch, dest| rename(scratch, dest))
+    }
+
+    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        publish_file(path, bytes, None, |scratch, dest| {
+            hard_link(scratch, dest)?;
+            let _ = remove_file(scratch);
+            Ok(())
+        })
+    }
+
+    fn modified(&self, path: &Path) -> io::Result<Option<SystemTime>> {
+        Ok(symlink_metadata(path)?.modified().ok())
+    }
+
+    fn create_dir(&self, path: &Path) -> io::Result<()> {
+        create_dir(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        rename(from, to)
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {
@@ -160,22 +163,110 @@ impl Storage for FileStorage {
         }
     }
 
-    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>> {
+    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>> {
         read_dir(dir)?
+            .take(count)
             .map(|entry| entry.map(|e| e.file_name()))
             .collect()
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn publish_file(
+    path: &Path,
+    bytes: &[u8],
+    modified: Option<SystemTime>,
+    publish: impl FnOnce(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    use std::{
+        io::Write,
+        sync::atomic::{AtomicU64, Ordering},
+    };
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    if let Some(parent) = path.parent() {
+        create_dir_all(parent)?;
+    }
+    let nonce = crate::platform::wall_clock()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let scratch = path.with_file_name(format!(
+        ".solgame-{}-{nonce}-{}.tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&scratch)?;
+    let result = (|| {
+        file.write_all(bytes)?;
+        if let Some(date) = modified {
+            let _ = file.set_modified(date);
+        }
+        file.sync_all()
+    })();
+    drop(file);
+    let result = result.and_then(|()| publish(&scratch, path));
+    if result.is_err() {
+        let _ = remove_file(&scratch);
+    }
+    result?;
+    #[cfg(unix)]
+    if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+        File::open(dir)?.sync_all()?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn concurrent_publication(store: &dyn Storage, path: &Path) -> io::Result<()> {
+        let start = std::sync::Barrier::new(4);
+        let results = std::thread::scope(|scope| {
+            let writers = (0..4u8)
+                .map(|id| {
+                    let start = &start;
+                    scope.spawn(move || {
+                        start.wait();
+                        (id, store.create_once(path, &[id; 1024]))
+                    })
+                })
+                .collect::<Vec<_>>();
+            writers
+                .into_iter()
+                .map(|w| w.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        let mut winner = None;
+        for (id, result) in results {
+            match result {
+                Ok(()) => assert!(winner.replace(id).is_none()),
+                Err(err) => assert_eq!(err.kind(), io::ErrorKind::AlreadyExists),
+            }
+        }
+        assert_eq!(
+            store.read(path, 1024)?.unwrap(),
+            vec![winner.unwrap(); 1024]
+        );
+        store.remove(path)
+    }
+
     fn contract(store: &dyn Storage, root: &Path) -> io::Result<()> {
         let dir = root.join("saves");
         let path = dir.join("game.bin");
         assert_eq!(store.read(&path, 4)?, None);
-        store.replace(&path, b"deal", None)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        concurrent_publication(store, &path)?;
+        store.create_once(&path, b"deal")?;
+        assert_eq!(
+            store.create_once(&path, b"other").unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert!(store.list_up_to(&dir, 0)?.is_empty());
         assert_eq!(store.read(&path, 4)?.unwrap(), b"deal");
         assert_eq!(
             store.read(&path, 3).unwrap_err().kind(),

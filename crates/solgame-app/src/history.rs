@@ -1,16 +1,17 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
 use crate::{
-    files::{self as fs, OpenOptions},
+    files::{self, Storage},
     platform::{self, Instant},
     spec_game::SpecGame,
 };
 use solgame_core::scoring::Natural;
 use std::{
     collections::HashMap,
-    io::{self, Write},
-    path::PathBuf,
+    io,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
+    sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -418,46 +419,37 @@ impl Helped {
     }
 }
 
-fn changed(path: &std::path::Path) -> Option<SystemTime> {
-    fs::symlink_metadata(path).ok()?.modified().ok()
-}
-
 /// A history directory with one immutable record per native attempt.
 pub struct History {
+    storage: Arc<dyn Storage>,
     dir: PathBuf,
 }
 
 impl History {
     pub fn new(dir: PathBuf) -> Self {
-        Self { dir }
+        Self::with_storage(dir, files::shared_storage())
+    }
+
+    pub fn with_storage(dir: PathBuf, storage: Arc<dyn Storage>) -> Self {
+        Self { dir, storage }
+    }
+
+    fn changed(&self, path: &Path) -> Option<SystemTime> {
+        self.storage.modified(path).ok().flatten()
     }
 
     pub fn for_user() -> io::Result<Self> {
-        fs::data_dir()
+        files::data_dir()
             .map(|dir| Self::new(dir.join("history-v1/native")))
             .ok_or_else(|| io::Error::other("No user data directory"))
     }
 
     pub fn get(&self, id: AttemptId) -> io::Result<Option<Win>> {
-        read_record(&self.dir.join(id.key()), id, WIN_MAGIC)
+        self.read_record(&self.dir.join(id.key()), id, WIN_MAGIC)
     }
 
     fn list_ids(&self) -> io::Result<Vec<AttemptId>> {
-        let iter = match fs::read_dir(&self.dir) {
-            Ok(iter) => iter,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error),
-        };
-        let mut ids = Vec::new();
-        for (index, entry) in iter.enumerate() {
-            if index >= MAX_DIRECTORY_ENTRIES {
-                return Err(io::Error::other("History exceeds the directory scan limit"));
-            }
-            if let Some(id) = entry?.file_name().to_str().and_then(AttemptId::parse_key) {
-                ids.push(id);
-            }
-        }
-        Ok(ids)
+        self.outcome_ids(&self.dir)
     }
 
     /// One bounded pass over native wins. Abandoned attempts are not wins
@@ -493,15 +485,15 @@ impl History {
         // abandonment. A saved deal that was resumed and won is only a win.
         for outcome in Outcome::RECORDED {
             let (dir, magic) = self.folder(outcome);
-            for id in Self::outcome_ids(&dir)? {
+            for id in self.outcome_ids(&dir)? {
                 if !counted.insert(id.key()) {
                     continue;
                 }
                 let path = dir.join(id.key());
-                let deal = read_record(&path, id, magic)?.ok_or_else(|| {
+                let deal = self.read_record(&path, id, magic)?.ok_or_else(|| {
                     io::Error::other("Local history changed while reading totals")
                 })?;
-                let recorded = changed(&path);
+                let recorded = self.changed(&path);
                 log.push(Entry {
                     outcome: if helped.covers(&deal, recorded) {
                         Outcome::Helped
@@ -538,16 +530,19 @@ impl History {
     pub fn record_helped(&self, mut record: Win) -> io::Result<bool> {
         record.score = None;
         let (dir, magic) = self.folder(Outcome::Helped);
-        write_record(&dir, record, magic)
+        self.write_record(&dir, record, magic)
     }
 
     pub fn helped(&self) -> io::Result<Helped> {
         let (dir, magic) = self.folder(Outcome::Helped);
         let mut helped = Vec::new();
-        for id in Self::outcome_ids(&dir)? {
+        for id in self.outcome_ids(&dir)? {
             let path = dir.join(id.key());
-            let shown = changed(&path);
-            helped.extend(read_record(&path, id, magic)?.map(|record| (record, shown)));
+            let shown = self.changed(&path);
+            helped.extend(
+                self.read_record(&path, id, magic)?
+                    .map(|record| (record, shown)),
+            );
         }
         Ok(Helped(helped))
     }
@@ -556,21 +551,25 @@ impl History {
     /// as any other deal.
     pub fn record_warned(&self, mut record: Win) -> io::Result<bool> {
         record.score = None;
-        write_record(&self.warned_dir(), record, WARNED_MAGIC)
+        self.write_record(&self.warned_dir(), record, WARNED_MAGIC)
     }
 
     /// The attempts that had the warning about lost deals on. It is only a mark, so
     /// the statistics do without it if it cannot be read.
     pub fn warned(&self) -> std::collections::HashSet<AttemptId> {
-        let ids = Self::outcome_ids(&self.warned_dir()).unwrap_or_else(|error| {
-            eprintln!("Could not read which deals had the warning on: {error}");
-            Vec::new()
-        });
+        let ids = self
+            .outcome_ids(&self.warned_dir())
+            .unwrap_or_else(|error| {
+                eprintln!("Could not read which deals had the warning on: {error}");
+                Vec::new()
+            });
         ids.into_iter().collect()
     }
 
     pub fn is_warned(&self, id: AttemptId) -> bool {
-        fs::exists(self.warned_dir().join(id.key())).unwrap_or(false)
+        self.storage
+            .modified(&self.warned_dir().join(id.key()))
+            .is_ok()
     }
 
     fn warned_dir(&self) -> PathBuf {
@@ -578,20 +577,20 @@ impl History {
     }
 
     pub fn record_lost(&self, record: Win) -> io::Result<bool> {
-        write_record(&self.dir.join("lost"), record, LOST_MAGIC)
+        self.write_record(&self.dir.join("lost"), record, LOST_MAGIC)
     }
-    fn outcome_ids(dir: &std::path::Path) -> io::Result<Vec<AttemptId>> {
-        let iter = match fs::read_dir(dir) {
+    fn outcome_ids(&self, dir: &Path) -> io::Result<Vec<AttemptId>> {
+        let iter = match self.storage.list_up_to(dir, MAX_DIRECTORY_ENTRIES + 1) {
             Ok(iter) => iter,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(error),
         };
         let mut ids = Vec::new();
-        for (index, entry) in iter.enumerate() {
+        for (index, entry) in iter.into_iter().enumerate() {
             if index >= MAX_DIRECTORY_ENTRIES {
                 return Err(io::Error::other("History exceeds the directory scan limit"));
             }
-            if let Some(id) = entry?.file_name().to_str().and_then(AttemptId::parse_key) {
+            if let Some(id) = entry.to_str().and_then(AttemptId::parse_key) {
                 ids.push(id);
             }
         }
@@ -600,7 +599,7 @@ impl History {
 
     #[cfg(test)]
     fn get_abandoned(&self, id: AttemptId) -> io::Result<Option<Win>> {
-        read_record(&self.abandoned_dir().join(id.key()), id, ABANDON_MAGIC)
+        self.read_record(&self.abandoned_dir().join(id.key()), id, ABANDON_MAGIC)
     }
 
     /// Persist an abandoned deal once. A deal that was lost, or left before,
@@ -611,18 +610,18 @@ impl History {
             (self.abandoned_dir(), ABANDON_MAGIC),
         ] {
             let path = dir.join(record.attempt.key());
-            if let Some(known) = read_record(&path, record.attempt, magic)? {
+            if let Some(known) = self.read_record(&path, record.attempt, magic)? {
                 if record.score.is_some() && known.score != record.score {
-                    replace_record(&dir, record, magic)?;
+                    self.replace_record(&dir, record, magic)?;
                 }
                 return Ok(false);
             }
         }
-        write_record(&self.abandoned_dir(), record, ABANDON_MAGIC)
+        self.write_record(&self.abandoned_dir(), record, ABANDON_MAGIC)
     }
 
     pub fn win_date(&self, id: AttemptId) -> Option<SystemTime> {
-        changed(&self.dir.join(id.key()))
+        self.changed(&self.dir.join(id.key()))
     }
 
     /// Validate every candidate before moving any records. Retain the original
@@ -635,9 +634,10 @@ impl History {
             ("abandoned", ABANDON_MAGIC),
         ] {
             let dir = self.dir.join(folder);
-            for id in Self::outcome_ids(&dir)? {
+            for id in self.outcome_ids(&dir)? {
                 let path = dir.join(id.key());
-                let record = read_record(&path, id, magic)?
+                let record = self
+                    .read_record(&path, id, magic)?
                     .ok_or_else(|| io::Error::other("History changed during reset"))?;
                 if game.is_none_or(|v| record.deal.variant == v) {
                     files.push((path, folder, id.key()));
@@ -650,16 +650,16 @@ impl History {
         let backup = self
             .dir
             .join(format!("reset-backup-{}", AttemptId::new().key()));
-        fs::create_dir(&backup)?;
+        self.storage.create_dir(&backup)?;
         for folder in ["lost", "abandoned"] {
-            fs::create_dir(backup.join(folder))?;
+            self.storage.create_dir(&backup.join(folder))?;
         }
-        let mut moved = Vec::new();
+        let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
         for (source, folder, name) in files {
             let target = backup.join(folder).join(name);
-            if let Err(error) = fs::rename(&source, &target) {
+            if let Err(error) = self.storage.rename(&source, &target) {
                 for (old, new) in moved.into_iter().rev() {
-                    fs::rename(new, old)?;
+                    self.storage.rename(&new, &old)?;
                 }
                 return Err(error);
             }
@@ -678,8 +678,8 @@ impl History {
         found.retain(|(deal, listed)| {
             Outcome::RECORDED.into_iter().find_map(|best| {
                 let path = self.folder(best).0.join(deal.attempt.key());
-                fs::symlink_metadata(&path).ok()?;
-                Some(if helped.covers(deal, changed(&path)) {
+                let modified = self.storage.modified(&path).ok()?;
+                Some(if helped.covers(deal, modified) {
                     Outcome::Helped
                 } else {
                     best
@@ -699,10 +699,10 @@ impl History {
                 continue;
             }
             let (dir, magic) = self.folder(outcome);
-            for id in Self::outcome_ids(&dir)? {
+            for id in self.outcome_ids(&dir)? {
                 let path = dir.join(id.key());
-                if let Some(record) = read_record(&path, id, magic)? {
-                    let outcome = if helped.covers(&record, changed(&path)) {
+                if let Some(record) = self.read_record(&path, id, magic)? {
+                    let outcome = if helped.covers(&record, self.changed(&path)) {
                         // Once each, by its best ending.
                         if !listed.insert(id.key()) {
                             continue;
@@ -805,8 +805,43 @@ impl History {
     /// True for a newly persisted win; false for an identical record already
     /// on disk. Existing files are never replaced, even if unreadable.
     pub fn record(&self, win: Win) -> io::Result<bool> {
-        write_record(&self.dir, win, WIN_MAGIC)
+        self.write_record(&self.dir, win, WIN_MAGIC)
     }
+    fn read_record(&self, path: &Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
+        self.storage
+            .read(path, MAX_RECORD_BYTES)?
+            .map(|bytes| decode(id, &bytes, magic))
+            .transpose()
+    }
+
+    fn replace_record(&self, dir: &Path, win: Win, magic: &str) -> io::Result<()> {
+        let bytes = checked_record(win, magic)?;
+        self.storage
+            .replace(&dir.join(win.attempt.key()), bytes.as_bytes(), None)
+    }
+
+    fn write_record(&self, dir: &Path, win: Win, magic: &str) -> io::Result<bool> {
+        let bytes = checked_record(win, magic)?;
+        let dest = dir.join(win.attempt.key());
+        match self.storage.create_once(&dest, bytes.as_bytes()) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                match self.read_record(&dest, win.attempt, magic)? {
+                    // Abandonment is first-wins. A win must match exactly.
+                    Some(existing) if magic != WIN_MAGIC || existing == win => Ok(false),
+                    _ => Err(error),
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+}
+
+fn checked_record(win: Win, magic: &str) -> io::Result<String> {
+    if let Some(score) = win.score {
+        validate_score(win.deal.variant, score)?;
+    }
+    Ok(encode(win, magic))
 }
 
 const WIN_MAGIC: &str = "SOLGAME-WIN-1";
@@ -814,13 +849,6 @@ const LOST_MAGIC: &str = "SOLGAME-LOST-1";
 const ABANDON_MAGIC: &str = "SOLGAME-ABANDON-1";
 const HELPED_MAGIC: &str = "SOLGAME-HELPED-1";
 const WARNED_MAGIC: &str = "SOLGAME-WARNED-1";
-
-fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
-    fs::storage()
-        .read(path, MAX_RECORD_BYTES)?
-        .map(|bytes| decode(id, &bytes, magic))
-        .transpose()
-}
 
 /// Check the content of a record from a backup. `folder` is empty for a win.
 pub(crate) fn parse_record(folder: &str, name: &str, bytes: &[u8]) -> Option<Win> {
@@ -836,68 +864,6 @@ pub(crate) fn parse_record(folder: &str, name: &str, bytes: &[u8]) -> Option<Win
         return None;
     }
     decode(AttemptId::parse_key(name)?, bytes, magic).ok()
-}
-
-/// Write a complete hidden record, ready to be published under its own name.
-fn stage_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<PathBuf> {
-    if let Some(score) = win.score {
-        validate_score(win.deal.variant, score)?;
-    }
-    fs::create_dir_all(dir)?;
-    let scratch = dir.join(format!(
-        ".{}-{}.tmp",
-        win.attempt.key(),
-        AttemptId::new().key()
-    ));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&scratch)?;
-    let ready = file
-        .write_all(encode(win, magic).as_bytes())
-        .and_then(|_| file.sync_all());
-    drop(file);
-    if let Err(error) = ready {
-        let _ = fs::remove_file(scratch);
-        return Err(error);
-    }
-    Ok(scratch)
-}
-
-fn replace_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<()> {
-    let scratch = stage_record(dir, win, magic)?;
-    if let Err(error) = fs::rename(&scratch, dir.join(win.attempt.key())) {
-        let _ = fs::remove_file(scratch);
-        return Err(error);
-    }
-    #[cfg(unix)]
-    fs::File::open(dir)?.sync_all()?;
-    Ok(())
-}
-
-fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
-    let scratch = stage_record(dir, win, magic)?;
-    let dest = dir.join(win.attempt.key());
-    // Link rather than rename so a concurrent writer cannot overwrite a
-    // prior record. A failed/interrupted write only leaves a hidden temp.
-    let result = fs::hard_link(&scratch, &dest);
-    let _ = fs::remove_file(scratch);
-    match result {
-        Ok(()) => {
-            #[cfg(unix)]
-            fs::File::open(dir)?.sync_all()?;
-            Ok(true)
-        }
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            match read_record(&dest, win.attempt, magic)? {
-                // Abandonment is first-wins; a win must match exactly.
-                Some(_) if magic != WIN_MAGIC => Ok(false),
-                Some(existing) if existing == win => Ok(false),
-                _ => Err(error),
-            }
-        }
-        Err(error) => Err(error),
-    }
 }
 
 fn encode(win: Win, magic: &str) -> String {
@@ -1005,6 +971,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     #[test]
     fn history_keys_and_aliases_round_trip_without_collisions() {
         let mut keys = std::collections::HashSet::new();
@@ -1079,6 +1046,34 @@ mod tests {
             shuffle_version: 1,
             seed: 5,
         }
+    }
+
+    #[test]
+    fn isolated_history_preserves_the_first_win_and_archives_it_on_reset() -> io::Result<()> {
+        let store = Arc::new(files::isolated_storage());
+        let dir = PathBuf::from("/data/history");
+        let history = History::with_storage(dir.clone(), store.clone());
+        let win = Attempt::start(deal()).won(7);
+        assert!(history.record(win)?);
+        assert!(!history.record(win)?);
+        let conflicting = Win {
+            moves: win.moves + 1,
+            ..win
+        };
+        assert_eq!(
+            history.record(conflicting).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(history.get(win.attempt)?, Some(win));
+        assert!(history.win_date(win.attempt).is_some());
+        assert_eq!(history.summary()?.for_variant(win.deal.variant).wins, 1);
+        history.reset(None)?;
+        assert_eq!(history.get(win.attempt)?, None);
+        let entries = store.list(&dir)?;
+        assert_eq!(entries.len(), 1);
+        let archive = History::with_storage(dir.join(&entries[0]), store);
+        assert_eq!(archive.get(win.attempt)?, Some(win));
+        Ok(())
     }
 
     #[test]
@@ -1443,7 +1438,7 @@ mod tests {
         };
         assert!(history.record_lost(lost)?);
         assert_eq!(
-            read_record(
+            history.read_record(
                 &dir.join("lost").join(lost.attempt.key()),
                 lost.attempt,
                 LOST_MAGIC
@@ -1692,7 +1687,7 @@ mod tests {
         assert!(history.record(standard)?);
         assert_eq!(history.get(vegas.attempt)?, Some(vegas));
         assert_eq!(
-            read_record(
+            history.read_record(
                 &dir.join("lost").join(lost.attempt.key()),
                 lost.attempt,
                 LOST_MAGIC

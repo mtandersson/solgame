@@ -114,8 +114,14 @@ The browser uses `MemoryStorage` with a callback that queues changes for Indexed
 A successful replacement updates the in-memory file immediately. The page reports
 any later transaction failure. Tests can pass an isolated store without a callback.
 
-Checkpoint locks, exclusive publication of history records and settings that
-deliberately follow links still use the lower-level operations in `files.rs`.
+`History::with_storage` accepts a shared store for all history operations.
+`Storage::create_once` publishes a complete record under an unused name. The
+native store links a synced temporary file and the memory store holds its lock
+through insertion. History checks existing wins for an exact match and limits
+directory scans even when entries have invalid names.
+
+Checkpoint locks and settings that deliberately follow links still use the
+lower-level operations in `files.rs`.
 Both APIs see the same files on each platform.
 
 `appearance/config_fs.rs` reads and writes the settings files, and replaces each

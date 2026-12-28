@@ -6,7 +6,7 @@ use std::{
     ffi::OsString,
     io::{self, ErrorKind, Read, Write},
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError},
     time::SystemTime,
 };
 
@@ -22,10 +22,12 @@ enum Node {
 type Tree = BTreeMap<PathBuf, Node>;
 use super::Storage;
 
-pub(super) static BROWSER: MemoryStorage = MemoryStorage {
-    files: Mutex::new(BTreeMap::new()),
-    notify: changed,
-};
+pub(super) static BROWSER: LazyLock<Arc<MemoryStorage>> = LazyLock::new(|| {
+    Arc::new(MemoryStorage {
+        files: Mutex::new(BTreeMap::new()),
+        notify: changed,
+    })
+});
 
 pub(super) struct MemoryStorage {
     files: Mutex<Tree>,
@@ -51,6 +53,44 @@ fn tree() -> MutexGuard<'static, Tree> {
 }
 
 impl Storage for MemoryStorage {
+    fn create_once(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        let mut tree = self.lock();
+        ensure_dirs(&mut tree, path.parent().ok_or(ErrorKind::InvalidInput)?)?;
+        check_new(&tree, path)?;
+        tree.insert(path.into(), new_file(bytes.to_vec()));
+        (self.notify)(&tree, path);
+        Ok(())
+    }
+
+    fn modified(&self, path: &Path) -> io::Result<Option<SystemTime>> {
+        match self.lock().get(path) {
+            Some(Node::File { modified, .. }) => Ok(Some(*modified)),
+            Some(Node::Dir) => Ok(None),
+            None => error(ErrorKind::NotFound),
+        }
+    }
+
+    fn create_dir(&self, path: &Path) -> io::Result<()> {
+        let mut tree = self.lock();
+        check_new(&tree, path)?;
+        tree.insert(path.into(), Node::Dir);
+        Ok(())
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let mut tree = self.lock();
+        let node = file_node(&tree, from)?;
+        if is_dir(&tree, to) {
+            return error(ErrorKind::IsADirectory);
+        }
+        check_parent(&tree, to)?;
+        tree.remove(from);
+        tree.insert(to.into(), node);
+        (self.notify)(&tree, from);
+        (self.notify)(&tree, to);
+        Ok(())
+    }
+
     fn read(&self, path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
         let tree = self.lock();
         match tree.get(path) {
@@ -92,8 +132,8 @@ impl Storage for MemoryStorage {
         }
     }
 
-    fn list(&self, dir: &Path) -> io::Result<Vec<OsString>> {
-        Ok(entries(&self.lock(), dir)?
+    fn list_up_to(&self, dir: &Path, count: usize) -> io::Result<Vec<OsString>> {
+        Ok(entries(&self.lock(), dir, count)?
             .into_iter()
             .map(|e| e.file_name())
             .collect())
@@ -332,18 +372,7 @@ pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
 
 /// Move a file, replacing any file already at `to`. Directories are never moved.
 pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
-    let (from, to) = (from.as_ref(), to.as_ref());
-    let mut tree = tree();
-    let node = file_node(&tree, from)?;
-    if is_dir(&tree, to) {
-        return error(ErrorKind::IsADirectory);
-    }
-    check_parent(&tree, to)?;
-    tree.remove(from);
-    tree.insert(to.into(), node);
-    changed(&tree, from);
-    changed(&tree, to);
-    Ok(())
+    BROWSER.rename(from.as_ref(), to.as_ref())
 }
 
 /// Give a finished file a second name. Unlike on disk the two are then separate,
@@ -367,11 +396,7 @@ fn file_node(tree: &Tree, path: &Path) -> io::Result<Node> {
 }
 
 pub fn create_dir(path: impl AsRef<Path>) -> io::Result<()> {
-    let path = path.as_ref();
-    let mut tree = tree();
-    check_new(&tree, path)?;
-    tree.insert(path.into(), Node::Dir);
-    Ok(())
+    BROWSER.create_dir(path.as_ref())
 }
 
 pub fn create_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
@@ -425,10 +450,12 @@ impl DirEntry {
 }
 
 pub fn read_dir(path: impl AsRef<Path>) -> io::Result<impl Iterator<Item = io::Result<DirEntry>>> {
-    Ok(entries(&tree(), path.as_ref())?.into_iter().map(Ok))
+    Ok(entries(&tree(), path.as_ref(), usize::MAX)?
+        .into_iter()
+        .map(Ok))
 }
 
-fn entries(tree: &Tree, path: &Path) -> io::Result<Vec<DirEntry>> {
+fn entries(tree: &Tree, path: &Path, count: usize) -> io::Result<Vec<DirEntry>> {
     if !is_dir(tree, path) {
         return error(if tree.contains_key(path) {
             ErrorKind::NotADirectory
@@ -441,6 +468,7 @@ fn entries(tree: &Tree, path: &Path) -> io::Result<Vec<DirEntry>> {
         .map(|(entry, _)| entry)
         .take_while(|entry| entry.starts_with(path))
         .filter(|entry| entry.parent() == Some(path))
+        .take(count)
         .map(|entry| DirEntry(entry.clone()))
         .collect();
     Ok(entries)

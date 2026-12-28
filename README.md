@@ -59,7 +59,9 @@ protocols before starting input. For an iTerm2-compatible terminal use
 `--tui-graphics=iterm2`: iTerm2 has no equivalent graphics capability
 reply and relies on terminal environment hints plus a valid cell-size reply. Terminal multiplexers (tmux, GNU Screen)
 use text without changing passthrough settings. Unavailable protocols, very
-small terminals and image-encoding failures keep the text board. A title
+small terminals and image-encoding failures keep the text board. Kitty also
+requires ANSI colour for its image placements: unset a nonempty `NO_COLOR`
+to use it. A title
 suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
 bounded image instead of disabling graphics (Sixel uses a conservative
 1000 × 1000 pixel maximum to avoid clipping in XTerm). Dense tables scroll to the

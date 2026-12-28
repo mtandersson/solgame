@@ -17,13 +17,13 @@ use crate::{
     series, start_seed, switch_game_with_autosave, view_options, Action, Appearance, Hints,
     SwitchOutcome,
 };
-use board::Board;
+use board::{Board, DragPreview, Projection};
 use chooser::{Choice, Chooser};
 use ratatui::{
     crossterm::{
         event::{
-            self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
-            KeyModifiers, MouseButton, MouseEventKind,
+            self, DisableFocusChange, DisableMouseCapture, EnableFocusChange, EnableMouseCapture,
+            Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
         },
         execute,
     },
@@ -35,7 +35,7 @@ use ratatui::{
 };
 use solgame_app::host::PlayKey as Key;
 use solgame_app::{
-    generic_table::GenericTable,
+    generic_table::{GenericTable, Spot},
     history::{AttemptId, History, Win},
     host::play_keys,
     resume::Store,
@@ -63,14 +63,14 @@ G, F10        choose a game
 Esc           let go of the card, close
 Ctrl+Q        quit; the deal is kept
 
-The mouse works too: click a card, then where it goes.";
+The mouse works too: drag a card or run, or click it then where it goes.";
 
 pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     let mut app = App::start();
     app.graphics_requested = graphics_requested;
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
-        let _ = execute!(io::stdout(), DisableMouseCapture);
+        let _ = execute!(io::stdout(), DisableMouseCapture, DisableFocusChange);
         hook(panic);
     }));
     let mut terminal = ratatui::try_init()
@@ -86,9 +86,13 @@ pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     if graphics_requested {
         app.graphics_fallback = Some("build with tui-graphics");
     }
-    let result = execute!(io::stdout(), EnableMouseCapture)
+    let result = execute!(io::stdout(), EnableMouseCapture, EnableFocusChange)
         .and_then(|()| app.play(&mut terminal))
-        .and(execute!(io::stdout(), DisableMouseCapture));
+        .and(execute!(
+            io::stdout(),
+            DisableMouseCapture,
+            DisableFocusChange
+        ));
     #[cfg(feature = "tui-graphics")]
     if let Some(graphics) = &mut app.graphics {
         let _ = graphics.erase();
@@ -102,9 +106,20 @@ pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     result
 }
 
+#[derive(Clone, Copy)]
+struct MousePress {
+    at: (u16, u16),
+    from: Option<Spot>,
+    projection: Projection,
+    stamp: (AttemptId, usize),
+    moved: bool,
+    drag: Option<DragPreview>,
+}
+
 struct App {
     graphics_requested: bool,
     graphics_fallback: Option<&'static str>,
+    mouse_press: Option<MousePress>,
     #[cfg(feature = "tui-graphics")]
     graphics: Option<graphics::Graphics>,
     table: GenericTable,
@@ -195,6 +210,7 @@ impl App {
         Self {
             graphics_requested: false,
             graphics_fallback: None,
+            mouse_press: None,
             #[cfg(feature = "tui-graphics")]
             graphics: None,
             seen: (table.attempt_state().0, 0),
@@ -221,6 +237,8 @@ impl App {
     fn play(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         while !self.quit {
             #[cfg(feature = "tui-graphics")]
+            let drag = self.drag_visual();
+            #[cfg(feature = "tui-graphics")]
             if let Some(graphics) = &mut self.graphics {
                 // Capture the same physical cell rectangle the frame and input use.
                 terminal.autoresize()?;
@@ -232,6 +250,7 @@ impl App {
                     hint,
                     middle,
                     self.chooser.is_none() && self.help.is_none(),
+                    drag,
                 ) {
                     graphics.erase()?;
                     terminal.clear()?;
@@ -243,8 +262,14 @@ impl App {
                 let area = Rect::new(0, 0, size.width, size.height);
                 // Everything that waits is handled before the next drawing.
                 loop {
-                    self.event(event::read()?, area);
-                    if self.quit || self.redraw_between_events() || !event::poll(Duration::ZERO)? {
+                    let input = event::read()?;
+                    let resized = matches!(input, Event::Resize(..) | Event::FocusLost);
+                    self.event(input, area);
+                    if self.quit
+                        || resized
+                        || self.redraw_between_events()
+                        || !event::poll(Duration::ZERO)?
+                    {
                         break;
                     }
                 }
@@ -262,6 +287,9 @@ impl App {
     // A graphics session draws each event's new snapshot before processing
     // further input, including a queued resize. Text-only keeps its batching.
     fn redraw_between_events(&self) -> bool {
+        if self.mouse_press.is_some() {
+            return true;
+        }
         #[cfg(feature = "tui-graphics")]
         {
             self.graphics.is_some()
@@ -283,18 +311,26 @@ impl App {
             Event::Key(key) if key.kind != KeyEventKind::Release => self.key(key),
             Event::Mouse(mouse) => match mouse.kind {
                 MouseEventKind::Down(MouseButton::Left) => {
-                    self.click(area, mouse.column, mouse.row);
+                    self.mouse_down(area, mouse.column, mouse.row)
+                }
+                MouseEventKind::Drag(MouseButton::Left) => {
+                    self.mouse_drag(area, mouse.column, mouse.row)
+                }
+                MouseEventKind::Up(MouseButton::Left) => {
+                    self.mouse_up(area, mouse.column, mouse.row)
                 }
                 MouseEventKind::ScrollUp => self.scroll(-1),
                 MouseEventKind::ScrollDown => self.scroll(1),
                 _ => {}
             },
+            Event::Resize(..) | Event::FocusLost => self.mouse_press = None,
             _ => {}
         }
         self.settle();
     }
 
     fn scroll(&mut self, step: i16) {
+        self.mouse_press = None;
         if let Some(chooser) = &mut self.chooser {
             chooser.step(isize::from(step));
         } else if let Some(line) = &mut self.help {
@@ -302,35 +338,127 @@ impl App {
         }
     }
 
-    fn click(&mut self, area: Rect, column: u16, row: u16) {
-        self.error = None;
-        if self.help.take().is_some() {
-            return;
+    fn drag_visual(&self) -> Option<DragPreview> {
+        let press = self.mouse_press?;
+        if press.moved && press.stamp == self.table.move_stamp() {
+            press.drag
+        } else {
+            None
         }
-        if self.chooser.is_some() {
+    }
+
+    fn matches_displayed(&self, _middle: Rect) -> bool {
+        #[cfg(feature = "tui-graphics")]
+        if let Some(graphics) = &self.graphics {
+            if graphics.has_picture() {
+                return graphics.matches_displayed(
+                    &self.table,
+                    self.hints.actions.get(self.hints.index).copied(),
+                    _middle,
+                    self.drag_visual(),
+                );
+            }
+        }
+        true
+    }
+
+    fn mouse_down(&mut self, area: Rect, column: u16, row: u16) {
+        self.error = None;
+        if self.help.take().is_some() || self.chooser.is_some() {
+            self.mouse_press = None;
             return;
         }
         let [_, middle, _] = parts(area);
-        #[cfg(feature = "tui-graphics")]
-        if self.graphics.as_ref().is_some_and(|g| {
-            g.has_picture()
-                && !g.matches_displayed(
-                    &self.table,
-                    self.hints.actions.get(self.hints.index).copied(),
-                    middle,
-                )
-        }) {
-            return; // A move, focus change or resize is waiting to be drawn.
+        if !self.matches_displayed(middle) {
+            self.mouse_press = None;
+            return;
+        }
+        let board = self.board(middle);
+        let at = (column, row);
+        let from = board.hit(column, row);
+        let drag = from.and_then(|spot| {
+            let (zone, first) = self.table.lift(spot)?;
+            let last = if self.table.lifts_alone(spot) {
+                first
+            } else {
+                usize::MAX
+            };
+            Some(DragPreview {
+                zone,
+                first,
+                last,
+                origin: at,
+                pointer: at,
+            })
+        });
+        // Do not play any pointer action on press. In particular clicking
+        // stock/pairs or a one-press game must not accidentally commit a drag.
+        self.mouse_press = Some(MousePress {
+            at,
+            from,
+            projection: board.projection(),
+            stamp: self.table.move_stamp(),
+            moved: false,
+            drag,
+        });
+    }
+
+    fn mouse_drag(&mut self, area: Rect, column: u16, row: u16) {
+        let [_, middle, _] = parts(area);
+        let projection = self.board(middle).projection();
+        let stamp = self.table.move_stamp();
+        let Some(press) = &mut self.mouse_press else {
+            return;
+        };
+        if press.projection != projection || press.stamp != stamp {
+            self.mouse_press = None;
+            return;
+        }
+        let at = (column, row);
+        press.moved |= press.at != at;
+        if let Some(drag) = &mut press.drag {
+            drag.pointer = at;
+        }
+    }
+
+    fn mouse_up(&mut self, area: Rect, column: u16, row: u16) {
+        let [_, middle, _] = parts(area);
+        let shown = self.matches_displayed(middle);
+        let Some(press) = self.mouse_press.take() else {
+            return;
+        };
+        let board = self.board(middle);
+        if !shown
+            || press.stamp != self.table.move_stamp()
+            || press.projection != board.projection()
+            || self.chooser.is_some()
+            || self.help.is_some()
+        {
+            return;
         }
         self.confirm = None;
         self.table.begin_command();
-        match self.board(middle).hit(column, row) {
-            Some(spot) => self.table.activate(spot),
-            None => self.table.cancel(),
+        if press.moved || press.at != (column, row) {
+            let target = board.hit(column, row);
+            if let (Some(from), Some(_), Some(to)) = (press.from, press.drag, target) {
+                if !GenericTable::same_pile(from, to) {
+                    self.table.transfer(from, to);
+                    return;
+                }
+            }
+            // Same-pile release, non-liftable card or the space outside a pile
+            // merely returns the preview; never turn a failed drag into a click.
+            self.table.cancel();
+        } else {
+            match press.from {
+                Some(spot) => self.table.activate(spot),
+                None => self.table.cancel(),
+            }
         }
     }
 
     fn key(&mut self, key: KeyEvent) {
+        self.mouse_press = None;
         self.error = None;
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         if ctrl && matches!(key.code, KeyCode::Char('q' | 'c')) {
@@ -443,6 +571,7 @@ impl App {
 
     /// Another deal has come on the table.
     fn dealt(&mut self, resumed: bool) {
+        self.mouse_press = None;
         self.hints.clear();
         self.confirm = None;
         self.table.inherit_autoplay(self.session_auto, !resumed);
@@ -454,7 +583,10 @@ impl App {
     /// Play for the player where Auto or Finish does.
     fn tick(&mut self) {
         let now = self.table.clock().now();
-        let blocked = self.chooser.is_some() || self.help.is_some() || self.confirm.is_some();
+        let blocked = self.chooser.is_some()
+            || self.help.is_some()
+            || self.confirm.is_some()
+            || self.mouse_press.is_some();
         self.table.set_clock_paused(
             self.chooser.is_some()
                 || self.help.is_some()
@@ -617,7 +749,7 @@ impl App {
                 graphics.render(frame, middle);
             }
         } else {
-            board.draw(&self.table, hint, frame.buffer_mut());
+            board.draw(&self.table, hint, self.drag_visual(), frame.buffer_mut());
         }
 
         let keys = " Enter play  D stock  U undo  H hint  N new  G games  ? help  Ctrl+Q quit";

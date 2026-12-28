@@ -1,6 +1,6 @@
 //! Optional native terminal graphics. One opaque, clipped picture of the board
 //! avoids protocol-dependent card overlap; input uses the exact same projection.
-use super::board::{Board, Look, Picture};
+use super::board::{Board, DragPreview, Look, Picture};
 use ratatui::{
     layout::{Rect, Size},
     style::Color,
@@ -173,6 +173,7 @@ fn glyph(c: char) -> [u8; 7] {
         'K' => [17, 18, 20, 24, 20, 18, 17],
         'T' => [31, 4, 4, 4, 4, 4, 4],
         'o' => [0, 0, 14, 17, 17, 17, 14],
+        'k' => [16, 16, 18, 20, 24, 20, 18],
         '/' => [1, 2, 2, 4, 8, 8, 16],
         '♣' => [4, 14, 4, 31, 14, 4, 14],
         '♦' => [4, 14, 31, 31, 31, 14, 4],
@@ -190,6 +191,7 @@ fn label(
     badge: bool,
     em: u32,
 ) {
+    let text = if text == "Joker" { "Jok" } else { text };
     let count = text.chars().count() as u32;
     if count == 0 {
         return;
@@ -197,11 +199,11 @@ fn label(
     let scale = (em / 4)
         .max(1)
         .min(card.0 / (6 * count + 2))
-        .min(card.1 / 9);
+        .min(card.1 / 10);
     if scale == 0 {
         return;
     }
-    let w = (6 * count + 2) * scale;
+    let w = (6 * count + 1) * scale;
     let h = 9 * scale;
     let (x0, y0) = (at.0 + i64::from(scale), at.1 + i64::from(scale));
     let put = |image: &mut RgbaImage, x: i64, y: i64, colour: Rgba<u8>| {
@@ -404,6 +406,7 @@ impl Graphics {
         hint: Option<Action>,
         area: Rect,
         allowed: bool,
+        drag: Option<DragPreview>,
     ) -> bool {
         let detected = ratatui::crossterm::terminal::window_size()
             .ok()
@@ -413,7 +416,7 @@ impl Graphics {
                 (width > 0 && height > 0).then_some(FontSize::new(width, height))
             })
             .unwrap_or(self.font);
-        self.prepare_with_font(table, hint, area, allowed, detected)
+        self.prepare_with_font(table, hint, area, allowed, detected, drag)
     }
 
     fn prepare_with_font(
@@ -423,6 +426,7 @@ impl Graphics {
         area: Rect,
         allowed: bool,
         detected: FontSize,
+        drag: Option<DragPreview>,
     ) -> bool {
         let font_changed = detected.width != self.font.width || detected.height != self.font.height;
         self.font = detected;
@@ -434,7 +438,7 @@ impl Graphics {
             None
         } else if let Some(viewport) = viewport(self.kind, self.font, area) {
             self.fallback = None;
-            Some(Board::graphical(table, viewport).picture(table, hint))
+            Some(Board::graphical(table, viewport).picture(table, hint, drag))
         } else {
             self.fallback = Some("pane or font too small/large; resize");
             None
@@ -488,6 +492,36 @@ impl Graphics {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn for_test() -> Self {
+        Self {
+            font: FontSize::new(6, 12),
+            kind: ProtocolType::Kitty,
+            compress: false,
+            art: Art::default(),
+            current: None,
+            container: None,
+            fallback: None,
+            id: 42,
+            transmitted: std::cell::Cell::new(false),
+            displayed: std::cell::Cell::new(false),
+            failed: false,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn show_for_test(
+        &mut self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        area: Rect,
+        allowed: bool,
+        drag: Option<DragPreview>,
+    ) {
+        self.prepare_with_font(table, hint, area, allowed, self.font, drag);
+        self.displayed.set(self.current.is_some());
+    }
+
     pub(super) fn has_picture(&self) -> bool {
         self.current.is_some()
     }
@@ -498,11 +532,12 @@ impl Graphics {
         table: &GenericTable,
         hint: Option<Action>,
         area: Rect,
+        drag: Option<DragPreview>,
     ) -> bool {
         self.displayed.get()
             && self.container == Some(area)
             && self.current.as_ref().is_some_and(|(picture, _)| {
-                *picture == Board::graphical(table, picture.area).picture(table, hint)
+                *picture == Board::graphical(table, picture.area).picture(table, hint, drag)
             })
     }
 
@@ -711,7 +746,7 @@ mod tests {
         for &variant in SpecGame::all() {
             let table = GenericTable::new(variant.id(), 1).unwrap();
             let board = Board::graphical(&table, area);
-            let picture = board.picture(&table, None);
+            let picture = board.picture(&table, None, None);
             assert!(
                 picture.height >= 3 && !picture.cards.is_empty(),
                 "{} no image",
@@ -744,6 +779,97 @@ mod tests {
     }
 
     #[test]
+    fn actual_images_cover_fans_jokers_and_dense_boards_at_different_viewports() {
+        use solgame_app::spec_game::SpecGame;
+        use solgame_core::engine::ZoneRole;
+        let dense = SpecGame::all()
+            .iter()
+            .max_by_key(|variant| variant.spec().zones.len())
+            .unwrap()
+            .id();
+        let tiny_font = FontSize::new(4, 6);
+        for id in [
+            "klondike-draw3",
+            "joker-freecell",
+            "pyramid-single-pass",
+            "golf-non-wrapping",
+            dense,
+        ] {
+            let mut table = GenericTable::new(id, 5).unwrap();
+            let waste = table.game.spec().first_of(ZoneRole::Waste);
+            if id == "klondike-draw3" {
+                table.draw();
+            }
+            for (font, area) in [
+                (tiny_font, Rect::new(0, 1, 80, 24)),
+                (FontSize::new(9, 18), Rect::new(3, 5, 270, 75)),
+            ] {
+                let actual = viewport(ProtocolType::Kitty, font, area).unwrap();
+                let mut art = Art::default();
+                let board = Board::graphical(&table, actual);
+                let picture = board.picture(&table, None, None);
+                let image = compose(&picture, font, &mut art).unwrap();
+                assert!(
+                    image.pixels().any(|pixel| *pixel != FELT),
+                    "{id} not rendered"
+                );
+                assert!(image.width() * image.height() <= MAX_PIXELS);
+                assert!(
+                    actual.positions().any(|at| board
+                        .hit(at.x, at.y)
+                        .is_some_and(|spot| spot.zone == table.focus.zone)),
+                    "{id} focus"
+                );
+                if id == "joker-freecell" {
+                    assert_eq!(
+                        picture
+                            .cards
+                            .iter()
+                            .filter(|v| matches!(v.look, Look::Face(face) if face.is_joker()))
+                            .count(),
+                        2
+                    );
+                    assert!(
+                        art.cards.keys().any(|&key| key >= 58),
+                        "Joker art was rasterized"
+                    );
+                }
+                if id == "klondike-draw3" {
+                    assert!(picture
+                        .cards
+                        .iter()
+                        .any(|v| matches!(v.look, Look::Back(n) if n > 1)));
+                    let hits: Vec<_> = actual
+                        .positions()
+                        .filter_map(|at| board.hit(at.x, at.y))
+                        .filter(|spot| Some(spot.zone) == waste)
+                        .collect();
+                    assert!(!hits.is_empty());
+                    assert!(hits.iter().all(|spot| spot.index == 2));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn joker_marker_and_stock_badge_fit_at_smallest_card_size() {
+        let mut image = RgbaImage::from_pixel(40, 30, FELT);
+        // 5 cells at minimum font width (4px), 3 rows at 6px.
+        label(&mut image, (0, 0), (20, 18), "Joker", false, 4);
+        for x in [2, 8, 14] {
+            assert!(
+                (x..x + 5).any(|x| (2..9).any(|y| *image.get_pixel(x, y) == SLOT)),
+                "missing Joker glyph"
+            );
+        }
+        label(&mut image, (20, 0), (20, 18), "104", true, 4);
+        assert!(image
+            .pixels()
+            .any(|pixel| *pixel == Rgba([255, 255, 255, 255])));
+        assert!((18..30).all(|y| (0..40).all(|x| *image.get_pixel(x, y) == FELT)));
+    }
+
+    #[test]
     fn freecell_picture_and_clicks_use_the_same_geometry_at_each_scale() {
         let mut table = GenericTable::new("freecell", 42).unwrap();
         for area in [
@@ -754,7 +880,7 @@ mod tests {
             let first = table.focus;
             loop {
                 let board = Board::graphical(&table, area);
-                let picture = board.picture(&table, None);
+                let picture = board.picture(&table, None, None);
                 let hit = area.positions().any(|at| {
                     board
                         .hit(at.x, at.y)
@@ -777,7 +903,7 @@ mod tests {
             }
         }
         let board = Board::graphical(&table, Rect::new(0, 1, 120, 35));
-        let picture = board.picture(&table, None);
+        let picture = board.picture(&table, None, None);
         let foundation_markers = picture
             .cards
             .iter()
@@ -814,7 +940,7 @@ mod tests {
                 displayed: std::cell::Cell::new(false),
                 failed: false,
             };
-            assert!(!graphics.prepare_with_font(&table, None, area, true, font));
+            assert!(!graphics.prepare_with_font(&table, None, area, true, font, None));
             let (_, protocol) = graphics.current.as_ref().unwrap();
             assert_eq!(protocol.size(), Size::new(area.width, area.height));
             match (kind, protocol) {
@@ -827,7 +953,14 @@ mod tests {
                 }
                 _ => panic!("incorrect protocol"),
             }
-            assert!(graphics.prepare_with_font(&table, None, area, true, FontSize::new(8, 16)));
+            assert!(graphics.prepare_with_font(
+                &table,
+                None,
+                area,
+                true,
+                FontSize::new(8, 16),
+                None
+            ));
             assert!(graphics.ready(area));
         }
     }
@@ -850,19 +983,19 @@ mod tests {
         };
         let mut table = GenericTable::new("freecell", 42).unwrap();
         let area = Rect::new(0, 1, 80, 24);
-        graphics.prepare_with_font(&table, None, area, true, font);
-        assert!(!graphics.matches_displayed(&table, None, area));
+        graphics.prepare_with_font(&table, None, area, true, font, None);
+        assert!(!graphics.matches_displayed(&table, None, area, None));
         // Simulate the frame having reached the terminal, without sending
         // display or cleanup escape sequences to the test process.
         graphics.displayed.set(true);
-        assert!(graphics.matches_displayed(&table, None, area));
+        assert!(graphics.matches_displayed(&table, None, area, None));
         table.change_pile(1);
-        assert!(!graphics.matches_displayed(&table, None, area));
-        graphics.prepare_with_font(&table, None, area, true, font);
-        assert!(!graphics.matches_displayed(&table, None, area));
+        assert!(!graphics.matches_displayed(&table, None, area, None));
+        graphics.prepare_with_font(&table, None, area, true, font, None);
+        assert!(!graphics.matches_displayed(&table, None, area, None));
         graphics.displayed.set(true);
-        assert!(graphics.matches_displayed(&table, None, area));
-        assert!(!graphics.matches_displayed(&table, None, Rect::new(0, 1, 100, 30)));
+        assert!(graphics.matches_displayed(&table, None, area, None));
+        assert!(!graphics.matches_displayed(&table, None, Rect::new(0, 1, 100, 30), None));
     }
 
     #[test]
@@ -883,19 +1016,26 @@ mod tests {
         };
         let table = GenericTable::new("freecell", 42).unwrap();
         let area = Rect::new(0, 1, 80, 24);
-        assert!(!graphics.prepare_with_font(&table, None, area, true, font));
+        assert!(!graphics.prepare_with_font(&table, None, area, true, font, None));
         assert!(graphics.ready(area));
-        assert!(!graphics.prepare_with_font(&table, None, area, true, font));
+        assert!(!graphics.prepare_with_font(&table, None, area, true, font, None));
         let resized = Rect::new(0, 1, 100, 30);
-        assert!(graphics.prepare_with_font(&table, None, resized, true, font));
+        assert!(graphics.prepare_with_font(&table, None, resized, true, font, None));
         assert!(!graphics.ready(area));
         assert!(graphics.ready(resized));
-        assert!(graphics.prepare_with_font(&table, None, resized, false, font));
+        assert!(graphics.prepare_with_font(&table, None, resized, false, font, None));
         assert!(!graphics.has_picture());
         let other = GenericTable::new("klondike-draw1", 42).unwrap();
-        assert!(!graphics.prepare_with_font(&other, None, resized, true, font));
+        assert!(!graphics.prepare_with_font(&other, None, resized, true, font, None));
         assert!(graphics.has_picture());
-        assert!(graphics.prepare_with_font(&other, None, Rect::new(0, 1, 20, 10), true, font));
+        assert!(graphics.prepare_with_font(
+            &other,
+            None,
+            Rect::new(0, 1, 20, 10),
+            true,
+            font,
+            None
+        ));
         assert!(!graphics.has_picture());
     }
 }

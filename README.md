@@ -47,7 +47,7 @@ This build needs no graphical session and excludes Macroquad and Miniquad.
 Use a UTF-8 terminal with 256 colours and at least 80 × 24 cells. Press
 **?** for shortcuts. The terminal and desktop apps share saves and history.
 
-An optional pixel-artwork pilot for **FreeCell** uses the window's bundled
+An optional graphical terminal board for all built-in patiences uses the window's bundled
 English-pattern card faces and Royal Blue back, without Macroquad:
 
 ```sh
@@ -58,12 +58,14 @@ This explicitly requests graphics and probes for Kitty or Sixel image
 protocols before starting input. For an iTerm2-compatible terminal use
 `--tui-graphics=iterm2`: iTerm2 has no equivalent graphics capability
 reply and relies on terminal environment hints plus a valid cell-size reply. Terminal multiplexers (tmux, GNU Screen)
-use text without changing passthrough settings. Other games, unavailable protocols, very
+use text without changing passthrough settings. Unavailable protocols, very
 small terminals and image-encoding failures keep the text board. A title
-suffix shows `[graphics]` or `[text]`. Use a reasonably large terminal
-(around 100 × 35 cells) for the larger artwork. The same keyboard and mouse
-actions work in both modes. The pilot uses a fixed artwork set; it does not
-yet support the desktop theme chooser, card animations or every patience.
+suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
+bounded image instead of disabling graphics. Dense tables scroll to the
+keyboard-focused pile. Click cards or drag a liftable card/stack to its
+destination; an invalid drop leaves the game unchanged. Both modes use the
+same game controller and keyboard shortcuts. The graphical mode uses a fixed
+artwork set; it does not yet support the desktop theme chooser or animations.
 The ordinary `tui` build and launch above are unchanged.
 
 ### In a browser

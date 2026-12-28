@@ -212,15 +212,34 @@ impl KittyDrag {
             if let Some(x) = target_offset {
                 let mut atlas = RgbaImage::new(w + cw, h);
                 terminal_image::imageops::overlay(&mut atlas, &image, 0, 0);
-                outline(
-                    &mut atlas,
-                    i64::from(x),
-                    0,
-                    cw,
-                    ch,
-                    mark_color(HINT),
-                    i64::from((u32::from(font.width) / 4).max(1)),
-                );
+                if art.shared {
+                    use solgame_app::{
+                        card_scene::{Mark, Node, Surface},
+                        geometry::Rect,
+                    };
+                    if art
+                        .paint(
+                            &mut atlas,
+                            Node::new(
+                                Rect::new(x as f32, 0., cw as f32, ch as f32),
+                                Surface::Mark(Mark::Hint),
+                            ),
+                        )
+                        .is_none()
+                    {
+                        return;
+                    }
+                } else {
+                    outline(
+                        &mut atlas,
+                        i64::from(x),
+                        0,
+                        cw,
+                        ch,
+                        mark_color(HINT),
+                        i64::from((u32::from(font.width) / 4).max(1)),
+                    );
+                }
                 image = atlas;
             }
             let Ok(encoded) = upload(&image, self.id, compress) else {
@@ -460,9 +479,18 @@ mod tests {
 
     #[test]
     fn one_upload_moves_both_placements_and_cleans_only_owned_image() {
+        for shared in [false, true] {
+            check_kitty_placement(shared);
+        }
+    }
+
+    fn check_kitty_placement(shared: bool) {
         let (board, mut drag, target) = sample();
         let font = FontSize::new(8, 16);
-        let mut art = Art::default();
+        let mut art = Art {
+            shared,
+            ..Art::default()
+        };
         let mut layer = KittyDrag::new(42);
         let mut wire = Vec::new();
         layer.prepare(&board, font, &mut art, Some(drag), Some(target), true);
@@ -481,6 +509,11 @@ mod tests {
         assert!(!moved.contains("p=2,"));
         assert!(moved.contains("a=p,q=2,i=43,p=1"));
         assert!(moved.len() < 160, "sprite movement must be constant-size");
+        eprintln!(
+            "shared={shared}: initial Kitty upload/placements {} B, move {} B",
+            first.len(),
+            moved.len()
+        );
         layer.prepare(&board, font, &mut art, Some(drag), Some(target), true);
         layer.before_draw(&mut wire).unwrap();
         layer.after_draw(&mut wire).unwrap();

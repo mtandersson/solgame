@@ -28,6 +28,9 @@ fn now() -> Colors {
 }
 /// Draw an empty place on the table.
 pub fn slot(r: Rect) {
+    if crate::shared_card_paint::surface(r, solgame_app::card_scene::Surface::Slot) {
+        return;
+    }
     if CHOSEN.get() == TableTheme::Picture {
         let edge = Color::new(1., 1., 1., 0.4);
         return glass(r, 5., Color::new(0., 0., 0., 0.35), edge);
@@ -160,6 +163,16 @@ impl TableTheme {
     }
 
     pub fn draw(self, rect: Rect) {
+        if crate::shared_card_paint::enabled() {
+            draw_rectangle(
+                rect.x,
+                rect.y,
+                rect.w,
+                rect.h,
+                crate::shared_card_paint::color(solgame_app::card_scene::PILOT.background),
+            );
+            return;
+        }
         let missing = self == Self::Picture && {
             let color = self.margin();
             draw_rectangle(rect.x, rect.y, rect.w, rect.h, color);

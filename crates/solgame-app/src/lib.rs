@@ -7,6 +7,8 @@ pub mod backup;
 pub mod board;
 #[cfg(any(feature = "window", feature = "tui-graphics"))]
 pub mod card_art;
+#[cfg(any(feature = "window", feature = "tui-graphics"))]
+pub mod card_scene;
 pub mod card_spacing;
 pub mod clock;
 pub mod clock_board;

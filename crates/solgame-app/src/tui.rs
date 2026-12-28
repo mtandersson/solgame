@@ -102,7 +102,19 @@ fn drag_position(event: &Event) -> Option<(u16, u16)> {
 }
 
 pub fn run(kind: Terminal) -> io::Result<()> {
+    let mut notice = None;
+    if kind == Terminal::FullGui {
+        #[cfg(all(feature = "window", feature = "tui-graphics", target_os = "linux"))]
+        let reason = match graphics::framebuffer::run() {
+            Ok(result) => return result,
+            Err(reason) => reason,
+        };
+        #[cfg(not(all(feature = "window", feature = "tui-graphics", target_os = "linux")))]
+        let reason = "it needs Linux and a build with the window and tui-graphics";
+        notice = Some(format!("The window cannot be shown here: {reason}."));
+    }
     let mut app = App::start();
+    app.error = notice;
     let graphics_requested = matches!(kind, Terminal::Pictures { .. });
     app.graphics_requested = graphics_requested;
     let context = herdr::Context::detect();

@@ -12,6 +12,15 @@ pub enum Closing {
     Loses = 2,
 }
 
+/// Internal, Linux-only disposable framebuffer experiment child. The bridge
+/// starts it with a private authenticated display and a separate profile.
+pub fn offscreen_child() -> bool {
+    #[cfg(target_os = "linux")]
+    return std::env::var_os("SOLGAME_PRIVATE_GUI_CHILD").is_some_and(|v| v == "1");
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
 fn moved(time: SystemTime, seconds: i64) -> SystemTime {
     let by = std::time::Duration::from_secs(seconds.unsigned_abs());
     let moved = if seconds < 0 {
@@ -121,6 +130,10 @@ mod native {
         page: &'static str,
         failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     ) {
+        if super::offscreen_child() {
+            failed.store(true, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
         std::thread::spawn(move || {
             if !open_page(&format!("https://en.wikipedia.org/wiki/{page}")) {
                 failed.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -150,6 +163,10 @@ mod native {
 
     /// Start Solgame again as it was started. Call last, once all is saved.
     pub fn restart() {
+        // Never start a detached child outside the disposable bridge lifetime.
+        if super::offscreen_child() {
+            return;
+        }
         let again = std::env::current_exe().and_then(|program| {
             std::process::Command::new(program)
                 .args(std::env::args_os().skip(1))

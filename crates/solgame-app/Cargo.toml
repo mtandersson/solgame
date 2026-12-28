@@ -27,7 +27,7 @@ accesskit = ["screen-reader"]
 # Play in a terminal, by itself without a desktop or with `solgame --tui`.
 tui = ["dep:ratatui", "dep:serde_json"]
 # Card pictures in terminals that can show them. `tui` alone is text only.
-tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree"]
+tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree", "x11rb?/xtest"]
 
 [build-dependencies]
 flate2 = { optional = true, version = "1" }

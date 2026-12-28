@@ -110,7 +110,7 @@ impl<A: Audio> Player<A> {
     }
     fn emit(&mut self, cue: Cue) {
         let s = OPTIONS.get();
-        if !s.enabled {
+        if !s.enabled || solgame_app::platform::offscreen_child() {
             return;
         }
         let important = matches!(cue, Cue::Win | Cue::Stuck | Cue::Complete);

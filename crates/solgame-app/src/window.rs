@@ -578,13 +578,22 @@ fn shared_auto_key(
 pub(super) const APP_ID: &str = "Solgame";
 
 fn settings() -> Conf {
-    let (window_width, window_height) = window_size::initial_size();
+    let offscreen = solgame_app::platform::offscreen_child();
+    let size = offscreen
+        .then(|| {
+            let value = std::env::var("SOLGAME_PRIVATE_GUI_SIZE").ok()?;
+            let (w, h) = value.split_once('x')?;
+            let (w, h): (i32, i32) = (w.parse().ok()?, h.parse().ok()?);
+            ((1..=1280).contains(&w) && (1..=960).contains(&h)).then_some((w, h))
+        })
+        .flatten();
+    let (window_width, window_height) = size.unwrap_or_else(window_size::initial_size);
     Conf {
         window_title: "Solgame".to_owned(),
         window_width,
         window_height,
-        window_resizable: true,
-        high_dpi: true,
+        window_resizable: !offscreen,
+        high_dpi: !offscreen,
         icon: Some(app_icon::for_window()),
         platform: macroquad::miniquad::conf::Platform {
             // X11 WM_CLASS and Wayland app_id: what panels, docks and task switchers
@@ -835,6 +844,14 @@ fn exit_requested() -> bool {
 }
 
 pub(super) fn run() {
+    if solgame_app::platform::offscreen_child() {
+        // The bridge owns stdin's pipe. If the parent disappears (including
+        // SIGKILL), its descriptor closes and this disposable child exits.
+        std::thread::spawn(|| {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+            std::process::exit(1);
+        });
+    }
     macroquad::Window::from_config(settings(), window());
 }
 async fn window() {

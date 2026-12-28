@@ -8,13 +8,12 @@ use crate::{
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme},
     dialog_style,
     file_list::{Entry, FileList, Wanted},
+    file_picker::{self, FilePicker, Folder, Selection},
     own_picture::{self, Error, Fit, Picture, Place, SHADES},
     palette::palette,
     table_theme::{self, TableTheme},
     viewport::ModalFrame,
 };
-#[cfg(target_arch = "wasm32")]
-use solgame_app::platform;
 use solgame_core::{Card, Rank, Suit};
 use std::path::PathBuf;
 
@@ -41,6 +40,7 @@ pub struct Dialog {
     place: Place,
     /// What Options showed before, for the way back.
     before: (Option<Picture>, own_picture::Showing),
+    picker: Box<dyn FilePicker>,
     files: FileList,
     /// Read after a frame that says so, since a large picture takes a while.
     next: Option<PathBuf>,
@@ -65,17 +65,16 @@ fn frame() -> ModalFrame {
 
 impl Dialog {
     pub fn open(place: Place, look: &Appearance) -> Self {
-        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut dialog = Self {
             place,
             before: (own_picture::chosen(place), look.picture),
+            picker: file_picker::system(),
             files: FileList::new(PICTURES, LIST.point(), LIST.w),
             next: None,
             shown: None,
             message: None,
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(folder) = crate::backup_dialog::user_folder("PICTURES", "Pictures") {
+        if let Some(folder) = dialog.picker.start_folder(Folder::Pictures) {
             dialog.files.start(&folder);
         }
         dialog
@@ -132,25 +131,20 @@ impl Dialog {
 
     /// Files dropped on the window or picked in the browser.
     fn take_files(&mut self, look: &mut Appearance) {
-        if let Some(file) = dropped_file() {
-            let bytes = match (file.bytes, file.path) {
-                (Some(bytes), _) => Ok(bytes),
-                (None, Some(path)) => own_picture::read_file(&path),
-                (None, None) => Err(Error::Unreadable),
-            };
-            self.shown = None;
-            self.show(bytes, look);
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Some(bytes) = platform::picked() {
-            // The page hands over an empty file for one that is too large.
-            let bytes = if bytes.is_empty() {
-                Err(Error::TooLarge)
-            } else {
-                Ok(bytes)
-            };
-            self.show(bytes, look);
-        }
+        let Some(file) = self.picker.poll() else {
+            return;
+        };
+        self.shown = None;
+        let bytes = match file {
+            Selection::Bytes(bytes)
+            | Selection::Local {
+                bytes: Some(bytes), ..
+            } => Ok(bytes),
+            Selection::Local { path, bytes: None } => own_picture::read_file(&path),
+            Selection::Unreadable => Err(Error::Unreadable),
+            Selection::TooLarge => Err(Error::TooLarge),
+        };
+        self.show(bytes, look);
     }
 
     pub fn input(&mut self, clicked: bool, look: &mut Appearance) -> Outcome {
@@ -166,7 +160,7 @@ impl Dialog {
         let outcome = if clicked {
             self.point(frame().cursor(), look)
         } else if keys::confirm() {
-            if cfg!(target_arch = "wasm32") {
+            if self.picker.external() {
                 Outcome::Use
             } else {
                 self.open_selected()
@@ -186,9 +180,8 @@ impl Dialog {
         if let Some(above) = self.files.keys() {
             self.go_to(above);
         }
-        #[cfg(target_arch = "wasm32")]
-        if is_key_pressed(C) {
-            pick();
+        if self.picker.external() && is_key_pressed(C) {
+            self.picker.request(PICTURES.endings);
         }
         if self.place == Place::Table {
             if is_key_pressed(F) {
@@ -219,9 +212,8 @@ impl Dialog {
                 }
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        if CHOOSE.contains(mouse) {
-            pick();
+        if self.picker.external() && CHOOSE.contains(mouse) {
+            self.picker.request(PICTURES.endings);
         }
         // A second click on a picture does not close the dialog.
         if self.files.point(mouse) && self.open_selected() == Outcome::Use {
@@ -246,7 +238,7 @@ impl Dialog {
         };
         words(title, 170., 116., 28., rgb(p.ink));
         words(
-            if cfg!(target_arch = "wasm32") {
+            if self.picker.external() {
                 "Choose a picture or drop one on the page · Esc to go back"
             } else if cfg!(windows) {
                 // Files cannot be dropped on the window on Windows.
@@ -259,7 +251,7 @@ impl Dialog {
             16.,
             rgb(p.muted),
         );
-        if cfg!(target_arch = "wasm32") {
+        if self.picker.external() {
             dialog_style::button(CHOOSE, "Choose a file · C", 18., false, false, mouse);
         } else {
             self.files.paint(mouse);
@@ -332,13 +324,6 @@ fn paint_showing(look: Appearance, mouse: Vec2) {
         let on = shade == look.picture.shade;
         option(segment(1, index), &format!("{shade}%"), on);
     }
-}
-
-/// The browser shows its own list of files.
-#[cfg(target_arch = "wasm32")]
-fn pick() {
-    let endings = own_picture::EXTENSIONS.map(|ending| format!(".{ending}"));
-    platform::pick(&endings.join(","));
 }
 
 fn after<T: Copy + PartialEq>(all: &[T], now: T) -> T {

@@ -238,13 +238,26 @@ function restart() {
 function pick(accept) {
     // Kept, or the browser may drop it while the player is still choosing.
     const input = picker = document.createElement("input");
+    picked = null;
     input.type = "file";
     input.accept = accept;
+    function finish(result) {
+        // An older read may finish after another dialog has opened a picker.
+        if (picker !== input) return;
+        picker = null;
+        picked = result;
+        canvas.focus();
+    }
+    input.addEventListener("cancel", () => finish(-2));
     input.addEventListener("change", async () => {
         const file = input.files[0];
-        // Solgame refuses larger files; an empty one is refused as well.
-        if (file) picked = file.size > 64 * 1024 * 1024 ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
-        canvas.focus();
+        if (!file) return finish(-2);
+        if (file.size > 64 * 1024 * 1024) return finish(-3);
+        try {
+            finish(new Uint8Array(await file.arrayBuffer()));
+        } catch {
+            finish(-4);
+        }
     });
     input.click();
 }
@@ -347,7 +360,12 @@ miniquad_add_plugin({
                 download(new TextDecoder().decode(memory(name, nameLength)), memory(content, length).slice());
             },
             solgame_pick(accept, length) { pick(new TextDecoder().decode(memory(accept, length))); },
-            solgame_picked_len: () => picked ? picked.length : -1,
+            solgame_picked_len() {
+                if (typeof picked !== "number") return picked ? picked.length : -1;
+                const status = picked;
+                picked = null;
+                return status;
+            },
             solgame_picked_read(content, length) {
                 outputBuffer(content, length, picked).set(picked);
                 picked = null;
@@ -437,7 +455,7 @@ miniquad_add_plugin({
     }
     try {
         // Change this version when the browser import signatures change.
-        const response = await fetch("./solgame.wasm?abi=5");
+        const response = await fetch("./solgame.wasm?abi=6");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         bytes = await response.arrayBuffer();
     } catch (error) {

@@ -5,6 +5,7 @@ use crate::toolkit::*;
 use crate::{
     art::{fitted, rgb, shortened, words},
     daily, dialog_style,
+    file_picker::{self, FilePicker, Selection},
     palette::palette,
     viewport::ModalFrame,
 };
@@ -62,6 +63,7 @@ struct Chosen {
 }
 
 pub struct Dialog {
+    picker: Box<dyn FilePicker>,
     folders: Option<Folders>,
     table: Option<SaveGame>,
     /// The deal on the table cannot be saved, so a backup lacks it.
@@ -84,94 +86,11 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// The folder the player expects a saved file in.
-#[cfg(not(target_arch = "wasm32"))]
-fn downloads() -> Option<PathBuf> {
-    user_folder("DOWNLOAD", "Downloads")
-}
-
-/// One of the player's own folders, or their home folder without it. `key` names
-/// it in `user-dirs.dirs`, `usual` everywhere else.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn user_folder(key: &str, usual: &str) -> Option<PathBuf> {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .map(PathBuf::from)
-        .filter(|home| home.is_absolute())?;
-    let named = (cfg!(target_os = "linux"))
-        .then(|| {
-            let config = fs::config_dir()?.with_file_name("user-dirs.dirs");
-            folder_setting(&std::fs::read_to_string(config).ok()?, key, &home)
-        })
-        .flatten();
-    named
+fn find(folders: Option<&Folders>, picker: &dyn FilePicker) -> Vec<Found> {
+    let mut found: Vec<_> = picker
+        .downloads(backup::EXTENSION)
         .into_iter()
-        .chain([home.join(usual)])
-        .find(|dir| dir.is_dir())
-        .or(Some(home))
-}
-
-/// The folder in `user-dirs.dirs`, where desktops name it in the player's language.
-#[cfg(not(target_arch = "wasm32"))]
-fn folder_setting(text: &str, key: &str, home: &Path) -> Option<PathBuf> {
-    let value = text
-        .lines()
-        .find_map(|line| line.trim().strip_prefix(&format!("XDG_{key}_DIR=")))?
-        .trim_matches('"');
-    match value.strip_prefix("$HOME") {
-        Some(rest) => Some(home.join(rest.trim_start_matches('/'))),
-        None => Some(PathBuf::from(value)).filter(|path| path.is_absolute()),
-    }
-}
-
-/// Save under a name that is not taken, and say where.
-#[cfg(not(target_arch = "wasm32"))]
-fn save_file(dir: &Path, date: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
-    use std::io::{Error, ErrorKind, Write as _};
-    for n in 1..1000 {
-        let suffix = if n == 1 {
-            String::new()
-        } else {
-            format!("-{n}")
-        };
-        let path = dir.join(format!("solgame-{date}{suffix}.{}", backup::EXTENSION));
-        let mut file = match std::fs::File::create_new(&path) {
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
-            file => file?,
-        };
-        let written = file.write_all(bytes).and_then(|()| file.sync_all());
-        if let Err(error) = written {
-            drop(file);
-            let _ = std::fs::remove_file(&path);
-            return Err(error);
-        }
-        return Ok(path);
-    }
-    Err(Error::other("Too many backups of this day"))
-}
-
-/// Backups in `dir`, newest first.
-#[cfg(not(target_arch = "wasm32"))]
-fn find_backups(dir: &Path) -> Vec<Found> {
-    let mut files: Vec<_> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| {
-            entry
-                .path()
-                .extension()
-                .is_some_and(|e| e == backup::EXTENSION)
-        })
-        .filter_map(|entry| {
-            let meta = entry.metadata().ok()?;
-            meta.is_file()
-                .then_some((meta.modified().unwrap_or(UNIX_EPOCH), entry.path()))
-        })
-        .collect();
-    files.sort_by(|a, b| b.cmp(a));
-    files
-        .into_iter()
-        .map(|(_, path)| Found {
+        .map(|path| Found {
             label: path
                 .file_name()
                 .unwrap_or_default()
@@ -179,16 +98,8 @@ fn find_backups(dir: &Path) -> Vec<Found> {
                 .into_owned(),
             path,
         })
-        .collect()
-}
+        .collect();
 
-fn find(folders: Option<&Folders>) -> Vec<Found> {
-    #[cfg(not(target_arch = "wasm32"))]
-    let mut found = downloads()
-        .map(|dir| find_backups(&dir))
-        .unwrap_or_default();
-    #[cfg(target_arch = "wasm32")]
-    let mut found = Vec::new();
     let before = folders
         .map(Folders::before_import)
         .filter(|path| fs::symlink_metadata(path).is_ok());
@@ -205,11 +116,13 @@ impl Dialog {
     pub fn open(table: Option<Result<SaveGame, String>>, autosave: bool) -> Self {
         let lacks_table = matches!(table, Some(Err(_)));
         let folders = Folders::for_user().ok();
+        let picker = file_picker::system();
         Self {
             lacks_table,
             loses_table: lacks_table || table.is_some() && !autosave,
             table: table.and_then(Result::ok),
-            found: find(folders.as_ref()),
+            found: find(folders.as_ref(), picker.as_ref()),
+            picker,
             folders,
             focus: 0,
             message: None,
@@ -219,7 +132,7 @@ impl Dialog {
 
     fn items(&self) -> Vec<(Item, Rect)> {
         let mut items = vec![(Item::Save, SAVE)];
-        let first = if cfg!(target_arch = "wasm32") {
+        let first = if self.picker.external() {
             items.push((Item::Choose, CHOOSE));
             2
         } else {
@@ -240,28 +153,25 @@ impl Dialog {
             .as_ref()
             .ok_or_else(|| std::io::Error::other("No user data directory"))
             .and_then(|folders| folders.backup(self.table.as_ref()));
-        // Only the desktop branch can fail.
-        #[cfg_attr(target_arch = "wasm32", allow(clippy::bind_instead_of_map))]
         let saved = made.and_then(|backup| {
-            let (date, bytes) = (day(backup.made()), backup.encode());
-            #[cfg(target_arch = "wasm32")]
-            {
-                let name = format!("solgame-{date}.{}", backup::EXTENSION);
-                platform::download(&name, &bytes);
-                Ok(format!("{name} is in your browser's downloads"))
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let dir = downloads().ok_or_else(|| std::io::Error::other("No home folder"))?;
-                save_file(&dir, &date, &bytes).map(|path| format!("Saved {}", path.display()))
-            }
+            let stem = format!("solgame-{}", day(backup.made()));
+            let target = self
+                .picker
+                .export(&stem, backup::EXTENSION, &backup.encode())?;
+            Ok(match target {
+                Some(path) => format!("Saved {}", path.display()),
+                None => format!(
+                    "{stem}.{} was sent to your browser for download",
+                    backup::EXTENSION
+                ),
+            })
         });
         match saved {
             Ok(mut text) => {
                 if self.lacks_table {
                     text.push_str(", without the deal on the table");
                 }
-                self.found = find(self.folders.as_ref());
+                self.found = find(self.folders.as_ref(), self.picker.as_ref());
                 self.message = Some((text, false));
             }
             Err(error) => {
@@ -300,6 +210,11 @@ impl Dialog {
         let Some(Found { path, label }) = self.found.get(index) else {
             return;
         };
+        let (path, label) = (path.clone(), label.clone());
+        self.open_path(&path, label);
+    }
+
+    fn open_path(&mut self, path: &Path, label: String) {
         let small = fs::symlink_metadata(path).map(|m| m.len() <= backup::MAX_BYTES as u64);
         match small.and_then(|small| {
             if small {
@@ -308,7 +223,7 @@ impl Dialog {
                 Ok(None)
             }
         }) {
-            Ok(Some(bytes)) => self.choose(label.clone(), &bytes),
+            Ok(Some(bytes)) => self.choose(label, &bytes),
             Ok(None) => self.fail(backup::Error::TooLarge.message()),
             Err(_) => self.fail("Could not read this file."),
         }
@@ -336,24 +251,21 @@ impl Dialog {
 
     /// Files dropped on the window or picked in the browser.
     fn take_files(&mut self) {
-        let dropped = dropped_file().map(|file| {
-            let name = file
-                .path
-                .as_deref()
-                .and_then(Path::file_name)
-                .map_or("The dropped file".into(), |n| {
-                    n.to_string_lossy().into_owned()
-                });
-            let bytes = file
-                .bytes
-                .or_else(|| fs::read(file.path?).ok())
-                .unwrap_or_default();
-            (name, bytes)
-        });
-        #[cfg(target_arch = "wasm32")]
-        let dropped = dropped.or_else(|| Some(("The chosen file".into(), platform::picked()?)));
-        if let Some((name, bytes)) = dropped {
-            self.choose(name, &bytes);
+        match self.picker.poll() {
+            Some(Selection::Local { path, bytes }) => {
+                let name = path.file_name().map_or_else(
+                    || "The dropped file".into(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
+                match bytes {
+                    Some(bytes) => self.choose(name, &bytes),
+                    None => self.open_path(&path, name),
+                }
+            }
+            Some(Selection::Bytes(bytes)) => self.choose("The chosen file".into(), &bytes),
+            Some(Selection::TooLarge) => self.fail(backup::Error::TooLarge.message()),
+            Some(Selection::Unreadable) => self.fail("Could not read this file."),
+            None => (),
         }
     }
 
@@ -398,8 +310,7 @@ impl Dialog {
                 Item::Save => self.save(),
                 Item::File(index) => self.open_file(index),
                 Item::Choose => {
-                    #[cfg(target_arch = "wasm32")]
-                    platform::pick(&format!(".{}", backup::EXTENSION));
+                    self.picker.request(&[backup::EXTENSION]);
                 }
                 Item::Close => return Outcome::Close,
             }
@@ -455,7 +366,7 @@ impl Dialog {
                 }
             }
         }
-        if self.found.is_empty() && !cfg!(target_arch = "wasm32") {
+        if self.found.is_empty() && !self.picker.external() {
             line(
                 "There is no backup in your downloads folder.",
                 345.,
@@ -546,39 +457,6 @@ pub fn report(result: std::io::Result<Summary>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn backups_get_a_free_name_and_are_listed_newest_first() -> std::io::Result<()> {
-        let dir = std::env::temp_dir().join(format!("solgame-downloads-{}", std::process::id()));
-        std::fs::create_dir_all(&dir)?;
-        let first = save_file(&dir, "2026-12-23", b"one")?;
-        let second = save_file(&dir, "2026-12-23", b"two")?;
-        assert!(second.ends_with("solgame-2026-12-23-2.solgame"));
-        std::fs::write(dir.join("other.txt"), "x")?;
-        std::fs::File::options()
-            .write(true)
-            .open(&first)?
-            .set_modified(UNIX_EPOCH)?;
-        let found: Vec<_> = find_backups(&dir).into_iter().map(|f| f.path).collect();
-        assert_eq!(found, [second, first]);
-        std::fs::remove_dir_all(dir)
-    }
-
-    #[test]
-    fn the_downloads_folder_may_have_another_name() {
-        let home = Path::new("/home/x");
-        let text = "# c\nXDG_DOWNLOAD_DIR=\"$HOME/Hämtningar\"\n";
-        assert_eq!(
-            folder_setting(text, "DOWNLOAD", home),
-            Some(home.join("Hämtningar"))
-        );
-        let absolute = "XDG_DOWNLOAD_DIR=\"/data/dl\"";
-        assert_eq!(
-            folder_setting(absolute, "DOWNLOAD", home),
-            Some("/data/dl".into())
-        );
-        assert_eq!(folder_setting("", "DOWNLOAD", home), None);
-    }
 
     #[test]
     fn everything_fits_and_nothing_overlaps() {

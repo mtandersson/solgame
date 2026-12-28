@@ -1,6 +1,6 @@
 //! The active table after an interface has handled its menus and dialogs.
 //! Each interface owns its event loop, input translation and drawing.
-use crate::{command, is_helped, motion_speed, series, Action};
+use crate::{command_with, deal_number::DealNumberSource, is_helped, motion_speed, series, Action};
 use solgame_app::{
     generic_table::GenericTable,
     history::{AttemptId, History, Win, WinStats},
@@ -26,15 +26,21 @@ pub(crate) trait Frontend {
     /// Only interfaces showing personal bests need to read the old summary.
     const SHOW_RECORDS: bool;
 
-    fn controls(&mut self) -> (&mut GenericTable, &mut Option<Action>);
+    fn controls(
+        &mut self,
+    ) -> (
+        &mut GenericTable,
+        &mut Option<Action>,
+        &dyn DealNumberSource,
+    );
     fn history(&self) -> &io::Result<History>;
     fn deal_replaced(&mut self);
     fn show_win(&mut self, win: Win, result: Saved);
 
     fn handle_action(&mut self, action: Action) {
-        let (table, confirm) = self.controls();
+        let (table, confirm, numbers) = self.controls();
         table.begin_command();
-        if command(table, action, confirm) {
+        if command_with(numbers, table, action, confirm) {
             self.deal_replaced();
         }
     }
@@ -48,7 +54,7 @@ pub(crate) trait Frontend {
         now: f64,
         blocked: bool,
     ) {
-        let (table, _) = self.controls();
+        let (table, _, _) = self.controls();
         // Only a new move on the same deal can wake Auto after undo.
         // Never discard the rest of a redo sequence.
         let (attempt, moves) = table.move_stamp();

@@ -1,8 +1,7 @@
 use super::*;
 use crate::{
     abandoned_on_replacement, accept_checkpoint, generic_held, generic_hit, launch_deal,
-    replace_catalog_deal, spider_spec, CheckpointCommand, DealMotion, GenericSpot,
-    PreparedCheckpoint,
+    spider_spec, CheckpointCommand, DealMotion, GenericSpot, PreparedCheckpoint,
 };
 use macroquad::prelude::Vec2;
 use solgame_app::spec_game::SpecGame;
@@ -51,7 +50,11 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
     let chosen = picker.start().unwrap();
 
     let mut table = GenericTable::new("klondike-draw3", 41).unwrap();
-    replace_catalog_deal(&mut table, chosen);
+    crate::replace_catalog_deal_with(
+        &crate::deal_number::ScriptedDealNumbers::new([41]),
+        &mut table,
+        chosen,
+    );
     let current = &mut table;
     assert_eq!(current.game.spec().id.as_str(), "spider-4suit");
     assert_eq!(current.game.seed(), 42);
@@ -135,7 +138,11 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
     assert_eq!(chosen, spiderette);
 
     let mut table = GenericTable::new("klondike-draw1", 4).unwrap();
-    replace_catalog_deal(&mut table, chosen);
+    crate::replace_catalog_deal_with(
+        &crate::deal_number::ScriptedDealNumbers::new([4]),
+        &mut table,
+        chosen,
+    );
     let active = &mut table;
     assert_eq!(active.game.spec().id.as_str(), "spiderette");
     assert_eq!(active.game.seed(), 5);

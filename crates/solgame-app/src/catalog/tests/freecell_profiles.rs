@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    generic_held, generic_hit, generic_layout, launch_deal, replace_catalog_deal, spider_spec,
-    GenericSpot, PreparedCheckpoint,
+    generic_held, generic_hit, generic_layout, launch_deal, spider_spec, GenericSpot,
+    PreparedCheckpoint,
 };
 use macroquad::prelude::Vec2;
 use solgame_app::spec_game::SpecGame;
@@ -110,7 +110,11 @@ fn bakers_catalog_route_keeps_its_suit_building_through_save_and_replay() -> io:
     let chosen = picker.start().unwrap();
 
     let mut table = GenericTable::new("klondike-draw1", 0).unwrap();
-    replace_catalog_deal(&mut table, chosen);
+    crate::replace_catalog_deal_with(
+        &crate::deal_number::ScriptedDealNumbers::new([0]),
+        &mut table,
+        chosen,
+    );
     let active = &mut table;
     assert!(same_board(&active.game, &dealt("bakers", 1)));
     assert!(generic_held(active, column(active, 1, 5), Vec2::ZERO).is_some());
@@ -143,7 +147,11 @@ fn eight_off_routes_all_eight_cells_and_preserves_save_and_replay() -> io::Resul
     let chosen = picker.start().unwrap();
 
     let mut table = GenericTable::new("klondike-draw1", 809).unwrap();
-    replace_catalog_deal(&mut table, chosen);
+    crate::replace_catalog_deal_with(
+        &crate::deal_number::ScriptedDealNumbers::new([809]),
+        &mut table,
+        chosen,
+    );
     let active = &mut table;
     assert!(same_board(&active.game, &dealt("eight-off", 810)));
     assert_eq!(active.focus, column(active, 0, 5));
@@ -213,7 +221,11 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
     let chosen = picker.start().unwrap();
 
     let mut table = GenericTable::new("klondike-draw1", 2).unwrap();
-    replace_catalog_deal(&mut table, chosen);
+    crate::replace_catalog_deal_with(
+        &crate::deal_number::ScriptedDealNumbers::new([2]),
+        &mut table,
+        chosen,
+    );
     let active = &mut table;
     assert!(same_board(&active.game, &dealt("seahaven-towers", 3)));
     assert_eq!(active.focus, column(active, 0, 4));

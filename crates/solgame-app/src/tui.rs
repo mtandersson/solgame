@@ -12,7 +12,7 @@ use crate::frontend::{Frontend, Saved};
 use crate::{
     abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, deal_number,
     keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, saved_rules,
-    series, start_seed, switch_game_with_autosave, view_options, Action, Appearance, Hints,
+    series, start_seed, switch_game_with_autosave_using, view_options, Action, Appearance, Hints,
     SwitchOutcome,
 };
 use board::Board;
@@ -84,6 +84,7 @@ pub fn run() -> io::Result<()> {
 }
 
 struct App {
+    numbers: Box<dyn deal_number::DealNumberSource>,
     table: GenericTable,
     history: io::Result<History>,
     chooser: Option<Chooser>,
@@ -114,8 +115,14 @@ struct App {
 impl Frontend for App {
     const SHOW_RECORDS: bool = false;
 
-    fn controls(&mut self) -> (&mut GenericTable, &mut Option<Action>) {
-        (&mut self.table, &mut self.confirm)
+    fn controls(
+        &mut self,
+    ) -> (
+        &mut GenericTable,
+        &mut Option<Action>,
+        &dyn deal_number::DealNumberSource,
+    ) {
+        (&mut self.table, &mut self.confirm, self.numbers.as_ref())
     }
 
     fn history(&self) -> &io::Result<History> {
@@ -170,6 +177,7 @@ impl App {
 
     fn new(table: GenericTable, history: io::Result<History>, auto: bool) -> Self {
         Self {
+            numbers: Box::new(deal_number::SystemDealNumbers),
             seen: (table.attempt_state().0, 0),
             forced_reveals: false,
             table,
@@ -348,7 +356,8 @@ impl App {
             return;
         }
         let switched = if view_options::current().autosave {
-            switch_game_with_autosave(
+            switch_game_with_autosave_using(
+                self.numbers.as_ref(),
                 &mut self.table,
                 game,
                 &self.history,
@@ -357,7 +366,8 @@ impl App {
                 true,
             )
         } else {
-            let seed = deal_number::random_deal(Some(self.table.game.seed()));
+            let seed =
+                deal_number::from_source(self.numbers.as_ref(), Some(self.table.game.seed()));
             self.table = new_table(game, seed, self.table.next_scoring());
             Ok(SwitchOutcome::default())
         };

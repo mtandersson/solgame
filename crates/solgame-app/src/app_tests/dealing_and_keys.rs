@@ -108,18 +108,30 @@ fn rules_require_confirmation_and_replay_keeps_profile() {
     let mut confirm = None;
     table.draw();
     let original = table.game.clone();
-    assert!(!command(&mut table, Action::Rules, &mut confirm));
+    let numbers = deal_number::ScriptedDealNumbers::new([42]);
+    assert!(!command_with(
+        &numbers,
+        &mut table,
+        Action::Rules,
+        &mut confirm
+    ));
+    assert_eq!(numbers.remaining(), 1);
     assert!(confirm == Some(Action::Rules));
     assert_eq!(table.game, original);
-    assert!(command(&mut table, Action::Rules, &mut confirm));
+    assert!(command_with(
+        &numbers,
+        &mut table,
+        Action::Rules,
+        &mut confirm
+    ));
     assert!(confirm.is_none());
     assert_eq!(table.klondike_draw(), Some(DrawProfile::Three));
     assert_eq!(table.game.seed(), 43);
     let waste = table.game.spec().first_of(ZoneRole::Waste).unwrap();
     table.draw();
     assert_eq!(table.game.zone(waste).len(), 3);
-    command(&mut table, Action::Restart, &mut confirm);
-    command(&mut table, Action::Restart, &mut confirm);
+    command_with(&numbers, &mut table, Action::Restart, &mut confirm);
+    command_with(&numbers, &mut table, Action::Restart, &mut confirm);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::Three));
     assert_eq!(
         table.attempt_state().1,

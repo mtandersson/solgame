@@ -76,12 +76,15 @@ fn a_deal_is_drawn_and_played_with_the_keys() {
 fn a_deal_in_progress_is_left_only_on_the_second_press() {
     crate::appearance::Appearance::default().publish();
     let mut app = app("klondike-draw1", 5);
+    app.numbers = Box::new(deal_number::ScriptedDealNumbers::new([4]));
     press(&mut app, KeyCode::Char('d'));
     press(&mut app, KeyCode::Char('n'));
+    assert_eq!(app.table.game.seed(), 5);
     assert!(screen(&app, 80, 24).contains("Press N again"));
     assert_eq!(app.table.game.move_count(), 1);
     press(&mut app, KeyCode::Char('n'));
     assert_eq!(app.table.game.move_count(), 0);
+    assert_eq!(app.table.game.seed(), 6);
 }
 
 #[test]

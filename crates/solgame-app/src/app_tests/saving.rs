@@ -220,9 +220,13 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     let history = Ok(History::new(dir.join("history")));
     let slot = |id: &str| Store::in_dir(&dir.join("saves"), id);
     let mut table = GenericTable::new("klondike-draw1", 5).unwrap();
+    let numbers = deal_number::ScriptedDealNumbers::new([4, 97]);
     macro_rules! go {
         ($variant:expr) => {
-            switch_game_with_autosave(&mut table, $variant, &history, false, &slot, true).unwrap()
+            switch_game_with_autosave_using(
+                &numbers, &mut table, $variant, &history, false, &slot, true,
+            )
+            .unwrap()
         };
     }
     // Klondike with one real move (a stock draw), then on to FreeCell. Its
@@ -240,6 +244,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
         }
     );
     assert_eq!(table.game.spec().id.as_str(), "freecell");
+    assert_eq!(table.game.seed(), 6); // The scripted sample collided with #5.
     assert!(slot(klondike.deal.game.as_str())?.exists());
     // An untouched deal is not worth keeping.
     let second = go!(SpecGame::DRAW_ONE);
@@ -250,6 +255,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
             resumed: true
         }
     );
+    assert_eq!(numbers.remaining(), 1);
     let back = current_save(&table).unwrap();
     // The same deal, actions and attempt come back.
     autosave::assert_resumed_save(back, &klondike, running);
@@ -261,6 +267,8 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     // Choosing the game already on the table is a fresh deal, not a resume.
     let same = go!(SpecGame::DRAW_ONE);
     assert_eq!(same, SwitchOutcome::default());
+    assert_eq!(table.game.seed(), 98);
+    assert_eq!(numbers.remaining(), 0);
     assert_ne!(current_save(&table).unwrap(), klondike);
     assert!(Store::in_dir(&dir, "../escape").is_err());
     std::fs::remove_dir_all(dir)
@@ -451,7 +459,11 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let history = Ok(History::new(root.join("history")));
     let store = Store::new(root.join("checkpoint"));
     let mut legacy = GenericTable::new("klondike-draw1", 0).unwrap();
-    replace_catalog_deal(&mut legacy, forty_thieves());
+    replace_catalog_deal_with(
+        &deal_number::ScriptedDealNumbers::new([0]),
+        &mut legacy,
+        forty_thieves(),
+    );
     assert_eq!(legacy.game.seed(), 1);
     launch_deal(&mut legacy, forty_thieves(), 33);
     let active = &mut legacy;
@@ -584,33 +596,36 @@ fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
     let mut table = GenericTable::new("klondike-draw3", 0).unwrap();
     table.draw();
     let original = table.save().unwrap();
-    replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
+    let numbers = deal_number::ScriptedDealNumbers::new(0..8);
+    replace_catalog_deal_with(&numbers, &mut table, spider_spec("spider-1suit"));
     assert_eq!(table.game.seed(), 1);
-    replace_catalog_deal(&mut table, spider_spec("freecell"));
+    replace_catalog_deal_with(&numbers, &mut table, spider_spec("freecell"));
     assert_eq!(table.game.seed(), 2);
-    replace_catalog_deal(&mut table, SpecGame::DRAW_ONE);
+    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_ONE);
     assert_eq!(table.game.seed(), 3);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
-    replace_catalog_deal(&mut table, SpecGame::DRAW_THREE);
+    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_THREE);
     assert_eq!(table.game.seed(), 4);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::Three));
     let new_attempt = table.save().unwrap();
     assert_ne!(original.attempt, new_attempt.attempt);
     assert_eq!(original.actions.len(), 1);
     assert!(new_attempt.actions.is_empty());
-    replace_catalog_deal(
+    replace_catalog_deal_with(
+        &numbers,
         &mut table,
         SpecGame::from_key("pyramid").expect("the old Pyramid key still resolves"),
     );
     assert_eq!(table.game.seed(), 5);
-    replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
+    replace_catalog_deal_with(&numbers, &mut table, spider_spec("spider-1suit"));
     assert_eq!(table.game.seed(), 6);
-    replace_catalog_deal(
+    replace_catalog_deal_with(
+        &numbers,
         &mut table,
         SpecGame::from_key("golf").expect("the old Golf key still resolves"),
     );
     assert_eq!(table.game.seed(), 7);
-    replace_catalog_deal(&mut table, SpecGame::DRAW_ONE);
+    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_ONE);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
     assert_eq!(table.game.seed(), 8);
 }

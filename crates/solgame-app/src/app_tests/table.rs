@@ -192,7 +192,13 @@ fn terminal_russian_deal_skips_only_the_new_deal_prompt() {
     assert!(!command(&mut table, Action::Restart, &mut confirm));
     assert!(confirm == Some(Action::Restart));
     confirm = None;
-    assert!(command(&mut table, Action::New, &mut confirm));
+    let numbers = deal_number::ScriptedDealNumbers::new([513]);
+    assert!(command_with(
+        &numbers,
+        &mut table,
+        Action::New,
+        &mut confirm
+    ));
     assert!(confirm.is_none());
     assert_eq!(table.game.seed(), 514);
     assert_eq!(table.game.spec().id.as_str(), "russian");

@@ -72,8 +72,18 @@ fn ends_earlier_press(pressed: bool, released: bool) -> bool {
 impl Frontend for BoardFrame<'_> {
     const SHOW_RECORDS: bool = true;
 
-    fn controls(&mut self) -> (&mut GenericTable, &mut Option<Action>) {
-        (self.active, self.confirm)
+    fn controls(
+        &mut self,
+    ) -> (
+        &mut GenericTable,
+        &mut Option<Action>,
+        &dyn crate::deal_number::DealNumberSource,
+    ) {
+        (
+            self.active,
+            self.confirm,
+            &crate::deal_number::SystemDealNumbers,
+        )
     }
 
     fn history(&self) -> &std::io::Result<History> {

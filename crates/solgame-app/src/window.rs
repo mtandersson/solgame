@@ -144,11 +144,8 @@ fn generic_drop(table: &GenericTable, held: Option<&held::Held>, p: Vec2) -> Opt
 
 /// A right click sends the card under the pointer on its way, where allowed.
 fn shared_right_click(active: &mut GenericTable, mouse: Vec2, look: Appearance) -> bool {
-    generic_hit(active, mouse).is_some_and(|spot| {
-        let home = look.right_foundation.unwrap_or(active.safe_home());
-        active.begin_command();
-        active.quick_move_at(spot, home, look.right_tableau)
-    })
+    generic_hit(active, mouse)
+        .is_some_and(|spot| crate::frontend::right_click_at(active, spot, look))
 }
 
 fn shared_click(

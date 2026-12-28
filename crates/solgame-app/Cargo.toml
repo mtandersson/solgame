@@ -22,7 +22,7 @@ system-text = ["dep:piet-common", "dep:pangocairo"]
 screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit?/NSAccessibility", "objc2-app-kit?/NSAccessibilityConstants", "objc2-app-kit?/NSWindow", "objc2-app-kit?/NSWorkspace"]
 accesskit = ["screen-reader"]
 # Play in a terminal with `solgame --tui`.
-tui = ["dep:ratatui"]
+tui = ["dep:ratatui", "dep:serde_json"]
 # Optional pixel card artwork in a terminal; plain TUI remains independent.
 tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree"]
 
@@ -46,6 +46,7 @@ piet-common = { version = "0.8", optional = true }
 # Only for the time zone of the computer.
 jiff = "1"
 ratatui = { version = "0.30", optional = true, default-features = false, features = ["crossterm"] }
+serde_json = { version = "1", optional = true }
 ratatui-image = { version = "=12.0.0", optional = true, default-features = false, features = ["crossterm"] }
 base64-simd = { version = "0.8", optional = true }
 terminal-image = { package = "image", version = "0.25", optional = true, default-features = false, features = ["png"] }

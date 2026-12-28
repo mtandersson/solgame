@@ -7,10 +7,11 @@ mod board;
 mod chooser;
 #[cfg(feature = "tui-graphics")]
 mod graphics;
+mod herdr;
 #[cfg(test)]
 mod tests;
 
-use crate::frontend::{Frontend, Saved};
+use crate::frontend::{right_click_at, Frontend, Saved, RIGHT_CLICK_HOLD};
 use crate::{
     abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, deal_number,
     keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, saved_rules,
@@ -63,7 +64,8 @@ G, F10        choose a game
 Esc           let go of the card, close
 Ctrl+Q        quit; the deal is kept
 
-The mouse works too: drag a card or run, or click it then where it goes.";
+The mouse works too: drag a card or run, or click it then where it goes.
+A short right-click makes the configured quick move (where legal).";
 
 /// Collapse contiguous queued left-button motion, not release, resize or
 /// other input. Keep the first non-motion event for the very next dispatch.
@@ -101,6 +103,13 @@ fn drag_position(event: &Event) -> Option<(u16, u16)> {
 pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     let mut app = App::start();
     app.graphics_requested = graphics_requested;
+    let context = herdr::Context::detect();
+    app.in_herdr = context.is_some();
+    let requested = std::env::args_os().any(|arg| arg == "--herdr-right-click");
+    match herdr::configure(context.as_ref(), requested, herdr::cli) {
+        Ok(configured) => app.herdr_configured = configured,
+        Err(reason) => app.error = Some(format!("Herdr right-click: {reason}")),
+    }
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
         let _ = execute!(io::stdout(), DisableMouseCapture, DisableFocusChange);
@@ -149,10 +158,23 @@ struct MousePress {
     drag: Option<DragPreview>,
 }
 
+#[derive(Clone, Copy)]
+struct RightPress {
+    spot: Spot,
+    projection: Projection,
+    stamp: (AttemptId, usize),
+    since: Duration,
+}
+
 struct App {
     graphics_requested: bool,
     graphics_fallback: Option<&'static str>,
     mouse_press: Option<MousePress>,
+    right_press: Option<RightPress>,
+    secondary_input: bool,
+    appearance: Appearance,
+    in_herdr: bool,
+    herdr_configured: bool,
     #[cfg(feature = "tui-graphics")]
     graphics: Option<graphics::Graphics>,
     table: GenericTable,
@@ -220,6 +242,7 @@ impl App {
             .expect("Klondike is a registered game");
         let mut app = Self::new(table, history, look.auto_move);
         app.forced_reveals = look.forced_reveals;
+        app.appearance = look;
         if std::env::args().any(|arg| arg == "--seed") {
             app.dealt(false);
             return app;
@@ -244,6 +267,11 @@ impl App {
             graphics_requested: false,
             graphics_fallback: None,
             mouse_press: None,
+            right_press: None,
+            secondary_input: false,
+            appearance: Appearance::default(),
+            in_herdr: false,
+            herdr_configured: false,
             #[cfg(feature = "tui-graphics")]
             graphics: None,
             seen: (table.attempt_state().0, 0),
@@ -343,12 +371,15 @@ impl App {
         let graphical = self.graphics.is_some();
         #[cfg(not(feature = "tui-graphics"))]
         let graphical = false;
-        self.mouse_press.is_some() || graphical
+        self.mouse_press.is_some() || self.right_press.is_some() || graphical
     }
 
     /// How long nothing needs to be drawn when no key is pressed.
     fn patience(&self) -> Duration {
-        let moving = self.table.autoplay || self.table.is_finishing() || self.mouse_press.is_some();
+        let moving = self.table.autoplay
+            || self.table.is_finishing()
+            || self.mouse_press.is_some()
+            || self.right_press.is_some();
         Duration::from_millis(if moving { 50 } else { 1000 })
     }
 
@@ -365,11 +396,27 @@ impl App {
                 MouseEventKind::Up(MouseButton::Left) => {
                     self.mouse_up(area, mouse.column, mouse.row)
                 }
+                MouseEventKind::Down(MouseButton::Right) => {
+                    self.secondary_input = true;
+                    self.right_down(area, mouse.column, mouse.row, mouse.modifiers)
+                }
+                MouseEventKind::Up(MouseButton::Right) => {
+                    self.secondary_input = true;
+                    self.right_up(area, mouse.column, mouse.row, mouse.modifiers)
+                }
+                MouseEventKind::Drag(MouseButton::Right) => {
+                    // A right drag is not an unambiguous short click.
+                    self.secondary_input = true;
+                    self.right_press = None;
+                }
                 MouseEventKind::ScrollUp => self.scroll(-1),
                 MouseEventKind::ScrollDown => self.scroll(1),
                 _ => {}
             },
-            Event::Resize(..) | Event::FocusLost => self.mouse_press = None,
+            Event::Resize(..) | Event::FocusLost => {
+                self.mouse_press = None;
+                self.right_press = None;
+            }
             _ => {}
         }
         self.settle();
@@ -377,6 +424,7 @@ impl App {
 
     fn scroll(&mut self, step: i16) {
         self.mouse_press = None;
+        self.right_press = None;
         if let Some(chooser) = &mut self.chooser {
             chooser.step(isize::from(step));
         } else if let Some(line) = &mut self.help {
@@ -408,6 +456,7 @@ impl App {
     }
 
     fn mouse_down(&mut self, area: Rect, column: u16, row: u16) {
+        self.right_press = None;
         self.error = None;
         if self.help.take().is_some() || self.chooser.is_some() {
             self.mouse_press = None;
@@ -502,7 +551,53 @@ impl App {
         }
     }
 
+    fn right_blocked(&self, modifiers: KeyModifiers) -> bool {
+        modifiers.contains(KeyModifiers::CONTROL)
+            || self.mouse_press.is_some()
+            || self.chooser.is_some()
+            || self.help.is_some()
+            || self.confirm.is_some()
+            || self.appearance.input == crate::appearance::InputStyle::Drag
+    }
+
+    fn right_down(&mut self, area: Rect, column: u16, row: u16, modifiers: KeyModifiers) {
+        self.right_press = None;
+        let [_, middle, _] = parts(area);
+        if self.right_blocked(modifiers) || !self.matches_displayed(middle) {
+            return;
+        }
+        let board = self.board(middle);
+        self.right_press = board.hit(column, row).map(|spot| RightPress {
+            spot,
+            projection: board.projection(),
+            stamp: self.table.move_stamp(),
+            since: self.table.clock().now(),
+        });
+    }
+
+    fn right_up(&mut self, area: Rect, column: u16, row: u16, modifiers: KeyModifiers) {
+        let Some(press) = self.right_press.take() else {
+            return;
+        };
+        let [_, middle, _] = parts(area);
+        if self.right_blocked(modifiers)
+            || !self.matches_displayed(middle)
+            || press.stamp != self.table.move_stamp()
+            || self.table.clock().now().saturating_sub(press.since) >= RIGHT_CLICK_HOLD
+        {
+            return;
+        }
+        let board = self.board(middle);
+        // An unchanged press/release must still hit the exact visible source.
+        if board.projection() != press.projection || board.hit(column, row) != Some(press.spot) {
+            return;
+        }
+        self.error = None;
+        right_click_at(&mut self.table, press.spot, self.appearance);
+    }
+
     fn key(&mut self, key: KeyEvent) {
+        self.right_press = None;
         self.mouse_press = None;
         self.error = None;
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
@@ -617,6 +712,7 @@ impl App {
     /// Another deal has come on the table.
     fn dealt(&mut self, resumed: bool) {
         self.mouse_press = None;
+        self.right_press = None;
         self.hints.clear();
         self.confirm = None;
         self.table.inherit_autoplay(self.session_auto, !resumed);
@@ -628,10 +724,13 @@ impl App {
     /// Play for the player where Auto or Finish does.
     fn tick(&mut self) {
         let now = self.table.clock().now();
+        let secondary_input = std::mem::take(&mut self.secondary_input);
         let blocked = self.chooser.is_some()
             || self.help.is_some()
             || self.confirm.is_some()
-            || self.mouse_press.is_some();
+            || self.mouse_press.is_some()
+            || self.right_press.is_some()
+            || secondary_input;
         self.table.set_clock_paused(
             self.chooser.is_some()
                 || self.help.is_some()
@@ -841,6 +940,21 @@ impl App {
         let rules = &self.table.variant().metadata().rules;
         let mut text = vec![heading("Keys")];
         text.extend(KEYS.lines().map(Line::from));
+        if self.in_herdr {
+            text.push(Line::from(""));
+            text.push(Line::from(if self.herdr_configured {
+                "Herdr: right-click forwarding enabled for this pane."
+            } else {
+                "Herdr: its pane menu may intercept right-click."
+            }));
+            text.push(Line::from(
+                "Launch with --herdr-right-click to opt in to forwarding.",
+            ));
+            text.push(Line::from(
+                "The setting persists for this pane. To restore Herdr's menu:",
+            ));
+            text.push(Line::from("herdr pane input --right-click herdr --current"));
+        }
         text.push(Line::default());
         text.push(heading(self.table.variant().title()));
         for (title, body) in [

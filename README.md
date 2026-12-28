@@ -70,7 +70,18 @@ destination; an invalid drop leaves the game unchanged. Kitty moves a small
 cached card/stack image over the existing board, including a target marker,
 instead of resending the full board on every mouse motion. Sixel and iTerm2
 limit drag preview updates to ten per second and apply releases immediately.
-Both modes use the same game controller and keyboard shortcuts. The graphical mode uses a fixed
+Both modes use the same game controller and keyboard shortcuts. A short right
+click uses the desktop's configured foundation/tableau quick-move settings
+(foundation first if both enabled). A long press does not move a card; the
+desktop's fit-cue overlay is not shown in the terminal.
+Herdr reserves right-click for its pane menu by default. Launch Solgame with
+`--herdr-right-click` alongside the terminal arguments to opt in to forwarding
+for the verified calling Herdr pane. This pane setting persists for later
+mouse-aware apps; Herdr does not expose its previous value for safe automatic
+restoration. Without the flag Solgame never changes that setting. You can also
+run `herdr pane input --right-click pane --current` manually from that pane,
+and restore Herdr's menu with `herdr pane input --right-click herdr --current`.
+The flag is optional and has no effect outside a verified Herdr pane. The graphical mode uses a fixed
 artwork set; it does not yet support the desktop theme chooser or animations.
 The ordinary `tui` build and launch above are unchanged.
 

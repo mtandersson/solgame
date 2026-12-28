@@ -2,10 +2,28 @@
 //! Each interface owns its event loop, input translation and drawing.
 use crate::{command, is_helped, motion_speed, series, Action};
 use solgame_app::{
-    generic_table::GenericTable,
+    generic_table::{GenericTable, Spot},
     history::{AttemptId, History, Win, WinStats},
 };
-use std::io;
+use std::{io, time::Duration};
+
+/// The desktop's short right-click deadline, shared by the terminal.
+pub(crate) const RIGHT_CLICK_HOLD: Duration = Duration::from_millis(220);
+
+/// The pointer, not any keyboard selection, determines the source.
+/// All frontends use the same configured foundation-first quick move.
+pub(crate) fn right_click_at(
+    table: &mut GenericTable,
+    spot: Spot,
+    look: crate::Appearance,
+) -> bool {
+    if look.input == crate::appearance::InputStyle::Drag {
+        return false;
+    }
+    let home = look.right_foundation.unwrap_or(table.safe_home());
+    table.begin_command();
+    table.quick_move_at(spot, home, look.right_tableau)
+}
 
 /// History and series results for the interface presenting a win.
 #[derive(Clone, Copy, Debug, Default)]

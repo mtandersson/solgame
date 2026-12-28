@@ -14,7 +14,7 @@ use std::cell::Cell;
 
 /// A left press this long is hardly a click or the start of a drag.
 const LEFT_AFTER: f64 = 0.4;
-const RIGHT_AFTER: f64 = 0.22;
+const RIGHT_AFTER: f64 = crate::frontend::RIGHT_CLICK_HOLD.as_secs_f64();
 const COVERED: u32 = 0x8fd0ff;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

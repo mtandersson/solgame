@@ -349,6 +349,10 @@ impl Attempt {
         }
     }
 
+    pub(crate) fn clock(&self) -> Arc<dyn Clock> {
+        Arc::clone(&self.clock)
+    }
+
     pub fn elapsed_ms(&self) -> u64 {
         self.elapsed_at(self.clock.now())
             .as_millis()

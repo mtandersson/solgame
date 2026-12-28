@@ -81,24 +81,39 @@ fn other(io: &str) -> io::Error {
 
 impl GenericTable {
     pub fn new(game_id: &str, seed: u64) -> io::Result<Self> {
+        Self::new_with_clock(game_id, seed, Arc::new(SystemClock))
+    }
+
+    /// Start a catalog deal on the host's monotonic timeline.
+    pub fn new_with_clock(game_id: &str, seed: u64, clock: Arc<dyn Clock>) -> io::Result<Self> {
         let entry = registry::lookup_str(game_id).ok_or_else(|| other("Unknown game"))?;
         let game = entry.start(seed).map_err(|e| other(&e.to_string()))?;
-        Self::from_game(game)
+        Self::from_game(game, |deal| Attempt::start_with_clock(deal, clock))
     }
 
     /// A classic Klondike deal scored as the player chose. Vegas has rules of
     /// its own, which the catalog does not list.
     pub fn classic(draw: DrawProfile, seed: u64, mode: ScoringMode) -> io::Result<Self> {
+        Self::classic_with_clock(draw, seed, mode, Arc::new(SystemClock))
+    }
+
+    /// Start classic Klondike on the supplied clock, including Vegas deals.
+    pub fn classic_with_clock(
+        draw: DrawProfile,
+        seed: u64,
+        mode: ScoringMode,
+        clock: Arc<dyn Clock>,
+    ) -> io::Result<Self> {
         let mut table = if mode == ScoringMode::Vegas {
             let game =
                 RuleGame::new(klondike::vegas(draw), seed).map_err(|e| other(&e.to_string()))?;
-            Self::from_game(game)?
+            Self::from_game(game, |deal| Attempt::start_with_clock(deal, clock))?
         } else {
             let id = match draw {
                 DrawProfile::One => klondike::KLONDIKE_DRAW1,
                 DrawProfile::Three => klondike::KLONDIKE_DRAW3,
             };
-            Self::new(id, seed)?
+            Self::new_with_clock(id, seed, clock)?
         };
         table.next_scoring = mode;
         table.scoring = Score::start(table.game.spec(), mode).map(|score| vec![score]);
@@ -118,9 +133,9 @@ impl GenericTable {
     /// takes `draw` and the scoring `mode`; the choice for later deals stays.
     pub fn deal_again(&self, seed: u64, draw: DrawProfile, mode: ScoringMode) -> io::Result<Self> {
         let mut table = if self.klondike_draw().is_some() {
-            Self::classic(draw, seed, mode)?
+            Self::classic_with_clock(draw, seed, mode, self.attempt.clock())?
         } else {
-            Self::new(self.game.spec().id.as_str(), seed)?
+            Self::new_with_clock(self.game.spec().id.as_str(), seed, self.attempt.clock())?
         };
         table.next_scoring = self.next_scoring;
         Ok(table)
@@ -170,7 +185,7 @@ impl GenericTable {
             && self.stock_action().is_none()
     }
 
-    fn from_game(game: RuleGame) -> io::Result<Self> {
+    fn from_game(game: RuleGame, attempt: impl FnOnce(Deal) -> Attempt) -> io::Result<Self> {
         let variant = SpecGame::from_game_id(game.spec().id.as_str())
             .ok_or_else(|| other("Game has no history identity"))?;
         let spec = game.spec();
@@ -194,7 +209,7 @@ impl GenericTable {
             shuffle_version: spec.shuffle_revision,
         };
         let mut table = Self {
-            attempt: Attempt::start(deal),
+            attempt: attempt(deal),
             timeline: Vec::new(),
             scoring: None,
             next_scoring: ScoringMode::None,
@@ -995,10 +1010,10 @@ impl GenericTable {
         if mode != ScoringMode::None && scores.is_empty() {
             scores.extend(Score::start(game.spec(), mode));
         }
-        let mut table = Self::from_game(game)?;
+        let mut table = Self::from_game(game, |deal| {
+            Attempt::resume_with_clock(attempt, deal, save.elapsed_ms, clock)
+        })?;
         table.scoring = (mode != ScoringMode::None).then_some(scores);
-        table.attempt =
-            Attempt::resume_with_clock(attempt, table.attempt.deal(), save.elapsed_ms, clock);
         table.timeline = save.actions;
         table.touched = true;
         table.message = "Saved deal resumed.";
@@ -2542,6 +2557,37 @@ mod tests {
             }
         }
         panic!("no move on any test deal");
+    }
+
+    #[test]
+    fn fresh_replayed_and_new_deals_keep_the_injected_clock() -> io::Result<()> {
+        use crate::clock::ManualClock;
+        use std::time::Duration;
+
+        let clock = Arc::new(ManualClock::default());
+        let ordinary = GenericTable::new_with_clock("easthaven", 12, clock.clone())?;
+        let vegas = GenericTable::classic_with_clock(
+            DrawProfile::Three,
+            12,
+            ScoringMode::Vegas,
+            clock.clone(),
+        )?;
+        for initial in [ordinary, vegas] {
+            let mode = initial.scoring_mode();
+            let replay = initial.deal_again(12, DrawProfile::Three, mode)?;
+            let new_deal = replay.deal_again(99, DrawProfile::Three, mode)?;
+            assert_eq!(initial.game, replay.game);
+            assert_ne!(initial.attempt.id(), replay.attempt.id());
+            for mut table in [initial, replay, new_deal] {
+                assert_eq!(table.save()?.elapsed_ms, 0);
+                table.draw();
+                assert!(table.game.move_count() > 0);
+                table.set_clock_paused(false);
+                clock.advance(Duration::from_millis(297));
+                assert_eq!(table.save()?.elapsed_ms, 297);
+            }
+        }
+        Ok(())
     }
 
     #[test]

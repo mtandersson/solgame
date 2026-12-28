@@ -587,3 +587,38 @@ fn active_auto_and_finish_wait_while_a_mouse_gesture_is_held() {
     app.tick();
     assert_eq!(app.table.finish_remaining(), before - 1);
 }
+
+#[test]
+fn queued_drag_keeps_release_resize_keys_and_a_round_trip_is_not_a_click() {
+    fn motion(x: u16, y: u16, kind: MouseEventKind) -> Event {
+        Event::Mouse(ratatui::crossterm::event::MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        })
+    }
+    let drag = |x, y| motion(x, y, MouseEventKind::Drag(MouseButton::Left));
+    for stop in [
+        motion(3, 4, MouseEventKind::Up(MouseButton::Left)),
+        Event::Resize(90, 40),
+        Event::FocusLost,
+        Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+    ] {
+        let mut queued = [drag(6, 8), drag(3, 4), stop.clone(), drag(9, 9)].into_iter();
+        let (latest, pending, excursion) = coalesce_drag(drag(3, 4), || Ok(queued.next())).unwrap();
+        assert_eq!(latest, drag(3, 4));
+        assert_eq!(pending, Some(stop));
+        assert!(excursion);
+        assert_eq!(queued.next(), Some(drag(9, 9)));
+    }
+    let mut consumed = 0;
+    let (latest, pending, _) = coalesce_drag(drag(0, 0), || {
+        consumed += 1;
+        Ok(Some(drag(consumed, 0)))
+    })
+    .unwrap();
+    assert_eq!(consumed, 64);
+    assert_eq!(latest, drag(64, 0));
+    assert!(pending.is_none());
+}

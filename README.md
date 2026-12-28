@@ -66,8 +66,11 @@ suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
 bounded image instead of disabling graphics (Sixel uses a conservative
 1000 × 1000 pixel maximum to avoid clipping in XTerm). Dense tables scroll to the
 keyboard-focused pile. Click cards or drag a liftable card/stack to its
-destination; an invalid drop leaves the game unchanged. Both modes use the
-same game controller and keyboard shortcuts. The graphical mode uses a fixed
+destination; an invalid drop leaves the game unchanged. Kitty moves a small
+cached card/stack image over the existing board, including a target marker,
+instead of resending the full board on every mouse motion. Sixel and iTerm2
+limit drag preview updates to ten per second and apply releases immediately.
+Both modes use the same game controller and keyboard shortcuts. The graphical mode uses a fixed
 artwork set; it does not yet support the desktop theme chooser or animations.
 The ordinary `tui` build and launch above are unchanged.
 

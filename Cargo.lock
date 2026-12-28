@@ -2484,6 +2484,7 @@ version = "0.1.0"
 dependencies = [
  "accesskit",
  "accesskit_unix",
+ "base64-simd",
  "flate2",
  "glam",
  "image 0.24.9",

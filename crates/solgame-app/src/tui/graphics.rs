@@ -1,6 +1,8 @@
 //! Optional native terminal graphics. One opaque, clipped picture of the board
 //! avoids protocol-dependent card overlap; input uses the exact same projection.
 use super::board::{Board, DragPreview, Look, Picture};
+mod drag;
+use drag::KittyDrag;
 use ratatui::{
     layout::{Rect, Size},
     style::Color,
@@ -16,6 +18,7 @@ use solgame_core::engine::Action;
 use std::{
     collections::HashMap,
     io::{self, IsTerminal, Write as _},
+    time::{Duration, Instant},
 };
 use terminal_image::{imageops, DynamicImage, Rgba, RgbaImage};
 
@@ -261,6 +264,15 @@ fn label(
 }
 
 fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage> {
+    compose_on(picture, font, art, FELT)
+}
+
+fn compose_on(
+    picture: &Picture,
+    font: FontSize,
+    art: &mut Art,
+    background: Rgba<u8>,
+) -> Option<RgbaImage> {
     let (fw, fh) = (u32::from(font.width), u32::from(font.height));
     let (width, height) = (
         u32::from(picture.area.width) * fw,
@@ -269,7 +281,7 @@ fn compose(picture: &Picture, font: FontSize, art: &mut Art) -> Option<RgbaImage
     if width == 0 || height == 0 || width.checked_mul(height)? > MAX_PIXELS {
         return None;
     }
-    let mut image = RgbaImage::from_pixel(width, height, FELT);
+    let mut image = RgbaImage::from_pixel(width, height, background);
     let (cw, ch) = (
         u32::try_from(picture.width).ok()? * fw,
         u32::try_from(picture.height).ok()? * fh,
@@ -360,11 +372,14 @@ pub(super) struct Graphics {
     font: FontSize,
     art: Art,
     current: Option<(Picture, Protocol)>,
+    base: Option<Picture>,
+    last_preview: Option<Instant>,
     container: Option<Rect>,
     fallback: Option<&'static str>,
     // Hold one ID through successive pictures; never allocate a new Kitty
     // image on every status update, and free the one owned image on exit.
     id: u32,
+    drag: KittyDrag,
     transmitted: std::cell::Cell<bool>,
     displayed: std::cell::Cell<bool>,
     failed: bool,
@@ -401,6 +416,7 @@ impl Graphics {
             return Err(reason);
         }
         let font = picker.font_size();
+        let id = (solgame_app::platform::random() as u32).max(1);
         Ok(Self {
             kind: picker.protocol_type(),
             compress: picker
@@ -409,9 +425,12 @@ impl Graphics {
             font,
             art: Art::default(),
             current: None,
+            base: None,
+            last_preview: None,
             container: None,
             fallback: None,
-            id: (solgame_app::platform::random() as u32).max(1),
+            id,
+            drag: KittyDrag::new(id),
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
             failed: false,
@@ -448,9 +467,22 @@ impl Graphics {
         detected: FontSize,
         drag: Option<DragPreview>,
     ) -> bool {
+        self.prepare_at(table, hint, area, allowed, (detected, Instant::now()), drag)
+    }
+
+    fn prepare_at(
+        &mut self,
+        table: &GenericTable,
+        hint: Option<Action>,
+        area: Rect,
+        allowed: bool,
+        frame: (FontSize, Instant),
+        drag: Option<DragPreview>,
+    ) -> bool {
+        let (detected, now) = frame;
         let font_changed = detected.width != self.font.width || detected.height != self.font.height;
         self.font = detected;
-        let next = if self.failed {
+        let board = if self.failed {
             self.fallback = Some("image encoding failed; restart in text");
             None
         } else if !allowed {
@@ -458,35 +490,70 @@ impl Graphics {
             None
         } else if let Some(viewport) = viewport(self.kind, self.font, area) {
             self.fallback = None;
-            Some(Board::graphical(table, viewport).picture(table, hint, drag))
+            Some(Board::graphical(table, viewport))
         } else {
             self.fallback = Some("pane or font too small/large; resize");
             None
         };
+        let base = board.as_ref().map(|board| board.picture(table, hint, None));
         let clear = self.current.as_ref().is_some_and(|(previous, _)| {
             font_changed
                 || self.container != Some(area)
-                || next.as_ref().is_none_or(|next| previous.area != next.area)
+                || base.as_ref().is_none_or(|next| previous.area != next.area)
         });
         self.container = Some(area);
-        let Some(next) = next else {
+        let (Some(board), Some(base)) = (board, base) else {
+            self.drag.reset();
+            self.last_preview = None;
+            self.base = None;
             self.displayed.set(false);
             self.current = None;
             return clear;
         };
-        if !clear
-            && !font_changed
+        let base_unchanged = !clear && self.base.as_ref() == Some(&base);
+        // Sixel/iTerm2 have no reusable movable placement. Limit costly
+        // full-picture previews, but never postpone an actual move or resize.
+        // The underlying board (not preview position) validates the drop.
+        const LEGACY_PREVIEW_INTERVAL: Duration = Duration::from_millis(100);
+        if self.kind != ProtocolType::Kitty
+            && base_unchanged
+            && drag.is_some()
             && self
-                .current
-                .as_ref()
-                .is_some_and(|(previous, _)| previous == &next)
+                .last_preview
+                .is_some_and(|last| now.saturating_duration_since(last) < LEGACY_PREVIEW_INTERVAL)
         {
             return false;
         }
+        let next = if self.kind == ProtocolType::Kitty {
+            if !base_unchanged {
+                self.drag.reset();
+            }
+            let target = drag.and_then(|drag| board.hit(drag.pointer.0, drag.pointer.1));
+            self.drag
+                .prepare(&base, self.font, &mut self.art, drag, target, self.compress);
+            base.clone()
+        } else {
+            board.picture(table, hint, drag)
+        };
+        self.base = Some(base);
+        let unchanged = !clear
+            && self
+                .current
+                .as_ref()
+                .is_some_and(|(previous, _)| previous == &next);
+        if drag.is_none() {
+            self.last_preview = None;
+        }
+        if unchanged {
+            return false;
+        }
+        self.last_preview = drag.map(|_| now);
         self.displayed.set(false);
         let size = Size::new(next.area.width, next.area.height);
         let Some(image) = compose(&next, self.font, &mut self.art) else {
             self.failed = true;
+            self.drag.reset();
+            self.base = None;
             self.fallback = Some("image encoding failed; restart in text");
             return self.current.take().is_some();
         };
@@ -506,6 +573,8 @@ impl Graphics {
             }
             _ => {
                 self.failed = true;
+                self.drag.reset();
+                self.base = None;
                 self.fallback = Some("image encoding failed; restart in text");
                 self.current.take().is_some()
             }
@@ -520,9 +589,12 @@ impl Graphics {
             compress: false,
             art: Art::default(),
             current: None,
+            base: None,
+            last_preview: None,
             container: None,
             fallback: None,
             id: 42,
+            drag: KittyDrag::new(42),
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
             failed: false,
@@ -542,6 +614,16 @@ impl Graphics {
         self.displayed.set(self.current.is_some());
     }
 
+    /// Keep a stale/finished physical placement out of the next board frame.
+    pub(super) fn before_draw(&mut self) -> io::Result<()> {
+        self.drag.before_draw(&mut io::stdout().lock())
+    }
+
+    /// Move only the compact held card image, after Ratatui draws the board.
+    pub(super) fn after_draw(&mut self) -> io::Result<()> {
+        self.drag.after_draw(&mut io::stdout().lock())
+    }
+
     pub(super) fn has_picture(&self) -> bool {
         self.current.is_some()
     }
@@ -552,12 +634,11 @@ impl Graphics {
         table: &GenericTable,
         hint: Option<Action>,
         area: Rect,
-        drag: Option<DragPreview>,
     ) -> bool {
         self.displayed.get()
             && self.container == Some(area)
-            && self.current.as_ref().is_some_and(|(picture, _)| {
-                *picture == Board::graphical(table, picture.area).picture(table, hint, drag)
+            && self.base.as_ref().is_some_and(|picture| {
+                *picture == Board::graphical(table, picture.area).picture(table, hint, None)
             })
     }
 
@@ -587,6 +668,9 @@ impl Graphics {
     }
 
     pub(super) fn erase(&mut self) -> io::Result<()> {
+        // Used before a terminal clear as well as on shutdown. The prepared
+        // sprite may still be wanted after resize; mark both images unsent.
+        self.drag.erase(&mut io::stdout().lock())?;
         if self.transmitted.get() && self.kind == ProtocolType::Kitty {
             let mut out = io::stdout().lock();
             write!(out, "{}", kitty_delete(self.id))?;
@@ -974,9 +1058,12 @@ mod tests {
                 compress: false,
                 art: Art::default(),
                 current: None,
+                base: None,
+                last_preview: None,
                 container: None,
                 fallback: None,
                 id: 42,
+                drag: KittyDrag::new(42),
                 transmitted: std::cell::Cell::new(false),
                 displayed: std::cell::Cell::new(false),
                 failed: false,
@@ -1007,6 +1094,88 @@ mod tests {
     }
 
     #[test]
+    fn kitty_retains_full_board_and_legacy_preview_is_bounded_without_rejecting_drop() {
+        use solgame_app::generic_table::Spot;
+        use solgame_core::engine::ZoneRole;
+        let table = GenericTable::new("freecell", 42).unwrap();
+        let area = Rect::new(0, 1, 100, 34);
+        let font = FontSize::new(6, 12);
+        let zone = table.game.spec().first_of(ZoneRole::Tableau).unwrap();
+        let origin = Spot {
+            zone,
+            index: table.game.zone(zone).len() - 1,
+        };
+        let board = Board::graphical(&table, area);
+        let at = area
+            .positions()
+            .find(|at| board.hit(at.x, at.y) == Some(origin))
+            .unwrap();
+        let mut drag = DragPreview {
+            zone,
+            first: origin.index,
+            last: origin.index,
+            origin: (at.x, at.y),
+            pointer: (at.x, at.y.saturating_sub(3)),
+        };
+        let now = Instant::now();
+        for kind in [
+            ProtocolType::Kitty,
+            ProtocolType::Sixel,
+            ProtocolType::Iterm2,
+        ] {
+            let mut graphics = Graphics::for_test();
+            graphics.kind = kind;
+            graphics.prepare_at(&table, None, area, true, (font, now), None);
+            let original = graphics.current.as_ref().unwrap().0.clone();
+            graphics.displayed.set(true);
+            graphics.prepare_at(&table, None, area, true, (font, now), Some(drag));
+            let first = graphics.current.as_ref().unwrap().0.clone();
+            graphics.displayed.set(true);
+            drag.pointer.0 += 1;
+            graphics.prepare_at(
+                &table,
+                None,
+                area,
+                true,
+                (font, now + Duration::from_millis(10)),
+                Some(drag),
+            );
+            assert_eq!(
+                graphics.current.as_ref().unwrap().0,
+                first,
+                "no expensive reencode in the interval"
+            );
+            assert!(graphics.matches_displayed(&table, None, area));
+            graphics.prepare_at(
+                &table,
+                None,
+                area,
+                true,
+                (font, now + Duration::from_millis(110)),
+                Some(drag),
+            );
+            if kind == ProtocolType::Kitty {
+                assert_eq!(graphics.current.as_ref().unwrap().0, original);
+            } else {
+                assert_ne!(graphics.current.as_ref().unwrap().0, first);
+            }
+            graphics.prepare_at(
+                &table,
+                None,
+                area,
+                true,
+                (font, now + Duration::from_millis(111)),
+                None,
+            );
+            assert_eq!(
+                graphics.current.as_ref().unwrap().0,
+                original,
+                "release is never throttled"
+            );
+        }
+    }
+
+    #[test]
     fn stale_focus_and_resize_do_not_hit_an_undrawn_board() {
         let font = FontSize::new(8, 16);
         let mut graphics = Graphics {
@@ -1015,9 +1184,12 @@ mod tests {
             compress: false,
             art: Art::default(),
             current: None,
+            base: None,
+            last_preview: None,
             container: None,
             fallback: None,
             id: 42,
+            drag: KittyDrag::new(42),
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
             failed: false,
@@ -1025,18 +1197,18 @@ mod tests {
         let mut table = GenericTable::new("freecell", 42).unwrap();
         let area = Rect::new(0, 1, 80, 24);
         graphics.prepare_with_font(&table, None, area, true, font, None);
-        assert!(!graphics.matches_displayed(&table, None, area, None));
+        assert!(!graphics.matches_displayed(&table, None, area));
         // Simulate the frame having reached the terminal, without sending
         // display or cleanup escape sequences to the test process.
         graphics.displayed.set(true);
-        assert!(graphics.matches_displayed(&table, None, area, None));
+        assert!(graphics.matches_displayed(&table, None, area));
         table.change_pile(1);
-        assert!(!graphics.matches_displayed(&table, None, area, None));
+        assert!(!graphics.matches_displayed(&table, None, area));
         graphics.prepare_with_font(&table, None, area, true, font, None);
-        assert!(!graphics.matches_displayed(&table, None, area, None));
+        assert!(!graphics.matches_displayed(&table, None, area));
         graphics.displayed.set(true);
-        assert!(graphics.matches_displayed(&table, None, area, None));
-        assert!(!graphics.matches_displayed(&table, None, Rect::new(0, 1, 100, 30), None));
+        assert!(graphics.matches_displayed(&table, None, area));
+        assert!(!graphics.matches_displayed(&table, None, Rect::new(0, 1, 100, 30)));
     }
 
     #[test]
@@ -1048,9 +1220,12 @@ mod tests {
             compress: false,
             art: Art::default(),
             current: None,
+            base: None,
+            last_preview: None,
             container: None,
             fallback: None,
             id: 42,
+            drag: KittyDrag::new(42),
             transmitted: std::cell::Cell::new(false),
             displayed: std::cell::Cell::new(false),
             failed: false,

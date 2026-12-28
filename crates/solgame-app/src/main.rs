@@ -486,12 +486,23 @@ fn keep_for_next_start(table: &GenericTable) {
 }
 
 fn main() {
+    #[cfg(not(all(feature = "tui", not(target_arch = "wasm32"))))]
+    if std::env::args_os().any(|arg| arg == "--tui-full-gui") {
+        eprintln!(
+            "Full GUI terminal needs Linux with the default window and tui-graphics features."
+        );
+        return;
+    }
     #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
     if cfg!(not(feature = "window"))
         || std::env::args().skip(1).any(|arg| {
             matches!(
                 arg.as_str(),
-                "--tui" | "--tui-graphics" | "--tui-graphics=iterm2" | "--herdr-right-click"
+                "--tui"
+                    | "--tui-graphics"
+                    | "--tui-graphics=iterm2"
+                    | "--herdr-right-click"
+                    | "--tui-full-gui"
             )
         })
     {
@@ -501,7 +512,30 @@ fn main() {
         let allow_iterm2 = std::env::args()
             .skip(1)
             .any(|arg| arg == "--tui-graphics=iterm2");
-        if let Err(error) = tui::run(graphics_requested, allow_iterm2) {
+        let full_gui = std::env::args_os().any(|arg| arg == "--tui-full-gui");
+        let outcome = if full_gui {
+            #[cfg(all(feature = "window", feature = "tui-graphics", target_os = "linux"))]
+            let reason = match tui::run_full_gui() {
+                Ok(result) => {
+                    if let Err(error) = result {
+                        eprintln!("Full GUI terminal: {error}");
+                        std::process::exit(1);
+                    }
+                    return;
+                }
+                Err(reason) => reason,
+            };
+            #[cfg(not(all(feature = "window", feature = "tui-graphics", target_os = "linux")))]
+            let reason = "full GUI needs Linux, window and tui-graphics features".to_owned();
+            tui::run_with_notice(
+                false,
+                false,
+                Some(format!("Full GUI unavailable: {reason}. Using text.")),
+            )
+        } else {
+            tui::run(graphics_requested, allow_iterm2)
+        };
+        if let Err(error) = outcome {
             eprintln!("{error}");
             std::process::exit(1);
         }

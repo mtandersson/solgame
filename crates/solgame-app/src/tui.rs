@@ -100,8 +100,22 @@ fn drag_position(event: &Event) -> Option<(u16, u16)> {
     }
 }
 
+#[cfg(all(feature = "window", feature = "tui-graphics", target_os = "linux"))]
+pub(crate) use graphics::framebuffer::run as run_full_gui;
+
 pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
+    run_with_notice(graphics_requested, _allow_iterm2, None)
+}
+
+pub(crate) fn run_with_notice(
+    graphics_requested: bool,
+    _allow_iterm2: bool,
+    notice: Option<String>,
+) -> io::Result<()> {
     let mut app = App::start();
+    if let Some(notice) = notice {
+        app.error = Some(notice);
+    }
     app.graphics_requested = graphics_requested;
     let context = herdr::Context::detect();
     app.in_herdr = context.is_some();

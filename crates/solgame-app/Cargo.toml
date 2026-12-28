@@ -24,7 +24,7 @@ accesskit = ["screen-reader"]
 # Play in a terminal with `solgame --tui`.
 tui = ["dep:ratatui", "dep:serde_json"]
 # Optional pixel card artwork in a terminal; plain TUI remains independent.
-tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree"]
+tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree", "x11rb?/xtest"]
 
 [build-dependencies]
 flate2 = { optional = true, version = "1" }

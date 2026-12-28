@@ -164,7 +164,7 @@ fn tree(view: &View, new: bool, scene: &Scene) -> TreeUpdate {
 }
 
 pub struct Reader {
-    adapter: Adapter,
+    adapter: Option<Adapter>,
     listener: Listener,
     focused: Option<bool>,
     output: Output,
@@ -177,7 +177,8 @@ impl Reader {
     pub fn new() -> Self {
         let listener = Listener::default();
         Self {
-            adapter: Adapter::new(listener.clone(), listener.clone(), listener.clone()),
+            adapter: (!solgame_app::platform::offscreen_child())
+                .then(|| Adapter::new(listener.clone(), listener.clone(), listener.clone())),
             listener,
             focused: None,
             output: Output::default(),
@@ -187,8 +188,11 @@ impl Reader {
     }
 
     pub fn update(&mut self, focused: bool, repeat: bool, view: impl FnOnce() -> View) {
+        let Some(adapter) = &mut self.adapter else {
+            return;
+        };
         if self.focused != Some(focused) {
-            self.adapter.update_window_focus_state(focused);
+            adapter.update_window_focus_state(focused);
             self.focused = Some(focused);
         }
         let state = self.listener.state.load(Ordering::Acquire);
@@ -225,7 +229,7 @@ impl Reader {
         self.scene = scene;
         if let (true, Some(view)) = (changed, &self.output.previous) {
             let (scene, new) = (&self.scene, self.asked || self.output.suffix);
-            self.adapter.update_if_active(|| {
+            adapter.update_if_active(|| {
                 self.listener.state.store(ON, Ordering::Release);
                 tree(view, new, scene)
             });

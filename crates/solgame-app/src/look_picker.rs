@@ -306,21 +306,13 @@ impl LookPicker {
     }
 
     pub fn draw(self, look: Appearance) {
+        // Keep the full-size preview at its normal brightness.
         let frame = frame();
-        if self.kind == Kind::Tables {
-            // Keep the full-size preview at its normal brightness.
-            frame.paint(|| self.paint(look, frame.cursor()));
-        } else {
-            frame.show(|mouse| self.paint(look, mouse));
-        }
+        frame.paint(|| self.paint(look, frame.cursor()));
     }
 
     pub(crate) fn board_look(self, look: Appearance) -> Appearance {
-        if self.kind == Kind::Tables {
-            self.with(self.selected, look)
-        } else {
-            look
-        }
+        self.with(self.selected, look)
     }
 
     fn label(self, index: usize, look: &Appearance) -> String {
@@ -345,7 +337,7 @@ impl LookPicker {
             (keys, palette().muted)
         };
         words(text, 170., 148., 17., rgb(ink));
-        let shown = self.with(self.selected, look);
+        let shown = self.board_look(look);
         shown.table.draw(PREVIEW);
         card_back_themed(sample_rect(0), shown.back);
         for (index, card) in SAMPLE.into_iter().enumerate() {
@@ -482,14 +474,10 @@ mod tests {
                 Action::KeepOpen
             );
             let preview = picker.board_look(look);
-            if kind == Kind::Tables {
-                assert_eq!(preview.table, TableTheme::ALL[5]);
-            } else {
-                assert_eq!(preview, look);
-            }
             assert_eq!(picker.point(BACK.center(), &mut look), Action::Cancel);
             assert_eq!(look, Appearance::default());
             assert_eq!(picker.point(APPLY.center(), &mut look), Action::Accept);
+            assert_eq!(preview, look);
             assert_ne!(look, Appearance::default());
             assert_eq!(LookPicker::new(kind, &look).selected, 5);
         }

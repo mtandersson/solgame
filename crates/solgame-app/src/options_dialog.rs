@@ -216,7 +216,9 @@ impl Options {
 
     pub(crate) fn board_look(&self, look: Appearance) -> Appearance {
         match self.look {
-            Some(picker) if self.picture.is_none() => picker.board_look(look),
+            Some(picker) if self.picture.is_none() && self.faces.is_none() => {
+                picker.board_look(look)
+            }
             _ => look,
         }
     }

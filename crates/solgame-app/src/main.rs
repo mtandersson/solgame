@@ -2094,7 +2094,7 @@ async fn window() {
             generic_down = None;
             deal_ui.next_auto = get_time() + 0.22;
             render_generic(&table, keys, deal_ui.confirm, board, DealMotion::default());
-            look.table.publish();
+            look.publish();
             match &dialog {
                 Some(Dialog::Help(help)) => {
                     help.draw(active_variant, table.scoring_mode(), cursor, help_frame);

@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/solgame-core", "crates/solgame-app"]
+exclude = ["vendor/miniquad-0.4.11"]
 default-members = ["crates/solgame-app"]
 resolver = "2"
 
@@ -14,3 +15,8 @@ debug = "line-tables-only"
 
 [profile.release]
 strip = true
+
+# Experimental Linux-only offscreen backend; see vendor/Miniquad origin and
+# patch notes. Normal GLX/EGL/Wayland/Web backends retain upstream behavior.
+[patch.crates-io]
+miniquad = { path = "vendor/miniquad-0.4.11" }

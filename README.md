@@ -111,8 +111,8 @@ Unlike the card-only pilot, this mode runs the exact desktop GUI/controller on
 an authenticated, private Xvfb display and streams its complete framebuffer to
 an explicitly negotiated Kitty terminal with compressed image support. The
 main menu, in-game dialogs, help, hint arrows and desktop card animations are
-therefore drawn by the existing GUI, not recreated in Ratatui. It uses software
-OpenGL under Xvfb; it is **not** a portable surfaceless GPU backend yet.
+therefore drawn by the existing GUI, not recreated in Ratatui. By default it uses software
+OpenGL under Xvfb; an optional experimental hardware source is described below.
 
 ```sh
 nix develop -c cargo run --locked -p solgame-app --features tui-graphics -- --tui-full-gui --seed 36
@@ -153,6 +153,29 @@ to the original bounded 1280×960 full-frame Unicode-placeholder graphics.
 To force that known-good diagnostic mode, append `--full-gui-baseline` to the
 command above. That smaller fallback is centered rather than full-pane.
 The ordinary GUI and text/card-only terminal modes remain unchanged.
+
+#### Experimental hardware framebuffer source
+
+On Linux with a compatible hardware EGL/GLES driver, append
+`--full-gui-gpu` (it also works with `--full-gui-baseline` for diagnosing
+terminal transport). This runs the same GUI in an EGL pbuffer, with Xvfb
+retained solely for input, focus and window geometry. The renderer produces
+frames at most 60 times a second without vsync; the bridge requests fresh
+pixels at its existing bounded capture rate. It does not read X11 window
+pixels on the GPU path. One outstanding request and a private Unix socket
+carry RGBA pixels directly to the existing terminal transport.
+
+This prototype vendors the exact Miniquad dependency with a small,
+Linux-only patch (see [upstream details](vendor/miniquad-0.4.11/SOLGAME-PATCHES.md)).
+It is not a generally portable final offscreen backend or a new rendering
+engine. It uses the installed driver and render devices, without changing
+system settings; a missing/unsupported GPU or known software renderer
+detected during startup causes a fresh private Xvfb software fallback before
+the player sees a game. Mid-session source failure exits rather than silently
+restarting a visible game. The selected GL renderer or fallback reason is
+reported when the terminal is restored. The normal GUI remains on the
+existing upstream backend; GPU mode is explicitly opt-in. The same
+disposable-profile/input/terminal limitations described above apply.
 
 ### In a browser
 

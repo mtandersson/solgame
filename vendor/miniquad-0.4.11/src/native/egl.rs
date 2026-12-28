@@ -250,3 +250,76 @@ pub unsafe fn create_egl_context(
 
     Ok((context, config, display))
 }
+
+/// Linux experimental pbuffer context, with the same GLES API as the window
+/// EGL backend. The caller must select EGL_PLATFORM=surfaceless in its own
+/// process; never bind to the X11 display for this path.
+#[cfg(target_os = "linux")]
+pub unsafe fn create_pbuffer_context(
+    egl: &mut LibEgl,
+) -> Result<(EGLContext, EGLConfig, EGLDisplay), EglError> {
+    let display = (egl.eglGetDisplay)(null_mut());
+    if display.is_null() {
+        return Err(EglError::NoDisplay);
+    }
+    if (egl.eglInitialize)(display, null_mut(), null_mut()) == 0 {
+        return Err(EglError::InitializeFailed);
+    }
+    const EGL_PBUFFER_BIT: i32 = 1;
+    const EGL_RENDERABLE_TYPE: i32 = 0x3040;
+    const EGL_OPENGL_ES2_BIT: i32 = 4;
+    let attributes = [
+        EGL_SURFACE_TYPE as i32,
+        EGL_PBUFFER_BIT,
+        EGL_RENDERABLE_TYPE,
+        EGL_OPENGL_ES2_BIT,
+        EGL_RED_SIZE as i32,
+        8,
+        EGL_GREEN_SIZE as i32,
+        8,
+        EGL_BLUE_SIZE as i32,
+        8,
+        EGL_ALPHA_SIZE as i32,
+        8,
+        EGL_DEPTH_SIZE as i32,
+        16,
+        EGL_STENCIL_SIZE as i32,
+        0,
+        EGL_SAMPLES as i32,
+        0,
+        EGL_NONE as i32,
+    ];
+    let mut config = null_mut();
+    let mut count = 0;
+    if (egl.eglChooseConfig)(display, attributes.as_ptr(), &mut config, 1, &mut count) == 0
+        || count == 0
+    {
+        (egl.eglTerminate)(display);
+        return Err(EglError::CreateContextFailed);
+    }
+    let ctx_attributes = [EGL_CONTEXT_CLIENT_VERSION as i32, 2, EGL_NONE as i32];
+    let context = (egl.eglCreateContext)(display, config, null_mut(), ctx_attributes.as_ptr());
+    if context.is_null() {
+        (egl.eglTerminate)(display);
+        return Err(EglError::CreateContextFailed);
+    }
+    Ok((context, config, display))
+}
+
+#[cfg(target_os = "linux")]
+pub unsafe fn pbuffer_surface(
+    egl: &mut LibEgl,
+    display: EGLDisplay,
+    config: EGLConfig,
+    width: i32,
+    height: i32,
+) -> EGLSurface {
+    let attributes = [
+        EGL_WIDTH as i32,
+        width,
+        EGL_HEIGHT as i32,
+        height,
+        EGL_NONE as i32,
+    ];
+    (egl.eglCreatePbufferSurface)(display, config, attributes.as_ptr())
+}

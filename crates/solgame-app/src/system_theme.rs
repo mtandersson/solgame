@@ -32,6 +32,9 @@ mod linux {
     static SCHEME: AtomicU8 = AtomicU8::new(0);
 
     pub fn dark() -> Option<bool> {
+        if solgame_app::platform::offscreen_child() {
+            return None;
+        }
         static START: Once = Once::new();
         START.call_once(|| {
             // Without the thread the answer stays unknown.

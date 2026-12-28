@@ -26,7 +26,10 @@ use std::{
     },
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
-    sync::mpsc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -288,6 +291,11 @@ impl KeyMap {
 /// Exactly one GUI child and one authenticated X server. No calls to the
 /// user's DISPLAY. Child stdin is a lifeline pipe: on parent death EOF makes
 /// the private GUI exit; Xvfb -terminate exits after the last client leaves.
+enum QueuedInput {
+    Key(KeyEvent),
+    Mouse(MouseEvent, (i16, i16)),
+}
+
 struct PrivateGui {
     conn: RustConnection,
     root: Window,
@@ -295,7 +303,8 @@ struct PrivateGui {
     pixels: (u16, u16),
     format: PixelFormat,
     keys: KeyMap,
-    queue: VecDeque<KeyEvent>,
+    queue: VecDeque<QueuedInput>,
+    next_input_at: Instant,
     held_keys: Vec<u8>,
     release_at: Option<Instant>,
     held_mouse: Vec<u8>,
@@ -394,7 +403,13 @@ impl PrivateGui {
         while let Some(arg) = args.next() {
             if arg == "--seed" {
                 if let Some(value) = args.next() {
-                    command.arg(arg).arg(value);
+                    if value.to_str().and_then(|v| v.parse::<u64>().ok()).is_some() {
+                        command.arg(arg).arg(value);
+                    } else {
+                        return Err("invalid --seed for full GUI terminal".into());
+                    }
+                } else {
+                    return Err("missing --seed value for full GUI terminal".into());
                 }
             } else if arg == "--reduced-motion" {
                 command.arg(arg);
@@ -417,7 +432,9 @@ impl PrivateGui {
             .env_remove("TMUX")
             .env_remove("STY")
             .env_remove("HERDR_SESSION")
-            .env_remove("HERDR_PANE_ID");
+            .env_remove("HERDR_PANE_ID")
+            .env_remove("HERDR_ENV")
+            .env_remove("HERDR_SOCKET_PATH");
         for (var, folder) in [
             ("HOME", "home"),
             ("XDG_CONFIG_HOME", "config"),
@@ -490,6 +507,7 @@ impl PrivateGui {
             format,
             keys,
             queue: VecDeque::new(),
+            next_input_at: Instant::now(),
             held_keys: Vec::new(),
             release_at: None,
             held_mouse: Vec::new(),
@@ -610,84 +628,108 @@ impl InputSink for PrivateGui {
         if self.release_at.is_some_and(|at| Instant::now() >= at) {
             self.release_keys()?;
         }
-        if self.held_keys.is_empty() {
-            while let Some(event) = self.queue.pop_front() {
-                if let Some(keys) = self.keys.keys(event) {
-                    for id in &keys {
-                        if !self.mouse_modifiers.contains(id) {
-                            self.send(xproto::KEY_PRESS_EVENT, *id, (0, 0))?;
+        // Never let a queued drag's source Down, motion and destination Up
+        // collapse into one native GUI frame. Macroquad handles clicks in a
+        // single frame, but needs the source press observed before a drag.
+        // The small dwell is enforced across every ordered key/button edge
+        // and held-pointer motion, even when terminal input arrives in a burst.
+        while self.held_keys.is_empty() && Instant::now() >= self.next_input_at {
+            let Some(input) = self.queue.pop_front() else {
+                break;
+            };
+            let paced = match input {
+                QueuedInput::Key(event) => {
+                    if let Some(keys) = self.keys.keys(event) {
+                        for id in &keys {
+                            if !self.mouse_modifiers.contains(id) {
+                                self.send(xproto::KEY_PRESS_EVENT, *id, (0, 0))?;
+                            }
                         }
+                        self.held_keys = keys;
+                        self.release_at = Some(Instant::now() + KEY_HOLD);
+                        true
+                    } else {
+                        false
                     }
-                    self.held_keys = keys;
-                    self.release_at = Some(Instant::now() + KEY_HOLD);
-                    break;
                 }
+                QueuedInput::Mouse(mouse, at) => {
+                    self.pointer(at)?;
+                    match mouse.kind {
+                        MouseEventKind::Down(b) => {
+                            if self.held_mouse.is_empty() {
+                                self.mouse_modifiers(mouse.modifiers)?;
+                            }
+                            let b = button(b);
+                            if !self.held_mouse.contains(&b) {
+                                self.send(xproto::BUTTON_PRESS_EVENT, b, at)?;
+                                self.held_mouse.push(b);
+                            }
+                            true
+                        }
+                        MouseEventKind::Up(b) => {
+                            let b = button(b);
+                            if self.held_mouse.contains(&b) {
+                                self.send(xproto::BUTTON_RELEASE_EVENT, b, at)?;
+                                self.held_mouse.retain(|&v| v != b);
+                                if self.held_mouse.is_empty() {
+                                    self.release_mouse_modifiers()?;
+                                }
+                            }
+                            true
+                        }
+                        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                            let b = if mouse.kind == MouseEventKind::ScrollUp {
+                                4
+                            } else {
+                                5
+                            };
+                            self.send(xproto::BUTTON_PRESS_EVENT, b, at)?;
+                            self.send(xproto::BUTTON_RELEASE_EVENT, b, at)?;
+                            true
+                        }
+                        MouseEventKind::Drag(_) | MouseEventKind::Moved => {
+                            !self.held_mouse.is_empty()
+                        }
+                        _ => false,
+                    }
+                }
+            };
+            if paced {
+                self.next_input_at = Instant::now() + KEY_HOLD;
             }
         }
         Ok(())
     }
     fn event(&mut self, event: Event, projection: Projection) -> Result<()> {
-        match event {
+        let input = match event {
             Event::FocusLost => return self.focus(false),
             Event::FocusGained => return self.focus(true),
             _ if !self.focused => return Ok(()),
-            Event::Key(key) if key.kind != KeyEventKind::Release => {
-                // Finite keyboard queue. Text beyond this bound is not silently
-                // replayed later; cancel the queue instead of lagging seconds.
-                if self.queue.len() >= 32 {
-                    self.cancel()?;
-                }
-                self.queue.push_back(key);
-            }
+            Event::Key(key) if key.kind != KeyEventKind::Release => QueuedInput::Key(key),
             Event::Mouse(mouse) => {
                 let Some(at) = projection.point(mouse.column, mouse.row) else {
-                    if !self.held_mouse.is_empty() {
+                    if !self.held_mouse.is_empty() || !self.queue.is_empty() {
                         self.cancel()?;
                     }
                     return Ok(());
                 };
-                self.pointer(at)?;
-                let kind = mouse.kind;
-                match kind {
-                    MouseEventKind::Down(b) => {
-                        if self.held_mouse.is_empty() {
-                            self.mouse_modifiers(mouse.modifiers)?;
-                        }
-                        let b = button(b);
-                        if !self.held_mouse.contains(&b) {
-                            self.send(xproto::BUTTON_PRESS_EVENT, b, at)?;
-                            self.held_mouse.push(b);
-                        }
-                    }
-                    MouseEventKind::Up(b) => {
-                        let b = button(b);
-                        if self.held_mouse.contains(&b) {
-                            self.send(xproto::BUTTON_RELEASE_EVENT, b, at)?;
-                            self.held_mouse.retain(|&v| v != b);
-                            if self.held_mouse.is_empty() {
-                                self.release_mouse_modifiers()?;
-                            }
-                        }
-                    }
-                    MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
-                        let b = if kind == MouseEventKind::ScrollUp {
-                            4
-                        } else {
-                            5
-                        };
-                        self.send(xproto::BUTTON_PRESS_EVENT, b, at)?;
-                        self.send(xproto::BUTTON_RELEASE_EVENT, b, at)?;
-                    }
-                    _ => {}
-                }
+                QueuedInput::Mouse(mouse, at)
             }
-            Event::Resize(..) => self.cancel()?,
-            _ => {}
+            Event::Resize(..) => return self.cancel(),
+            _ => return Ok(()),
+        };
+        // Bounded FIFO. Preserve an excursion and return during a fast drag.
+        // On overload cancel rather than perform a late unintended move.
+        if self.queue.len() >= 64 {
+            self.cancel()?;
+            return Ok(());
         }
+        self.queue.push_back(input);
         self.tick()
     }
     fn cancel(&mut self) -> Result<()> {
         self.queue.clear();
+        self.next_input_at = Instant::now();
         if self.held_mouse.is_empty()
             && self.held_keys.is_empty()
             && self.mouse_modifiers.is_empty()
@@ -713,6 +755,38 @@ impl InputSink for PrivateGui {
                 .check()?;
         }
         Ok(())
+    }
+}
+
+/// Make ordinary interrupt/hangup/termination unwind the owned process and
+/// terminal guards. SIGKILL cannot be caught; the child's lifeline still
+/// prevents it continuing to play after a dead parent.
+struct StopSignals {
+    flag: Arc<AtomicBool>,
+    ids: Vec<signal_hook::SigId>,
+}
+impl StopSignals {
+    fn new() -> io::Result<Self> {
+        use signal_hook::consts::signal::{SIGHUP, SIGINT, SIGTERM};
+        let mut stop = Self {
+            flag: Arc::new(AtomicBool::new(false)),
+            ids: Vec::new(),
+        };
+        for sig in [SIGHUP, SIGINT, SIGTERM] {
+            stop.ids
+                .push(signal_hook::flag::register(sig, Arc::clone(&stop.flag))?);
+        }
+        Ok(stop)
+    }
+    fn requested(&self) -> bool {
+        self.flag.load(Ordering::Relaxed)
+    }
+}
+impl Drop for StopSignals {
+    fn drop(&mut self) {
+        for id in self.ids.drain(..) {
+            signal_hook::low_level::unregister(id);
+        }
     }
 }
 
@@ -883,7 +957,16 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     let font = latest_font(graphics.font);
     let initial = Projection::initial(terminal.area().map_err(|e| e.to_string())?, font)
         .ok_or("terminal pane is too small")?;
-    let mut gui = PrivateGui::start(initial.pixels).map_err(|e| e.to_string())?;
+    let stop = StopSignals::new().map_err(|e| e.to_string())?;
+    let mut gui = match PrivateGui::start(initial.pixels) {
+        Ok(gui) => gui,
+        Err(error) if stop.requested() => {
+            return Ok(Err(io::Error::other(format!(
+                "full GUI interrupted: {error}"
+            ))));
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     if std::env::args_os().any(|a| a == "--herdr-right-click") {
         use super::super::herdr;
         let context = herdr::Context::detect();
@@ -899,7 +982,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         stats: Stats::default(),
     };
     let started = Instant::now();
-    let result = play(&mut gui, &mut output, initial, font);
+    let result = play(&mut gui, &mut output, initial, font, &stop);
     gui.shutdown();
     let stats = std::mem::take(&mut output.stats);
     drop(output);
@@ -913,33 +996,18 @@ fn play(
     output: &mut KittyOutput<'_>,
     initial: Projection,
     font: FontSize,
+    stop: &StopSignals,
 ) -> Result<()> {
     let mut projection = Some(initial);
     let mut next = Instant::now();
-    while !gui.child.finished()? {
-        // Input takes precedence over obsolete image reads. Coalesce only
-        // consecutive pointer motion, never over a release/key/resize.
-        let mut pending_motion: Option<Event> = None;
+    while !stop.requested() && !gui.child.finished()? {
+        // Keep the entire sequence, including a fast drag's excursion and
+        // return. The ordered bounded input queue cancels on overload.
         for _ in 0..64 {
             if !event::poll(Duration::ZERO)? {
                 break;
             }
             let input = event::read()?;
-            if matches!(
-                input,
-                Event::Mouse(MouseEvent {
-                    kind: MouseEventKind::Moved | MouseEventKind::Drag(_),
-                    ..
-                })
-            ) {
-                pending_motion = Some(input);
-                continue;
-            }
-            if let (Some(motion), Some(p)) = (pending_motion.take(), projection) {
-                if output.previous.is_some() {
-                    gui.event(motion, p)?;
-                }
-            }
             if matches!(input,Event::Key(k) if k.code==KeyCode::Char('c')&&k.modifiers.contains(KeyModifiers::CONTROL))
             {
                 return Ok(());
@@ -972,11 +1040,6 @@ fn play(
                 }
             }
         }
-        if let (Some(motion), Some(p)) = (pending_motion, projection) {
-            if output.previous.is_some() {
-                gui.event(motion, p)?;
-            }
-        }
         gui.tick()?;
         if Instant::now() >= next {
             next = Instant::now() + FRAME_TIME;
@@ -997,6 +1060,11 @@ fn play(
             }
         }
         thread::sleep(Duration::from_millis(5));
+    }
+    if let Some(status) = gui.child.0.try_wait()? {
+        if !status.success() {
+            return Err(format!("private GUI exited with {status}").into());
+        }
     }
     Ok(())
 }

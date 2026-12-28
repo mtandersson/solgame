@@ -124,8 +124,13 @@ import, persistent saves/history, or changes to your regular profile). Host
 browser links, restart, audio, and screen reader integration are unavailable;
 clipboard stays inside the private display. The first prototype forwards ASCII
 keyboard commands, click/drag, scroll and modifiers, not desktop file drops or
-full Unicode/IME input. Resize letterboxes the same virtual GUI framebuffer;
-Ctrl+C ends the experiment, Ctrl+Q follows the normal GUI exit. The bridge
+full Unicode/IME input. Ordered mouse and key events have a short best-effort
+GUI-frame dwell (not a hard real-time acknowledgement). Severe input overload
+cancels pending gestures rather than replaying stale clicks. Resize letterboxes the same virtual GUI framebuffer;
+Ctrl+C ends the experiment, Ctrl+Q follows the normal GUI exit. Ordinary
+interrupt/termination signals also run cleanup; SIGKILL or machine failure
+may leave temporary files or terminal state behind. The child lifeline and
+private X server still keep normal shutdown independent of the desktop. The bridge
 limits capture to at most 10 per second, at most 1280×960 and at most 1 MB
 compressed base64 payload per frame; unchanged pictures are skipped. It does
 not implement partial-frame/delta encoding yet. The cap is not guaranteed

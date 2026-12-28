@@ -37,7 +37,6 @@ impl Dialog {
     }
 
     /// What a screen reader says. Practice and the demo tell of the table instead.
-    #[cfg(screen_reader)]
     pub(crate) fn title(&self) -> Option<&'static str> {
         Some(match self {
             Self::Practice(_) | Self::Demo(_) => return None,

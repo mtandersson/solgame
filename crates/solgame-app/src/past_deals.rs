@@ -44,7 +44,6 @@ impl PastDeals {
         }
     }
 
-    #[cfg(screen_reader)]
     pub(crate) fn title(&self) -> &'static str {
         self.stats.title(self.summary.is_some())
     }

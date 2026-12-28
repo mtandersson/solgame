@@ -86,7 +86,6 @@ struct Hints {
     actions: Vec<EngineAction>,
     index: usize,
     /// Asked for by the last command, so a screen reader says it.
-    #[cfg(screen_reader)]
     fresh: bool,
 }
 impl Hints {
@@ -107,7 +106,6 @@ impl Hints {
         }
     }
     /// The hint in words, until the next command.
-    #[cfg(screen_reader)]
     fn spoken(&self, game: &RuleGame) -> Option<String> {
         if !self.fresh || self.position.as_ref() != Some(game) {
             return None;

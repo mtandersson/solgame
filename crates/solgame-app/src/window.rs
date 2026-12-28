@@ -435,10 +435,7 @@ impl Hints {
         waste: Option<Rect>,
     ) {
         self.update(request, game);
-        #[cfg(screen_reader)]
-        {
-            self.fresh |= request;
-        }
+        self.fresh |= screen_reader::ENABLED && request;
         if self.position.is_none() {
             return;
         }
@@ -810,7 +807,6 @@ pub(super) fn run() {
     macroquad::Window::from_config(settings(), window());
 }
 async fn window() {
-    #[cfg(screen_reader)]
     let mut reader = screen_reader::Reader::new();
     session::load();
     // Before any setting, record or saved deal is read.
@@ -856,7 +852,6 @@ async fn window() {
             let start = StartScreen {
                 window: &mut window,
                 subscriber,
-                #[cfg(screen_reader)]
                 reader: &mut reader,
                 look: &mut look,
                 table: &mut table,
@@ -948,47 +943,45 @@ async fn window() {
             || !dialogs.board_enabled(window.focused)
             || deal_ui.confirm.is_some()
             || switching;
-        #[cfg(screen_reader)]
-        let command = table.take_command();
-        #[cfg(screen_reader)]
-        {
+        if screen_reader::ENABLED {
+            let command = table.take_command();
             hints.fresh &= !command;
-        }
-        #[cfg(screen_reader)]
-        reader.update(window.focused, command, || {
-            use screen_reader::View;
-            let title = if let Some(open) = &dialog {
-                open.title()
-            } else if deal_ui.confirm.is_some() {
-                // It stands on the message line, and the toolbar still answers.
+            reader.update(window.focused, command, || {
+                use screen_reader::View;
+                let title = if let Some(open) = &dialog {
+                    open.title()
+                } else if deal_ui.confirm.is_some() {
+                    // It stands on the message line, and the toolbar still answers.
+                    table.clear_feedback();
+                    return View::Board("Repeat the command to confirm or Esc to cancel.".into());
+                } else if win_dialog::is_open() {
+                    Some("You won!")
+                } else {
+                    pending_checkpoint
+                        .map(|command| command.prompt())
+                        .or_else(chrome::open_title)
+                };
+                let Some(title) = title else {
+                    let text = table.announcement();
+                    return View::Board(
+                        if table.game.outcome() == GenericOutcome::Won && !text.contains("You won")
+                        {
+                            format!("You won! {text}")
+                        } else if lost_warning::showing() {
+                            said(lost_warning::TEXT, text)
+                        } else if let Some(status) = &checkpoint_status {
+                            status.clone()
+                        } else if let Some(hint) = hints.spoken(&table.game) {
+                            hint
+                        } else {
+                            said(table.message, text)
+                        },
+                    );
+                };
                 table.clear_feedback();
-                return View::Board("Repeat the command to confirm or Esc to cancel.".into());
-            } else if win_dialog::is_open() {
-                Some("You won!")
-            } else {
-                pending_checkpoint
-                    .map(|command| command.prompt())
-                    .or_else(chrome::open_title)
-            };
-            let Some(title) = title else {
-                let text = table.announcement();
-                return View::Board(
-                    if table.game.outcome() == GenericOutcome::Won && !text.contains("You won") {
-                        format!("You won! {text}")
-                    } else if lost_warning::showing() {
-                        said(lost_warning::TEXT, text)
-                    } else if let Some(status) = &checkpoint_status {
-                        status.clone()
-                    } else if let Some(hint) = hints.spoken(&table.game) {
-                        hint
-                    } else {
-                        said(table.message, text)
-                    },
-                );
-            };
-            table.clear_feedback();
-            View::Dialog(title)
-        });
+                View::Dialog(title)
+            });
+        }
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
         lost_warning.frame(
             look.show_stuck && look.warn_lost && stuck.is_none(),

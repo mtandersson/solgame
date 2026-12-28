@@ -9,7 +9,7 @@ pub use linux::Reader;
 #[cfg(all(screen_reader, target_os = "macos"))]
 mod macos;
 
-#[cfg(screen_reader)]
+pub const ENABLED: bool = cfg!(screen_reader);
 #[derive(PartialEq, Eq)]
 pub enum View {
     Board(String),
@@ -72,5 +72,24 @@ impl Reader {
         } else {
             solgame_app::platform::announce(text);
         }
+    }
+}
+
+#[cfg(not(screen_reader))]
+pub use disabled::Reader;
+
+#[cfg(not(screen_reader))]
+mod disabled {
+    use super::View;
+    pub struct Reader;
+    impl Reader {
+        pub fn new() -> Self {
+            Self
+        }
+        pub fn update(&mut self, _focused: bool, _repeat: bool, _view: impl FnOnce() -> View) {}
+    }
+    #[test]
+    fn disabled_reader_never_builds_a_view() {
+        Reader::new().update(true, true, || panic!("unexpected announcement"));
     }
 }

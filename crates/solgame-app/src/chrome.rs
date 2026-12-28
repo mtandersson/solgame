@@ -453,7 +453,6 @@ fn menu_input_with(
 }
 
 /// The menu or box that lies over everything else, for a screen reader.
-#[cfg(screen_reader)]
 pub fn open_title() -> Option<&'static str> {
     MENU.with_borrow(|m| match (m.about, m.open) {
         (true, _) => Some("About Solgame"),

@@ -579,7 +579,6 @@ impl Catalog {
         }
     }
 
-    #[cfg(screen_reader)]
     pub fn reader_title(&self) -> &'static str {
         if self.choosing {
             "Enter to continue the saved deal. N replaces it with a new deal. Escape goes back."

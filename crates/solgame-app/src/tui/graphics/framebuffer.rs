@@ -3,9 +3,11 @@
 //! owns a disposable private X11 display; this layer only transfers its pixels
 //! and translates terminal input. A native offscreen GL context could replace
 //! Xvfb behind these same low-level frame/input boundaries later.
-use super::{viewport, FontSize, Graphics, Image, Kitty, Protocol, ProtocolType};
+use super::{FontSize, Graphics, ProtocolType};
+mod tiles;
 use ratatui::{
     crossterm::{
+        cursor::Hide,
         event::{
             self, DisableFocusChange, DisableMouseCapture, EnableFocusChange, EnableMouseCapture,
             Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
@@ -13,7 +15,7 @@ use ratatui::{
         },
         execute,
     },
-    layout::{Rect, Size},
+    layout::Rect,
     DefaultTerminal,
 };
 use std::{
@@ -33,7 +35,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use terminal_image::{DynamicImage, RgbaImage};
+use tiles::{RawFrame, TiledOutput};
 use x11rb::{
     connection::Connection,
     protocol::{
@@ -47,11 +49,10 @@ use x11rb::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const FRAME_TIME: Duration = Duration::from_millis(100); // at most 10 frame reads per second
+const FRAME_TIME: Duration = Duration::from_millis(33); // at most ~30 latest-frame reads/s
 const KEY_HOLD: Duration = Duration::from_millis(45); // GUI observes press and modifiers in a real frame
-const MAX_W: u16 = 1280;
-const MAX_H: u16 = 960;
-const MAX_ENCODED: usize = 1_000_000; // raw payload encoded as compressed base64, before small protocol headers
+const MAX_W: u16 = solgame_app::platform::PRIVATE_GUI_MAX_WIDTH;
+const MAX_H: u16 = solgame_app::platform::PRIVATE_GUI_MAX_HEIGHT;
 const AUTH_NAME: &[u8] = b"MIT-MAGIC-COOKIE-1";
 
 // A fresh private directory contains Xauthority and the complete temporary
@@ -121,40 +122,31 @@ struct Projection {
 }
 impl Projection {
     fn initial(area: Rect, font: FontSize) -> Option<Self> {
-        if font.width == 0 || font.height == 0 {
+        if area.width < 48
+            || area.height < 12
+            || !(4..=256).contains(&font.width)
+            || !(6..=256).contains(&font.height)
+        {
             return None;
         }
-        let w = area.width.min(MAX_W / font.width);
-        let h = area.height.min(MAX_H / font.height);
-        let capped = Rect::new(
-            area.x + (area.width - w) / 2,
-            area.y + (area.height - h) / 2,
-            w,
-            h,
+        let width = f64::from(area.width) * f64::from(font.width);
+        let height = f64::from(area.height) * f64::from(font.height);
+        let scale = (f64::from(MAX_W) / width)
+            .min(f64::from(MAX_H) / height)
+            .min(1.0);
+        let pixels = (
+            (width * scale).floor().max(1.0) as u16,
+            (height * scale).floor().max(1.0) as u16,
         );
-        let cells = viewport(ProtocolType::Kitty, font, capped)?;
+        // Pixel/cell boundaries must permit nonempty dirty rectangles.
+        // On very large terminal grids, clamp resolution rather than silently
+        // discard pane area. Extremely narrow/short virtual windows cannot
+        // support readable Solgame chrome and instead get resize guidance.
+        if pixels.0 < area.width || pixels.1 < area.height || pixels.0 < 192 || pixels.1 < 72 {
+            return None;
+        }
         Some(Self {
-            cells,
-            pixels: (cells.width * font.width, cells.height * font.height),
-        })
-    }
-    /// Keep a fixed virtual framebuffer after resize. Letterbox into the new
-    /// terminal cells (within one cell of its original aspect), no stale hits.
-    fn fit(area: Rect, font: FontSize, pixels: (u16, u16)) -> Option<Self> {
-        let fit = Self::initial(area, font)?;
-        let (w, h) = (f32::from(pixels.0), f32::from(pixels.1));
-        let scale = (f32::from(fit.pixels.0) / w)
-            .min(f32::from(fit.pixels.1) / h)
-            .min(1.);
-        let cw = ((scale * w / f32::from(font.width)).round() as u16).clamp(1, fit.cells.width);
-        let ch = ((scale * h / f32::from(font.height)).round() as u16).clamp(1, fit.cells.height);
-        Some(Self {
-            cells: Rect::new(
-                fit.cells.x + (fit.cells.width - cw) / 2,
-                fit.cells.y + (fit.cells.height - ch) / 2,
-                cw,
-                ch,
-            ),
+            cells: area,
             pixels,
         })
     }
@@ -174,7 +166,7 @@ impl Projection {
 
 /// These are intentionally low-level seams: neither knows about solitaire.
 trait FrameSource {
-    fn capture(&self) -> Result<RgbaImage>;
+    fn capture(&self) -> Result<RawFrame>;
 }
 trait InputSink {
     fn event(&mut self, event: Event, projection: Projection) -> Result<()>;
@@ -182,42 +174,7 @@ trait InputSink {
     fn cancel(&mut self) -> Result<()>;
 }
 trait FrameOutput {
-    fn present(&mut self, image: RgbaImage, projection: Projection) -> Result<()>;
-}
-
-struct PixelFormat {
-    masks: [u32; 3],
-    order: ImageOrder,
-}
-impl PixelFormat {
-    fn rgba(&self, size: (u16, u16), bytes: &[u8]) -> Result<RgbaImage> {
-        let pixels = usize::from(size.0) * usize::from(size.1);
-        if bytes.len() != pixels * 4 {
-            return Err("unexpected private X11 pixel stride".into());
-        }
-        let mut out = Vec::with_capacity(bytes.len());
-        let rgb = |p: u32, mask: u32| -> u8 {
-            let shift = mask.trailing_zeros();
-            // Validated nonzero contiguous channel masks when the display was created.
-            let max = mask >> shift;
-            ((u64::from((p & mask) >> shift) * 255 + u64::from(max) / 2) / u64::from(max)) as u8
-        };
-        for &bytes in bytes.as_chunks::<4>().0 {
-            let p = if self.order == ImageOrder::LSB_FIRST {
-                u32::from_le_bytes(bytes)
-            } else {
-                u32::from_be_bytes(bytes)
-            };
-            out.extend([
-                rgb(p, self.masks[0]),
-                rgb(p, self.masks[1]),
-                rgb(p, self.masks[2]),
-                255,
-            ]);
-        }
-        RgbaImage::from_raw(size.0.into(), size.1.into(), out)
-            .ok_or_else(|| "invalid image size".into())
-    }
+    fn present(&mut self, image: RawFrame, projection: Projection) -> Result<()>;
 }
 
 fn symbol(key: KeyCode) -> Option<u32> {
@@ -301,7 +258,7 @@ struct PrivateGui {
     root: Window,
     window: Window,
     pixels: (u16, u16),
-    format: PixelFormat,
+    order: ImageOrder,
     keys: KeyMap,
     queue: VecDeque<QueuedInput>,
     next_input_at: Instant,
@@ -321,7 +278,7 @@ impl PrivateGui {
         let mut cookie = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut cookie)?;
         profile.file("authority")?.write_all(&authority(&cookie))?;
-        let screen = format!("{}x{}x24", pixels.0, pixels.1);
+        let screen = format!("{MAX_W}x{MAX_H}x24");
         let mut server = OwnedProcess(
             Command::new("Xvfb")
                 .args([
@@ -363,7 +320,7 @@ impl PrivateGui {
         let screen = &conn.setup().roots[0];
         let root = screen.root;
         if server.finished()?
-            || (screen.width_in_pixels, screen.height_in_pixels) != pixels
+            || (screen.width_in_pixels, screen.height_in_pixels) != (MAX_W, MAX_H)
             || screen.root_depth != 24
         {
             return Err("private display dimensions or depth differ".into());
@@ -384,10 +341,7 @@ impl PrivateGui {
         {
             return Err("unsupported private X11 visual".into());
         }
-        let format = PixelFormat {
-            masks,
-            order: conn.setup().image_byte_order,
-        };
+        let order = conn.setup().image_byte_order;
         let first = conn.setup().min_keycode;
         let map = conn
             .get_keyboard_mapping(first, conn.setup().max_keycode - first + 1)?
@@ -504,7 +458,7 @@ impl PrivateGui {
             root,
             window,
             pixels,
-            format,
+            order,
             keys,
             queue: VecDeque::new(),
             next_input_at: Instant::now(),
@@ -519,6 +473,30 @@ impl PrivateGui {
             _profile: profile,
         })
     }
+    // Resize the same actual GUI window within the bounded private Xvfb
+    // display. Its controller, deal, dialogs and real layout all survive.
+    fn resize(&mut self, pixels: (u16, u16)) -> Result<()> {
+        if self.pixels == pixels {
+            return Ok(());
+        }
+        self.conn
+            .configure_window(
+                self.window,
+                &ConfigureWindowAux::new()
+                    .x(0)
+                    .y(0)
+                    .width(u32::from(pixels.0))
+                    .height(u32::from(pixels.1)),
+            )?
+            .check()?;
+        let bounds = self.conn.get_geometry(self.window)?.reply()?;
+        if (bounds.x, bounds.y, bounds.width, bounds.height) != (0, 0, pixels.0, pixels.1) {
+            return Err("private GUI rejected resize".into());
+        }
+        self.pixels = pixels;
+        Ok(())
+    }
+
     fn send(&self, event: u8, id: u8, at: (i16, i16)) -> Result<()> {
         xtest::fake_input(
             &self.conn,
@@ -605,7 +583,7 @@ impl PrivateGui {
     }
 }
 impl FrameSource for PrivateGui {
-    fn capture(&self) -> Result<RgbaImage> {
+    fn capture(&self) -> Result<RawFrame> {
         // A fresh private X server contains this one verified window. Read its
         // drawable, never the host root or an arbitrary window.
         let (w, h) = self.pixels;
@@ -613,7 +591,7 @@ impl FrameSource for PrivateGui {
             .conn
             .get_image(ImageFormat::Z_PIXMAP, self.window, 0, 0, w, h, u32::MAX)?
             .reply()?;
-        self.format.rgba(self.pixels, &reply.data)
+        RawFrame::new(self.pixels, self.order, reply.data)
     }
 }
 fn button(b: MouseButton) -> u8 {
@@ -797,7 +775,7 @@ impl TerminalGuard {
     fn new() -> Result<Self> {
         let terminal = ratatui::try_init()?;
         let guard = Self { terminal };
-        execute!(io::stdout(), EnableMouseCapture, EnableFocusChange)?;
+        execute!(io::stdout(), EnableMouseCapture, EnableFocusChange, Hide)?;
         Ok(guard)
     }
     fn area(&self) -> Result<Rect> {
@@ -818,118 +796,39 @@ struct Stats {
     read: u64,
     sent: u64,
     unchanged: u64,
-    estimated_bytes: u64,
+    wire_bytes: u64,
+    dirty_tiles: u64,
+    total_tiles: u64,
     read_time: Duration,
     present_time: Duration,
 }
 struct KittyOutput<'a> {
     terminal: &'a mut TerminalGuard,
-    images: FrameImages,
-    previous: Option<(Projection, RgbaImage)>,
+    images: TiledOutput,
     stats: Stats,
 }
-/// Keep the current image alive until the new full image and its placeholder
-/// cells have been written. Replacing an in-use ID can briefly invalidate its
-/// old placement in a graphics-forwarding terminal.
-struct FrameImages {
-    ids: [u32; 2],
-    active: Option<usize>,
-    live: [bool; 2],
-}
-impl FrameImages {
-    fn new(base: u32) -> Self {
-        Self {
-            ids: [base, base.wrapping_add(1).max(1)],
-            active: None,
-            live: [false; 2],
-        }
-    }
-    fn next(&self) -> usize {
-        self.active.map_or(0, |i| 1 - i)
-    }
-    fn retire(&mut self, next: usize) -> io::Result<()> {
-        let old = self.active.replace(next);
-        if let Some(old) = old {
-            self.delete(old)?;
-        }
-        Ok(())
-    }
-    fn delete(&mut self, index: usize) -> io::Result<()> {
-        if !self.live[index] {
-            return Ok(());
-        }
-        let mut out = io::stdout().lock();
-        write!(out, "{}", super::kitty_delete(self.ids[index]))?;
-        out.flush()?;
-        self.live[index] = false;
-        Ok(())
-    }
-    fn clear(&mut self) -> io::Result<()> {
-        self.active = None;
-        self.delete(0)?;
-        self.delete(1)
-    }
-}
-impl Drop for FrameImages {
-    fn drop(&mut self) {
-        let _ = self.clear();
-    }
-}
-
 impl FrameOutput for KittyOutput<'_> {
-    fn present(&mut self, image: RgbaImage, projection: Projection) -> Result<()> {
-        if self
-            .previous
-            .as_ref()
-            .is_some_and(|(p, old)| *p == projection && *old == image)
-        {
-            self.stats.unchanged += 1;
-            return Ok(());
-        }
-        // Limit even pathological picture-heavy frames. One synchronous frame
-        // is in flight, never an unbounded queue of obsolete full images.
+    fn present(&mut self, image: RawFrame, projection: Projection) -> Result<()> {
         let now = Instant::now();
-        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
-        z.write_all(image.as_raw())?;
-        let encoded = z.finish()?.len().div_ceil(3) * 4;
-        if encoded > MAX_ENCODED {
-            return Err("full GUI frame exceeds the experimental wire budget".into());
+        let update = self
+            .images
+            .present(&mut io::stdout().lock(), image, projection)?;
+        self.stats.total_tiles += update.total_tiles as u64;
+        if update.tiles == 0 {
+            self.stats.unchanged += 1;
+        } else {
+            self.stats.sent += 1;
+            self.stats.dirty_tiles += update.tiles as u64;
+            self.stats.wire_bytes += update.bytes as u64;
+            self.stats.present_time += now.elapsed();
         }
-        if self
-            .previous
-            .as_ref()
-            .is_none_or(|(p, _)| p.cells != projection.cells)
-        {
-            self.images.clear()?;
-            self.terminal.terminal.clear()?;
-        }
-        let size = Size::new(projection.cells.width, projection.cells.height);
-        let next = self.images.next();
-        let proto = Protocol::Kitty(Kitty::new(
-            DynamicImage::ImageRgba8(image.clone()),
-            size,
-            self.images.ids[next],
-            false,
-            true,
-            false,
-        )?);
-        self.images.live[next] = true; // also clean up a partially written frame on error
-        self.terminal
-            .terminal
-            .draw(|f| f.render_widget(Image::new(&proto), projection.cells))?;
-        self.images.retire(next)?;
-        self.previous = Some((projection, image));
-        self.stats.sent += 1;
-        self.stats.estimated_bytes += encoded as u64;
-        self.stats.present_time += now.elapsed();
         Ok(())
     }
 }
 impl KittyOutput<'_> {
     fn forget(&mut self) -> Result<()> {
-        self.images.clear()?;
+        self.images.clear(&mut io::stdout().lock())?;
         self.terminal.terminal.clear()?;
-        self.previous = None;
         Ok(())
     }
 }
@@ -953,6 +852,9 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     let graphics = Graphics::detect(false).map_err(str::to_owned)?;
     if graphics.kind != ProtocolType::Kitty || !graphics.compress {
         return Err("the full-GUI prototype needs Kitty images with compressed transport".into());
+    }
+    if !tiles::probe(graphics.id).map_err(|error| error.to_string())? {
+        return Err("the full GUI needs in-place Kitty root-frame edits".into());
     }
     let font = latest_font(graphics.font);
     let initial = Projection::initial(terminal.area().map_err(|e| e.to_string())?, font)
@@ -978,8 +880,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     }
     let mut output = KittyOutput {
         terminal: &mut terminal,
-        images: FrameImages::new(graphics.id),
-        previous: None,
+        images: TiledOutput::new(graphics.id),
         stats: Stats::default(),
     };
     let started = Instant::now();
@@ -989,7 +890,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     drop(output);
     drop(terminal);
     drop(gui);
-    eprintln!("Full GUI terminal (disposable profile): {:.2?}, {} captures, {} frames sent, {} identical skipped, {} compressed base64 payload bytes (headers excluded), read {:.2?}, encode/send {:.2?}",started.elapsed(),stats.read,stats.sent,stats.unchanged,stats.estimated_bytes,stats.read_time,stats.present_time);
+    eprintln!("Full GUI terminal (disposable profile): {:.2?}, {} captures, {} frames sent, {} identical skipped, {}/{} dirty/total tiles, {} graphics wire bytes (headers included), read {:.2?}, encode/send {:.2?}",started.elapsed(),stats.read,stats.sent,stats.unchanged,stats.dirty_tiles,stats.total_tiles,stats.wire_bytes,stats.read_time,stats.present_time);
     Ok(result.map_err(|e| io::Error::other(e.to_string())))
 }
 fn play(
@@ -1016,15 +917,17 @@ fn play(
             if matches!(input, Event::Resize(..)) {
                 gui.cancel()?;
                 output.forget()?;
-                projection =
-                    Projection::fit(output.terminal.area()?, latest_font(font), initial.pixels);
+                projection = Projection::initial(output.terminal.area()?, latest_font(font));
                 gui.focus(projection.is_some())?;
+                if let Some(p) = projection {
+                    gui.resize(p.pixels)?;
+                }
                 if projection.is_none() {
                     output.terminal.terminal.draw(|frame| {
                         frame.render_widget(ratatui::widgets::Paragraph::new("Full GUI: resize the pane, or Ctrl+C to exit the disposable session."),frame.area())
                     })?;
                 }
-                next = Instant::now();
+                next = Instant::now() + KEY_HOLD;
                 continue;
             }
             if matches!(input, Event::FocusLost) {
@@ -1036,7 +939,7 @@ fn play(
                 continue;
             }
             if let Some(p) = projection {
-                if output.previous.is_some() {
+                if output.images.ready() {
                     gui.event(input, p)?;
                 }
             }
@@ -1049,6 +952,13 @@ fn play(
                 let image = match gui.capture() {
                     Ok(image) => image,
                     Err(error) => {
+                        // A normal Ctrl+Q may destroy the drawable just before
+                        // the owned child becomes waitable. Give it a bounded
+                        // chance to exit, then still check its exit status.
+                        let deadline = Instant::now() + Duration::from_millis(300);
+                        while !gui.child.finished()? && Instant::now() < deadline {
+                            thread::sleep(Duration::from_millis(10));
+                        }
                         if gui.child.finished()? {
                             break;
                         }
@@ -1083,34 +993,28 @@ mod tests {
         assert_eq!(&data[28..], &cookie);
     }
     #[test]
-    fn projection_rejects_margins_and_resize_maps_to_same_canvas() {
+    fn projection_fills_pane_and_resizes_the_actual_gui_with_a_bounded_canvas() {
         let font = FontSize::new(10, 20);
-        let p = Projection::initial(Rect::new(0, 0, 240, 64), font).unwrap();
-        assert!(p.pixels.0 <= MAX_W && p.pixels.1 <= MAX_H);
-        assert!(p.point(0, 0).is_none());
-        let q = Projection::fit(Rect::new(0, 0, 70, 25), font, p.pixels).unwrap();
-        assert_eq!(p.pixels, q.pixels);
-        assert!(q.point(q.cells.x, q.cells.y).is_some());
-        assert!(q.point(q.cells.right(), q.cells.top()).is_none());
-        let (x, y) = q.point(q.cells.right() - 1, q.cells.bottom() - 1).unwrap();
-        assert!(x >= 0 && y >= 0 && x < p.pixels.0 as i16 && y < p.pixels.1 as i16);
-    }
-    #[test]
-    fn x11_rgb_masks_and_byte_order_decode_exactly() {
-        for (order, bytes) in [
-            (ImageOrder::LSB_FIRST, [0x11, 0x22, 0x33, 0]),
-            (ImageOrder::MSB_FIRST, [0, 0x33, 0x22, 0x11]),
-        ] {
-            let f = PixelFormat {
-                masks: [0xff0000, 0xff00, 0xff],
-                order,
-            };
-            assert_eq!(
-                f.rgba((1, 1), &bytes).unwrap().as_raw(),
-                &[0x33, 0x22, 0x11, 255]
-            );
-            assert!(f.rgba((1, 1), &[1, 2, 3]).is_err());
-        }
+        let area = Rect::new(0, 0, 230, 64);
+        let p = Projection::initial(area, font).unwrap();
+        assert_eq!(p.cells, area);
+        assert_eq!(p.pixels, (2300, 1280));
+        assert_eq!(p.point(0, 0), Some((5, 10)));
+        let smaller = Rect::new(2, 3, 70, 25);
+        let q = Projection::initial(smaller, font).unwrap();
+        assert_eq!(q.cells, smaller);
+        assert_eq!(q.pixels, (700, 500));
+        assert!(q.point(0, 0).is_none());
+        assert_eq!(
+            q.point(q.cells.right() - 1, q.cells.bottom() - 1),
+            Some((695, 490))
+        );
+        let huge = Rect::new(0, 0, 460, 160);
+        let r = Projection::initial(huge, font).unwrap();
+        assert_eq!(r.cells, huge);
+        assert!(r.pixels.0 <= MAX_W && r.pixels.1 <= MAX_H);
+        assert!(r.point(r.cells.right() - 1, r.cells.bottom() - 1).is_some());
+        assert!(Projection::initial(Rect::new(0, 0, 20, 10), font).is_none());
     }
     #[test]
     fn keyboard_map_retains_required_shift_and_control() {

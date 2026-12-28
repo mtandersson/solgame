@@ -158,6 +158,23 @@ first("setting", null);
 await Promise.resolve();
 assert.equal(records.has("setting"), false);
 
+// Web Audio owns a copy of the signed little-endian samples after the call.
+const channel = new Float32Array(2);
+let starts = 0;
+page.audio = {
+    state: "running",
+    createBuffer(channels, frames, rate) {
+        assert.deepEqual([channels, frames, rate], [1, 2, 24000]);
+        return { getChannelData: () => channel };
+    },
+    createBufferSource: () => ({ connect() {}, start() { starts++; } }),
+};
+bytes.set([0, 128, 0, 64]);
+env.solgame_play(0, 4, 24000);
+bytes.fill(0);
+assert.deepEqual([...channel], [-1, 0.5]);
+assert.equal(starts, 1);
+
 // Announcements must be copied out of Wasm as plain UTF-8 before memory changes.
 const message = "Åtta <b>♥</b>\u2060";
 const encoded = new TextEncoder().encode(message);

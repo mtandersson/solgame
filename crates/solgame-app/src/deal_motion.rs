@@ -10,6 +10,7 @@ use macroquad::prelude::Rect;
 pub struct DealMotion {
     time: Option<f32>,
     spider_stock_row: bool,
+    first_step: bool,
 }
 
 /// Where one dealt card is in its journey this frame.
@@ -45,6 +46,7 @@ impl DealMotion {
         *self = Self {
             time: (!reduced_motion && crate::motion_speed::animated()).then_some(0.0),
             spider_stock_row: false,
+            first_step: true,
         };
     }
 
@@ -61,8 +63,14 @@ impl DealMotion {
         if interrupted {
             self.time = None;
         } else if let Some(time) = self.time {
-            let step = if dt.is_finite() {
-                dt.clamp(0.0, Self::MAX_STEP)
+            let step = if dt.is_finite() && dt > 0.0 {
+                // Initial startup may include loading work before the deal.
+                // All subsequent frames honor elapsed time, not frame count.
+                if std::mem::take(&mut self.first_step) {
+                    dt.min(Self::MAX_STEP)
+                } else {
+                    dt
+                }
             } else {
                 0.0
             };
@@ -289,6 +297,48 @@ mod tests {
         motion.advance(3.0, false);
         assert!(motion.active());
         assert_eq!(motion.place(DECK, 27, 28, TARGET), Dealt::Waiting);
+    }
+
+    #[test]
+    fn deal_duration_obeys_elapsed_time_at_irregular_frame_rates() {
+        use crate::motion_speed::{set_for_test, Speed};
+        use solgame_app::clock::{FrameTicks, ManualClock};
+        use std::time::Duration;
+
+        for speed in [Speed::Fast, Speed::Normal, Speed::Slow] {
+            set_for_test(speed);
+            for steps in [[16, 16, 16, 16], [100, 100, 100, 100], [250, 12, 180, 90]] {
+                let mut motion = DealMotion::default();
+                let clock = ManualClock::default();
+                let mut frames = FrameTicks::new(&clock);
+                motion.begin(false);
+                // Zero/non-finite/negative frames cannot consume startup guard.
+                for dt in [0., f32::NAN, f32::INFINITY, -1.] {
+                    motion.advance(dt, false);
+                }
+                clock.advance(Duration::from_secs(3));
+                motion.advance(frames.next_frame().delta.as_secs_f32(), false);
+                assert!(motion.active());
+                assert_eq!(motion.time, Some(DealMotion::MAX_STEP));
+
+                let mut elapsed = DealMotion::MAX_STEP;
+                for ms in steps.into_iter().cycle() {
+                    let before = elapsed;
+                    clock.advance(Duration::from_millis(ms));
+                    let dt = frames.next_frame().delta.as_secs_f32();
+                    elapsed += dt;
+                    motion.advance(dt, false);
+                    if !motion.active() {
+                        assert!(before < DealMotion::duration());
+                        assert!(elapsed >= DealMotion::duration());
+                        assert!(elapsed < DealMotion::duration() + dt + 1e-5);
+                        break;
+                    }
+                    assert!((motion.time.unwrap() - elapsed).abs() < 1e-5);
+                }
+            }
+        }
+        set_for_test(Speed::Normal);
     }
 
     #[test]

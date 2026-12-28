@@ -4,7 +4,7 @@
 //! synchronized batch. There is no image-ID or placement swap during play.
 use super::{ImageOrder, Projection, Result};
 use crate::tui::graphics::{
-    drag::{put_with_quiet, upload, upload_with_quiet, Placement},
+    drag::{Placement, put_with_quiet, upload, upload_with_quiet},
     kitty_delete,
 };
 use ratatui::layout::Rect;
@@ -59,34 +59,57 @@ pub(super) fn grid(projection: Projection) -> Vec<Tile> {
 /// Xvfb's verified 24-bit RGB visual has 32-bit padded pixels, with
 /// B,G,R,X on little endian and X,R,G,B on big endian. Keeping those bytes
 /// unchanged avoids converting millions of untouched pixels every frame.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PixelLayout {
+    X11(ImageOrder),
+    GpuRgbaBottomUp,
+}
+
 pub(super) struct RawFrame {
     size: (u16, u16),
-    order: ImageOrder,
+    layout: PixelLayout,
     bytes: Vec<u8>,
 }
 impl RawFrame {
     pub fn new(size: (u16, u16), order: ImageOrder, bytes: Vec<u8>) -> Result<Self> {
+        Self::with_layout(size, PixelLayout::X11(order), bytes)
+    }
+    pub fn new_gpu(size: (u16, u16), bytes: Vec<u8>) -> Result<Self> {
+        Self::with_layout(size, PixelLayout::GpuRgbaBottomUp, bytes)
+    }
+    fn with_layout(size: (u16, u16), layout: PixelLayout, bytes: Vec<u8>) -> Result<Self> {
         if bytes.len() != usize::from(size.0) * usize::from(size.1) * 4 {
             return Err("unexpected private X11 pixel stride".into());
         }
-        Ok(Self { size, order, bytes })
+        Ok(Self {
+            size,
+            layout,
+            bytes,
+        })
     }
     pub(super) fn size(&self) -> (u16, u16) {
         self.size
     }
     fn row(&self, tile: Rect, y: u16) -> &[u8] {
+        // OpenGL reads bottom-up; native X11 rows are top-down. Keep both
+        // raw without a full-frame conversion or copying/flipping.
+        let y = if self.layout == PixelLayout::GpuRgbaBottomUp {
+            self.size.1 - 1 - y
+        } else {
+            y
+        };
         let start = (usize::from(y) * usize::from(self.size.0) + usize::from(tile.x)) * 4;
         &self.bytes[start..start + usize::from(tile.width) * 4]
     }
     fn rgb(&self, p: [u8; 4]) -> [u8; 3] {
-        if self.order == ImageOrder::LSB_FIRST {
-            [p[2], p[1], p[0]]
-        } else {
-            [p[1], p[2], p[3]]
+        match self.layout {
+            PixelLayout::X11(ImageOrder::LSB_FIRST) => [p[2], p[1], p[0]],
+            PixelLayout::X11(_) => [p[1], p[2], p[3]],
+            PixelLayout::GpuRgbaBottomUp => [p[0], p[1], p[2]],
         }
     }
     pub fn differs(&self, old: &Self, tile: Rect) -> bool {
-        if self.size != old.size || self.order != old.order {
+        if self.size != old.size || self.layout != old.layout {
             return true;
         }
         (tile.top()..tile.bottom()).any(|y| {
@@ -388,7 +411,7 @@ enum ReplyKind {
     Placement,
 }
 fn wait_reply(id: u32, kind: ReplyKind) -> io::Result<bool> {
-    use rustix::event::{poll, PollFd, PollFlags};
+    use rustix::event::{PollFd, PollFlags, poll};
     use std::{
         os::fd::AsFd,
         time::{Duration, Instant},
@@ -566,6 +589,18 @@ mod tests {
             wire,
             [kitty_delete(100).as_bytes(), kitty_delete(101).as_bytes()].concat()
         );
+    }
+    #[test]
+    fn gpu_rgba_rows_are_read_top_down_without_full_frame_flip() {
+        // GPU row 0 is bottom, row 1 is top; alpha does not affect output.
+        let frame = RawFrame::new_gpu((1, 2), vec![10, 20, 30, 0, 40, 50, 60, 128]).unwrap();
+        assert_eq!(
+            frame.rgba(Rect::new(0, 0, 1, 2)).as_raw(),
+            &[40, 50, 60, 255, 10, 20, 30, 255]
+        );
+        let changed = RawFrame::new_gpu((1, 2), vec![10, 20, 31, 255, 40, 50, 60, 0]).unwrap();
+        assert!(!frame.differs(&changed, Rect::new(0, 0, 1, 1)));
+        assert!(frame.differs(&changed, Rect::new(0, 1, 1, 1)));
     }
     #[test]
     fn x11_raw_bytes_convert_only_the_requested_tile_and_ignore_padding() {

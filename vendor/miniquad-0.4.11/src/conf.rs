@@ -48,6 +48,10 @@ pub enum LinuxX11Gl {
     GLXOnly,
     /// Use `libEGL.so` (or `libEGL.so.0`) exclusively. Panics if unavailable.
     EGLOnly,
+    /// Experimental Linux-only surfaceless EGL pbuffer. The X11 window
+    /// provides events/resize, never presentation. A private frame-request
+    /// socket is supplied by the caller in MINIQUAD_OFFSCREEN_FRAME_SOCKET.
+    EGLPbuffer,
     /// Prefer `libGLX`; fall back to `libEGL` if `libGLX` is unavailable.
     /// This is the default choice.
     #[default]

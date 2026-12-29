@@ -5,7 +5,7 @@
 //! stamped when queued, so one left over from a game that was since replaced
 //! expires by the clock instead of replaying later.
 use crate::appearance::Appearance;
-use crate::art::face_themed;
+use crate::art::{face_themed, labelled_face, needs_label};
 use macroquad::prelude::*;
 use solgame_core::Card;
 use std::cell::RefCell;
@@ -23,6 +23,14 @@ struct Sweep {
 impl Sweep {
     fn end(&self) -> f64 {
         STAGGER * self.cards.len() as f64 + FLIGHT
+    }
+
+    /// The height of the label that card `index` keeps while it waits under the
+    /// next one, if it needs one.
+    fn label(&self, index: usize, age: f64) -> Option<f32> {
+        let (_, rect) = self.cards[index];
+        let strip = self.cards.get(index + 1)?.1.y - rect.y;
+        (age <= STAGGER * index as f64 && strip > 0. && needs_label(rect, strip)).then_some(strip)
     }
 
     /// Where card `index` is drawn `age` seconds after the sweep began.
@@ -102,8 +110,11 @@ pub fn draw(now: f64, look: Appearance) {
         for sweep in &mut s.sweeps {
             let start = *sweep.start.get_or_insert(now);
             for index in 0..sweep.cards.len() {
-                if let Some(rect) = sweep.place(index, now - start) {
-                    face_themed(rect, sweep.cards[index].0, look.visual.face);
+                let (card, theme) = (sweep.cards[index].0, look.visual.face);
+                if let Some(strip) = sweep.label(index, now - start) {
+                    labelled_face(sweep.cards[index].1, strip, card, theme);
+                } else if let Some(rect) = sweep.place(index, now - start) {
+                    face_themed(rect, card, theme);
                 }
             }
         }

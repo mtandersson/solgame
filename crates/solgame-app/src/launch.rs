@@ -7,9 +7,10 @@ Usage: solgame [options]
 Without options Solgame opens its window, or plays in the terminal when there
 is no graphical environment.
 
-  --tui             play in the terminal, with card pictures if it can show them
+  --tui             show the whole window in the terminal, or play with text if
+                    that does not work here (Linux and Kitty-type terminals)
   --tui-simple      play in the terminal with text only
-  --tui-full-gui    show the whole window in the terminal (Linux, experimental)
+  --tui-graphics    play in the terminal with text and card pictures
   --server          serve the browser version on this computer
   --web             the same, and open it in the default browser
   --port NUMBER     the port of --server and --web (8000)
@@ -21,16 +22,14 @@ is no graphical environment.
 /// What the terminal should draw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Terminal {
-    /// Card pictures where the terminal shows them, otherwise text.
-    Best,
+    /// The whole window, or text and the reason if it cannot be shown.
+    Full,
     Simple,
     /// Card pictures, and the reason if there are none. iTerm2 cannot tell that
     /// it shows pictures, so they can be asked for.
     Pictures {
         iterm2: bool,
     },
-    /// The whole window, and the reason if it cannot be shown.
-    FullGui,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -74,13 +73,12 @@ pub fn mode(
         match name {
             "--help" | "-h" => return Ok(Mode::Help),
             "--tui-simple" => terminal = Some(Terminal::Simple),
-            "--tui-full-gui" => terminal = Some(Terminal::FullGui),
             "--tui-graphics" => {
                 let iterm2 = value.as_deref() == Some("iterm2");
                 terminal = Some(Terminal::Pictures { iterm2 });
             }
-            "--tui" | "--herdr-right-click" => {
-                terminal.get_or_insert(Terminal::Best);
+            "--tui" | "--tui-full-gui" | "--herdr-right-click" => {
+                terminal.get_or_insert(Terminal::Full);
             }
             "--server" => serve = true,
             "--web" => (serve, open) = (true, true),
@@ -122,7 +120,7 @@ pub fn mode(
         Some(_) => Err("This build has no terminal version. Build with the feature tui.".into()),
         None if only_web => Ok(web(false)),
         None if build.window && (!build.terminal || graphical()) => Ok(Mode::Window),
-        None => Ok(Mode::Terminal(Terminal::Best)),
+        None => Ok(Mode::Terminal(Terminal::Full)),
     }
 }
 
@@ -174,14 +172,11 @@ mod tests {
 
     #[test]
     fn the_surroundings_decide_unless_the_player_does() {
-        let best = Ok(Mode::Terminal(Terminal::Best));
+        let full = Ok(Mode::Terminal(Terminal::Full));
         assert_eq!(start("--seed 4", ALL, true), Ok(Mode::Window));
-        assert_eq!(start("--seed 4", ALL, false), best);
-        assert_eq!(start("--tui", ALL, true), best);
-        assert_eq!(
-            start("--tui-full-gui --herdr-right-click", ALL, true),
-            Ok(Mode::Terminal(Terminal::FullGui))
-        );
+        assert_eq!(start("--seed 4", ALL, false), full);
+        assert_eq!(start("--tui", ALL, true), full);
+        assert_eq!(start("--tui-full-gui --herdr-right-click", ALL, true), full);
         for args in ["--tui-simple", "--tui --tui-simple", "--tui-simple --tui"] {
             assert_eq!(
                 start(args, ALL, true),

@@ -353,7 +353,7 @@ pub(super) fn focused() -> bool {
     !AWAY.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-fn note_focus(received: &[u8]) {
+pub(super) fn note_focus(received: &[u8]) {
     let mut reports = received.windows(3).rev();
     if let Some(last) = reports.find(|v| matches!(*v, b"\x1b[I" | b"\x1b[O")) {
         AWAY.store(last == b"\x1b[O", std::sync::atomic::Ordering::Relaxed);

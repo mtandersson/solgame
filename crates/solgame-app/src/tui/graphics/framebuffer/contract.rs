@@ -96,6 +96,11 @@ pub(super) struct RawFrame {
     bytes: Vec<u8>,
 }
 impl RawFrame {
+    /// One colour all over, as before the window has drawn anything.
+    pub fn is_blank(&self) -> bool {
+        let first = self.bytes.get(..4);
+        self.bytes.chunks(4).all(|pixel| Some(pixel) == first)
+    }
     pub fn new(size: (u16, u16), layout: PixelLayout, bytes: Vec<u8>) -> Result<Self> {
         let length = packed_length(u32::from(size.0), u32::from(size.1));
         if length != Some(bytes.len()) {

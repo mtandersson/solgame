@@ -260,7 +260,11 @@ impl PrivateGui {
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(files.file("xvfb.log")?)
-                .spawn()?,
+                .spawn()
+                .map_err(|error| match error.kind() {
+                    io::ErrorKind::NotFound => io::Error::other("Xvfb is not installed"),
+                    _ => error,
+                })?,
         );
         let stdout = server.0.stdout.take().ok_or("no Xvfb display pipe")?;
         let (send, recv) = mpsc::sync_channel(1);
@@ -269,7 +273,15 @@ impl PrivateGui {
             let result = BufReader::new(stdout.take(32)).read_line(&mut s).map(|_| s);
             let _ = send.send(result);
         });
-        let display: u16 = recv.recv_timeout(Duration::from_secs(5))??.trim().parse()?;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let display = loop {
+            stop.check_start()?;
+            match recv.recv_timeout(Duration::from_millis(50)) {
+                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
+                answer => break answer??,
+            }
+        };
+        let display: u16 = display.trim().parse()?;
         let socket = UnixStream::connect(format!("/tmp/.X11-unix/X{display}"))?;
         let (stream, _) = DefaultStream::from_unix_stream(socket)?;
         let conn = RustConnection::connect_to_stream_with_auth_info(
@@ -372,7 +384,7 @@ impl PrivateGui {
         let mut lifeline = child.0.stdin.take().ok_or("no private GUI lifeline")?;
         let deadline = Instant::now() + Duration::from_secs(12);
         let window = loop {
-            stop.check()?;
+            stop.check_start()?;
             if child.finished()? {
                 return Err("private GUI exited before drawing".into());
             }
@@ -456,13 +468,14 @@ impl PrivateGui {
     fn first_frame(&mut self, stop: &StopSignals) -> Result<RawFrame> {
         let deadline = Instant::now() + STOP_TIME;
         loop {
-            stop.check()?;
-            if let Some(frame) = self.capture()? {
+            stop.check_start()?;
+            if let Some(frame) = self.capture()?.filter(|frame| !frame.is_blank()) {
                 return Ok(frame);
             }
             if self.child.finished()? || Instant::now() >= deadline {
                 return Err("the window drew nothing".into());
             }
+            thread::sleep(Duration::from_millis(30));
         }
     }
     // Resize the same actual GUI window within the bounded private Xvfb
@@ -550,6 +563,15 @@ impl PrivateGui {
     }
     fn pointer(&self, at: (i16, i16)) -> Result<()> {
         self.send(xproto::MOTION_NOTIFY_EVENT, 0, at)
+    }
+    /// What the window could not save. Its messages are deleted with its files.
+    fn unsaved(&self) -> Vec<String> {
+        let log = fs::read(self._files.0.join("gui.log")).unwrap_or_default();
+        String::from_utf8_lossy(&log)
+            .lines()
+            .filter(|line| line.starts_with("Could not save") || line.starts_with("Could not keep"))
+            .map(str::to_owned)
+            .collect()
     }
     fn stop_child(&mut self) {
         if self.child.finished().unwrap_or(true) {
@@ -788,7 +810,20 @@ impl StopSignals {
     fn requested(&self) -> bool {
         self.flag.load(Ordering::Relaxed)
     }
-    fn check(&self) -> Result<()> {
+    /// Before the event loop, where nothing else reads the keys: Ctrl+C also stops.
+    fn check_start(&self) -> Result<()> {
+        use rustix::event::{poll, PollFd, PollFlags};
+        let stdin = io::stdin();
+        let mut keys = [0; 256];
+        while poll(&mut [PollFd::new(&stdin, PollFlags::IN)], 0).is_ok_and(|ready| ready > 0) {
+            let Ok(count @ 1..) = rustix::io::read(&stdin, &mut keys) else {
+                break;
+            };
+            tiles::note_focus(&keys[..count]);
+            if keys[..count].contains(&3) {
+                self.flag.store(true, Ordering::Relaxed);
+            }
+        }
         if self.requested() {
             return Err("stopped while the window was starting".into());
         }
@@ -955,13 +990,19 @@ fn latest_font(fallback: FontSize) -> FontSize {
 
 /// Err is only pre-play unavailability (safe to fall back to ordinary text).
 /// Once a real GUI is visible, any failure ends the session rather
-/// than silently starting a second game.
+/// than silently starting a second game. So does a request to stop.
 pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     let stop = StopSignals::new().map_err(|e| e.to_string())?;
+    match show(&stop) {
+        Err(reason) if stop.requested() => Ok(Err(io::Error::other(reason))),
+        result => result,
+    }
+}
+fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
     let mut terminal = TerminalGuard::new().map_err(|e| e.to_string())?;
     let graphics = Graphics::detect(false).map_err(str::to_owned)?;
     if graphics.kind != ProtocolType::Kitty || !graphics.compress {
-        return Err("the full-GUI prototype needs Kitty images with compressed transport".into());
+        return Err("this terminal does not show compressed Kitty pictures".into());
     }
     // Explicit diagnostic option, or automatically keep the original
     // full-frame graphics path if the tiny root edit is not supported.
@@ -980,24 +1021,53 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     } else {
         Images::Dirty(TiledOutput::new(graphics.id))
     };
-    let font = latest_font(graphics.font);
+    let mut font = latest_font(graphics.font);
     let mut initial = images
         .projection(terminal.area().map_err(|e| e.to_string())?, font)
         .ok_or("terminal pane is too small")?;
+    // The window takes a second or two.
+    let _ = write!(io::stdout(), "\x1b[HStarting Solgame... (Ctrl+C stops)");
+    let _ = io::stdout().flush();
     let request_gpu = std::env::args_os().any(|arg| arg == "--full-gui-gpu");
     let mut gpu_fallback = None;
-    let mut gui = match PrivateGui::start(initial.pixels, request_gpu, font, &stop) {
+    let mut gui = match PrivateGui::start(initial.pixels, request_gpu, font, stop) {
         Ok(gui) => gui,
-        Err(error) if stop.requested() => return Ok(Err(io::Error::other(error.to_string()))),
-        Err(error) if request_gpu => {
+        Err(error) if request_gpu && !stop.requested() => {
             // No GUI frame or input has occurred yet. The failed private GPU
             // child/display have already been dropped – software
             // fallback cannot duplicate a previously visible game.
             gpu_fallback = Some(error.to_string());
-            PrivateGui::start(initial.pixels, false, font, &stop).map_err(|e| e.to_string())?
+            PrivateGui::start(initial.pixels, false, font, stop).map_err(|e| e.to_string())?
         }
         Err(error) => return Err(error.to_string()),
     };
+    let mut read_time = Duration::ZERO;
+    let first = (|| -> Result<RawFrame> {
+        loop {
+            let reading = Instant::now();
+            let frame = gui.first_frame(stop)?;
+            read_time = reading.elapsed();
+            // Nothing else tells of a terminal resized during the start.
+            font = latest_font(font);
+            let now = images
+                .projection(terminal.area()?, font)
+                .ok_or("terminal pane is too small")?;
+            if now == initial {
+                return Ok(frame);
+            }
+            initial = now;
+            gui.resize(initial.pixels)?;
+            thread::sleep(KEY_HOLD);
+        }
+    })();
+    let frame = match first {
+        Ok(frame) => frame,
+        Err(error) => {
+            gui.shutdown();
+            return Err(error.to_string());
+        }
+    };
+    let _ = clear_screen(&mut terminal.terminal);
     let renderer = gui.gpu.as_ref().map(|frames| frames.renderer().to_owned());
     let mut herdr_failed = None;
     if std::env::args_os().any(|a| a == "--herdr-right-click") {
@@ -1019,11 +1089,8 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     // the same GUI/controller but switch to its known full-frame transport.
     let result = (|| -> Result<bool> {
         if matches!(output.images, Images::Dirty(_)) {
-            thread::sleep(KEY_HOLD);
-            let now = Instant::now();
-            let frame = gui.first_frame(&stop)?;
             output.stats.read += 1;
-            output.stats.read_time += now.elapsed();
+            output.stats.read_time += read_time;
             if let Err(error) = output.checked_first(frame, initial) {
                 fallback = Some(format!("initial dirty GUI presentation: {error}"));
                 output.forget()?;
@@ -1036,13 +1103,17 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
                 gui.resize(initial.pixels)?;
             }
         }
-        play(&mut gui, &mut output, initial, font, &stop)
+        play(&mut gui, &mut output, initial, font, stop)
     })();
     let restart = matches!(result, Ok(true));
     gui.shutdown();
     let stats = std::mem::take(&mut output.stats);
     drop(output);
     drop(terminal);
+    for line in gui.unsaved() {
+        // The terminal may be closed, and then `eprintln!` panics.
+        let _ = writeln!(io::stderr(), "{line}");
+    }
     drop(gui);
     if let Some(reason) = herdr_failed {
         eprintln!("Herdr right-click: {reason}");

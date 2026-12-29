@@ -42,7 +42,7 @@ plays in the terminal when there is no graphical environment.
 
 | Option | What it does |
 | --- | --- |
-| `--tui` | Play in the terminal, with card pictures if it can show them |
+| `--tui` | Show [the whole window in the terminal](#the-whole-window-in-a-terminal), or play with text if that does not work there |
 | `--tui-simple` | Play in the terminal with text only |
 | `--server` | Serve the browser version on this computer, at <http://localhost:8000/> |
 | `--web` | The same, and open it in the default browser |
@@ -56,7 +56,7 @@ You can also [build only one of them](docs/development.md#choose-what-to-build).
 Use a UTF-8 terminal with 256 colours and at least 80 × 24 cells. Press
 **?** for shortcuts. The terminal and desktop apps share saves and history.
 
-Terminals that show pictures get the window's English-pattern card faces and
+`--tui-graphics` adds pictures of the cards to the text mode, with the window's English-pattern faces and
 Royal Blue back. Solgame probes for Kitty or Sixel image
 protocols before starting input. iTerm2 itself is
 recognised by name. For another iTerm2-compatible terminal use
@@ -65,7 +65,7 @@ reply and relies on terminal environment hints plus a valid cell-size reply. Ter
 use text without changing passthrough settings. Unavailable protocols, very
 small terminals and image-encoding failures keep the text board. Kitty also
 requires ANSI colour for its image placements: unset a nonempty `NO_COLOR`
-to use it. With `--tui-graphics` a title
+to use it. A title
 suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
 bounded image instead of disabling graphics (Sixel uses a conservative
 1000 × 1000 pixel maximum to avoid clipping in XTerm). Dense tables scroll to the
@@ -110,11 +110,11 @@ On Linux, a terminal with Kitty graphics can show the ordinary window, with its
 menus, dialogs, hint arrows and animations:
 
 ```sh
-cargo run --locked -p solgame-app --features tui-graphics -- --tui-full-gui
+cargo run --locked -p solgame-app -- --tui
 ```
 
 It needs `Xvfb`, on which the window is drawn out of sight, and a terminal that
-accepts compressed Kitty images. Without them the text table starts instead. The
+accepts compressed Kitty images. Without them Solgame says why and plays with text. The
 window uses your own saves, history and settings. Only the parts of the picture that
 change are sent.
 

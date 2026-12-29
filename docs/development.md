@@ -45,7 +45,7 @@ These Cargo features of `solgame-app` decide:
 | `screen-reader` | yes | [Screen reader support](accessibility-screen-reader.md) on Linux and macOS |
 | `app` | yes | The three above |
 | `tui` | yes | Play in a terminal, with text |
-| `tui-graphics` | yes | `tui`, and card pictures in terminals that can show them |
+| `tui-graphics` | yes | `tui`, and `--tui-graphics` for card pictures. With `window`, on Linux, the whole window in the terminal |
 | `web` | yes | Serve the browser version with `--server` and `--web` |
 
 To leave something out, turn off the defaults and name what to keep:
@@ -57,9 +57,7 @@ cargo build --locked --release -p solgame-app --no-default-features --features w
 cargo build --locked --release -p solgame-app --no-default-features --features app
 # Only a server of the browser version
 cargo build --locked --release -p solgame-app --no-default-features --features web
-# Only the terminal, without Macroquad, Pango and Cairo
-cargo build --locked --release -p solgame-app --no-default-features --features tui-graphics
-# The same with text only: the smallest program
+# Only the terminal with text: a small program without Macroquad, Pango and Cairo
 cargo build --locked --release -p solgame-app --no-default-features --features tui
 ```
 
@@ -101,8 +99,8 @@ excludes Macroquad, Miniquad and the card artwork build step.
 cargo run --locked -p solgame-app --no-default-features --features tui
 ```
 
-A normal build plays in the terminal when there is no graphical environment. Choose
-it anyway with `--tui`, or `--tui-simple` for text only:
+A normal build shows the whole window in the terminal when there is no graphical
+environment, or plays with text if that does not work. Choose it anyway with `--tui`, or `--tui-simple` for text only:
 
 ```sh
 cargo run --locked -p solgame-app -- --tui

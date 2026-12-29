@@ -44,7 +44,8 @@ fn multiplexer(term: &str, program: &str, tmux: bool, screen: bool) -> bool {
 /// Kitty and Sixel must have actually replied to the protocol query.
 /// iTerm2 has no equivalent capability reply; opt in specifically before
 /// using the library's environment inference.
-pub(super) const NO_ANSWER: &str = "terminal capability query failed";
+const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(1);
+pub(super) const NO_ANSWER: &str = "the terminal did not answer";
 
 fn accepted_protocol(kind: ProtocolType, caps: &[Capability], allow_iterm2: bool) -> bool {
     match kind {
@@ -516,16 +517,22 @@ impl Graphics {
             std::env::var_os("TMUX").is_some_and(|v| !v.is_empty()),
             std::env::var_os("STY").is_some_and(|v| !v.is_empty()),
         ) {
-            return Err("multiplexer; try a direct terminal");
+            return Err("it does not work inside tmux or screen");
         }
+        let asked = std::time::Instant::now();
         let picker = Picker::from_query_stdio_with_options(QueryStdioOptions {
-            timeout_ms: 1000,
+            timeout_ms: ANSWER_TIME.as_millis() as _,
             kitty_compression: true,
             ..Default::default()
         })
         .map_err(|_| NO_ANSWER)?;
+        // A timeout is no error here, just a terminal that can do nothing.
+        // The wait may end slightly early.
+        if picker.capabilities().is_empty() && asked.elapsed() >= ANSWER_TIME * 9 / 10 {
+            return Err(NO_ANSWER);
+        }
         if !accepted_protocol(picker.protocol_type(), picker.capabilities(), allow_iterm2) {
-            return Err("no supported graphics reply (Kitty/Sixel)");
+            return Err("this terminal does not show Kitty or Sixel pictures");
         }
         if let Some(reason) = colour_fallback(
             picker.protocol_type(),

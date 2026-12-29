@@ -33,7 +33,7 @@
               | bash scripts/install-licenses.sh "$out/share/doc/solgame" "${self.rev or ""}"
             wrapProgram $out/bin/solgame \
               --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath libraries} \
-              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.alsa-utils ]}
+              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.alsa-utils pkgs.xorg-server ]}
           '';
         };
       }

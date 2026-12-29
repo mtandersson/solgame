@@ -102,20 +102,26 @@ fn drag_position(event: &Event) -> Option<(u16, u16)> {
 }
 
 pub fn run(kind: Terminal) -> io::Result<()> {
-    let mut notice = None;
-    if kind == Terminal::FullGui {
-        #[cfg(all(feature = "window", feature = "tui-graphics", target_os = "linux"))]
-        let reason = match graphics::framebuffer::run() {
+    #[cfg_attr(not(feature = "window"), expect(unused_mut))]
+    let mut unavailable: Option<String> = None;
+    #[cfg(feature = "window")]
+    if kind == Terminal::Full {
+        #[cfg(all(feature = "tui-graphics", target_os = "linux"))]
+        match graphics::framebuffer::run() {
             Ok(result) => return result,
-            Err(reason) => reason,
-        };
-        #[cfg(not(all(feature = "window", feature = "tui-graphics", target_os = "linux")))]
-        let reason = "it needs Linux and a build with the window and tui-graphics";
-        notice = Some(format!("The window cannot be shown here: {reason}."));
+            Err(reason) => unavailable = Some(reason),
+        }
+        #[cfg(not(all(feature = "tui-graphics", target_os = "linux")))]
+        {
+            unavailable = Some("it needs Linux and a build with tui-graphics".into());
+        }
     }
     let mut app = App::start();
-    if notice.is_some() {
-        app.error = notice;
+    if let Some(reason) = &unavailable {
+        // A deal that could not be restored matters more.
+        app.error.get_or_insert_with(|| {
+            format!("The whole window cannot be shown: {reason}. Playing with text.")
+        });
     }
     let graphics_requested = matches!(kind, Terminal::Pictures { .. });
     app.graphics_requested = graphics_requested;
@@ -134,18 +140,22 @@ pub fn run(kind: Terminal) -> io::Result<()> {
     let mut terminal = ratatui::try_init()
         .map_err(|error| io::Error::other(format!("could not use the terminal: {error}")))?;
     #[cfg(feature = "tui-graphics")]
-    if kind != Terminal::Simple {
-        // Other terminals that name themselves the same way may not show them.
-        let iterm2 = kind == Terminal::Pictures { iterm2: true }
-            || std::env::var("TERM_PROGRAM").is_ok_and(|name| name == "iTerm.app");
-        match graphics::Graphics::detect(iterm2) {
-            Ok(graphics) => app.graphics = Some(graphics),
-            Err(reason) => {
-                app.graphics_fallback = Some(reason);
-                if reason == graphics::NO_ANSWER {
-                    let _ = discard_late_answers();
+    {
+        let mut answered = unavailable.is_none_or(|reason| reason != graphics::NO_ANSWER);
+        if let Terminal::Pictures { iterm2 } = kind {
+            // Other terminals that name themselves the same way may not show them.
+            let iterm2 =
+                iterm2 || std::env::var("TERM_PROGRAM").is_ok_and(|name| name == "iTerm.app");
+            match graphics::Graphics::detect(iterm2) {
+                Ok(graphics) => app.graphics = Some(graphics),
+                Err(reason) => {
+                    app.graphics_fallback = Some(reason);
+                    answered = reason != graphics::NO_ANSWER;
                 }
             }
+        }
+        if !answered {
+            let _ = discard_late_answers();
         }
     }
     #[cfg(not(feature = "tui-graphics"))]

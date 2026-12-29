@@ -346,6 +346,20 @@ fn wait_reply(id: u32, kind: ReplyKind) -> io::Result<bool> {
     Ok(accepted == Some(true))
 }
 
+/// Whether the player was last seen in the terminal, by what `read_until` skips.
+static AWAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(super) fn focused() -> bool {
+    !AWAY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn note_focus(received: &[u8]) {
+    let mut reports = received.windows(3).rev();
+    if let Some(last) = reports.find(|v| matches!(*v, b"\x1b[I" | b"\x1b[O")) {
+        AWAY.store(last == b"\x1b[O", std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 /// Read from the terminal until `found` has its answer, or for two seconds.
 fn read_until<T>(found: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
     use rustix::event::{poll, PollFd, PollFlags};
@@ -374,6 +388,7 @@ fn read_until<T>(found: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
             return Ok(None);
         }
         received.extend_from_slice(&bytes[..count]);
+        note_focus(&received);
         if let Some(answer) = found(&received) {
             return Ok(Some(answer));
         }

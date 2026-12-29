@@ -215,7 +215,12 @@ struct PrivateGui {
     _files: PrivateDir,
 }
 impl PrivateGui {
-    fn start(pixels: (u16, u16), use_gpu: bool, font: FontSize) -> Result<Self> {
+    fn start(
+        pixels: (u16, u16),
+        use_gpu: bool,
+        font: FontSize,
+        stop: &StopSignals,
+    ) -> Result<Self> {
         let files = PrivateDir::new()?;
         // The socket lives inside the private mode-0700 directory, is
         // used only by the owned child, and never listens on the network.
@@ -367,6 +372,7 @@ impl PrivateGui {
         let mut lifeline = child.0.stdin.take().ok_or("no private GUI lifeline")?;
         let deadline = Instant::now() + Duration::from_secs(12);
         let window = loop {
+            stop.check()?;
             if child.finished()? {
                 return Err("private GUI exited before drawing".into());
             }
@@ -440,16 +446,17 @@ impl PrivateGui {
         };
         // Check real hardware readback before any game is shown.
         if gui.gpu.is_some() {
-            if let Err(error) = gui.first_frame() {
+            if let Err(error) = gui.first_frame(stop) {
                 gui.stop_child();
                 return Err(error);
             }
         }
         Ok(gui)
     }
-    fn first_frame(&mut self) -> Result<RawFrame> {
+    fn first_frame(&mut self, stop: &StopSignals) -> Result<RawFrame> {
         let deadline = Instant::now() + STOP_TIME;
         loop {
+            stop.check()?;
             if let Some(frame) = self.capture()? {
                 return Ok(frame);
             }
@@ -723,6 +730,8 @@ impl InputSink for PrivateGui {
         self.conn.flush()?;
         thread::sleep(KEY_HOLD);
         self.release_keys()?;
+        // Away from every pile, in case the window has not drawn a frame yet.
+        self.pointer((0, 0))?;
         for b in std::mem::take(&mut self.held_mouse) {
             self.send(xproto::BUTTON_RELEASE_EVENT, b, (0, 0))?;
         }
@@ -756,6 +765,8 @@ impl OffscreenSession for PrivateGui {
 /// prevents it continuing to play after a dead parent.
 struct StopSignals {
     flag: Arc<AtomicBool>,
+    /// The signals stop the program again, for the text mode after a failed start.
+    done: Arc<AtomicBool>,
     ids: Vec<signal_hook::SigId>,
 }
 impl StopSignals {
@@ -763,9 +774,12 @@ impl StopSignals {
         use signal_hook::consts::signal::{SIGHUP, SIGINT, SIGTERM};
         let mut stop = Self {
             flag: Arc::new(AtomicBool::new(false)),
+            done: Arc::new(AtomicBool::new(false)),
             ids: Vec::new(),
         };
         for sig in [SIGHUP, SIGINT, SIGTERM] {
+            // Stays registered: signal-hook cannot put the default action back.
+            signal_hook::flag::register_conditional_default(sig, Arc::clone(&stop.done))?;
             stop.ids
                 .push(signal_hook::flag::register(sig, Arc::clone(&stop.flag))?);
         }
@@ -774,9 +788,16 @@ impl StopSignals {
     fn requested(&self) -> bool {
         self.flag.load(Ordering::Relaxed)
     }
+    fn check(&self) -> Result<()> {
+        if self.requested() {
+            return Err("stopped while the window was starting".into());
+        }
+        Ok(())
+    }
 }
 impl Drop for StopSignals {
     fn drop(&mut self) {
+        self.done.store(true, Ordering::Relaxed);
         for id in self.ids.drain(..) {
             signal_hook::low_level::unregister(id);
         }
@@ -936,6 +957,7 @@ fn latest_font(fallback: FontSize) -> FontSize {
 /// Once a real GUI is visible, any failure ends the session rather
 /// than silently starting a second game.
 pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
+    let stop = StopSignals::new().map_err(|e| e.to_string())?;
     let mut terminal = TerminalGuard::new().map_err(|e| e.to_string())?;
     let graphics = Graphics::detect(false).map_err(str::to_owned)?;
     if graphics.kind != ProtocolType::Kitty || !graphics.compress {
@@ -964,28 +986,19 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         .ok_or("terminal pane is too small")?;
     let request_gpu = std::env::args_os().any(|arg| arg == "--full-gui-gpu");
     let mut gpu_fallback = None;
-    let mut gui = match PrivateGui::start(initial.pixels, request_gpu, font) {
+    let mut gui = match PrivateGui::start(initial.pixels, request_gpu, font, &stop) {
         Ok(gui) => gui,
+        Err(error) if stop.requested() => return Ok(Err(io::Error::other(error.to_string()))),
         Err(error) if request_gpu => {
             // No GUI frame or input has occurred yet. The failed private GPU
             // child/display have already been dropped – software
             // fallback cannot duplicate a previously visible game.
             gpu_fallback = Some(error.to_string());
-            PrivateGui::start(initial.pixels, false, font).map_err(|e| e.to_string())?
+            PrivateGui::start(initial.pixels, false, font, &stop).map_err(|e| e.to_string())?
         }
         Err(error) => return Err(error.to_string()),
     };
     let renderer = gui.gpu.as_ref().map(|frames| frames.renderer().to_owned());
-    // signal-hook cannot restore prior handlers on unregister. Install only
-    // after successful startup: a pre-start failure can enter ordinary text
-    // mode without having changed its signal behavior.
-    let stop = match StopSignals::new() {
-        Ok(stop) => stop,
-        Err(error) => {
-            gui.shutdown();
-            return Ok(Err(error));
-        }
-    };
     let mut herdr_failed = None;
     if std::env::args_os().any(|a| a == "--herdr-right-click") {
         use super::super::herdr;
@@ -1008,7 +1021,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         if matches!(output.images, Images::Dirty(_)) {
             thread::sleep(KEY_HOLD);
             let now = Instant::now();
-            let frame = gui.first_frame()?;
+            let frame = gui.first_frame(&stop)?;
             output.stats.read += 1;
             output.stats.read_time += now.elapsed();
             if let Err(error) = output.checked_first(frame, initial) {
@@ -1081,6 +1094,8 @@ fn play(
     stop: &StopSignals,
 ) -> Result<bool> {
     let mut projection = Some(initial);
+    let mut watched = tiles::focused();
+    gui.focus(watched)?;
     let mut next = Instant::now();
     while !stop.requested() && gui.exit_status()?.is_none() {
         // Keep the entire sequence, including a fast drag's excursion and
@@ -1100,7 +1115,7 @@ fn play(
                 projection = output
                     .images
                     .projection(output.terminal.area()?, latest_font(font));
-                gui.focus(projection.is_some())?;
+                gui.focus(watched && projection.is_some())?;
                 if let Some(p) = projection {
                     gui.resize(p.pixels)?;
                 }
@@ -1118,10 +1133,12 @@ fn play(
                 continue;
             }
             if matches!(input, Event::FocusLost) {
+                watched = false;
                 gui.focus(false)?;
                 continue;
             }
             if matches!(input, Event::FocusGained) {
+                watched = true;
                 gui.focus(projection.is_some())?;
                 continue;
             }

@@ -114,7 +114,9 @@ pub fn run(kind: Terminal) -> io::Result<()> {
         notice = Some(format!("The window cannot be shown here: {reason}."));
     }
     let mut app = App::start();
-    app.error = notice;
+    if notice.is_some() {
+        app.error = notice;
+    }
     let graphics_requested = matches!(kind, Terminal::Pictures { .. });
     app.graphics_requested = graphics_requested;
     let context = herdr::Context::detect();

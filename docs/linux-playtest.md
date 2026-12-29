@@ -130,7 +130,8 @@ For a run, click its first exposed band. The first legal tableau column wins.
 With both options off, the board and undo history should stay unchanged.
 
 A right press held longer than a click plays nothing. It lights up the open cards
-that fit on the pile, until the button is released.
+that fit on the pile, until the button is released. On a card inside a column it
+lights up the places where that card can go.
 
 ## Double-click destinations
 

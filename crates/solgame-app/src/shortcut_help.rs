@@ -28,7 +28,7 @@ const PEEK: Shortcut = (
 );
 const FITS: Shortcut = (
     "Hold on a pile",
-    "Light up open cards that fit · yellow now, blue once free",
+    "Light up what fits, or where an inner card goes · yellow now, blue once free",
 );
 const HINT_SHORTCUT: Shortcut = ("H", "Show a hint; press again for the next move");
 const FOUNDATION_SHORTCUT: Shortcut = (

@@ -195,9 +195,10 @@ impl BoardFrame<'_> {
             if !effect.apply_focus_visibility(self.keys) {
                 if input.right_allowed {
                     let plays = self.look.input != InputStyle::Drag;
-                    fit_cues::set(generic_hit(self.active, input.mouse).map(|spot| {
-                        fit_cues::Press::right(spot.zone, input.mouse, self.now, plays)
-                    }));
+                    fit_cues::set(
+                        generic_hit(self.active, input.mouse)
+                            .map(|spot| fit_cues::Press::right(spot, input.mouse, self.now, plays)),
+                    );
                 } else if input.left_pressed {
                     *self.keys = false;
                     self.active.stop_finish();
@@ -205,7 +206,7 @@ impl BoardFrame<'_> {
                         generic_hit(self.active, input.mouse).map(|spot| (spot, input.mouse));
                     fit_cues::set(
                         self.generic_down
-                            .map(|(spot, at)| fit_cues::Press::left(spot.zone, at, self.now)),
+                            .map(|(spot, at)| fit_cues::Press::left(spot, at, self.now)),
                     );
                 }
             }

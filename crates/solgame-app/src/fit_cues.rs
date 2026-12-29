@@ -1,11 +1,12 @@
 //! Hold a mouse button still on a pile, and the open cards that fit there light
 //! up until it is released. The right button shows them sooner: a short right
-//! click plays the card as before, and one held longer only shows. On a full
-//! cell the places where its card can go light up instead.
+//! click plays the card as before, and one held longer only shows. On a card
+//! in a full cell or inside a column, the places where it can go light up instead.
 use crate::{
     art::{focus_frame, rgb},
     generic_layout,
     table_input::DRAG_DISTANCE,
+    GenericSpot,
 };
 use macroquad::prelude::*;
 use solgame_app::{announcer::card_name, generic_board::GenericBoard, generic_table::GenericTable};
@@ -19,7 +20,7 @@ const COVERED: u32 = 0x8fd0ff;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Press {
-    zone: ZoneId,
+    spot: GenericSpot,
     pub at: Vec2,
     since: f64,
     after: f64,
@@ -28,9 +29,9 @@ pub struct Press {
 }
 
 impl Press {
-    pub fn left(zone: ZoneId, at: Vec2, now: f64) -> Self {
+    pub fn left(spot: GenericSpot, at: Vec2, now: f64) -> Self {
         Self {
-            zone,
+            spot,
             at,
             since: now,
             after: LEFT_AFTER,
@@ -38,11 +39,11 @@ impl Press {
         }
     }
 
-    pub fn right(zone: ZoneId, at: Vec2, now: f64, plays: bool) -> Self {
+    pub fn right(spot: GenericSpot, at: Vec2, now: f64, plays: bool) -> Self {
         Self {
             after: RIGHT_AFTER,
             plays,
-            ..Self::left(zone, at, now)
+            ..Self::left(spot, at, now)
         }
     }
 
@@ -72,10 +73,11 @@ pub fn press() -> Option<Press> {
     PRESS.get()
 }
 
-/// The pile to show the cards for in this frame.
-fn target(game: &RuleGame) -> Option<ZoneId> {
+/// The pile or card to light something up for in this frame.
+fn target(game: &RuleGame) -> Option<GenericSpot> {
     let press = press().filter(|press| press.shows(crate::ui_time::seconds()))?;
-    (game.is_full_cell(press.zone) || game.takes_cards(press.zone)).then_some(press.zone)
+    let GenericSpot { zone, index } = press.spot;
+    (game.asks_for_landings(zone, index) || game.takes_cards(zone)).then_some(press.spot)
 }
 
 /// The part of each card in `zone` that no other card hides.
@@ -124,9 +126,10 @@ fn uncovered(r: Rect, cover: Rect) -> Option<Rect> {
 
 /// The cards to light up, with the part of each that can be seen. A card wholly
 /// hidden in its pile is left out: showing it would tell where it lies.
-fn seen(game: &RuleGame, board: &GenericBoard, zone: ZoneId) -> Vec<(Fit, Rect)> {
-    let fits = if game.is_full_cell(zone) {
-        game.landings(zone)
+fn seen(game: &RuleGame, board: &GenericBoard, spot: GenericSpot) -> Vec<(Fit, Rect)> {
+    let GenericSpot { zone, index } = spot;
+    let fits = if game.asks_for_landings(zone, index) {
+        game.landings(zone, index)
     } else {
         game.fitting(zone)
     };
@@ -183,10 +186,11 @@ pub fn message(active: &GenericTable) -> Option<String> {
     let board = GenericBoard::new(game, generic_layout(active));
     let seen = seen(game, &board, to);
     let now = seen.iter().filter(|(fit, _)| fit.now).count();
-    let top = game.zone(to).last().filter(|card| card.face_up);
-    if let Some(card) = top.filter(|_| game.is_full_cell(to)) {
+    if game.asks_for_landings(to.zone, to.index) {
+        let card = game.zone(to.zone).get(to.index)?;
         return Some(places(&card_name(card.card), now, seen.len() - now));
     }
+    let top = game.zone(to.zone).last().filter(|card| card.face_up);
     let place = top.map_or_else(
         || "here".into(),
         |card| format!("on {}", card_name(card.card)),
@@ -194,7 +198,7 @@ pub fn message(active: &GenericTable) -> Option<String> {
     Some(summary(&place, now, seen.len() - now))
 }
 
-/// Where the card in a cell can go.
+/// Where one card can go.
 fn places(card: &str, now: usize, later: usize) -> String {
     let count = |count: usize| match count {
         1 => "1 place".to_owned(),
@@ -229,8 +233,12 @@ mod tests {
     #[test]
     fn a_short_press_shows_nothing_and_the_right_button_is_sooner() {
         let at = vec2(10., 10.);
-        let left = Press::left(ZoneId(0), at, 5.);
-        let right = Press::right(ZoneId(0), at, 5., true);
+        let spot = GenericSpot {
+            zone: ZoneId(0),
+            index: 0,
+        };
+        let left = Press::left(spot, at, 5.);
+        let right = Press::right(spot, at, 5., true);
         assert!(!left.shows(5.3) && right.shows(5.3) && left.shows(5.5));
         assert!(!right.shows(5.1));
         assert!(right.is_right() && !left.is_right());
@@ -260,7 +268,14 @@ mod tests {
         assert!(parts[..11].iter().all(Option::is_none));
         assert!(parts[11].is_some());
         for to in game.spec().zones_of(ZoneRole::Tableau) {
-            for (fit, _) in seen(game, &board, to) {
+            for (fit, _) in seen(
+                game,
+                &board,
+                GenericSpot {
+                    zone: to,
+                    index: game.zone(to).len().saturating_sub(1),
+                },
+            ) {
                 assert!(fit.zone != waste || fit.index == 11);
                 assert!(game.zone(fit.zone)[fit.index].face_up);
             }

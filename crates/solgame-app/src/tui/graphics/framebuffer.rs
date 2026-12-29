@@ -1072,14 +1072,7 @@ fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
     };
     let _ = clear_screen(&mut terminal.terminal);
     let renderer = gui.gpu.as_ref().map(|frames| frames.renderer().to_owned());
-    let mut herdr_failed = None;
-    if std::env::args_os().any(|a| a == "--herdr-right-click") {
-        use super::super::herdr;
-        let context = herdr::Context::detect();
-        if let Err(reason) = herdr::configure(context.as_ref(), true, herdr::cli) {
-            herdr_failed = Some(reason);
-        }
-    }
+    let right_clicks = super::super::herdr::RightClicks::start();
     let mut output = KittyOutput {
         terminal: &mut terminal,
         images,
@@ -1118,8 +1111,8 @@ fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
         let _ = writeln!(io::stderr(), "{line}");
     }
     drop(gui);
-    if let Some(reason) = herdr_failed {
-        eprintln!("Herdr right-click: {reason}");
+    if let Some(Err(reason)) = &right_clicks {
+        let _ = writeln!(io::stderr(), "Herdr right-click: {reason}");
     }
     if restart {
         eprintln!("Start Solgame again to use the changes.");

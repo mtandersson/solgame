@@ -125,12 +125,9 @@ pub fn run(kind: Terminal) -> io::Result<()> {
     }
     let graphics_requested = matches!(kind, Terminal::Pictures { .. });
     app.graphics_requested = graphics_requested;
-    let context = herdr::Context::detect();
-    app.in_herdr = context.is_some();
-    let requested = std::env::args_os().any(|arg| arg == "--herdr-right-click");
-    match herdr::configure(context.as_ref(), requested, herdr::cli) {
-        Ok(configured) => app.herdr_configured = configured,
-        Err(reason) => app.error = Some(format!("Herdr right-click: {reason}")),
+    let right_clicks = herdr::RightClicks::start();
+    if let Some(Err(reason)) = &right_clicks {
+        app.herdr_failed = Some(reason);
     }
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
@@ -219,8 +216,7 @@ struct App {
     right_press: Option<RightPress>,
     secondary_input: bool,
     appearance: Appearance,
-    in_herdr: bool,
-    herdr_configured: bool,
+    herdr_failed: Option<&'static str>,
     #[cfg(feature = "tui-graphics")]
     graphics: Option<graphics::Graphics>,
     numbers: Box<dyn deal_number::DealNumberSource>,
@@ -323,8 +319,7 @@ impl App {
             right_press: None,
             secondary_input: false,
             appearance: Appearance::default(),
-            in_herdr: false,
-            herdr_configured: false,
+            herdr_failed: None,
             #[cfg(feature = "tui-graphics")]
             graphics: None,
             numbers: Box::new(deal_number::SystemDealNumbers),
@@ -996,20 +991,11 @@ impl App {
         let rules = &self.table.variant().metadata().rules;
         let mut text = vec![heading("Keys")];
         text.extend(KEYS.lines().map(Line::from));
-        if self.in_herdr {
-            text.push(Line::from(""));
-            text.push(Line::from(if self.herdr_configured {
-                "Herdr: right-click forwarding enabled for this pane."
-            } else {
-                "Herdr: its pane menu may intercept right-click."
-            }));
-            text.push(Line::from(
-                "Launch with --herdr-right-click to opt in to forwarding.",
-            ));
-            text.push(Line::from(
-                "The setting persists for this pane. To restore Herdr's menu:",
-            ));
-            text.push(Line::from("herdr pane input --right-click herdr --current"));
+        if let Some(reason) = self.herdr_failed {
+            text.push(Line::default());
+            text.push(Line::from(format!(
+                "Right-click opens Herdr's own menu: {reason}."
+            )));
         }
         text.push(Line::default());
         text.push(heading(self.table.variant().title()));

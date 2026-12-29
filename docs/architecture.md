@@ -79,8 +79,9 @@ attempt and must leave the original result intact.
 ## Platform and interface selection
 
 Cargo selects the available interfaces. A native build can contain the window,
-the terminal, or both. When both are present, `--tui` chooses the terminal at
-startup. The browser requires the window feature.
+the terminal, or both. `launch.rs` chooses at startup: the window in a graphical
+environment, otherwise the terminal, unless `--tui` or `--server` says so.
+The browser requires the window feature.
 
 Keep target-specific dependencies and imports at module boundaries. Library
 services must be usable without importing the window executable. The window

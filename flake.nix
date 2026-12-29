@@ -21,7 +21,9 @@
           cargoBuildFlags = [ "-p" "solgame-app" ];
           # The tests take minutes; see Development checks in the README.
           doCheck = false;
-          nativeBuildInputs = with pkgs; [ pkg-config makeWrapper python3 ];
+          # lld links the browser version, which the program carries.
+          nativeBuildInputs = with pkgs; [ pkg-config makeWrapper python3 lld ];
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "lld";
           buildInputs = with pkgs; [ cairo pango ];
           postInstall = ''
             install -Dm644 linux/Solgame.desktop -t $out/share/applications

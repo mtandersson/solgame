@@ -41,6 +41,8 @@ fn multiplexer(term: &str, program: &str, tmux: bool, screen: bool) -> bool {
 /// Kitty and Sixel must have actually replied to the protocol query.
 /// iTerm2 has no equivalent capability reply; opt in specifically before
 /// using the library's environment inference.
+pub(super) const NO_ANSWER: &str = "terminal capability query failed";
+
 fn accepted_protocol(kind: ProtocolType, caps: &[Capability], allow_iterm2: bool) -> bool {
     match kind {
         ProtocolType::Kitty => caps.contains(&Capability::Kitty),
@@ -485,7 +487,7 @@ impl Graphics {
             kitty_compression: true,
             ..Default::default()
         })
-        .map_err(|_| "terminal capability query failed")?;
+        .map_err(|_| NO_ANSWER)?;
         if !accepted_protocol(picker.protocol_type(), picker.capabilities(), allow_iterm2) {
             return Err("no supported graphics reply (Kitty/Sixel)");
         }

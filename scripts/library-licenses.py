@@ -34,13 +34,17 @@ NOTICES = {
     ("accesskit_atspi_common", "0.21.2"): "accesskit-unic.txt",
     ("accesskit_consumer", "0.39.3"): "accesskit-unic.txt",
     ("accesskit_unix", "0.24.2"): "accesskit-unic.txt",
+    ("quantette", "0.6.0"): "quantette.txt",
     ("unic-bidi", "0.9.0"): "accesskit-unic.txt",
     ("unic-char-property", "0.9.0"): "accesskit-unic.txt",
     ("unic-char-range", "0.9.0"): "accesskit-unic.txt",
     ("unic-common", "0.9.0"): "accesskit-unic.txt",
     ("unic-ucd-bidi", "0.9.0"): "accesskit-unic.txt",
     ("unic-ucd-version", "0.9.0"): "accesskit-unic.txt",
+    ("base64-simd", "0.8.0"): "simd.txt",
+    ("icy_sixel", "0.5.1"): "icy-sixel.txt",
     ("piet", "0.8.0"): "piet.txt",
+    ("vsimd", "0.8.0"): "simd.txt",
     ("xi-unicode", "0.3.0"): "xi-editor.txt",
 }
 

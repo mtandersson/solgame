@@ -1,8 +1,11 @@
 //! Shared session commands and startup for the terminal and window.
 // The terminal reads the same preferences but only exposes some commands.
 #![cfg_attr(not(feature = "window"), allow(dead_code))]
-#[cfg(not(any(feature = "window", all(feature = "tui", not(target_arch = "wasm32")))))]
-compile_error!("enable window for WebAssembly or choose window, tui or both on desktop");
+#[cfg(not(any(
+    feature = "window",
+    all(any(feature = "tui", feature = "web"), not(target_arch = "wasm32"))
+)))]
+compile_error!("enable window for WebAssembly, or at least one of window, tui and web on desktop");
 
 #[cfg(feature = "window")]
 use solgame_app::generic_board::GenericBoard;
@@ -24,11 +27,15 @@ mod autosave;
 mod deal_number;
 mod frontend;
 mod game_names;
+#[cfg(not(target_arch = "wasm32"))]
+mod launch;
 mod motion_speed;
 mod rank;
 mod recent_games;
 mod saved_rules;
 mod series;
+#[cfg(all(feature = "web", not(target_arch = "wasm32")))]
+mod server;
 #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
 mod tui;
 mod view_options;
@@ -485,31 +492,37 @@ fn keep_for_next_start(table: &GenericTable) {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 fn main() {
-    #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
-    if cfg!(not(feature = "window"))
-        || std::env::args().skip(1).any(|arg| {
-            matches!(
-                arg.as_str(),
-                "--tui" | "--tui-graphics" | "--tui-graphics=iterm2" | "--herdr-right-click"
-            )
-        })
-    {
-        let graphics_requested = std::env::args()
-            .skip(1)
-            .any(|arg| matches!(arg.as_str(), "--tui-graphics" | "--tui-graphics=iterm2"));
-        let allow_iterm2 = std::env::args()
-            .skip(1)
-            .any(|arg| arg == "--tui-graphics=iterm2");
-        if let Err(error) = tui::run(graphics_requested, allow_iterm2) {
-            eprintln!("{error}");
-            std::process::exit(1);
+    window::run();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn main() {
+    let args = std::env::args_os().skip(1);
+    let args = args.map(|arg| arg.to_string_lossy().into_owned());
+    let result = match launch::mode(args, launch::Build::THIS, launch::graphical) {
+        Ok(launch::Mode::Help) => {
+            println!("{}", launch::HELP);
+            Ok(())
         }
         #[cfg(feature = "window")]
-        return;
+        Ok(launch::Mode::Window) => {
+            window::run();
+            Ok(())
+        }
+        #[cfg(feature = "tui")]
+        Ok(launch::Mode::Terminal(terminal)) => tui::run(terminal).map_err(|e| e.to_string()),
+        #[cfg(feature = "web")]
+        Ok(launch::Mode::Web { at, open }) => server::run(at, open).map_err(|e| e.to_string()),
+        #[cfg(not(all(feature = "window", feature = "tui", feature = "web")))]
+        Ok(_) => unreachable!("only ways to play in this build are chosen"),
+        Err(error) => Err(error),
+    };
+    if let Err(error) = result {
+        eprintln!("{error}");
+        std::process::exit(1);
     }
-    #[cfg(feature = "window")]
-    window::run();
 }
 
 #[cfg(test)]

@@ -16,8 +16,11 @@ pub enum Closing {
 pub const PRIVATE_GUI_MAX_WIDTH: u16 = 3840;
 pub const PRIVATE_GUI_MAX_HEIGHT: u16 = 2160;
 
-/// Internal, Linux-only disposable framebuffer experiment child. The bridge
-/// starts it with a private authenticated display and a separate profile.
+/// Its exit code when the player must start Solgame again, as after an import.
+pub const PRIVATE_GUI_RESTART: i32 = 75;
+
+/// Whether this is the hidden window whose pictures a terminal shows. The program
+/// in the terminal starts it on a private display, with the player's own files.
 pub fn offscreen_child() -> bool {
     #[cfg(target_os = "linux")]
     return std::env::var_os("SOLGAME_PRIVATE_GUI_CHILD").is_some_and(|v| v == "1");
@@ -167,9 +170,10 @@ mod native {
 
     /// Start Solgame again as it was started. Call last, once all is saved.
     pub fn restart() {
-        // Never start a detached child outside the disposable bridge lifetime.
+        // The program in the terminal says it instead: a window started from
+        // here would have no terminal.
         if super::offscreen_child() {
-            return;
+            std::process::exit(super::PRIVATE_GUI_RESTART);
         }
         let again = std::env::current_exe().and_then(|program| {
             std::process::Command::new(program)

@@ -88,8 +88,7 @@ and restore Herdr's menu with `herdr pane input --right-click herdr --current`.
 The flag is optional and has no effect outside a verified Herdr pane. The graphical mode uses a fixed
 artwork set; it does not yet support the desktop theme chooser or animations.
 
-Experimental shared card-scene painter (#1202): on the experiment branch only,
-use `SOLGAME_SHARED_CARD_SCENE=1` in front of either graphical launch.
+Experimental shared card-scene painter (#1202): use `SOLGAME_SHARED_CARD_SCENE=1` in front of either graphical launch.
 The same visible-card layer painter supplies rounded paper, shadows, backs,
 empty outlines and focus/selection/hint artwork to the GPU texture cache and
 the terminal pixel compositor. It intentionally uses one fixed English/blue
@@ -105,77 +104,35 @@ SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app -- --seed 42
 SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app --no-default-features --features tui-graphics -- --tui-graphics --seed 42
 ```
 
-### Experimental full GUI in a terminal (Linux only)
+### The whole window in a terminal
 
-Unlike the card-only pilot, this mode runs the exact desktop GUI/controller on
-an authenticated, private Xvfb display and streams its complete framebuffer to
-an explicitly negotiated Kitty terminal with compressed image support. The
-main menu, in-game dialogs, help, hint arrows and desktop card animations are
-therefore drawn by the existing GUI, not recreated in Ratatui. By default it uses software
-OpenGL under Xvfb; an optional experimental hardware source is described below.
+On Linux, a terminal with Kitty graphics can show the ordinary window, with its
+menus, dialogs, hint arrows and animations:
 
 ```sh
-nix develop -c cargo run --locked -p solgame-app --features tui-graphics -- --tui-full-gui --seed 36
+cargo run --locked -p solgame-app --features tui-graphics -- --tui-full-gui
 ```
 
-Add `--herdr-right-click` only when explicitly opting into Herdr's scoped
-right-click forwarding. This is a separate **disposable test profile** (no
-import, persistent saves/history, or changes to your regular profile). Host
-browser links, restart, audio, and screen reader integration are unavailable;
-clipboard stays inside the private display. The first prototype forwards ASCII
-keyboard commands, click/drag, scroll and modifiers, not desktop file drops or
-full Unicode/IME input. Ordered mouse and key events have a short best-effort
-GUI-frame dwell (not a hard real-time acknowledgement). Severe input overload
-cancels pending gestures rather than replaying stale clicks. The GUI fills the
-terminal pane, and resize changes the same private GUI window and its input
-projection without starting a new game; oversized panes scale the image to
-fit a bounded 3840×2160 virtual framebuffer.
-Ctrl+C ends the experiment, Ctrl+Q follows the normal GUI exit. Ordinary
-interrupt/termination signals after successful GUI startup also run cleanup;
-SIGKILL, interruption during startup or machine failure
-may leave temporary files or terminal state behind. The child lifeline and
-private X server still keep normal shutdown independent of the desktop. The bridge
-captures the newest frame at up to approximately 30 reads per second, compares
-cell-aligned native pixel tiles, then losslessly compresses **only changed
-rectangles**. It edits stable, cell-aligned Kitty root-image bands in place
-in a synchronized update; no image-ID swap, terminal clear or retransmission
-of unchanged pixels during ordinary rendering. Each band is bounded below
-8 MiB raw, because Herdr 0.9.5 can acknowledge a single oversized root but
-fail to display it on a near-4K pane. The whole native-resolution framebuffer
-is retained, split only for terminal transport. (The existing GUI still renders normally; this
-optimization is in the terminal transport.) The capture limit is not guaranteed
-display FPS. Xvfb and a negotiated compressed Kitty graphics protocol are
-required; otherwise ordinary text mode starts before any GUI game begins.
-In-place transport requires a successful edit probe and actual-size initial
-upload/placement acknowledgments (which still cannot certify outer rendering
-through a multiplexer). If that negotiation fails, the same GUI falls back
-to the original bounded 1280×960 full-frame Unicode-placeholder graphics.
-To force that known-good diagnostic mode, append `--full-gui-baseline` to the
-command above. That smaller fallback is centered rather than full-pane.
-The ordinary GUI and text/card-only terminal modes remain unchanged.
+It needs `Xvfb`, on which the window is drawn out of sight, and a terminal that
+accepts compressed Kitty images. Without them the text table starts instead. The
+window uses your own saves, history and settings. Only the parts of the picture that
+change are sent.
 
-#### Experimental hardware framebuffer source
+- There is no sound, screen reader or file dropping, and links do not open. Text you
+  copy stays inside the window.
+- Only ASCII characters can be typed.
+- Ctrl+Q and Ctrl+C both save the deal and quit.
 
-On Linux with a compatible hardware EGL/GLES driver, append
-`--full-gui-gpu` (it also works with `--full-gui-baseline` for diagnosing
-terminal transport). This runs the same GUI in an EGL pbuffer, with Xvfb
-retained solely for input, focus and window geometry. The renderer produces
-frames at most 60 times a second without vsync; the bridge requests fresh
-pixels at its existing bounded capture rate. It does not read X11 window
-pixels on the GPU path. One outstanding request and a private Unix socket
-carry RGBA pixels directly to the existing terminal transport.
+Options, for this mode only:
 
-This prototype vendors the exact Miniquad dependency with a small,
-Linux-only patch (see [upstream details](vendor/miniquad-0.4.11/SOLGAME-PATCHES.md)).
-It is not a generally portable final offscreen backend or a new rendering
-engine. It uses the installed driver and render devices, without changing
-system settings; a missing/unsupported GPU or known software renderer
-detected during startup causes a fresh private Xvfb software fallback before
-the player sees a game. Mid-session source failure exits rather than silently
-restarting a visible game. The selected GL renderer or fallback reason is
-reported when the terminal is restored. The normal GUI remains on the
-existing upstream backend; GPU mode is explicitly opt-in. The same
-disposable-profile/input/terminal limitations described above apply.
+| Option | Effect |
+| --- | --- |
+| `--full-gui-gpu` | Draw on the graphics card. Falls back to drawing in software. |
+| `--full-gui-baseline` | Send whole pictures of a smaller window, in case the picture is wrong. This is chosen by itself in terminals that cannot change part of a picture, such as Kitty 0.32. |
+| `--herdr-right-click` | Let right-click reach the game in Herdr, as above. |
+
+Set `SOLGAME_FRAME_STATS=1` to see how much was drawn and sent. The graphics card
+mode uses a [patched copy of Miniquad](vendor/miniquad-0.4.11/SOLGAME-PATCHES.md).
 
 ### In a browser
 

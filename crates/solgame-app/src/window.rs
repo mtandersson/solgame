@@ -856,7 +856,7 @@ fn exit_requested() -> bool {
 pub(super) fn run() {
     if solgame_app::platform::offscreen_child() {
         // The bridge owns stdin's pipe. If the parent disappears (including
-        // SIGKILL), its descriptor closes and this disposable child exits.
+        // SIGKILL), its descriptor closes and the hidden window exits.
         std::thread::spawn(|| {
             let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
             std::process::exit(1);

@@ -221,7 +221,7 @@ existing requestAnimationFrame cadence; no sleep is introduced on WebAssembly.
 
 ### Experimental full-GUI terminal adapter contracts
 
-The experimental full-GUI terminal runs the ordinary Solgame GUI in a private
+The full-GUI terminal runs the ordinary Solgame GUI in a private
 child, not a second game or a second set of dialogs. The parent projects the
 terminal cells into the virtual framebuffer, forwards input, and presents the
 child's frames. The internal `framebuffer/contract.rs` isolates the

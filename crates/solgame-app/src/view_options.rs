@@ -201,7 +201,7 @@ impl View {
 #[cfg(feature = "window")]
 pub fn load() {
     load_quietly();
-    if current().fullscreen {
+    if current().fullscreen && !solgame_app::platform::offscreen_child() {
         macroquad::window::set_fullscreen(true);
     }
 }

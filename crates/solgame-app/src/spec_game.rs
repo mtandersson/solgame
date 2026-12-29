@@ -126,6 +126,7 @@ impl SpecGame {
         self.0
     }
 
+    #[expect(clippy::expect_used, reason = "only made from the registry")]
     pub fn entry(self) -> &'static Entry {
         registry::lookup_str(self.0).expect("spec games come from the registry")
     }

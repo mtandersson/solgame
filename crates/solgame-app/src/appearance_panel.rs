@@ -56,7 +56,7 @@ pub fn score_index(mode: ScoringMode) -> usize {
     SCORE_MODES
         .iter()
         .position(|&available| available == mode)
-        .expect("all scoring modes have an option")
+        .unwrap_or(0)
 }
 /// When a click sends a card home: in the games that always did, in all or in none.
 pub const HOMES: [Option<bool>; 3] = [None, Some(true), Some(false)];

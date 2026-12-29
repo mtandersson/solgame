@@ -522,6 +522,7 @@ impl BackTheme {
     }
 
     /// Drawn with threads on a plain card rather than as polygons.
+    #[cfg(test)]
     const fn is_threads(self) -> bool {
         matches!(
             self,
@@ -570,15 +571,12 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
         }
         return;
     }
-    if !theme.is_threads() {
-        return backs::draw(r, theme);
-    }
     let (field, thread) = match theme {
         BackTheme::BlueDiagonal => (0x1f3f8f, 0x2b55b5),
         BackTheme::RedDiagonal => (0x9b1c22, 0xb8323a),
         BackTheme::GreenDots => (0x1d5e36, 0x4aa36a),
         BackTheme::VioletPlaid => (0x5a3d8a, 0x7d63ad),
-        _ => unreachable!("polygon backs return above"),
+        _ => return backs::draw(r, theme),
     };
     plate(r, 6. * u, rgb(0xece7d3));
     plate(
@@ -649,7 +647,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
                 y += step;
             }
         }
-        _ => unreachable!("polygon backs return above"),
+        _ => {}
     }
 }
 /// Endpoints of a 45 degree line `x - y = k` (relative to the rect origin),

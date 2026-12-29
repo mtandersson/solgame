@@ -141,11 +141,15 @@ mod native {
             failed.store(true, std::sync::atomic::Ordering::Relaxed);
             return;
         }
-        std::thread::spawn(move || {
+        let broken = failed.clone();
+        let open = move || {
             if !open_page(&format!("https://en.wikipedia.org/wiki/{page}")) {
                 failed.store(true, std::sync::atomic::Ordering::Relaxed);
             }
-        });
+        };
+        if std::thread::Builder::new().spawn(open).is_err() {
+            broken.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     /// Open `address` in the default browser. May wait until that is closed.

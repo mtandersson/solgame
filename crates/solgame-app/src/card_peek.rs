@@ -72,7 +72,7 @@ fn outside(r: Rect, cover: Rect) -> Vec<Rect> {
 fn candidates(draw: impl FnOnce()) -> Vec<Face> {
     CAPTURE.set(Some(Vec::new()));
     draw();
-    let mut faces = CAPTURE.take().unwrap();
+    let mut faces = CAPTURE.take().unwrap_or_default();
     faces.retain(|f| f.covered && !f.visible.is_empty());
     faces
 }

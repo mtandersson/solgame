@@ -163,7 +163,7 @@ impl RawFrame {
                 bytes.extend_from_slice(&[r, g, b, 255]);
             }
         }
-        RgbaImage::from_raw(tile.width.into(), tile.height.into(), bytes).expect("exact tile bytes")
+        RgbaImage::from_raw(tile.width.into(), tile.height.into(), bytes).unwrap_or_default()
     }
 }
 
@@ -277,9 +277,8 @@ impl FrameHeader {
         if &header[..4] != b"RGBA" {
             return Err("private GPU pixel protocol mismatch".into());
         }
-        let width = u32::from_le_bytes(header[4..8].try_into().unwrap());
-        let height = u32::from_le_bytes(header[8..12].try_into().unwrap());
-        let length = u32::from_le_bytes(header[12..16].try_into().unwrap());
+        let (words, _) = header.as_chunks::<4>();
+        let [_, width, height, length] = [0, 1, 2, 3].map(|at| u32::from_le_bytes(words[at]));
         let expected = packed_length(width, height)
             .filter(|&n| n == length as usize)
             .ok_or("private GPU frame exceeds bounded dimensions")?;

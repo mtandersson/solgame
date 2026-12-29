@@ -322,7 +322,7 @@ fn a_command_ends_a_finish_run_even_when_it_is_then_cancelled() {
 fn shared_catalog_launch_inherits_auto_but_shared_resume_does_not_arm_it() {
     let mut table = GenericTable::new("klondike-draw1", 0).unwrap();
     let variant = solgame_app::spec_game::SpecGame::from_id("alaska").unwrap();
-    replace_catalog_deal(&mut table, variant);
+    replace_catalog_deal(&mut table, variant).unwrap();
     table.inherit_autoplay(true, true);
     assert!(table.autoplay_enabled() && table.autoplay);
     assert!(AutoIndicator::new(table.autoplay_enabled(), table.autoplay) == AutoIndicator::On);
@@ -345,7 +345,7 @@ fn catalog_switch_keeps_auto_across_game_families() {
         spider_spec("spiderette"),
         SpecGame::DRAW_THREE,
     ] {
-        replace_catalog_deal(&mut table, variant);
+        replace_catalog_deal(&mut table, variant).unwrap();
         table.inherit_autoplay(choice, true);
         assert!(table.autoplay_enabled(), "{variant:?}");
     }
@@ -353,7 +353,7 @@ fn catalog_switch_keeps_auto_across_game_families() {
     command(&mut table, Action::Auto, &mut confirm);
     choice = table.autoplay_enabled();
     assert!(!choice);
-    replace_catalog_deal(&mut table, spider_spec("bakers"));
+    replace_catalog_deal(&mut table, spider_spec("bakers")).unwrap();
     table.inherit_autoplay(choice, true);
     table.advance_autoplay(1000., false);
     assert!(!table.autoplay_enabled() && !table.autoplay);

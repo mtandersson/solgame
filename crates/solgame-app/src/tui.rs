@@ -116,7 +116,7 @@ pub fn run(kind: Terminal) -> io::Result<()> {
             unavailable = Some("it needs Linux and a build with tui-graphics".into());
         }
     }
-    let mut app = App::start();
+    let mut app = App::start()?;
     if let Some(reason) = &unavailable {
         // A deal that could not be restored matters more.
         app.error.get_or_insert_with(|| {
@@ -278,7 +278,7 @@ impl Frontend for App {
 }
 
 impl App {
-    fn start() -> Self {
+    fn start() -> io::Result<Self> {
         view_options::load_quietly();
         saved_rules::load();
         auto_policy::load();
@@ -287,14 +287,13 @@ impl App {
         let look = Appearance::load();
         look.publish();
         let history = History::for_user();
-        let table = GenericTable::classic(look.draw, start_seed(), look.scoring)
-            .expect("Klondike is a registered game");
+        let table = GenericTable::classic(look.draw, start_seed(), look.scoring)?;
         let mut app = Self::new(table, history, look.auto_move);
         app.forced_reveals = look.forced_reveals;
         app.appearance = look;
-        if std::env::args().any(|arg| arg == "--seed") {
+        if crate::arguments().any(|arg| arg == "--seed") {
             app.dealt(false);
-            return app;
+            return Ok(app);
         }
         match autosave::restore_last(view_options::current().autosave, &app.history) {
             Ok(Some(saved)) => {
@@ -308,7 +307,7 @@ impl App {
                 app.chooser = Some(Chooser::new(first, true));
             }
         }
-        app
+        Ok(app)
     }
 
     fn new(table: GenericTable, history: io::Result<History>, auto: bool) -> Self {
@@ -745,8 +744,10 @@ impl App {
         } else {
             let seed =
                 deal_number::from_source(self.numbers.as_ref(), Some(self.table.game.seed()));
-            self.table = new_table(game, seed, self.table.next_scoring());
-            Ok(SwitchOutcome::default())
+            new_table(game, seed, self.table.next_scoring()).map(|table| {
+                self.table = table;
+                SwitchOutcome::default()
+            })
         };
         match switched {
             Ok(switched) => {

@@ -58,7 +58,7 @@ fn build_site() -> io::Result<Vec<Page>> {
                 folders.push(file);
                 continue;
             }
-            let path = file.strip_prefix(&site).expect("found in the site");
+            let path = file.strip_prefix(&site).unwrap_or(&file);
             pages.push(Page {
                 path: path.to_string_lossy().replace('\\', "/").into(),
                 body: std::fs::read(&file)?.into(),
@@ -81,7 +81,7 @@ pub fn run(at: SocketAddr, open: bool) -> io::Result<()> {
     println!("Solgame is at {address} (Ctrl+C stops)");
     if open {
         let page = address.clone();
-        std::thread::spawn(move || {
+        let _ = std::thread::Builder::new().spawn(move || {
             if !solgame_app::platform::open_page(&page) {
                 eprintln!("Could not open the browser. Open {page} yourself.");
             }
@@ -95,7 +95,9 @@ pub fn run(at: SocketAddr, open: bool) -> io::Result<()> {
         };
         let site = Arc::clone(&site);
         // A browser that goes away early is not worth a message.
-        std::thread::spawn(move || drop(answer(stream, &site)));
+        let thread = std::thread::Builder::new();
+        // Without room for a thread the browser has to ask again.
+        let _ = thread.spawn(move || drop(answer(stream, &site)));
     }
     Ok(())
 }

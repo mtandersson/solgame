@@ -33,6 +33,10 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
+Clippy refuses `unwrap`, `expect` and `panic!` outside tests, because a panic
+loses the player's open deal. Handle the missing value instead. Where it can
+never be missing, use `#[expect(...)]` with the reason.
+
 Try the change in each affected interface. For browser changes, also run
 `node scripts/test-web-buffers.mjs` with Node.js installed.
 

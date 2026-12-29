@@ -54,7 +54,8 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
         &crate::deal_number::ScriptedDealNumbers::new([41]),
         &mut table,
         chosen,
-    );
+    )
+    .unwrap();
     let current = &mut table;
     assert_eq!(current.game.spec().id.as_str(), "spider-4suit");
     assert_eq!(current.game.seed(), 42);
@@ -66,7 +67,7 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
     let history = Ok(History::new(root.join("history")));
     let result = (|| {
         store.save_generic(&save)?;
-        launch_deal(&mut table, SpecGame::from_id("freecell").unwrap(), 901);
+        launch_deal(&mut table, SpecGame::from_id("freecell").unwrap(), 901).unwrap();
         let mut pending = solgame_app::host::Dialogs::new(solgame_app::host::WindowId(1));
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
@@ -108,7 +109,7 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins, true).is_none());
         let (profile, seed) = replay.request(&wins, true).unwrap();
-        launch_deal(&mut table, profile, seed);
+        launch_deal(&mut table, profile, seed).unwrap();
         let replayed = &table;
         assert_eq!(replayed.game.spec().id.as_str(), "spider-4suit");
         assert_eq!(replayed.game.seed(), 42);
@@ -142,7 +143,8 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
         &crate::deal_number::ScriptedDealNumbers::new([4]),
         &mut table,
         chosen,
-    );
+    )
+    .unwrap();
     let active = &mut table;
     assert_eq!(active.game.spec().id.as_str(), "spiderette");
     assert_eq!(active.game.seed(), 5);
@@ -201,7 +203,7 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&save)?;
-        launch_deal(&mut table, SpecGame::from_id("spider-4suit").unwrap(), 5);
+        launch_deal(&mut table, SpecGame::from_id("spider-4suit").unwrap(), 5).unwrap();
         assert_eq!(columns(&table).len(), 10);
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
@@ -235,7 +237,7 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins, true).is_none());
         let (profile, seed) = replay.request(&wins, true).unwrap();
-        launch_deal(&mut table, profile, seed);
+        launch_deal(&mut table, profile, seed).unwrap();
         let active = &table;
         assert_eq!(active.game.spec().id.as_str(), "spiderette");
         assert_eq!(columns(active), initial);

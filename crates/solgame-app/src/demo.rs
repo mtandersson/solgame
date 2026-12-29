@@ -70,13 +70,23 @@ impl Choice {
     }
 
     /// Whether a deal has been chosen, which is then in `best`.
-    fn work(&mut self, deal: &dyn Fn(u64) -> GenericTable, numbers: &dyn DealNumberSource) -> bool {
+    fn work(
+        &mut self,
+        deal: &dyn Fn(u64) -> Option<GenericTable>,
+        numbers: &dyn DealNumberSource,
+    ) -> bool {
         let start = solgame_app::platform::Instant::now();
         loop {
             self.search.step();
             let now = self.spent + start.elapsed().as_secs_f64();
             if self.search.is_done() || now > LIMIT {
-                let table = deal(from_source(numbers, Some(self.table.progress().deal.seed)));
+                let last = self.table.progress().deal.seed;
+                let next = deal(from_source(numbers, Some(last)));
+                let no_more = next.is_none();
+                // The same deal again if there is no other: it is shown as it is.
+                let Some(table) = next.or_else(|| deal(last)) else {
+                    return self.best.is_some();
+                };
                 let search = Search::new(&table.game);
                 let table = std::mem::replace(&mut self.table, table);
                 let search = std::mem::replace(&mut self.search, search);
@@ -84,7 +94,7 @@ impl Choice {
                     self.best = Some((table, search));
                 }
                 let won = self.best.as_ref().is_some_and(|best| best.1.is_won());
-                if won || now > ENOUGH {
+                if won || no_more || now > ENOUGH {
                     return true;
                 }
             }
@@ -158,7 +168,7 @@ enum Stage {
 pub struct Demo {
     stage: Stage,
     title: String,
-    deal: Box<dyn Fn(u64) -> GenericTable>,
+    deal: Box<dyn Fn(u64) -> Option<GenericTable>>,
     numbers: Box<dyn DealNumberSource>,
     playing: bool,
     pace: Pace,
@@ -174,25 +184,28 @@ struct Press {
 
 impl Demo {
     /// `deal` lays out the game to show.
-    pub fn new(title: String, deal: impl Fn(u64) -> GenericTable + 'static) -> Self {
+    pub fn new(
+        title: String,
+        deal: impl Fn(u64) -> Option<GenericTable> + 'static,
+    ) -> Option<Self> {
         Self::with_numbers(title, deal, Box::new(SystemDealNumbers))
     }
 
     fn with_numbers(
         title: String,
-        deal: impl Fn(u64) -> GenericTable + 'static,
+        deal: impl Fn(u64) -> Option<GenericTable> + 'static,
         numbers: Box<dyn DealNumberSource>,
-    ) -> Self {
+    ) -> Option<Self> {
         settle();
-        let first = deal(from_source(numbers.as_ref(), None));
-        Self {
+        let first = deal(from_source(numbers.as_ref(), None))?;
+        Some(Self {
             stage: Stage::Choosing(Box::new(Choice::new(first))),
             title,
             deal: Box::new(deal),
             numbers,
             playing: true,
             pace: Pace::Normal,
-        }
+        })
     }
 
     fn update(&mut self, press: Press, dt: f32, reduced: bool) {
@@ -205,8 +218,9 @@ impl Demo {
                 Stage::Choosing(choice) => choice.table.game.seed(),
                 Stage::Showing(show) => show.table.game.seed(),
             };
-            let first = (self.deal)(from_source(self.numbers.as_ref(), Some(current)));
-            self.stage = Stage::Choosing(Box::new(Choice::new(first)));
+            if let Some(first) = (self.deal)(from_source(self.numbers.as_ref(), Some(current))) {
+                self.stage = Stage::Choosing(Box::new(Choice::new(first)));
+            }
             self.playing = true;
         }
         match &mut self.stage {
@@ -382,9 +396,10 @@ mod tests {
     fn demo(id: &'static str) -> Demo {
         Demo::with_numbers(
             "Test".into(),
-            move |seed| GenericTable::new(id, seed).expect("the game is registered"),
+            move |seed| GenericTable::new(id, seed).ok(),
             Box::new(crate::deal_number::ScriptedDealNumbers::new(0..100_000)),
         )
+        .expect("the game is registered")
     }
 
     fn show(demo: &mut Demo) -> &mut Show {

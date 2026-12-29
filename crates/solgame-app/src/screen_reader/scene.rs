@@ -82,8 +82,7 @@ impl Scene {
     }
 
     fn add(&mut self, kind: Kind, rect: Rect, label: String) -> &mut Item {
-        self.items.push(Item::new(kind, rect, label));
-        self.items.last_mut().expect("just added")
+        self.items.push_mut(Item::new(kind, rect, label))
     }
 
     /// Words on a control are its name. Loose words stand by themselves.

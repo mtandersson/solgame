@@ -160,7 +160,7 @@ pub(crate) fn way(spots: &[Rect], indices: &[Rect]) -> Vec<Vec2> {
     match transfer(spots, indices) {
         Cue::Transfer(points) => points,
         Cue::Pointer(tail, tip) => vec![tail, tip],
-        Cue::Pair(..) => unreachable!("a transfer is no pair"),
+        Cue::Pair(a, b) => vec![a, b],
     }
 }
 
@@ -198,10 +198,9 @@ fn pair(a: Rect, b: Rect) -> Cue {
 }
 
 pub(crate) fn draw(move_to: bool, is_pair: bool, spots: &[Rect], indices: &[Rect]) {
-    let Some(&first) = spots.first() else {
+    let (Some(&first), Some(&last)) = (spots.first(), spots.last()) else {
         return;
     };
-    let last = *spots.last().expect("non-empty");
     draw_cue(if move_to && spots.len() >= 2 {
         transfer(spots, indices)
     } else if is_pair && spots.len() == 2 {

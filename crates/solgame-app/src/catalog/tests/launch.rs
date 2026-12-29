@@ -169,7 +169,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         assert!(picker.preview_input(false, true));
         let chosen = picker.start().unwrap();
         assert_eq!(chosen, preview);
-        crate::replace_catalog_deal(&mut table, chosen);
+        crate::replace_catalog_deal(&mut table, chosen).unwrap();
         assert_eq!(table.game.deal_id().game.as_str(), id);
     }
 }

@@ -268,11 +268,11 @@ impl PrivateGui {
         );
         let stdout = server.0.stdout.take().ok_or("no Xvfb display pipe")?;
         let (send, recv) = mpsc::sync_channel(1);
-        thread::spawn(move || {
+        thread::Builder::new().spawn(move || {
             let mut s = String::new();
             let result = BufReader::new(stdout.take(32)).read_line(&mut s).map(|_| s);
             let _ = send.send(result);
-        });
+        })?;
         let deadline = Instant::now() + Duration::from_secs(5);
         let display = loop {
             stop.check_start()?;

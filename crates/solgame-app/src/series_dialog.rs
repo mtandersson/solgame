@@ -669,7 +669,7 @@ impl Draft {
             name = (1..)
                 .map(|number| format!("Series {number}"))
                 .find(|name| others.iter().all(|other| other.name != *name))
-                .expect("some number is free");
+                .unwrap_or_default();
         }
         let legs = self
             .games

@@ -59,7 +59,7 @@ impl Catalog {
             PlayStatus::Won => won,
             // Unplayed games have not been won either.
             PlayStatus::NotWon => !won,
-            PlayStatus::InProgress => unreachable!("answered without history"),
+            PlayStatus::InProgress => live || self.saved[index],
         })
     }
 

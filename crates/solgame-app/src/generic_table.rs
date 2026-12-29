@@ -895,12 +895,9 @@ impl GenericTable {
         self.queue_motions(&before, &events);
         if let Some(scores) = &mut self.scoring {
             scores.truncate(self.game.move_count());
-            let next = scores
-                .last()
-                .copied()
-                .and_then(|score| score.after(self.game.spec(), &events))
-                .expect("a scored deal has one score per accepted action");
-            scores.push(next);
+            // One score for each accepted action.
+            let last = scores.last().copied();
+            scores.extend(last.map(|last| last.after(self.game.spec(), &events).unwrap_or(last)));
         }
         self.group.clear();
         crate::feedback::applied(&self.game, &events);

@@ -812,10 +812,13 @@ impl StopSignals {
     }
     /// Before the event loop, where nothing else reads the keys: Ctrl+C also stops.
     fn check_start(&self) -> Result<()> {
-        use rustix::event::{poll, PollFd, PollFlags};
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let at_once = Timespec::default();
         let stdin = io::stdin();
         let mut keys = [0; 256];
-        while poll(&mut [PollFd::new(&stdin, PollFlags::IN)], 0).is_ok_and(|ready| ready > 0) {
+        while poll(&mut [PollFd::new(&stdin, PollFlags::IN)], Some(&at_once))
+            .is_ok_and(|ready| ready > 0)
+        {
             let Ok(count @ 1..) = rustix::io::read(&stdin, &mut keys) else {
                 break;
             };

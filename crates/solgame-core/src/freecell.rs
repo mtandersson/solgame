@@ -36,15 +36,12 @@ impl Profile {
         }
     }
 
-    pub const fn can_move_runs(self) -> bool {
-        !matches!(self, Self::EightOff | Self::Seahaven)
-    }
-
     pub(crate) const fn max_tableau_run(self) -> MaxRun {
-        if self.can_move_runs() {
-            MaxRun::FreeCells
+        // An empty column that waits for a King cannot carry part of a run.
+        if self.king_vacancy() {
+            MaxRun::FreeCellsOnly
         } else {
-            MaxRun::One
+            MaxRun::FreeCells
         }
     }
 

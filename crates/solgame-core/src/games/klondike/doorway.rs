@@ -7,7 +7,7 @@ pub fn doorway() -> Arc<GameSpec> {
     let mut spec = Table {
         opening: equal(5, 1, 1),
         onto: ANY_SUIT,
-        max_run: MaxRun::One,
+        max_run: MaxRun::OneWithEmptyBuffers,
         empty: EmptyAccepts::Any,
         ..Table::new(
             1,
@@ -38,5 +38,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["single cards", "any suit", "one pass"],
+    tags: &["any suit", "one pass"],
 });

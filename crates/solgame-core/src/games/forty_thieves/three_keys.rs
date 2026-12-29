@@ -10,7 +10,7 @@ pub fn three_keys() -> Arc<GameSpec> {
         TableRules {
             build: Link::ANY.step(RankStep::Descending),
             cells: 3,
-            runs: MaxRun::One,
+            runs: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
             visible: 2,
@@ -27,11 +27,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down regardless of suit. Move single cards.",
+        summary: "Build down regardless of suit. Runs move by way of the cells.",
         layout: "3 holding cells. Deal across ten columns (5, 4, 3, 2, 1, 2, 3, 4, 5, 4 cards). Expose up to 2 per column.",
         tip: "Use the three cells to free a King before you open a space.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "regardless of suit", "single card", "draw 1"],
+    tags: &["holding cells", "regardless of suit", "draw 1"],
 });

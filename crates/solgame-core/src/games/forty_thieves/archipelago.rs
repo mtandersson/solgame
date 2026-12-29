@@ -10,7 +10,7 @@ pub fn archipelago() -> Arc<GameSpec> {
         TableRules {
             build: Link::ANY.step(RankStep::Adjacent).suits(SuitRule::Same),
             cells: 4,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [1, 5, 1, 5, 1, 5, 1, 5, 1, 5],
             visible: 1,
@@ -27,11 +27,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ar
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build up or down in suit. Move single cards.",
+        summary: "Build up or down in suit. Runs move by way of the cells.",
         layout: "4 holding cells. Deal across ten columns (1, 5, 1, 5, 1, 5, 1, 5, 1, 5 cards). Expose up to 1 per column.",
         tip: "Empty the short islands first to pull useful pairs from the waste.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "in suit", "single card", "draw 2"],
+    tags: &["holding cells", "in suit", "draw 2"],
 });

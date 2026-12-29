@@ -11,7 +11,7 @@ pub fn skippy() -> Arc<GameSpec> {
         opening: equal(16, 4, 4),
         onto: down,
         run: down,
-        max_run: MaxRun::One,
+        max_run: MaxRun::FreeCellsOnly,
         empty: EmptyAccepts::BelowFoundationBase,
         ..Table::new(
             2,

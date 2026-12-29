@@ -10,7 +10,7 @@ pub fn evening_star() -> Arc<GameSpec> {
         TableRules {
             build: Link::UP_IN_SUIT,
             cells: 3,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [1, 2, 3, 4, 3, 2, 1, 4, 3, 2],
             visible: 2,
@@ -27,11 +27,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ev
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build up in suit. Move single cards.",
+        summary: "Build up in suit. Runs move by way of the cells.",
         layout: "3 holding cells. Deal across ten columns (1, 2, 3, 4, 3, 2, 1, 4, 3, 2 cards). Expose up to 2 per column.",
         tip: "Use the cells to uncover Kings and save the last open column for low cards.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "in suit", "single card", "draw 2"],
+    tags: &["holding cells", "in suit", "draw 2"],
 });

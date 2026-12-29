@@ -23,11 +23,14 @@ pub(super) fn suited_castle(identity: BuiltinIdentity) -> GameSpec {
     spec
 }
 
-/// One cell that takes any card.
+/// One cell that takes any card. Runs move by way of it and the empty columns.
 pub(super) fn with_cell(spec: &mut GameSpec) {
     spec.zones
         .push(ZoneSpec::new("cell1", ZoneRole::Cell, Layout::Pile, (0, 0)).capacity(1));
-    let tableau = spec.rules[0];
+    let between = &mut spec.rules[0];
+    between.max_run = MaxRun::FreeCells;
+    between.run = between.onto;
+    let tableau = *between;
     let home = spec.rules[1];
     spec.rules.extend([
         MoveRule {

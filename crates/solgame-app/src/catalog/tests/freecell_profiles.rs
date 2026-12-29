@@ -186,8 +186,10 @@ fn eight_off_routes_all_eight_cells_and_preserves_save_and_replay() -> io::Resul
             i < 4
         );
     }
-    assert!(generic_held(active, column(active, 4, 4), Vec2::ZERO).is_none());
-    active.activate(column(active, 4, 4));
+    // Q♥–J♥ can go by way of the empty cells. The card before them does not fit.
+    assert!(generic_held(active, column(active, 4, 4), Vec2::ZERO).is_some());
+    assert!(generic_held(active, column(active, 4, 3), Vec2::ZERO).is_none());
+    active.activate(column(active, 4, 3));
     assert!(active.selected.is_none());
 
     // An actual extra cell (slot 8) accepts a normal card and survives round-trip.

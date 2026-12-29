@@ -563,12 +563,13 @@ impl Vacancy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaxRun {
     One,
-    /// Ordinary moves are singles; an explicit compound move may certify a run using empty tableau buffers.
+    /// Ordinary moves are singles; an explicit compound move may certify a run using empty tableau
+    /// buffers and room in the cells.
     OneWithEmptyBuffers,
     /// Ordinary singles; only zones that explicitly accept any card when empty may buffer.
     OneWithZoneBuffers,
     Unlimited,
-    /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers.
+    /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers and room in the cells.
     UnlimitedWithEmptyBuffers,
     /// Unlimited ordinary runs, but an empty destination takes one card at a time.
     OneToEmpty,

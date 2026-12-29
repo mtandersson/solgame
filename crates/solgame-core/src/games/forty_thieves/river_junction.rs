@@ -10,7 +10,7 @@ pub fn river_junction() -> Arc<GameSpec> {
         TableRules {
             build: Link::ANY.step(RankStep::Adjacent),
             cells: 1,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [1, 1, 2, 2, 3, 3, 2, 2, 1, 1],
             visible: 2,
@@ -26,11 +26,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ri
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build up or down regardless of suit. Move single cards.",
+        summary: "Build up or down regardless of suit. Runs move by way of the cells.",
         layout: "1 holding cell. Deal across ten columns (1, 1, 2, 2, 3, 3, 2, 2, 1, 1 cards). Expose up to 2 per column.",
         tip: "Use either neighbour of a rank to keep every column occupied before dealing.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "regardless of suit", "single card", "deal rows"],
+    tags: &["holding cells", "regardless of suit", "deal rows"],
 });

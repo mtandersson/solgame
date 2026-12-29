@@ -11,7 +11,7 @@ use ZoneRole::{Cell, Foundation, Tableau};
 /// cards at a time to every column.
 pub(super) fn table(columns: u8) -> Table {
     Table {
-        max_run: MaxRun::One,
+        max_run: MaxRun::FreeCellsOnly,
         empty: EmptyAccepts::None,
         ..Table::new(2, columns, 8)
     }

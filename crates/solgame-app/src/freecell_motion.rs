@@ -63,27 +63,24 @@ impl Supermove {
             .rules
             .iter()
             .find(|rule| rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau)?;
-        let (cells, spare) = match rule.max_run {
-            MaxRun::FreeCells => (cells, spare),
-            MaxRun::FreeCellsOnly => (cells, Vec::new()),
-            // Every card waits in an empty column of its own.
-            MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => (spare, Vec::new()),
-            // These runs are lifted as they are.
-            _ => return None,
-        };
         let mut planner = Planner {
             board: rules.clone(),
             steps: Vec::new(),
         };
+        let (cells, spare) = match rule.max_run {
+            MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => {
+                for (from, _, to) in rules.compound_steps(from, count.into(), to)? {
+                    planner.single(from, to)?;
+                }
+                return Some(planner.timed(scale));
+            }
+            MaxRun::FreeCells => (cells, spare),
+            MaxRun::FreeCellsOnly => (cells, Vec::new()),
+            // These runs are lifted as they are.
+            _ => return None,
+        };
         planner.transfer(from, to, usize::from(count), &cells, &spare)?;
-        let steps = planner.steps.len() as f32;
-        let duration = ((0.100 * steps).min(0.65) * scale).min(0.90);
-        let duration = duration.max((Self::SHORTEST_STEP * steps * scale).min(Self::LONGEST));
-        Some(Self {
-            segment: duration / planner.steps.len() as f32,
-            steps: planner.steps,
-            elapsed: 0.,
-        })
+        Some(planner.timed(scale))
     }
 
     /// The position of the final temporary move must match the one real move,
@@ -133,6 +130,18 @@ struct Planner {
 }
 
 impl Planner {
+    fn timed(self, scale: f32) -> Supermove {
+        let steps = self.steps.len() as f32;
+        let duration = ((0.100 * steps).min(0.65) * scale).min(0.90);
+        let duration =
+            duration.max((Supermove::SHORTEST_STEP * steps * scale).min(Supermove::LONGEST));
+        Supermove {
+            segment: duration / steps,
+            steps: self.steps,
+            elapsed: 0.,
+        }
+    }
+
     fn single(&mut self, from: ZoneId, to: ZoneId) -> Option<()> {
         if self.steps.len() >= Supermove::MAX_STEPS {
             return None;

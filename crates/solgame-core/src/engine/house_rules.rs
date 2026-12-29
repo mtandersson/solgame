@@ -290,7 +290,10 @@ impl HouseRules {
 
     /// Whether [`Together::Spaces`] means more than one card with these rules.
     fn has_spaces(self, spec: &GameSpec) -> bool {
-        has_cells(spec) || self.takes_any(spec)
+        // Deep or suited cells count only where the game itself moves runs through them.
+        let by_cells = spec.first_of(ZoneRole::Cell).is_some()
+            && between(spec).is_some_and(|rule| rule.max_run == MaxRun::OneWithEmptyBuffers);
+        has_cells(spec) || by_cells || self.takes_any(spec)
     }
 
     /// The game's own settings, as the changed rule for empty columns leaves them:
@@ -299,6 +302,7 @@ impl HouseRules {
         let mut own = Self::of(spec);
         if between(spec).is_some_and(|rule| rule.max_run == MaxRun::OneWithEmptyBuffers)
             && !self.takes_any(spec)
+            && spec.first_of(ZoneRole::Cell).is_none()
         {
             own.together = own.together.map(|_| Together::One);
         }
@@ -541,8 +545,27 @@ fn read_parts(base: &str, suffix: &str) -> Option<(&'static Entry, HouseRules)> 
     let entry = built_in(base)?;
     let changes = HouseRules::parse(suffix)?;
     // One spelling per rule set: anything else would split its history.
-    let (settled, _) = changes.settle(entry.spec()).ok()?;
-    (settled == changes && changes.suffix() == suffix).then_some((entry, changes))
+    let settled = |changes: HouseRules| {
+        changes
+            .settle(entry.spec())
+            .is_ok_and(|(settled, _)| settled == changes)
+    };
+    let known = settled(changes) || {
+        // Many games with cells moved single cards once. Variants that players made
+        // to move runs there keep their ID, although it says nothing new now.
+        let rest = HouseRules {
+            together: None,
+            ..changes
+        };
+        changes.together == Some(Together::Spaces)
+            && entry.spec().first_of(ZoneRole::Cell).is_some()
+            && rest
+                .own_with_spaces(&*changes.resized(entry.spec()).ok()?)
+                .together
+                == Some(Together::Spaces)
+            && (rest.is_empty() || settled(rest))
+    };
+    (known && changes.suffix() == suffix).then_some((entry, changes))
 }
 
 /// The size of the game with these changes, for the numbers that can change.
@@ -620,7 +643,7 @@ pub(super) fn lookup(id: &str) -> Option<&'static Entry> {
 
 fn build(id: &str) -> Option<Entry> {
     let (base, changes) = parts(id)?;
-    let (_, sized) = changes.settle(base.spec()).ok()?;
+    let sized = changes.resized(base.spec()).ok()?;
     let was_any = HouseRules::of(&sized).empty == Some(EmptyColumns::Any);
     let mut spec = sized.into_owned();
     spec.id = GameId::new(id);
@@ -637,6 +660,7 @@ fn build(id: &str) -> Option<Entry> {
         stock.redeals = changes.redeals.unwrap_or(stock.redeals);
     }
     if let Some(empty) = changes.empty {
+        let cells = spec.first_of(ZoneRole::Cell).is_some();
         for rule in &mut spec.rules {
             if rule.to != ZoneRole::Tableau {
                 continue;
@@ -648,7 +672,10 @@ fn build(id: &str) -> Option<Entry> {
                 MaxRun::FreeCellsOnly if empty == EmptyColumns::Any && !was_any => {
                     MaxRun::FreeCells
                 }
-                MaxRun::OneWithEmptyBuffers if empty != EmptyColumns::Any => MaxRun::One,
+                MaxRun::OneWithEmptyBuffers if empty != EmptyColumns::Any && !cells => MaxRun::One,
+                MaxRun::UnlimitedWithEmptyBuffers if empty != EmptyColumns::Any && cells => {
+                    MaxRun::UnlimitedWithEmptyBuffers
+                }
                 MaxRun::UnlimitedWithEmptyBuffers | MaxRun::OneToEmpty
                     if empty != EmptyColumns::Any =>
                 {
@@ -720,6 +747,12 @@ fn set_build(spec: &mut GameSpec, build: Build) {
         if rule.run == old.run {
             rule.run = run;
         }
+        // Cards that go one by one through the cells need only fit where they land.
+        if matches!(rule.max_run, MaxRun::FreeCells | MaxRun::FreeCellsOnly)
+            && rule.run.rank != RankStep::Any
+        {
+            rule.run = rule.onto;
+        }
         // Runs that build like the columns have no mixed runs beside them.
         if rule.max_run == MaxRun::UnlimitedWithEmptyBuffers && rule.run == rule.onto {
             rule.max_run = MaxRun::Unlimited;
@@ -729,6 +762,7 @@ fn set_build(spec: &mut GameSpec, build: Build) {
 
 fn set_together(spec: &mut GameSpec, together: Together) {
     let cells = has_cells(spec);
+    let own_way = spec.first_of(ZoneRole::Cell).is_some();
     let columns = |rule: &MoveRule| (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau);
     for rule in spec.rules.iter_mut().filter(|rule| columns(rule)) {
         // What a run is matters only from now on.
@@ -738,6 +772,9 @@ fn set_together(spec: &mut GameSpec, together: Together) {
         rule.max_run = match together {
             Together::One => MaxRun::One,
             Together::Runs => MaxRun::Unlimited,
+            Together::Spaces if own_way && rule.max_run == MaxRun::OneWithEmptyBuffers => {
+                MaxRun::OneWithEmptyBuffers
+            }
             Together::Spaces => match (cells, rule.empty == EmptyAccepts::Any) {
                 (true, true) => MaxRun::FreeCells,
                 (true, false) => MaxRun::FreeCellsOnly,
@@ -1229,9 +1266,40 @@ mod tests {
 
         // Cells are a space of their own, for runs of any suit.
         let dawn = |id: &str| registry::lookup_str(id).map(|e| between(e.spec()).unwrap().max_run);
-        assert_eq!(dawn("dawn-chorus--en"), Some(MaxRun::One));
-        assert_eq!(dawn("dawn-chorus--en-m1"), None);
+        assert_eq!(dawn("dawn-chorus--en"), Some(MaxRun::FreeCellsOnly));
+        assert_eq!(dawn("dawn-chorus--en-m1"), Some(MaxRun::One));
+        // An old variant that says what the game does by itself now.
         assert_eq!(dawn("dawn-chorus--en-ms"), Some(MaxRun::FreeCellsOnly));
+        assert_eq!(dawn("eight-off--ms"), Some(MaxRun::FreeCellsOnly));
+        for id in [
+            "cascade--ms-f0",
+            "cascade--bn-ms-f0",
+            "soother--ea-ms",
+            "soother--ea-bs-ms",
+        ] {
+            assert!(registry::lookup_str(id).is_some(), "{id}");
+        }
+        // A game's own way to move runs can be chosen again after a change.
+        for id in [
+            "soother",
+            "zerline",
+            "german-freecell",
+            "eight-off",
+            "doorway",
+        ] {
+            let spec = registry::lookup_str(id).unwrap().spec();
+            let kings = HouseRules {
+                empty: Some(EmptyColumns::Kings),
+                ..HouseRules::of(spec)
+            };
+            let choices = together_choices(spec, kings);
+            assert!(choices.contains(&Together::Spaces), "{id}");
+        }
+        // Mixed runs go through the spaces of a game that builds in any suit.
+        for id in ["archipelago--bn", "north-wind--bo", "autumn-loop--bn"] {
+            let rule = *between(registry::lookup_str(id).unwrap().spec()).unwrap();
+            assert_eq!(rule.run, rule.onto, "{id}");
+        }
         assert!(!has_cells(
             registry::lookup_str("four-colours").unwrap().spec()
         ));

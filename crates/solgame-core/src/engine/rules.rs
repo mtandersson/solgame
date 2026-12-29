@@ -358,40 +358,54 @@ impl RuleGame {
         if self.role(to) != Some(ZoneRole::Tableau) || from == to {
             return Err(IllegalMove::NoRule);
         }
-        let chunks = self
-            .buffered_chunks(from, usize::from(count))
-            .ok_or(IllegalMove::BrokenRun)?;
-        let (bottom, rest) = chunks.split_first().expect("at least two chunks");
-        let parked = self
-            .empty_buffer_plan(Some(to), rest)
-            .ok_or(IllegalMove::RunTooLong)?;
+        // Saves from before these games moved runs through the cells hold shortcuts
+        // that are plain moves now.
+        if self
+            .rule_for(ZoneRole::Tableau, ZoneRole::Tableau)
+            .is_some_and(|rule| rule.max_run == MaxRun::FreeCells)
+        {
+            let mut after = self.proof_position();
+            let events = after.apply(Action::Move { from, count, to })?;
+            return Ok((after.state, events));
+        }
+        let steps = self
+            .compound_steps(from, usize::from(count), to)
+            .ok_or_else(|| {
+                if self.buffered_chunks(from, count.into()).is_some() {
+                    IllegalMove::RunTooLong
+                } else {
+                    IllegalMove::BrokenRun
+                }
+            })?;
 
-        // Stable, bounded choreography: park one top chunk per initial empty
-        // column, place the bottom chunk, then restore in reverse parking order.
-        // Refuse rather than search occupied/alternate columns. Only the
-        // original source may turn a card before the last step, exactly when
-        // its selected bottom card leaves. Neither staging nor replay uses it.
+        // Stable, bounded choreography through the cells and the columns that were
+        // empty at first. Refuse rather than search other ways. Only the original
+        // source may turn a card before the last step, exactly when its last selected
+        // card leaves. Neither staging nor replay uses it.
         let exposed_index = (self.zone(from).len() - usize::from(count))
             .checked_sub(1)
             .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up)
             .filter(|_| !self.turns_by_hand(from));
         let mut proof = self.proof_position();
-        let steps = parked
-            .iter()
-            .map(|&(buffer, count)| (from, count, buffer))
-            .chain(std::iter::once((from, *bottom, to)))
-            .chain(
-                parked
-                    .iter()
-                    .rev()
-                    .map(|&(buffer, count)| (buffer, count, to)),
-            );
-        let last = 2 * rest.len();
-        for (i, (from, count, to)) in steps.enumerate() {
-            let events = proof.apply(Action::Move { from, count, to })?;
+        let last = steps.len() - 1;
+        let mut left = count;
+        for (i, (source, count, to)) in steps.into_iter().enumerate() {
+            let events = proof.apply(Action::Move {
+                from: source,
+                count,
+                to,
+            })?;
+            let leaves = source == from;
+            if leaves {
+                left -= count;
+            }
             if i != last {
-                let moved = Event::CardsMoved { from, to, count };
-                let expected_flip = exposed_index.filter(|_| i == rest.len());
+                let moved = Event::CardsMoved {
+                    from: source,
+                    to,
+                    count,
+                };
+                let expected_flip = exposed_index.filter(|_| leaves && left == 0);
                 let matches_proof = if let Some(index) = expected_flip {
                     events.as_slice()
                         == [

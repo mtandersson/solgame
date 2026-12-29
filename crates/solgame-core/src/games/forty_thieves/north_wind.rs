@@ -14,7 +14,7 @@ pub fn north_wind() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 4,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
             visible: 3,
@@ -31,11 +31,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, no
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build up by alternating colour. Move single cards.",
+        summary: "Build up by alternating colour. Runs move by way of the cells.",
         layout: "4 holding cells. Deal across ten columns (6, 5, 4, 3, 2, 1, 1, 2, 3, 4 cards). Expose up to 3 per column.",
         tip: "Move a covered King into view before committing the last holding cell.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "by alternating colour", "single card", "draw 2"],
+    tags: &["holding cells", "by alternating colour", "draw 2"],
 });

@@ -22,7 +22,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
         objective: "Bring all 52 cards to the foundation, four of a rank at a time.",
         moves: &[
             "Build columns up or down in alternating colours. King and Ace are neighbours.",
-            "Move one card at a time, never a run. Any card can fill an empty column.",
+            "Move one card at a time. A run moves in one step if empty cells and columns would let you move it card by card.",
+            "Any card can fill an empty column.",
             "Each of the four cells holds any one card, and you may play it back to the columns.",
             "Once the four cells hold four cards of the same rank, they go to the foundation together.",
         ],

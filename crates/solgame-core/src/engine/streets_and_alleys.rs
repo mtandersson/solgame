@@ -36,11 +36,12 @@ mod castle_tests {
             (STRONGHOLD, vec![7, 7, 7, 7, 6, 6, 6, 6], [0; 4]),
         ] {
             let mut game = start(id, 17);
-            assert_eq!(
-                game.spec().rules[0].max_run,
-                MaxRun::OneWithEmptyBuffers,
-                "{id}"
-            );
+            let runs = if id == STRONGHOLD {
+                MaxRun::FreeCells
+            } else {
+                MaxRun::OneWithEmptyBuffers
+            };
+            assert_eq!(game.spec().rules[0].max_run, runs, "{id}");
             let columns = game.spec().zones_of(ZoneRole::Tableau);
             let homes = game.spec().zones_of(ZoneRole::Foundation);
             assert!(game.spec().first_of(ZoneRole::Stock).is_none());
@@ -93,7 +94,7 @@ mod castle_tests {
         // Each prefix uses ordinary single moves from a numbered deal. The
         // Chessboard prefix leaves A♠ on K♠; Spain leaves a hidden source card.
         type TransferFixture<'a> = (&'a str, u64, &'a [(u16, u16)], (u16, u16, u16));
-        let cases: [TransferFixture<'_>; 5] = [
+        let cases: [TransferFixture<'_>; 4] = [
             (
                 BELEAGUERED_CASTLE,
                 234,
@@ -123,27 +124,6 @@ mod castle_tests {
                 &[(10, 15), (10, 5), (10, 9), (10, 12)],
                 (5, 10, 12),
             ),
-            (
-                STRONGHOLD,
-                96,
-                &[
-                    (7, 1),
-                    (7, 12),
-                    (3, 6),
-                    (2, 6),
-                    (0, 2),
-                    (1, 0),
-                    (7, 8),
-                    (5, 1),
-                    (7, 3),
-                    (5, 10),
-                    (7, 6),
-                    (3, 4),
-                    (5, 1),
-                    (7, 5),
-                ],
-                (3, 7, 2),
-            ),
         ];
         for (id, seed, steps, (from, spare, to)) in cases {
             let (from, spare, to) = (ZoneId(from), ZoneId(spare), ZoneId(to));
@@ -168,20 +148,6 @@ mod castle_tests {
             assert!(!game.can_lift(from, 2), "{id}");
             assert!(!game.can_apply(direct), "{id}");
             assert!(!game.legal_actions().contains(&shortcut), "{id}");
-            if id == STRONGHOLD {
-                let cell = game.spec().first_of(ZoneRole::Cell).unwrap();
-                assert_eq!(game.zone(cell).len(), 1);
-                assert!(!game.can_apply(Action::CompoundMove {
-                    from,
-                    to: cell,
-                    count: 2
-                }));
-                assert!(!game.can_apply(Action::Move {
-                    from,
-                    to: cell,
-                    count: 2
-                }));
-            }
             assert!(
                 !game.can_apply(Action::CompoundMove {
                     from,

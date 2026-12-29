@@ -829,14 +829,15 @@ pub fn index_share(theme: FaceTheme) -> f32 {
     share + MARGIN
 }
 
-/// A face-up card of which only the strip above the next card shows: its own
-/// face if the strip holds the corner rank and suit, otherwise a label.
-pub fn covered_face(r: Rect, shown: f32, card: Card, theme: FaceTheme) {
-    if solgame_app::board::index_strip(r.size()).is_some_and(|needed| shown >= needed - 0.1) {
-        face_themed(r, card, theme);
-    } else {
-        face_band(Rect::new(r.x, r.y, r.w, shown), card, theme);
-    }
+/// Whether a strip of a covered card is too low for the corner rank and suit,
+/// so that a label takes their place.
+pub(crate) fn needs_label(r: Rect, shown: f32) -> bool {
+    solgame_app::board::index_strip(r.size()).is_none_or(|needed| shown < needed - 0.1)
+}
+
+/// The label of a covered card, on the strip that shows above the next card.
+pub(crate) fn labelled_face(r: Rect, shown: f32, card: Card, theme: FaceTheme) {
+    face_band(Rect::new(r.x, r.y, r.w, shown), card, theme);
 }
 
 /// Draw face-up cards that travel together: one that lies partly under the next
@@ -844,14 +845,14 @@ pub fn covered_face(r: Rect, shown: f32, card: Card, theme: FaceTheme) {
 pub fn stacked_faces(cards: &[(Card, Rect)], theme: FaceTheme) {
     for (i, &(card, r)) in cards.iter().enumerate() {
         match cards.get(i + 1).and_then(|&(_, next)| strip_above(r, next)) {
-            Some(shown) => covered_face(r, shown, card, theme),
-            None => face_themed(r, card, theme),
+            Some(shown) if needs_label(r, shown) => labelled_face(r, shown, card, theme),
+            _ => face_themed(r, card, theme),
         }
     }
 }
 
 /// How much of a card shows above the next one, if that lies straight below it.
-fn strip_above(r: Rect, next: Rect) -> Option<f32> {
+pub(crate) fn strip_above(r: Rect, next: Rect) -> Option<f32> {
     let down = next.y - r.y;
     ((next.x - r.x).abs() < 1. && down > 0. && down < r.h).then_some(down)
 }
@@ -1223,18 +1224,17 @@ pub fn card_turning(
 
 /// Draw the cards on their way between piles, above the board.
 pub fn draw_flights(theme: FaceTheme) {
-    let (back, whole, flying) =
-        crate::card_flight::with(|f| (f.back(), f.whole_faces(), f.finish()));
-    for (i, flown) in flying.iter().enumerate() {
+    let (back, flying) = crate::card_flight::with(|f| (f.back(), f.finish()));
+    for flown in &flying {
         let r = flown.rect;
-        let above = flying
-            .get(i + 1)
-            .filter(|next| !whole && flown.angle == 0. && next.angle == 0. && next.turn.is_none())
-            .and_then(|next| strip_above(r, next.rect));
         turned(r, flown.angle, || match flown.turn {
             Some(phase) => card_turning(r, phase, flown.card, flown.face_up, theme, back),
-            None if flown.face_up => match above {
-                Some(shown) => covered_face(r, shown, flown.card, theme),
+            None if flown.face_up => match flown.label {
+                Some(shown) => {
+                    // A gap may open for a moment while the pile moves.
+                    face_themed(r, flown.card, theme);
+                    labelled_face(r, shown, flown.card, theme);
+                }
                 None => face_themed(r, flown.card, theme),
             },
             None => card_back_themed(r, back),

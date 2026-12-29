@@ -9,8 +9,8 @@ use crate::held;
 use crate::screen_reader::scene;
 use crate::ui::table::board::{draw_dealing, empty};
 use crate::{
-    art, card_back_themed, card_flight, card_turning, covered_face, face_themed, focus_frame,
-    paint_dealt, rgb, Appearance, DealMotion,
+    art, card_back_themed, card_flight, card_turning, face_themed, focus_frame, paint_dealt, rgb,
+    Appearance, DealMotion,
 };
 use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
 use solgame_app::dial;
@@ -322,6 +322,17 @@ struct Laid {
     spread: Option<usize>,
     /// How each card is drawn while it may be moving.
     shows: Vec<Show>,
+    /// The height of the label of each card at rest that wears one.
+    labels: Vec<Option<f32>>,
+}
+
+/// The strip of a card at rest that shows above the next one, if its own face
+/// does not fit there and a label takes its place.
+fn resting_label(pile: &Pile, index: usize, count: usize, whole_faces: bool) -> Option<f32> {
+    let (rect, next) = (pile.rects[index], pile.rects.get(index + 1)?);
+    let strip = next.y - rect.y;
+    (pile.fanned && !whole_faces && index + 1 < count && art::needs_label(rect, strip))
+        .then_some(strip)
 }
 
 /// Lay out every pile and report each physical card of it to the glide queue.
@@ -362,6 +373,12 @@ fn lay_out(
             let from_under = lifted
                 .as_ref()
                 .and_then(|held| held.taken_from_under(pile.zone, cards.len()));
+            // Below the gap left by a card dragged from under others, a face fits.
+            let under_hole = |index| from_under == Some(index + 1);
+            let label_at = |pile: &Pile, index| {
+                resting_label(pile, index, count, board.whole_faces())
+                    .filter(|_| !under_hole(index))
+            };
             let shows = cards
                 .iter()
                 .zip(&pile.rects)
@@ -376,6 +393,7 @@ fn lay_out(
                         rect,
                         angle: pile.angle,
                         face_up: state.face_up,
+                        label: label_at(&pile, index),
                         visible: index < count
                             && (pile.fanned || index + 1 == count || apart[index]),
                     };
@@ -386,9 +404,14 @@ fn lay_out(
                     };
                     if let Some(nth) = under_pointer {
                         let rect = held[nth].1;
+                        // Released, it keeps the look it has under the pointer.
+                        let strip = held
+                            .get(nth + 1)
+                            .and_then(|(_, next)| art::strip_above(rect, *next));
                         let held = Place {
                             rect,
                             angle: 0.,
+                            label: strip.filter(|&strip| art::needs_label(rect, strip)),
                             ..place
                         };
                         flights.hold(state.instance, held);
@@ -396,12 +419,37 @@ fn lay_out(
                     }
                     flights.place(state.instance, state.card, place)
                 })
+                .collect::<Vec<_>>();
+            // A card may rest while those above it close up. It keeps its look
+            // then, but shows its face while the next card is still to arrive.
+            let labels = (0..count)
+                .map(|index| {
+                    let resting = label_at(&pile, index);
+                    let rests = shows[index] != Show::Away;
+                    let sliding = pile.fanned
+                        && !under_hole(index)
+                        && (index + 1..count)
+                            .any(|i| from_under != Some(i) && shows[i] == Show::Away);
+                    let Some(flights) = flights.as_deref_mut().filter(|_| rests && sliding) else {
+                        return resting;
+                    };
+                    let rect = pile.rects[index];
+                    let kept = flights.keep_look(cards[index].instance);
+                    // The nearest may be a later card, passing one on its way.
+                    let gap = cards[index + 1..count]
+                        .iter()
+                        .filter_map(|c| flights.covering(c.instance))
+                        .filter_map(|next| art::strip_above(rect, next))
+                        .min_by(f32::total_cmp)?;
+                    card_flight::moving_label(rect, [kept, resting], gap)
+                })
                 .collect();
             Laid {
                 pile,
                 count,
                 spread: lowest,
                 shows,
+                labels,
             }
         })
         .collect()
@@ -419,10 +467,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let stock = game.spec().first_of(ZoneRole::Stock);
     let stock_display = StockDisplay::for_game(game);
     let piles = if paint.track {
-        card_flight::with(|f| {
-            f.set_whole_faces(board.whole_faces());
-            lay_out(game, board, paint.shown, paint.spread, Some(f))
-        })
+        card_flight::with(|f| lay_out(game, board, paint.shown, paint.spread, Some(f)))
     } else {
         lay_out(game, board, paint.shown, paint.spread, None)
     };
@@ -438,6 +483,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         count,
         spread,
         shows,
+        labels,
     } in piles
     {
         // Cards being dragged are drawn under the pointer, not on their pile.
@@ -503,19 +549,15 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             if index < start || shows[index] == Show::Away {
                 continue;
             }
-            let next_landed = shows.get(index + 1) != Some(&Show::Away)
-                && (paint.deal_order)(zone, index + 1)
-                    .is_none_or(|o| paint.motion.landed(o, total));
-            let band = rects
-                .get(index + 1)
-                .filter(|_| fanned && next_landed && !board.whole_faces())
-                .map(|next| Rect::new(rect.x, rect.y, rect.w, next.y - rect.y));
+            let next_landed =
+                (paint.deal_order)(zone, index + 1).is_none_or(|o| paint.motion.landed(o, total));
+            let label = labels[index].filter(|_| next_landed);
             crate::card_peek::painted(
                 (rect, angle),
                 (state.face_up && game.spec().zones[zone.index()].role != ZoneRole::Stock)
                     .then_some(state.card),
             );
-            art::turned(rect, angle, || match (shows[index], state.face_up, band) {
+            art::turned(rect, angle, || match (shows[index], state.face_up, label) {
                 (Show::Turning(phase), face_up, _) => card_turning(
                     rect,
                     phase,
@@ -525,8 +567,12 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     paint.look.visual.back,
                 ),
                 (_, false, _) => card_back_themed(rect, paint.look.visual.back),
-                (_, true, Some(band)) => {
-                    covered_face(rect, band.h, state.card, paint.look.visual.face)
+                (_, true, Some(strip)) => {
+                    // A gap may open for a moment while the pile moves.
+                    if shows[index + 1..].contains(&Show::Away) {
+                        face_themed(rect, state.card, paint.look.visual.face);
+                    }
+                    art::labelled_face(rect, strip, state.card, paint.look.visual.face)
                 }
                 (_, true, None) => face_themed(rect, state.card, paint.look.visual.face),
             });
@@ -809,6 +855,229 @@ mod tests {
                 frame(&game, &mut flights, now);
             }
             assert!(moves > 0, "{id}: no card ever travelled");
+        }
+    }
+
+    /// Every registered game, with readable corners and without: a covered card
+    /// swaps between its face and its label at most once in a move or its undo,
+    /// and not at all if it looks the same before and after.
+    #[test]
+    fn a_card_keeps_its_look_while_it_travels_in_every_game() {
+        use crate::card_flight::{Flights, Show};
+        use solgame_core::engine::{registry, Action, Game as _, RuleGame};
+        use solgame_core::{engine::ZoneId, Card};
+        use std::collections::HashMap;
+
+        /// The pile of a card and the card above it there.
+        fn spot(game: &RuleGame, card: Card) -> Option<(ZoneId, Option<Card>)> {
+            (0..game.spec().zones.len()).find_map(|zone| {
+                let zone = ZoneId(zone as u16);
+                let pile = game.zone(zone);
+                let at = pile.iter().position(|c| c.card == card)?;
+                Some((zone, pile.get(at + 1).map(|c| c.card)))
+            })
+        }
+
+        /// The label of each face-up card in sight. Twins are left out.
+        fn looks(game: &RuleGame, flights: &mut Flights, now: f64) -> HashMap<Card, bool> {
+            let board = GenericBoard::for_game(game);
+            flights.begin(now, true);
+            let piles = super::lay_out(game, &board, &|_, len| len, &|_, _| None, Some(flights));
+            let mut seen: HashMap<Card, Vec<bool>> = HashMap::new();
+            for laid in piles {
+                for (i, card) in game.zone(laid.pile.zone).iter().enumerate() {
+                    let visible = laid.pile.fanned || i + 1 == laid.count;
+                    if card.face_up && visible && laid.shows[i] == Show::Rest {
+                        let label = laid.labels[i].is_some();
+                        seen.entry(card.card).or_default().push(label);
+                    }
+                }
+            }
+            for flown in flights.finish().iter().filter(|f| f.face_up) {
+                seen.entry(flown.card)
+                    .or_default()
+                    .push(flown.label.is_some());
+            }
+            seen.retain(|_, looks| looks.len() == 1);
+            seen.into_iter()
+                .map(|(card, looks)| (card, looks[0]))
+                .collect()
+        }
+
+        let mut kept = 0;
+        for corner in [None, Some(0.3)] {
+            if let Some(share) = corner {
+                solgame_app::board::set_index_strip(share, 2.);
+            }
+            for entry in registry::entries() {
+                let id = entry.id().as_str();
+                let mut game = entry.start(7).unwrap();
+                if game.spec().is_memory() {
+                    continue;
+                }
+                let mut flights = Flights::default();
+                let (mut now, mut pick) = (0., 11_usize);
+                for _ in 0..8 {
+                    let actions = game.legal_actions();
+                    if actions.is_empty() {
+                        break;
+                    }
+                    pick = pick.wrapping_mul(31).wrapping_add(7);
+                    let action = actions[pick % actions.len()];
+                    for step in ["move", "undo", "again"] {
+                        now += 10.;
+                        let before = looks(&game, &mut flights, now);
+                        let old = game.clone();
+                        if step == "undo" {
+                            assert!(game.undo());
+                        } else {
+                            game.apply(action).unwrap();
+                        }
+                        let frames: Vec<_> = [0.01, 0.06, 0.1, 0.14, 0.17, 0.185, 0.2, 5.]
+                            .map(|after| looks(&game, &mut flights, now + after))
+                            .into();
+                        for (&card, &start) in &before {
+                            let Some(trip) = frames
+                                .iter()
+                                .map(|frame| frame.get(&card).copied())
+                                .collect::<Option<Vec<bool>>>()
+                            else {
+                                continue;
+                            };
+                            let mut look = start;
+                            let mut swaps = 0;
+                            for next in &trip {
+                                swaps += usize::from(*next != look);
+                                look = *next;
+                            }
+                            // Parted from the card above it, it shows its face on the way.
+                            let above = spot(&old, card).and_then(|(_, above)| above);
+                            let parted = above.is_some_and(|above| {
+                                let pile = |card| spot(&game, card).map(|(zone, _)| zone);
+                                action == Action::Redeal || pile(above) != pile(card)
+                            });
+                            let twins = (0..game.spec().zones.len())
+                                .flat_map(|zone| game.zone(ZoneId(zone as u16)))
+                                .filter(|c| c.card == card)
+                                .count()
+                                > 1;
+                            // Where nothing glides there is nothing to wait for.
+                            let zone = spot(&game, card).unwrap().0;
+                            let rects = |game: &RuleGame| {
+                                GenericBoard::for_game(game).card_rects(game, zone)
+                            };
+                            let still = || {
+                                rects(&old)
+                                    .iter()
+                                    .zip(rects(&game))
+                                    .all(|(a, b)| a.point().distance(b.point()) <= 1.)
+                            };
+                            // It changes no sooner than the others of its column.
+                            assert!(
+                                parted
+                                    || twins
+                                    || trip[0] == start
+                                    || still()
+                                    || spot(&old, card) != spot(&game, card),
+                                "{id} {step} {action:?} {card:?}: {start} {trip:?}"
+                            );
+                            assert!(
+                                swaps <= 1 || parted,
+                                "{id} {step} {action:?} {card:?}: {start} {trip:?}"
+                            );
+                            kept += usize::from(start && look);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(kept > 1000, "only {kept} labels were followed");
+    }
+
+    #[test]
+    fn a_card_dragged_from_under_others_leaves_a_face_below_it() {
+        use crate::{card_flight::Flights, held};
+        use macroquad::prelude::vec2;
+        use solgame_core::engine::registry;
+
+        let game = registry::lookup_str("yukon").unwrap().start(1).unwrap();
+        let board = GenericBoard::for_game(&game);
+        let zone = game.spec().zones_of(ZoneRole::Tableau)[6];
+        let from = game.zone(zone).len() - 2;
+        let rect = board.card_rects(&game, zone)[from];
+        let card = game.zone(zone)[from].card;
+        let grab = rect.center();
+        let mut lifted =
+            held::Held::lift(held::Source::Zone(zone, from), grab, &[(card, rect)]).unwrap();
+        lifted.follow(grab + vec2(-200., 40.));
+        assert_eq!(lifted.taken_from_under(zone, from + 2), Some(from));
+
+        let mut flights = Flights::default();
+        for (now, held, expected) in [
+            (0., None, [true, true]),
+            (1., Some(lifted), [true, false]),
+            (2., None, [true, false]),
+            (3., None, [true, true]),
+        ] {
+            held::set(held);
+            flights.begin(now, true);
+            let shown = |zone, len| held::zone_shown(zone, len);
+            let piles = super::lay_out(&game, &board, &shown, &|_, _| None, Some(&mut flights));
+            flights.finish();
+            let laid = piles.iter().find(|laid| laid.pile.zone == zone).unwrap();
+            let labels = [from - 2, from - 1].map(|i| laid.labels[i].is_some());
+            assert_eq!(labels, expected, "{now}");
+        }
+    }
+
+    #[test]
+    fn a_run_let_go_glides_home_with_the_labels_it_had_under_the_pointer() {
+        use crate::{card_flight::Flights, held};
+        use macroquad::prelude::vec2;
+        use solgame_core::engine::registry;
+
+        let game = registry::lookup_str("yukon").unwrap().start(1).unwrap();
+        let board = GenericBoard::for_game(&game);
+        let zone = game.spec().zones_of(ZoneRole::Tableau)[6];
+        let from = game.zone(zone).len() - 3;
+        let run: Vec<_> = game.zone(zone)[from..]
+            .iter()
+            .zip(&board.card_rects(&game, zone)[from..])
+            .map(|(state, &rect)| (state.card, rect))
+            .collect();
+        let grab = run[0].1.center();
+        let mut lifted = held::Held::lift(held::Source::Zone(zone, from), grab, &run).unwrap();
+        lifted.follow(grab + vec2(-200., 40.));
+
+        let mut flights = Flights::default();
+        flights.begin(0., true);
+        held::set(Some(lifted));
+        super::lay_out(
+            &game,
+            &board,
+            &held::zone_shown,
+            &|_, _| None,
+            Some(&mut flights),
+        );
+        assert!(flights.finish().is_empty());
+        held::set(None);
+        for now in [0.01, 0.1, 0.18] {
+            flights.begin(now, true);
+            let piles = super::lay_out(
+                &game,
+                &board,
+                &|_, len| len,
+                &|_, _| None,
+                Some(&mut flights),
+            );
+            let pile = piles.iter().find(|laid| laid.pile.zone == zone).unwrap();
+            assert_eq!(pile.labels[from - 1], None, "covered before they land");
+            let labels: Vec<_> = flights
+                .finish()
+                .iter()
+                .map(|flown| flown.label.is_some())
+                .collect();
+            assert_eq!(labels, [true, true, false], "{now}");
         }
     }
 }

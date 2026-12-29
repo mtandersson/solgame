@@ -100,8 +100,8 @@ pub(super) mod zip;
 use appearance::InputStyle;
 use appearance_panel::Panel;
 pub(super) use art::{
-    card_back_themed, card_turning, centered, covered_face, draw_flights, face_themed, focus_frame,
-    frame, plate, rgb, words,
+    card_back_themed, card_turning, centered, draw_flights, face_themed, focus_frame, frame, plate,
+    rgb, words,
 };
 use catalog::{Catalog, CatalogAction};
 pub(super) use deal_motion::{DealMotion, DealPointer};

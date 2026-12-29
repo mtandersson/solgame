@@ -5,7 +5,7 @@
 //! differs from the previous frame it glides from the old place (or its current
 //! glide position) to the new one, turning on the way if its side changed.
 //! Gliding cards are held back from the board pass and drawn on top at the end.
-use crate::art::BackTheme;
+use crate::art::{needs_label, strip_above, BackTheme};
 use macroquad::prelude::Rect;
 use solgame_core::{
     engine::{CardInstanceId, ZoneId},
@@ -41,6 +41,9 @@ pub struct Place {
     /// How far the card is turned around its centre, in radians.
     pub angle: f32,
     pub face_up: bool,
+    /// The strip of it that shows, if that is too low for its face and wears a
+    /// label.
+    pub label: Option<f32>,
     /// False for a card hidden under the top of a stacked pile.
     pub visible: bool,
 }
@@ -65,6 +68,10 @@ pub struct Flown {
     /// The side it ends on, and how far it has turned to it.
     pub face_up: bool,
     pub turn: Option<f32>,
+    /// The labels at both ends of its trip.
+    ends: [Option<f32>; 2],
+    /// The height of its label, if it shows one now.
+    pub label: Option<f32>,
 }
 
 #[derive(Clone, Copy)]
@@ -76,6 +83,8 @@ struct Flight {
     start: f64,
     /// When the turn to the current side began.
     turn: Option<f64>,
+    /// The label it set off with. It keeps that look for the whole trip.
+    label: Option<f32>,
     /// It left its pile, rather than shifting within it.
     crossed: bool,
     /// It could be seen at one end of the trip.
@@ -137,7 +146,6 @@ pub struct Flights {
     lifting: Option<ZoneId>,
     enabled: bool,
     back: BackTheme,
-    whole_faces: bool,
 }
 
 fn ease(t: f64) -> f32 {
@@ -151,6 +159,19 @@ fn lerp(a: Rect, b: Rect, t: f32) -> Rect {
         a.w + (b.w - a.w) * t,
         a.h + (b.h - a.h) * t,
     )
+}
+
+/// The label of a card while cards of its pile move, `gap` of it showing now. It
+/// stays if the card set off with one, unless its face fits for good, and is
+/// never lower or higher than at both ends of the trip.
+pub fn moving_label(card: Rect, [from, to]: [Option<f32>; 2], gap: f32) -> Option<f32> {
+    let from = from?;
+    if to.is_none() && !needs_label(card, gap) {
+        return None;
+    }
+    // Until its face fits, the label fills the strip.
+    let to = to.unwrap_or(gap);
+    Some(gap.clamp(from.min(to), from.max(to)))
 }
 
 impl Flights {
@@ -189,14 +210,26 @@ impl Flights {
         self.back
     }
 
-    /// Whether covered cards on this board show their own face, never a label:
-    /// those in flight must look the same as those at rest.
-    pub fn set_whole_faces(&mut self, whole: bool) {
-        self.whole_faces = whole;
+    /// The label a card at rest wore when others in its pile began to move. It
+    /// keeps that look, as they do, until they land.
+    pub fn keep_look(&mut self, id: CardInstanceId) -> Option<f32> {
+        let at = self.seen.get_mut(&id)?;
+        if let Some(last) = self.last.get(&id) {
+            at.label = last.label;
+        }
+        at.label
     }
 
-    pub fn whole_faces(&self) -> bool {
-        self.whole_faces
+    /// Where a card that covers its neighbour in the pile is drawn now. None
+    /// while it is still on its way from another pile, or narrows as it turns.
+    pub fn covering(&self, id: CardInstanceId) -> Option<Rect> {
+        match self.flying.get(&id) {
+            Some(flight) if flight.travelling(self.now) => {
+                let covers = !flight.crossed && flight.turning(self.now).is_none();
+                covers.then(|| flight.at(self.now).0)
+            }
+            _ => self.seen.get(&id).map(|at| at.rect),
+        }
     }
 
     pub fn active(&self) -> bool {
@@ -234,6 +267,8 @@ impl Flights {
             angle: at.angle,
             face_up: at.face_up,
             turn,
+            ends: [self.keep_look(id), at.label],
+            label: None,
         };
         self.overlay.push((at.zone, false, flown));
         Show::Away
@@ -270,6 +305,7 @@ impl Flights {
                 angles: (angle, at.angle),
                 start: now,
                 turn,
+                label: old.map_or(prev.label, |f| f.label),
                 crossed: prev.zone != at.zone || old.is_some_and(|f| f.crossed),
                 shown: prev.visible || at.visible || old.is_some_and(|f| f.shown),
             };
@@ -282,6 +318,10 @@ impl Flights {
         if !flight.travelling(now) {
             return turn.map_or(Show::Rest, Show::Turning);
         }
+        // Landed before the rest of its pile, it still knows how it set off.
+        if let Some(seen) = self.seen.get_mut(&id) {
+            seen.label = flight.label;
+        }
         if flight.shown {
             let (rect, angle) = flight.at(now);
             let flown = Flown {
@@ -290,6 +330,8 @@ impl Flights {
                 angle,
                 face_up: at.face_up,
                 turn,
+                ends: [flight.label, at.label],
+                label: None,
             };
             self.overlay.push((at.zone, flight.crossed, flown));
             self.lifting = Some(at.zone);
@@ -309,7 +351,26 @@ impl Flights {
             .map(|&(zone, ..)| zone)
             .collect();
         overlay.sort_by_key(|(zone, ..)| receiving.contains(zone));
-        overlay.into_iter().map(|(.., flown)| flown).collect()
+        let labels: Vec<Option<f32>> = overlay
+            .iter()
+            .enumerate()
+            .map(|(i, (zone, crossed, card))| {
+                let above = overlay[i + 1..].iter().take_while(|(z, ..)| z == zone);
+                above
+                    // One from another pile only passes over those that stayed.
+                    .filter(|(_, arriving, _)| *crossed || !arriving)
+                    .filter(|(.., next)| card.angle == 0. && next.angle == 0.)
+                    .filter(|(.., next)| next.turn.is_none())
+                    .filter_map(|(.., next)| strip_above(card.rect, next.rect))
+                    .min_by(f32::total_cmp)
+                    .and_then(|gap| moving_label(card.rect, card.ends, gap))
+            })
+            .collect();
+        overlay
+            .into_iter()
+            .zip(labels)
+            .map(|((.., flown), label)| Flown { label, ..flown })
+            .collect()
     }
 }
 
@@ -324,6 +385,7 @@ pub fn with<R>(f: impl FnOnce(&mut Flights) -> R) -> R {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use macroquad::prelude::vec2;
     use solgame_core::{Rank, Suit};
 
     const CARD: Card = Card {
@@ -340,6 +402,7 @@ mod tests {
             rect: Rect::new(x, y, 10., 14.),
             angle: 0.,
             face_up,
+            label: None,
             visible: true,
         }
     }
@@ -502,6 +565,90 @@ mod tests {
             frame(&mut f, 0.3, &[(A, at(1, 70., 0., true))]).0,
             [Show::Rest]
         );
+    }
+
+    #[test]
+    fn a_label_ends_at_the_nearest_card_and_outlives_a_drag() {
+        let labelled = |place: Place| Place {
+            label: Some(3.),
+            ..place
+        };
+        let other = CardInstanceId(2);
+        // The last card of a pile returns to the middle of it.
+        let mut f = Flights::default();
+        let (low, mid, high) = (
+            at(0, 0., 0., true),
+            at(0, 0., 3., true),
+            at(0, 0., 6., true),
+        );
+        frame(
+            &mut f,
+            0.0,
+            &[(A, labelled(low)), (other, labelled(mid)), (B, high)],
+        );
+        let shifted = labelled(at(0, 0., -2., true));
+        let pile = [(A, shifted), (B, labelled(mid)), (other, high)];
+        let (_, flown) = frame(&mut f, 0.1, &pile);
+        assert_eq!(flown[0].label, Some(3.));
+
+        // A card comes straight down from another pile while its new one closes up.
+        let mut f = Flights::default();
+        let away = Place {
+            zone: ZoneId(1),
+            ..at(0, 0., -9., true)
+        };
+        frame(&mut f, 0.0, &[(A, labelled(low)), (other, mid), (B, away)]);
+        let pile = [
+            (A, shifted),
+            (other, labelled(at(0, 0., 1., true))),
+            (B, high),
+        ];
+        frame(&mut f, 0.1, &pile);
+        for step in 0..18 {
+            let (_, flown) = frame(&mut f, 0.1 + f64::from(step) / 100., &pile);
+            assert!((flown[0].label.unwrap() - 3.).abs() < 0.01);
+        }
+
+        // One that lands before its pile is still waits to change with the others.
+        let mut f = Flights::default();
+        frame(&mut f, 0.0, &[(A, low), (other, mid)]);
+        let slow = |face_up| at(0, 0., if face_up { 9. } else { -9. }, face_up);
+        frame(&mut f, 0.1, &[(A, low), (other, mid), (B, slow(false))]);
+        let pile = [(A, labelled(low)), (other, labelled(high)), (B, slow(true))];
+        for now in [0.2, 0.3, 0.2 + DURATION + 0.01] {
+            f.begin(now, true);
+            for (id, place) in pile {
+                f.place(id, CARD, place);
+            }
+            assert_eq!([A, other].map(|id| f.keep_look(id)), [None; 2], "{now}");
+            f.finish();
+        }
+
+        // Two cards let go under the pointer.
+        let mut f = Flights::default();
+        f.begin(0.0, true);
+        let dragged = |place: Place| Place {
+            rect: place.rect.offset(vec2(90., 0.)),
+            ..place
+        };
+        f.hold(A, dragged(labelled(low)));
+        f.hold(B, dragged(mid));
+        f.finish();
+        let home = [(A, labelled(low)), (B, mid)];
+        for now in [0.1, 0.2] {
+            let (_, flown) = frame(&mut f, now, &home);
+            assert_eq!(flown[0].label, Some(3.));
+        }
+    }
+
+    #[test]
+    fn a_card_that_turns_as_it_slides_covers_nothing() {
+        let mut f = Flights::default();
+        frame(&mut f, 0.0, &[(A, at(0, 0., 0., false))]);
+        frame(&mut f, 0.1, &[(A, at(0, 0., 5., true))]);
+        assert!(f.covering(A).is_none());
+        frame(&mut f, 0.4, &[(A, at(0, 0., 5., true))]);
+        assert!(f.covering(A).is_some());
     }
 
     #[test]

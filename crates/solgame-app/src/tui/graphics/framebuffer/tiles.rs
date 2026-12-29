@@ -331,6 +331,23 @@ enum ReplyKind {
     Placement,
 }
 fn wait_reply(id: u32, kind: ReplyKind) -> io::Result<bool> {
+    let accepted = read_until(|received| reply(received, id, kind))?;
+    if accepted != Some(true) {
+        // A late reply would be read as typed keys. Every terminal answers this
+        // question, and after all that was asked before it.
+        let mut out = io::stdout().lock();
+        out.write_all(b"\x1b[c")?;
+        out.flush()?;
+        read_until(|received| {
+            let at = received.windows(3).position(|v| v == b"\x1b[?")?;
+            received[at..].contains(&b'c').then_some(())
+        })?;
+    }
+    Ok(accepted == Some(true))
+}
+
+/// Read from the terminal until `found` has its answer, or for two seconds.
+fn read_until<T>(found: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
     use rustix::event::{poll, PollFd, PollFlags};
     use std::{
         os::fd::AsFd,
@@ -343,22 +360,22 @@ fn wait_reply(id: u32, kind: ReplyKind) -> io::Result<bool> {
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() || received.len() >= 8192 {
-            return Ok(false);
+            return Ok(None);
         }
         let mut fds = [PollFd::new(&fd, PollFlags::IN)];
         if poll(&mut fds, remaining.as_millis().max(1) as i32)? == 0
             || !fds[0].revents().contains(PollFlags::IN)
         {
-            return Ok(false);
+            return Ok(None);
         }
         let mut bytes = [0u8; 256];
         let count = rustix::io::read(fd, &mut bytes)?;
         if count == 0 {
-            return Ok(false);
+            return Ok(None);
         }
         received.extend_from_slice(&bytes[..count]);
-        if let Some(ok) = reply(&received, id, kind) {
-            return Ok(ok);
+        if let Some(answer) = found(&received) {
+            return Ok(Some(answer));
         }
     }
 }
@@ -374,12 +391,21 @@ pub(super) fn probe(base: u32) -> io::Result<bool> {
         }
     }
     let _owned = Clear(id);
-    let root = RgbaImage::from_pixel(2, 2, terminal_image::Rgba([1, 2, 3, 255]));
+    let root = RgbaImage::from_pixel(48, 48, terminal_image::Rgba([1, 2, 3, 255]));
     {
         let mut out = io::stdout().lock();
         out.write_all(&upload(&root, id, true)?)?;
-        let patch = RgbaImage::from_pixel(1, 1, terminal_image::Rgba([4, 5, 6, 255]));
-        out.write_all(&edit(&patch, id, Rect::new(0, 0, 1, 1), 0)?)?;
+        // More than one chunk: Kitty 0.32 accepts only edits that fit in one,
+        // and leaves the picture black. Noise does not compress.
+        let mut noise = 1u32;
+        let patch = RgbaImage::from_fn(47, 47, |_, _| {
+            noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let [r, g, b, _] = noise.to_be_bytes();
+            terminal_image::Rgba([r, g, b, 255])
+        });
+        let edit = edit(&patch, id, Rect::new(0, 0, 47, 47), 0)?;
+        debug_assert!(edit.windows(4).any(|part| part == b"m=1;"));
+        out.write_all(&edit)?;
         out.flush()?;
     }
     wait_reply(id, ReplyKind::Edit)

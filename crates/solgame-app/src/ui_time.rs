@@ -10,6 +10,8 @@ thread_local! {
 }
 
 pub(super) fn begin(ticks: &mut FrameTicks<'_>) -> FrameTime {
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::frame_pacing::limit_offscreen();
     let frame = ticks.next_frame();
     FRAME.set(frame);
     frame

@@ -214,7 +214,7 @@ struct PrivateGui {
     _profile: PrivateDir,
 }
 impl PrivateGui {
-    fn start(pixels: (u16, u16), use_gpu: bool) -> Result<Self> {
+    fn start(pixels: (u16, u16), use_gpu: bool, font: FontSize) -> Result<Self> {
         let profile = PrivateDir::new()?;
         // The socket lives inside the already private mode-0700 profile, is
         // used only by the owned child, and never listens on the network.
@@ -228,6 +228,10 @@ impl PrivateGui {
         File::open("/dev/urandom")?.read_exact(&mut cookie)?;
         profile.file("authority")?.write_all(&authority(&cookie))?;
         let screen = format!("{MAX_W}x{MAX_H}x24");
+        // The window limits its cards by their real size. The terminal does not
+        // tell the density, but a line of text is mostly about 4.5 mm high.
+        let dpi = (f32::from(font.height) * 25.4 / 4.5).clamp(96., 300.) as u16;
+        let dpi = dpi.to_string();
         let mut server = OwnedProcess(
             Command::new("Xvfb")
                 .args([
@@ -237,7 +241,7 @@ impl PrivateGui {
                     "0",
                     &screen,
                     "-dpi",
-                    "96",
+                    &dpi,
                     "-nolisten",
                     "tcp",
                     "-terminate",
@@ -668,13 +672,26 @@ impl InputSink for PrivateGui {
             _ if !self.focused => return Ok(()),
             VirtualInput::Action(input) => input,
             VirtualInput::Outside => {
-                if !self.held_mouse.is_empty() || !self.queue.is_empty() {
+                let pressed = |input: &QueuedInput| matches!(input, QueuedInput::Pointer(p) if matches!(p.kind, MouseEventKind::Down(_)));
+                if !self.held_mouse.is_empty() || self.queue.iter().any(pressed) {
                     self.cancel()?;
                 }
                 return Ok(());
             }
             VirtualInput::ProjectionChanged => return self.cancel(),
         };
+        // Each motion of a held button waits a frame, so keep the first and the
+        // latest: the first shows that it was a drag, even back to where it began.
+        let drag = |input: &QueuedInput| matches!(input, QueuedInput::Pointer(p) if matches!(p.kind, MouseEventKind::Drag(_)));
+        let waiting = self
+            .queue
+            .iter()
+            .rev()
+            .take_while(|input| drag(input))
+            .count();
+        if drag(&input) && waiting > 1 {
+            self.queue.pop_back();
+        }
         // Bounded FIFO. Preserve an excursion and return during a fast drag.
         // On overload cancel rather than perform a late unintended move.
         if self.queue.len() >= 64 {
@@ -931,14 +948,14 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         .ok_or("terminal pane is too small")?;
     let request_gpu = std::env::args_os().any(|arg| arg == "--full-gui-gpu");
     let mut gpu_fallback = None;
-    let mut gui = match PrivateGui::start(initial.pixels, request_gpu) {
+    let mut gui = match PrivateGui::start(initial.pixels, request_gpu, font) {
         Ok(gui) => gui,
         Err(error) if request_gpu => {
             // No GUI frame or input has occurred yet. The failed private GPU
             // child/display/profile have already been dropped – software
             // fallback cannot duplicate a previously visible game.
             gpu_fallback = Some(error.to_string());
-            PrivateGui::start(initial.pixels, false).map_err(|e| e.to_string())?
+            PrivateGui::start(initial.pixels, false, font).map_err(|e| e.to_string())?
         }
         Err(error) => return Err(error.to_string()),
     };
@@ -953,12 +970,12 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
             return Ok(Err(error));
         }
     };
+    let mut herdr_failed = None;
     if std::env::args_os().any(|a| a == "--herdr-right-click") {
         use super::super::herdr;
         let context = herdr::Context::detect();
         if let Err(reason) = herdr::configure(context.as_ref(), true, herdr::cli) {
-            gui.shutdown();
-            return Ok(Err(io::Error::other(reason)));
+            herdr_failed = Some(reason);
         }
     }
     let mut output = KittyOutput {
@@ -997,6 +1014,9 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     drop(output);
     drop(terminal);
     drop(gui);
+    if let Some(reason) = herdr_failed {
+        eprintln!("Herdr right-click: {reason}");
+    }
     if let Some(renderer) = renderer {
         eprintln!("Full GUI source: GPU EGL pbuffer, {renderer}");
     } else if let Some(reason) = gpu_fallback {

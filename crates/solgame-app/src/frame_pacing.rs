@@ -8,6 +8,9 @@
 use std::time::Duration;
 
 const IDLE_INTERVAL: Duration = Duration::from_millis(80);
+/// A window shown in a terminal is read about 30 times a second, and nothing
+/// else holds its frames back. Keys are held there for longer than a frame.
+const OFFSCREEN_INTERVAL: Duration = Duration::from_millis(33);
 const ACTIVE_GRACE: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Default)]
@@ -57,11 +60,24 @@ fn remaining(work: Duration) -> Duration {
     IDLE_INTERVAL.saturating_sub(work)
 }
 
+/// The last thing in a frame of any screen, for a window shown in a terminal.
+pub(super) fn limit_offscreen() {
+    if solgame_app::platform::offscreen_child() {
+        thread_local! {
+            static NEXT: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+        }
+        let now = std::time::Instant::now();
+        let next = NEXT.get().unwrap_or(now);
+        std::thread::sleep(next.saturating_duration_since(now));
+        NEXT.set(Some(next.max(now) + OFFSCREEN_INTERVAL));
+    }
+}
+
 /// This module is compiled only for the native window. Browser animation
 /// frames stay unchanged. Pressing during sleep adds at most 80ms of
 /// scheduled waiting (excluding OS scheduling delays and render work).
 pub(super) fn wait(idle: bool, work: Duration) {
-    if idle {
+    if idle && !solgame_app::platform::offscreen_child() {
         let delay = remaining(work);
         if !delay.is_zero() {
             std::thread::sleep(delay);

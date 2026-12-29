@@ -111,22 +111,32 @@ impl PileCascade {
         }
         let board = layout.map(|l| GenericBoard::new(game, l));
         let mut cards = Vec::new();
-        for role in [ZoneRole::Foundation, ZoneRole::Discard, ZoneRole::Waste] {
+        // Many games are won with cards on the columns, or have no foundations.
+        // Only the cards that never came into play stay behind.
+        for role in [
+            ZoneRole::Foundation,
+            ZoneRole::Discard,
+            ZoneRole::Waste,
+            ZoneRole::Tableau,
+            ZoneRole::Pyramid,
+            ZoneRole::Reserve,
+            ZoneRole::Cell,
+        ] {
             for id in game.spec().zones_of(role) {
-                if game.zone(id).is_empty() {
-                    continue;
-                }
-                let origin = board.as_ref().and_then(|b| b.slot(id)).unwrap_or_else(|| {
-                    if role == ZoneRole::Foundation {
-                        crate::ui::table::spider::completed_runs_dest()
-                    } else {
-                        solgame_app::pyramid_board::removed_rect()
-                    }
-                });
-                cards.extend(game.zone(id).iter().rev().map(|c| (c.card, origin)));
-            }
-            if !cards.is_empty() {
-                break;
+                let pile = game.zone(id);
+                let shown = board.as_ref().filter(|b| b.slot(id).is_some());
+                let places = shown.map_or_else(
+                    || {
+                        let aside = if role == ZoneRole::Foundation {
+                            crate::ui::table::spider::completed_runs_dest()
+                        } else {
+                            solgame_app::pyramid_board::removed_rect()
+                        };
+                        vec![aside; pile.len()]
+                    },
+                    |b| b.card_rects(game, id),
+                );
+                cards.extend(pile.iter().map(|c| c.card).zip(places).rev());
             }
         }
         Self::of(cards, style)
@@ -216,6 +226,21 @@ fn every_animation_brings_all_cards_out_and_lets_them_leave() {
     }
     let names = (0..4).map(|n| Style::Random.pick(n));
     assert_eq!(names.collect::<Vec<_>>(), Style::ALL[..4]);
+}
+
+#[test]
+fn cards_on_the_columns_leave_from_where_they_lie() {
+    use solgame_core::engine::registry;
+    let layout = BoardLayout::KLONDIKE;
+    let game = registry::lookup_str("spidercells").unwrap();
+    let game = game.start(5).unwrap();
+    let show = PileCascade::new(&game, Some(layout), Style::Falling, false);
+    assert_eq!(show.cards.len(), 52);
+    let board = GenericBoard::new(&game, layout);
+    let column = game.spec().first_of(ZoneRole::Tableau).unwrap();
+    let cards = game.zone(column).iter().map(|c| c.card);
+    let lie: Vec<_> = cards.zip(board.card_rects(&game, column)).rev().collect();
+    assert_eq!(show.cards[..lie.len()], lie);
 }
 
 #[test]

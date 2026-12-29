@@ -1,6 +1,6 @@
 //! Linux-only experimental bridge for the *whole* existing window renderer.
 //! No second game/controller, no terminal-specific menus/dialogs. The GUI
-//! owns a disposable private X11 display; this layer only transfers its pixels
+//! has a private X11 display; this layer only transfers its pixels
 //! and translates terminal input. The opt-in GPU source uses a hardware EGL
 //! pbuffer and direct request/reply pixel transfer; Xvfb supplies only input
 //! events in that mode, while the known software path remains available.
@@ -62,8 +62,8 @@ const FRAME_TIME: Duration = Duration::from_millis(33); // at most ~30 latest-fr
 const KEY_HOLD: Duration = Duration::from_millis(45); // GUI observes press and modifiers in a real frame
 const AUTH_NAME: &[u8] = b"MIT-MAGIC-COOKIE-1";
 
-// A fresh private directory contains Xauthority and the complete temporary
-// player profile. There is deliberately no import or copy-back to real saves.
+// Holds only what the hidden window's display needs. Saves, history and settings
+// are the player's own, as in a second window of Solgame.
 struct PrivateDir(PathBuf);
 impl PrivateDir {
     fn new() -> io::Result<Self> {
@@ -74,11 +74,9 @@ impl PrivateDir {
         ));
         fs::DirBuilder::new().mode(0o700).create(&path)?;
         let owned = Self(path);
-        for name in ["home", "config", "data", "cache", "state", "run"] {
-            fs::DirBuilder::new()
-                .mode(0o700)
-                .create(owned.0.join(name))?;
-        }
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(owned.0.join("run"))?;
         Ok(owned)
     }
     fn file(&self, name: &str) -> io::Result<File> {
@@ -211,14 +209,14 @@ struct PrivateGui {
     child: OwnedProcess,
     _lifeline: ChildStdin,
     _server: OwnedProcess,
-    _profile: PrivateDir,
+    _files: PrivateDir,
 }
 impl PrivateGui {
     fn start(pixels: (u16, u16), use_gpu: bool, font: FontSize) -> Result<Self> {
-        let profile = PrivateDir::new()?;
-        // The socket lives inside the already private mode-0700 profile, is
+        let files = PrivateDir::new()?;
+        // The socket lives inside the private mode-0700 directory, is
         // used only by the owned child, and never listens on the network.
-        let gpu_socket = profile.0.join("frame.sock");
+        let gpu_socket = files.0.join("frame.sock");
         let listener = if use_gpu {
             Some(GpuListener::bind(&gpu_socket)?)
         } else {
@@ -226,7 +224,7 @@ impl PrivateGui {
         };
         let mut cookie = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut cookie)?;
-        profile.file("authority")?.write_all(&authority(&cookie))?;
+        files.file("authority")?.write_all(&authority(&cookie))?;
         let screen = format!("{MAX_W}x{MAX_H}x24");
         // The window limits its cards by their real size. The terminal does not
         // tell the density, but a line of text is mostly about 4.5 mm high.
@@ -247,10 +245,10 @@ impl PrivateGui {
                     "-terminate",
                     "-auth",
                 ])
-                .arg(profile.0.join("authority"))
+                .arg(files.0.join("authority"))
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
-                .stderr(profile.file("xvfb.log")?)
+                .stderr(files.file("xvfb.log")?)
                 .spawn()?,
         );
         let stdout = server.0.stdout.take().ok_or("no Xvfb display pipe")?;
@@ -324,7 +322,7 @@ impl PrivateGui {
         }
         command
             .env("DISPLAY", format!(":{display}"))
-            .env("XAUTHORITY", profile.0.join("authority"))
+            .env("XAUTHORITY", files.0.join("authority"))
             .env("SOLGAME_PRIVATE_GUI_CHILD", "1")
             .env(
                 "SOLGAME_PRIVATE_GUI_SIZE",
@@ -351,21 +349,12 @@ impl PrivateGui {
         } else {
             command.env_remove("MINIQUAD_OFFSCREEN_FRAME_SOCKET");
         }
-        for (var, folder) in [
-            ("HOME", "home"),
-            ("XDG_CONFIG_HOME", "config"),
-            ("XDG_DATA_HOME", "data"),
-            ("XDG_CACHE_HOME", "cache"),
-            ("XDG_STATE_HOME", "state"),
-            ("XDG_RUNTIME_DIR", "run"),
-        ] {
-            command.env(var, profile.0.join(folder));
-        }
+        command.env("XDG_RUNTIME_DIR", files.0.join("run"));
         let mut child = OwnedProcess(
             command
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
-                .stderr(profile.file("gui.log")?)
+                .stderr(files.file("gui.log")?)
                 .spawn()?,
         );
         let lifeline = child.0.stdin.take().ok_or("no private GUI lifeline")?;
@@ -444,7 +433,7 @@ impl PrivateGui {
             child,
             _lifeline: lifeline,
             _server: server,
-            _profile: profile,
+            _files: files,
         })
     }
     // Resize the same actual GUI window within the bounded private Xvfb
@@ -917,8 +906,8 @@ fn latest_font(fallback: FontSize) -> FontSize {
 }
 
 /// Err is only pre-play unavailability (safe to fall back to ordinary text).
-/// Once a real GUI is visible, any failure ends its disposable session rather
-/// than silently starting a second game/controller in another profile.
+/// Once a real GUI is visible, any failure ends the session rather
+/// than silently starting a second game.
 pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     let mut terminal = TerminalGuard::new().map_err(|e| e.to_string())?;
     let graphics = Graphics::detect(false).map_err(str::to_owned)?;
@@ -952,7 +941,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         Ok(gui) => gui,
         Err(error) if request_gpu => {
             // No GUI frame or input has occurred yet. The failed private GPU
-            // child/display/profile have already been dropped – software
+            // child/display have already been dropped – software
             // fallback cannot duplicate a previously visible game.
             gpu_fallback = Some(error.to_string());
             PrivateGui::start(initial.pixels, false, font).map_err(|e| e.to_string())?
@@ -988,7 +977,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     // placements. Herdr may ACK a huge unforwardable image; our bounded bands
     // are essential in addition to this check. On parser rejection, retain
     // the same GUI/controller but switch to its known full-frame transport.
-    let result = (|| -> Result<()> {
+    let result = (|| -> Result<bool> {
         if matches!(output.images, Images::Dirty(_)) {
             thread::sleep(KEY_HOLD);
             let now = Instant::now();
@@ -1009,6 +998,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         }
         play(&mut gui, &mut output, initial, font, &stop)
     })();
+    let restart = matches!(result, Ok(true));
     gui.shutdown();
     let stats = std::mem::take(&mut output.stats);
     drop(output);
@@ -1016,6 +1006,14 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
     drop(gui);
     if let Some(reason) = herdr_failed {
         eprintln!("Herdr right-click: {reason}");
+    }
+    if restart {
+        eprintln!("Start Solgame again to use the changes.");
+    }
+    if std::env::var_os("SOLGAME_FRAME_STATS").is_none() {
+        return Ok(result
+            .map(drop)
+            .map_err(|e| io::Error::other(e.to_string())));
     }
     if let Some(renderer) = renderer {
         eprintln!("Full GUI source: GPU EGL pbuffer, {renderer}");
@@ -1032,7 +1030,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         );
     }
     eprintln!(
-        "Full GUI terminal (disposable profile): {:.2?}, {} captures, {} frames sent, {} identical skipped, {}/{} dirty/total tiles, {} graphics wire bytes (headers included), read {:.2?}, encode/send {:.2?}",
+        "Full GUI terminal: {:.2?}, {} captures, {} frames sent, {} identical skipped, {}/{} dirty/total tiles, {} graphics wire bytes (headers included), read {:.2?}, encode/send {:.2?}",
         started.elapsed(),
         stats.read,
         stats.sent,
@@ -1043,15 +1041,18 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         stats.read_time,
         stats.present_time
     );
-    Ok(result.map_err(|e| io::Error::other(e.to_string())))
+    Ok(result
+        .map(drop)
+        .map_err(|e| io::Error::other(e.to_string())))
 }
+/// True when the window asked to be started again.
 fn play(
     gui: &mut impl OffscreenSession,
     output: &mut KittyOutput<'_>,
     initial: Projection,
     font: FontSize,
     stop: &StopSignals,
-) -> Result<()> {
+) -> Result<bool> {
     let mut projection = Some(initial);
     let mut next = Instant::now();
     while !stop.requested() && gui.exit_status()?.is_none() {
@@ -1064,7 +1065,7 @@ fn play(
             let input = event::read()?;
             if matches!(input,Event::Key(k) if k.code==KeyCode::Char('c')&&k.modifiers.contains(KeyModifiers::CONTROL))
             {
-                return Ok(());
+                return Ok(false);
             }
             if matches!(input, Event::Resize(..)) {
                 gui.cancel()?;
@@ -1078,7 +1079,12 @@ fn play(
                 }
                 if projection.is_none() {
                     output.terminal.terminal.draw(|frame| {
-                        frame.render_widget(ratatui::widgets::Paragraph::new("Full GUI: resize the pane, or Ctrl+C to exit the disposable session."),frame.area())
+                        frame.render_widget(
+                            ratatui::widgets::Paragraph::new(
+                                "Full GUI: resize the pane, or Ctrl+C to quit.",
+                            ),
+                            frame.area(),
+                        )
                     })?;
                 }
                 next = Instant::now() + KEY_HOLD;
@@ -1128,11 +1134,14 @@ fn play(
         thread::sleep(Duration::from_millis(5));
     }
     if let Some(status) = gui.exit_status()? {
+        if status.code() == Some(solgame_app::platform::PRIVATE_GUI_RESTART) {
+            return Ok(true);
+        }
         if !status.success() {
             return Err(format!("private GUI exited with {status}").into());
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 #[cfg(test)]

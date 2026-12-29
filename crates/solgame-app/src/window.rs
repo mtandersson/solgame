@@ -431,17 +431,24 @@ pub(super) fn generic_layout(active: &GenericTable) -> solgame_app::board::Board
 impl Hints {
     fn render(
         &mut self,
-        request: bool,
+        request: Option<HintRequest>,
         game: &RuleGame,
         layout: solgame_app::board::BoardLayout,
         waste: Option<Rect>,
     ) {
         self.update(request, game);
-        self.fresh |= screen_reader::ENABLED && request;
+        self.fresh |= screen_reader::ENABLED && request.is_some();
         if self.position.is_none() {
             return;
         }
-        if let Some(&hint) = self.actions.get(self.index) {
+        if self.all {
+            if !ui::table::draw_all_hints(game, layout, waste, &self.actions) {
+                chrome::message(
+                    "Super hint: the best of many. The same number goes together. M hides them.",
+                );
+                return;
+            }
+        } else if let Some(&hint) = self.actions.get(self.index) {
             draw_hint(game, layout, waste, hint);
         }
         chrome::message(self.message(game));
@@ -1992,15 +1999,22 @@ async fn window() {
             present().await;
             continue;
         }
-        let request_hint = !pause
-            && !victory_busy
-            && !deal_motion.active()
-            && (is_key_pressed(chrome::Tool::Hint.code())
-                || left_pressed && chrome::Tool::Hint.rect().contains(mouse));
-        if request_hint {
+        let request_hint = if pause || victory_busy || deal_motion.active() {
+            None
+        } else if menu.tool == Some(chrome::Tool::AllHints)
+            || is_key_pressed(chrome::Tool::AllHints.code())
+        {
+            Some(HintRequest::All)
+        } else {
+            (is_key_pressed(chrome::Tool::Hint.code())
+                || left_pressed && chrome::Tool::Hint.rect().contains(mouse))
+            .then_some(HintRequest::Next)
+        };
+        if request_hint.is_some() {
             table.stop_finish();
         }
-        let left_pressed = left_pressed && !request_hint && !clicks.repeats_move(now, mouse);
+        let left_pressed =
+            left_pressed && request_hint.is_none() && !clicks.repeats_move(now, mouse);
         let mode_key = is_key_pressed(chrome::Tool::Change.code())
             || (left_pressed && MODE_RECT.contains(mouse));
         if klondike_family(&table.game) && !is_key_pressed(KeyCode::Escape) && mode_key {
@@ -2114,7 +2128,7 @@ async fn window() {
                     || input.right_down
                     || input.right_released
                     || input.key_count > 0
-                    || input.request_hint
+                    || input.request_hint.is_some()
                     || !get_keys_down().is_empty()
                     || is_mouse_button_down(MouseButton::Middle)
                     || generic_down.is_some()

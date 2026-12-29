@@ -64,6 +64,7 @@ pub fn header() {
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
     note_shown(Tool::CopyState);
+    note_shown(Tool::AllHints);
     note_shown(Tool::Pause);
     note_shown(Tool::Overview);
     note_shown(Tool::Practice);
@@ -696,6 +697,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Piles
         | Tool::Overview
         | Tool::Practice
+        | Tool::AllHints
         | Tool::Demo
         | Tool::Daily
         | Tool::Series

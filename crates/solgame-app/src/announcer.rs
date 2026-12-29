@@ -149,9 +149,56 @@ pub fn pile_phrase(game: &RuleGame, zone: ZoneId) -> String {
     }
 }
 
+/// Every hint in turn, best first.
+pub fn all_hints_phrase(game: &RuleGame, hints: &[Action]) -> String {
+    let moves: Vec<_> = hints
+        .iter()
+        .map(|&hint| hint_words(game, hint).unwrap_or_else(|| action_words(game, hint)))
+        .collect();
+    let count = plural(moves.len(), "hint", "hints");
+    format!("{count}: {}.", moves.join("; "))
+}
+
+/// A hint that [`hint_words`] has no words for: it is about hidden cards, about the
+/// stock, or about more than the last cards of its piles.
+fn action_words(game: &RuleGame, hint: Action) -> String {
+    let open = |zone: ZoneId, index: usize| {
+        let card = game.zone(zone).get(index).filter(|card| card.face_up);
+        let name = card.map_or_else(|| "a face-down card".into(), |card| card_name(card.card));
+        format!("{name} from {}", zone_phrase(game, zone))
+    };
+    let last = |zone: ZoneId| open(zone, game.zone(zone).len().saturating_sub(1));
+    match hint {
+        Action::Draw | Action::DealRow => "use the stock".into(),
+        Action::Fill => "fill the grid".into(),
+        Action::Redeal => "redeal".into(),
+        Action::RemoveGroup(group) => {
+            let cards: Vec<_> = group.as_slice().iter().map(|&zone| last(zone)).collect();
+            cards.join(" and ")
+        }
+        Action::ExtractBuried { from, index, to } => {
+            let card = open(from, index.into());
+            format!("{card} to {}", zone_phrase(game, to))
+        }
+        Action::TurnLastReserve(zone) | Action::TurnUp(zone) => {
+            format!("turn up a card, {}", zone_phrase(game, zone))
+        }
+        Action::Move { from, to, count } | Action::CompoundMove { from, to, count } => {
+            let first = game.zone(from).len().saturating_sub(count.into());
+            format!("{} to {}", open(from, first), zone_phrase(game, to))
+        }
+        Action::Pair(a, b) => format!("{} and {}", last(a), last(b)),
+        Action::Remove(zone) => last(zone),
+    }
+}
+
 /// Which cards a hint points at. The arrow on the screen shows the same, and
 /// neither tells what lies face down.
 pub fn hint_phrase(game: &RuleGame, hint: Action) -> Option<String> {
+    hint_words(game, hint).map(|what| format!("Hint: {what}."))
+}
+
+fn hint_words(game: &RuleGame, hint: Action) -> Option<String> {
     let card = |zone: ZoneId, count: u8| {
         let cards = game.zone(zone);
         let at = cards.len().checked_sub(count.into())?;
@@ -159,15 +206,14 @@ pub fn hint_phrase(game: &RuleGame, hint: Action) -> Option<String> {
         let place = zone_phrase(game, zone);
         Some(format!("{} from {place}", card_name(card.card)))
     };
-    let what = match hint {
+    Some(match hint {
         Action::Move { from, count, to } | Action::CompoundMove { from, count, to } => {
             format!("{} to {}", card(from, count)?, zone_phrase(game, to))
         }
         Action::Pair(a, b) => format!("{} and {}", card(a, 1)?, card(b, 1)?),
         Action::Remove(zone) => card(zone, 1)?,
         _ => return None,
-    };
-    Some(format!("Hint: {what}."))
+    })
 }
 
 /// What a player hears on landing at `index` (bottom is 0) of `zone`.
@@ -667,6 +713,11 @@ mod tests {
         };
         assert_eq!(hint_phrase(&g, hidden), None);
         assert_eq!(hint_phrase(&g, Action::Draw), None);
+        assert_eq!(
+            all_hints_phrase(&g, &[home(third), hidden, Action::Draw]),
+            "3 hints: Ace of hearts from column 3 to hearts foundation; \
+             a face-down card from column 3 to column 1; use the stock."
+        );
         g.apply(home(third)).unwrap();
         g.apply(home(fourth)).unwrap();
         // The focus stood on the ace.

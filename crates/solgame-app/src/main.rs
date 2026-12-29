@@ -87,11 +87,20 @@ fn replacement_allowed(game: &RuleGame, action: Action, confirm: Option<Action>)
         || !asks_before_leaving(game)
         || (action == Action::New && game.outcome() == GenericOutcome::Stuck)
 }
+/// What the player asked for with the Hint and Super hint commands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HintRequest {
+    Next,
+    /// Every hint at once, or none again.
+    All,
+}
 #[derive(Default)]
 struct Hints {
     position: Option<RuleGame>,
     actions: Vec<EngineAction>,
     index: usize,
+    /// All of `actions` are shown, not only the one at `index`.
+    all: bool,
     /// Asked for by the last command, so a screen reader says it.
     fresh: bool,
 }
@@ -99,23 +108,34 @@ impl Hints {
     fn clear(&mut self) {
         *self = Self::default();
     }
-    fn update(&mut self, request: bool, game: &RuleGame) {
+    fn update(&mut self, request: Option<HintRequest>, game: &RuleGame) {
         if self.position.as_ref().is_some_and(|p| p != game) {
             self.clear();
         }
-        if request {
-            if self.position.is_none() {
-                self.position = Some(game.clone());
-                self.actions = solgame_core::engine::assist::hints(game);
-            } else if !self.actions.is_empty() {
-                self.index = (self.index + 1) % self.actions.len();
-            }
+        let Some(request) = request else {
+            return;
+        };
+        let all = request == HintRequest::All;
+        if all && self.all {
+            self.clear();
+        } else if self.position.is_none() {
+            self.position = Some(game.clone());
+            self.actions = solgame_core::engine::assist::hints(game);
+        } else if !all && !self.all && !self.actions.is_empty() {
+            self.index = (self.index + 1) % self.actions.len();
         }
+        self.all = all && self.position.is_some();
     }
     /// The hint in words, until the next command.
     fn spoken(&self, game: &RuleGame) -> Option<String> {
         if !self.fresh || self.position.as_ref() != Some(game) {
             return None;
+        }
+        if self.all && !self.actions.is_empty() {
+            return Some(solgame_app::announcer::all_hints_phrase(
+                game,
+                &self.actions,
+            ));
         }
         let hint = self.actions.get(self.index);
         hint.and_then(|&hint| solgame_app::announcer::hint_phrase(game, hint))
@@ -131,7 +151,13 @@ impl Hints {
                 "No legal moves left."
             };
         };
-        if hint == EngineAction::Fill {
+        if self.all {
+            if matches!(hint, EngineAction::Pair(..) | EngineAction::RemoveGroup(_)) {
+                "Super hint: cards with the same number go together. M hides them."
+            } else {
+                "Super hint: each card has its own number and color. M hides them."
+            }
+        } else if hint == EngineAction::Fill {
             "Hint: Fill the grid (D)."
         } else if matches!(hint, EngineAction::RemoveGroup(_)) {
             "Hint: select the marked cards, then click Discard or press Enter."

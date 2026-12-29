@@ -112,6 +112,7 @@ struct Look {
     head: f32,
 }
 
+const INK: Color = Color::new(0.06, 0.05, 0.03, 1.);
 const GOLD: Color = Color::new(1., 0.824, 0.38, 1.);
 
 fn look() -> Look {
@@ -136,6 +137,45 @@ fn look() -> Look {
 
 fn contrast() -> bool {
     crate::view_options::current().contrast
+}
+
+/// Colours that tell hints shown together apart. A number goes with each, since
+/// colours come back and not everyone can tell them apart.
+const MANY: [Color; 8] = [
+    GOLD,
+    Color::new(0.47, 0.8, 1., 1.),
+    Color::new(1., 0.56, 0.72, 1.),
+    Color::new(0.68, 0.95, 0.4, 1.),
+    Color::new(0.8, 0.68, 1., 1.),
+    Color::new(1., 0.62, 0.3, 1.),
+    Color::new(0.4, 0.95, 0.87, 1.),
+    Color::new(0.96, 0.96, 0.96, 1.),
+];
+
+fn numbered(number: usize) -> Color {
+    MANY[(number - 1) % MANY.len()]
+}
+
+/// Mark a card that hint `number` of several is about.
+pub fn mark_numbered(card: Rect, number: usize) {
+    if contrast() {
+        crate::frame(card, INK);
+        let inner = Rect::new(card.x + 3., card.y + 3., card.w - 6., card.h - 6.);
+        crate::frame(inner, numbered(number));
+    } else {
+        glow(card, numbered(number));
+    }
+}
+
+/// How far a badge reaches from its middle.
+pub const BADGE: f32 = 9.;
+
+/// The number of one hint of several, in its colour.
+pub fn badge(at: Vec2, number: usize) {
+    draw_circle(at.x, at.y, BADGE + 1.5, INK);
+    draw_circle(at.x, at.y, BADGE, numbered(number));
+    let size = if number < 10 { 15. } else { 12. };
+    crate::centered(&number.to_string(), at.x, at.y + size * 0.35, size, INK);
 }
 
 /// Mark a card that a hint is about.
@@ -191,7 +231,24 @@ fn head(tip: Vec2, dir: Vec2, length: f32, grow: f32, soft: f32, color: Color) {
 
 /// An arrow along `points`, which are at least two, with a soft shadow.
 pub fn arrow(points: &[Vec2]) {
-    let look = look();
+    arrow_as(points, look());
+}
+
+/// The arrow of hint `number` of several.
+pub fn arrow_numbered(points: &[Vec2], number: usize) {
+    let fill = numbered(number);
+    let edge = INK;
+    arrow_as(
+        points,
+        Look {
+            fill,
+            edge,
+            ..look()
+        },
+    );
+}
+
+fn arrow_as(points: &[Vec2], look: Look) {
     let tip = points[points.len() - 1];
     // A short arrow is smaller as a whole, not only shorter.
     let scale = (points[0].distance(tip) / 45.).clamp(0.55, 1.);

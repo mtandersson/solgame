@@ -29,12 +29,16 @@ impl Pile {
 
     /// The upright box around the whole pile.
     fn bounds(&self) -> Rect {
-        self.cards
-            .iter()
-            .map(|&card| dial::bounds(card, self.angle))
-            .reduce(|a, b| a.combine_with(b))
-            .expect("a pile has a card or a slot")
+        around(
+            self.cards
+                .iter()
+                .map(|&card| dial::bounds(card, self.angle)),
+        )
     }
+}
+
+fn around(areas: impl Iterator<Item = Rect>) -> Rect {
+    areas.reduce(|a, b| a.combine_with(b)).unwrap_or_default()
 }
 
 pub struct Map {
@@ -149,11 +153,7 @@ impl Map {
     }
 
     pub fn bounds(&self) -> Rect {
-        self.piles
-            .iter()
-            .map(Pile::bounds)
-            .reduce(|a, b| a.combine_with(b))
-            .unwrap()
+        around(self.piles.iter().map(Pile::bounds))
     }
 
     /// The legend in reading order, with positions for readers who
@@ -162,13 +162,8 @@ impl Map {
         let bounds = self.bounds();
         let mut bands = [Vec::new(), Vec::new(), Vec::new()];
         for (role, name) in self.key() {
-            let area = self
-                .piles
-                .iter()
-                .filter(|p| p.role == role)
-                .map(Pile::bounds)
-                .reduce(|a, b| a.combine_with(b))
-                .unwrap();
+            let piles = self.piles.iter().filter(|p| p.role == role);
+            let area = around(piles.map(Pile::bounds));
             let y = (area.center().y - bounds.y) / bounds.h;
             let index = if y < 0.36 {
                 0
@@ -233,7 +228,7 @@ impl Map {
         for (i, (role, name)) in key.iter().enumerate() {
             let piles = self.piles.iter().filter(|p| p.role == *role);
             let centres: Vec<Vec2> = piles
-                .map(|pile| project(*pile.cards.last().unwrap()).center())
+                .filter_map(|pile| Some(project(*pile.cards.last()?).center()))
                 .collect();
             let free = |at: &Vec2| {
                 at.y >= area.y + 10.

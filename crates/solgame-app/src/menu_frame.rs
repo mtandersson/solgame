@@ -235,12 +235,14 @@ impl MenuFrame<'_> {
             });
         }
         Ok(match tool {
-            Tool::Practice => Dialog::Practice(practice::Practice::new()),
+            Tool::Practice => Dialog::Practice(
+                practice::Practice::new().ok_or("Can't start practice right now.")?,
+            ),
             Tool::Demo => {
                 let scoring = self.table.next_scoring();
-                Dialog::Demo(demo::Demo::new(variant.title().into(), move |seed| {
-                    new_table(variant, seed, scoring)
-                }))
+                let deal = move |seed| new_table(variant, seed, scoring).ok();
+                let demo = demo::Demo::new(variant.title().into(), deal);
+                Dialog::Demo(demo.ok_or("Can't start the demo right now.")?)
             }
             Tool::Overview => Dialog::Overview,
             Tool::Pause => Dialog::Paused(Default::default()),

@@ -192,7 +192,10 @@ impl StartScreen<'_> {
                 let open = PastDeals::open(self.last_played(), summary, self.history);
                 Dialog::PastDeals(Box::new(open))
             }
-            Tool::Practice => Dialog::Practice(practice::Practice::new()),
+            Tool::Practice => match practice::Practice::new() {
+                Some(example) => Dialog::Practice(example),
+                None => return Step::Stay,
+            },
             Tool::Daily => menu_frame::daily_dialog(self.history),
             Tool::Series => menu_frame::series_dialog(self.table, self.last_played()),
             Tool::Backup => menu_frame::backup_dialog(None),
@@ -303,6 +306,14 @@ impl StartScreen<'_> {
             CatalogAction::KeepOpen => return Step::Stay,
             CatalogAction::Replace(variant) => variant,
         };
+        let seed = self.table.game.seed();
+        let fresh = match new_table(variant, seed, self.table.next_scoring()) {
+            Ok(fresh) => fresh,
+            Err(error) => {
+                self.notice = Some(error);
+                return Step::Stay;
+            }
+        };
         if view_options::current().autosave {
             let id = autosave::id(variant, self.look.scoring);
             let slot = Store::for_game(id).map_err(|e| e.to_string());
@@ -323,8 +334,7 @@ impl StartScreen<'_> {
                 eprintln!("Keeping unreadable save for {id}: {error}");
             }
         }
-        let seed = self.table.game.seed();
-        launch_deal(self.table, variant, seed);
+        *self.table = fresh;
         Step::Leave(Start::Fresh)
     }
 

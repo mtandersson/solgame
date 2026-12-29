@@ -180,10 +180,10 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let store = Store::new(dir.join("manual"));
     let mut table = solgame_app::generic_table::GenericTable::new("klondike-draw1", 0).unwrap();
     for &game in SpecGame::all().iter() {
-        launch_deal(&mut table, game, 5);
+        launch_deal(&mut table, game, 5).unwrap();
         // A deal of a small grid, such as Suit Elevens, can have no moves at all.
         if table.game.legal_actions().is_empty() {
-            launch_deal(&mut table, game, 6);
+            launch_deal(&mut table, game, 6).unwrap();
         }
         let opening = table.game.clone();
         assert_eq!(opening.spec().id, game.spec().id);
@@ -205,7 +205,7 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
         let records = history.as_ref().unwrap();
         assert!(records.record(win)?);
         let replay = replay_game(win.deal).unwrap();
-        launch_deal(&mut table, replay, win.deal.seed);
+        launch_deal(&mut table, replay, win.deal.seed).unwrap();
         assert_eq!(table.game, opening);
         let (fresh, _) = table.attempt_state();
         assert_ne!(fresh, old_id);

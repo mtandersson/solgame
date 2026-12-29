@@ -13,7 +13,7 @@ use solgame_app::{
     generic_board::GenericBoard,
     stock_display::StockAmounts,
 };
-use solgame_core::engine::{assist, registry, Action, CardState, Game as _, RuleGame, ZoneRole};
+use solgame_core::engine::{assist, Action, CardState, Game as _, RuleGame, ZoneRole};
 
 /// Whether a letter was pressed on its own, as the menus show it.
 pub fn shortcut(key: KeyCode) -> bool {
@@ -71,18 +71,15 @@ pub struct Practice {
     revealing: bool,
 }
 impl Practice {
-    pub fn new() -> Self {
-        let game = registry::lookup(&SpecGame::DRAW_ONE.spec().id)
-            .unwrap()
-            .start(5)
-            .unwrap();
-        Self {
+    pub fn new() -> Option<Self> {
+        let game = SpecGame::DRAW_ONE.entry().start(5).ok()?;
+        Some(Self {
             game,
             step: 0,
             playing: false,
             elapsed: 0.,
             revealing: false,
-        }
+        })
     }
     fn hint(&self) -> Option<Action> {
         let example = &LESSON.get(self.step)?.0;
@@ -109,7 +106,10 @@ impl Practice {
             self.playing = false;
         } else if toggle {
             if self.step == LESSON.len() {
-                *self = Self::new();
+                match Self::new() {
+                    Some(new) => *self = new,
+                    None => return,
+                }
             }
             self.playing = !self.playing;
             self.elapsed = 0.;
@@ -121,8 +121,10 @@ impl Practice {
         }
         if single || self.elapsed >= 3.5 {
             self.elapsed = 0.;
-            if let Some(action) = self.hint() {
-                self.game.apply(action).expect("legal lesson hint");
+            if self
+                .hint()
+                .is_some_and(|hint| self.game.apply(hint).is_ok())
+            {
                 self.step += 1;
             }
             if self.step == LESSON.len() {
@@ -160,7 +162,7 @@ impl Practice {
                         ZoneRole::Foundation if cards.is_empty() => return None,
                         ZoneRole::Foundation => "Foundation".into(),
                         ZoneRole::Stock => "Stock".into(),
-                        _ => unreachable!(),
+                        _ => return None,
                     };
                     Some((name, cards))
                 })
@@ -341,7 +343,7 @@ impl Practice {
 
 #[test]
 fn practice_controls_follow_legal_hints() {
-    let mut p = Practice::new();
+    let mut p = Practice::new().unwrap();
     p.update(true, false, 0.);
     p.update(false, false, 3.5);
     assert_eq!(p.step, 1);
@@ -363,7 +365,7 @@ fn practice_controls_follow_legal_hints() {
 
 #[test]
 fn practice_reveal_is_read_only_and_fits_each_lesson_position() {
-    let mut p = Practice::new();
+    let mut p = Practice::new().unwrap();
     for step in 0..=LESSON.len() {
         assert!(!p.revealing);
         let game = p.game.clone();

@@ -216,7 +216,7 @@ pub(super) fn polygons(theme: BackTheme) -> Vec<Polygon> {
         BackTheme::Sunburst => sunburst(),
         BackTheme::Leaves => leaves(),
         BackTheme::Snowflakes => snowflakes(),
-        _ => unreachable!("only patterned backs are made here"),
+        _ => return Vec::new(),
     };
     pattern.polygons
 }

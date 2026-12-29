@@ -3,6 +3,7 @@
 //! itself for smaller cards, so zooming back and forth draws nothing again.
 use super::FaceTheme;
 use macroquad::prelude::*;
+use solgame_app::card_art::english_index as place;
 use solgame_core::{Card, Suit};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::{
@@ -13,10 +14,6 @@ use std::{
     cell::{Cell, RefCell},
     mem::ManuallyDrop,
 };
-
-fn place(card: Card) -> usize {
-    solgame_app::card_art::english_index(card).expect("English pattern face is not a joker")
-}
 
 struct Entry {
     width: u16,
@@ -284,7 +281,7 @@ fn resolution(index: usize, pixels: f32) -> Option<u16> {
 pub(super) fn draw_face(r: Rect, card: Card) -> bool {
     let coloured = matches!(card.suit, Suit::Diamonds | Suit::Clubs);
     let four = coloured && crate::appearance::four_colour_suits();
-    draw(r, place(card), four.then_some(card))
+    place(card).is_some_and(|index| draw(r, index, four.then_some(card)))
 }
 
 /// One of the backs, in the order of `backs::PRINTS`.
@@ -360,7 +357,7 @@ mod tests {
             for rank in [Rank::ALL[0], Rank::ALL[9], Rank::ALL[11]] {
                 let card = Card { suit, rank };
                 let image = raster(Job {
-                    index: place(card),
+                    index: place(card).unwrap(),
                     width: 512,
                     tint: Some(card),
                 })
@@ -390,7 +387,7 @@ mod tests {
             rank: Rank::ALL[2],
         };
         let jobs = [256, 512].map(|width| Job {
-            index: place(card),
+            index: place(card).unwrap(),
             width,
             tint: Some(card),
         });
@@ -420,7 +417,7 @@ mod tests {
             suit: Suit::Clubs,
             rank: Rank::ALL[2],
         };
-        let index = place(card);
+        let index = place(card).unwrap();
         let job = Job {
             index,
             width: 256,

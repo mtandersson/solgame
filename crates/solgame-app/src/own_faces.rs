@@ -98,8 +98,8 @@ fn tokens(name: &str) -> Vec<String> {
         if new || !c.is_alphanumeric() {
             tokens.push(String::new());
         }
-        if c.is_alphanumeric() {
-            tokens.last_mut().unwrap().extend(c.to_lowercase());
+        if let Some(token) = tokens.last_mut().filter(|_| c.is_alphanumeric()) {
+            token.extend(c.to_lowercase());
         }
         before = c;
     }

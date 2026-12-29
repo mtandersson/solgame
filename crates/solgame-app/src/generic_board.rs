@@ -234,9 +234,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         | Grid::Gallery
         | Grid::Placed
         | Grid::Pyramids
-        | Grid::Even => {
-            unreachable!("arranged above")
-        }
+        | Grid::Even => return None,
         Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
                 let column = f32::from(column);
@@ -1192,8 +1190,10 @@ impl GenericBoard {
                 self.corners,
             ),
             Some(other) => {
-                let slot = self.layout.slot(other).expect("mapped zones have slots");
-                vec![slot; game.zone(zone).len()]
+                let count = game.zone(zone).len();
+                self.layout
+                    .slot(other)
+                    .map_or(Vec::new(), |slot| vec![slot; count])
             }
             None => Vec::new(),
         }

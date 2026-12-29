@@ -53,7 +53,7 @@ fn round_trip(table: &mut GenericTable) -> io::Result<()> {
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
     store.save_generic(&save)?;
-    launch_deal(table, SpecGame::from_id("klondike-draw1").unwrap(), 1);
+    launch_deal(table, SpecGame::from_id("klondike-draw1").unwrap(), 1).unwrap();
     PreparedCheckpoint::load(&store, &history, false)
         .unwrap()
         .install(table);
@@ -79,7 +79,7 @@ fn replays_from_history(table: &mut GenericTable, id: &str, seed: u64) -> io::Re
     let wins = history.recent()?;
     assert!(replay.request(&wins, true).is_none());
     let (profile, seed) = replay.request(&wins, true).unwrap();
-    launch_deal(table, profile, seed);
+    launch_deal(table, profile, seed).unwrap();
     assert!(same_board(&table.game, &dealt(id, seed)));
     std::fs::remove_dir_all(dir)
 }
@@ -114,7 +114,8 @@ fn bakers_catalog_route_keeps_its_suit_building_through_save_and_replay() -> io:
         &crate::deal_number::ScriptedDealNumbers::new([0]),
         &mut table,
         chosen,
-    );
+    )
+    .unwrap();
     let active = &mut table;
     assert!(same_board(&active.game, &dealt("bakers", 1)));
     assert!(generic_held(active, column(active, 1, 5), Vec2::ZERO).is_some());
@@ -151,7 +152,8 @@ fn eight_off_routes_all_eight_cells_and_preserves_save_and_replay() -> io::Resul
         &crate::deal_number::ScriptedDealNumbers::new([809]),
         &mut table,
         chosen,
-    );
+    )
+    .unwrap();
     let active = &mut table;
     assert!(same_board(&active.game, &dealt("eight-off", 810)));
     assert_eq!(active.focus, column(active, 0, 5));
@@ -227,7 +229,8 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
         &crate::deal_number::ScriptedDealNumbers::new([2]),
         &mut table,
         chosen,
-    );
+    )
+    .unwrap();
     let active = &mut table;
     assert!(same_board(&active.game, &dealt("seahaven-towers", 3)));
     assert_eq!(active.focus, column(active, 0, 4));

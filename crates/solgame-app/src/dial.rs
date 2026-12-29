@@ -48,8 +48,8 @@ pub fn bounds(rect: Rect, angle: f32) -> Rect {
         return rect;
     }
     let corners = corners(rect, angle);
-    let low = corners.into_iter().reduce(Vec2::min).unwrap();
-    let high = corners.into_iter().reduce(Vec2::max).unwrap();
+    let low = corners.into_iter().fold(corners[0], Vec2::min);
+    let high = corners.into_iter().fold(corners[0], Vec2::max);
     Rect::new(low.x, low.y, high.x - low.x, high.y - low.y)
 }
 

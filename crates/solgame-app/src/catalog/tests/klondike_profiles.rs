@@ -43,7 +43,8 @@ pub(super) fn start(id: &str, after: u64) -> GenericTable {
         &crate::deal_number::ScriptedDealNumbers::new([after]),
         &mut table,
         chosen,
-    );
+    )
+    .unwrap();
     assert_eq!(table.game.spec().id.as_str(), id);
     assert_eq!(table.game.seed(), after + 1);
     table
@@ -75,7 +76,7 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
     store.save_generic(&checkpoint)?;
-    launch_deal(table, SpecGame::from_id("freecell").unwrap(), 901);
+    launch_deal(table, SpecGame::from_id("freecell").unwrap(), 901).unwrap();
     PreparedCheckpoint::load(&store, &history, false)
         .unwrap()
         .install(table);
@@ -104,16 +105,16 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     let mut replay = crate::history_replay::Selection::default();
     assert!(replay.request(&wins, true).is_none());
     let (profile, seed) = replay.request(&wins, true).unwrap();
-    launch_deal(table, profile, seed);
+    launch_deal(table, profile, seed).unwrap();
     let opening = GenericTable::new(id, checkpoint.deal.seed)?;
     assert_eq!(table.game, opening.game);
     assert_ne!(table.save()?.attempt, checkpoint.attempt);
     // Restart keeps the deal; New takes the next one of the same game.
     let numbers = crate::deal_number::ScriptedDealNumbers::new([checkpoint.deal.seed]);
-    crate::replace_deal_with(&numbers, table, Action::Restart);
+    crate::replace_deal_with(&numbers, table, Action::Restart).unwrap();
     assert_eq!(numbers.remaining(), 1);
     assert_eq!(table.game, opening.game);
-    crate::replace_deal_with(&numbers, table, Action::New);
+    crate::replace_deal_with(&numbers, table, Action::New).unwrap();
     assert_eq!(numbers.remaining(), 0);
     assert_eq!(table.game.spec().id.as_str(), id);
     assert_eq!(table.game.seed(), checkpoint.deal.seed + 1);

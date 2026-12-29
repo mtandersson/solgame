@@ -42,7 +42,7 @@ fn token(save: &SaveGame) -> String {
     use std::fmt::Write as _;
     let mut text = format!("{HEADER}\n{}\n", save.deal.game);
     for byte in &save.attempt {
-        write!(&mut text, "{byte:02x}").expect("String write");
+        let _ = write!(text, "{byte:02x}");
     }
     text.push('\n');
     text

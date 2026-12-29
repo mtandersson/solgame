@@ -142,7 +142,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         deal_picker::next_title(variant, table.next_scoring()),
         "Klondike Vegas · Draw 3"
     );
-    launch_deal(&mut table, SpecGame::from_id("klondike-draw3").unwrap(), 77);
+    launch_deal(&mut table, SpecGame::from_id("klondike-draw3").unwrap(), 77).unwrap();
     assert_eq!(table.save()?.deal.game.as_str(), VEGAS_DRAW3);
     assert_eq!(table.game.seed(), 77);
     let _ = switch_game_with_autosave(
@@ -438,7 +438,7 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     std::fs::create_dir_all(&path)?;
     std::fs::write(path.join("checkpoint"), &bytes)?;
     let mut table = GenericTable::new("klondike-draw1", 33).unwrap();
-    launch_deal(&mut table, forty_thieves(), 33);
+    launch_deal(&mut table, forty_thieves(), 33).unwrap();
     let before = table.save()?;
     let result = PreparedCheckpoint::load(&store, &history, false);
     assert!(result.is_err());
@@ -463,15 +463,16 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         &deal_number::ScriptedDealNumbers::new([0]),
         &mut legacy,
         forty_thieves(),
-    );
+    )
+    .unwrap();
     assert_eq!(legacy.game.seed(), 1);
-    launch_deal(&mut legacy, forty_thieves(), 33);
+    launch_deal(&mut legacy, forty_thieves(), 33).unwrap();
     let active = &mut legacy;
     active.draw();
     let save = active.save()?;
     store.save_generic(&save)?;
     let saved = PreparedCheckpoint::load(&store, &history, false).map_err(std::io::Error::other)?;
-    launch_deal(&mut legacy, SpecGame::from_id("freecell").unwrap(), 8);
+    launch_deal(&mut legacy, SpecGame::from_id("freecell").unwrap(), 8).unwrap();
     assert_eq!(legacy.game.spec().id.as_str(), "freecell");
     saved.install(&mut legacy);
     let active = &legacy;
@@ -501,7 +502,7 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let first = played.game.legal_actions()[0];
     played.execute(first).unwrap();
     let encoded = played.save()?;
-    launch_deal(&mut legacy, forty_thieves(), 33);
+    launch_deal(&mut legacy, forty_thieves(), 33).unwrap();
     store.save_generic(&encoded)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
@@ -542,7 +543,7 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
     let mut replay = history_replay::Selection::default();
     assert!(replay.request(&[recorded], true).is_none());
     let (profile, seed) = replay.request(&[recorded], true).unwrap();
-    launch_deal(&mut table, profile, seed);
+    launch_deal(&mut table, profile, seed).unwrap();
     let active = &table;
     assert_eq!(active.game.spec().id.as_str(), "spider-2suit");
     assert_eq!(active.game.seed(), recorded.deal.seed);
@@ -575,7 +576,7 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     let mut replay = history_replay::Selection::default();
     assert!(replay.request(&[original], true).is_none());
     let (profile, seed) = replay.request(&[original], true).unwrap();
-    launch_deal(&mut table, profile, seed);
+    launch_deal(&mut table, profile, seed).unwrap();
     let active = &table;
     assert_eq!(active.game.spec().id.as_str(), "golf-non-wrapping");
     assert_eq!(active.game.seed(), original.deal.seed);
@@ -597,14 +598,14 @@ fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
     table.draw();
     let original = table.save().unwrap();
     let numbers = deal_number::ScriptedDealNumbers::new(0..8);
-    replace_catalog_deal_with(&numbers, &mut table, spider_spec("spider-1suit"));
+    replace_catalog_deal_with(&numbers, &mut table, spider_spec("spider-1suit")).unwrap();
     assert_eq!(table.game.seed(), 1);
-    replace_catalog_deal_with(&numbers, &mut table, spider_spec("freecell"));
+    replace_catalog_deal_with(&numbers, &mut table, spider_spec("freecell")).unwrap();
     assert_eq!(table.game.seed(), 2);
-    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_ONE);
+    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_ONE).unwrap();
     assert_eq!(table.game.seed(), 3);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
-    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_THREE);
+    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_THREE).unwrap();
     assert_eq!(table.game.seed(), 4);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::Three));
     let new_attempt = table.save().unwrap();
@@ -615,17 +616,19 @@ fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
         &numbers,
         &mut table,
         SpecGame::from_key("pyramid").expect("the old Pyramid key still resolves"),
-    );
+    )
+    .unwrap();
     assert_eq!(table.game.seed(), 5);
-    replace_catalog_deal_with(&numbers, &mut table, spider_spec("spider-1suit"));
+    replace_catalog_deal_with(&numbers, &mut table, spider_spec("spider-1suit")).unwrap();
     assert_eq!(table.game.seed(), 6);
     replace_catalog_deal_with(
         &numbers,
         &mut table,
         SpecGame::from_key("golf").expect("the old Golf key still resolves"),
-    );
+    )
+    .unwrap();
     assert_eq!(table.game.seed(), 7);
-    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_ONE);
+    replace_catalog_deal_with(&numbers, &mut table, SpecGame::DRAW_ONE).unwrap();
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
     assert_eq!(table.game.seed(), 8);
 }

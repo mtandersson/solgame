@@ -274,7 +274,9 @@ impl Editor {
             let name = same.metadata().name;
             return Verdict::Refused(format!("{name} already plays by these rules."));
         }
-        let game = SpecGame::from_id(entry.id().as_str()).expect("validated own rules");
+        let Some(game) = SpecGame::from_id(entry.id().as_str()) else {
+            return Verdict::Refused("These rules cannot be played.".into());
+        };
         let others = own_rules::saved()
             .into_iter()
             .filter(|named| self.original.is_none_or(|own| own.game != named.game));
@@ -403,12 +405,16 @@ impl Editor {
             self.note = None;
             return Outcome::Open;
         };
-        let named = Named::new(game, &name).expect("validated own rules");
+        // Without rules to store, `change` would delete the old ones.
+        let Some(named) = Named::new(game, &name) else {
+            self.failed = true;
+            return Outcome::Open;
+        };
         let old = self.original.map(|own| own.game);
         match path.map(|path| change(path, old, Some(named))) {
             Some(Ok(list)) => {
                 own_rules::publish(list);
-                Outcome::Show(named.game)
+                Outcome::Show(game)
             }
             _ => {
                 self.failed = true;
@@ -429,8 +435,7 @@ impl Editor {
             Some(Ok(list)) => {
                 own_rules::publish(list);
                 Outcome::Show(
-                    SpecGame::from_id(self.base.id().as_str())
-                        .expect("built-in games are in the library"),
+                    SpecGame::from_id(self.base.id().as_str()).unwrap_or(SpecGame::DRAW_ONE),
                 )
             }
             _ => {

@@ -14,42 +14,34 @@ pub(super) struct Polygon {
     pub(super) points: Vec<Vec2>,
 }
 
-fn read_art(svg: &str) -> Vec<Polygon> {
+/// `None` if there is anything in the drawing that is not understood here.
+fn read_art(svg: &str) -> Option<Vec<Polygon>> {
     let mut polygons = Vec::new();
     for line in svg.lines().map(str::trim) {
         let Some(polygon) = line.strip_prefix("<polygon fill=\"#") else {
-            // Fixed asset subset by design. A later author should not silently
-            // add an SVG feature the renderer does not understand.
-            assert!(
-                line.is_empty()
-                    || line == "</svg>"
-                    || line == "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 140\">"
-                    || (line.starts_with("<title>") && line.ends_with("</title>"))
-                    || (line.starts_with("<!--") && line.ends_with("-->")),
-                "unsupported bundled card back element"
-            );
+            let known = line.is_empty()
+                || line == "</svg>"
+                || line == "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 140\">"
+                || (line.starts_with("<title>") && line.ends_with("</title>"))
+                || (line.starts_with("<!--") && line.ends_with("-->"));
+            if !known {
+                return None;
+            }
             continue;
         };
-        let (color, points) = polygon
-            .strip_suffix("\"/>")
-            .and_then(|line| line.split_once("\" points=\""))
-            .expect("bundled card back polygon attributes");
-        let color = rgb(u32::from_str_radix(color, 16).expect("bundled card back color"));
-        let points: Vec<_> = points
+        let (color, points) = polygon.strip_suffix("\"/>")?.split_once("\" points=\"")?;
+        let color = rgb(u32::from_str_radix(color, 16).ok()?);
+        let points = points
             .split_ascii_whitespace()
             .map(|pair| {
-                let (x, y) = pair.split_once(',').expect("bundled card back point");
-                vec2(
-                    x.parse().expect("bundled card back x"),
-                    y.parse().expect("bundled card back y"),
-                )
+                let (x, y) = pair.split_once(',')?;
+                Some(vec2(x.parse().ok()?, y.parse().ok()?))
             })
-            .collect();
-        assert!(points.len() >= 3, "bundled card back needs a polygon");
+            .collect::<Option<Vec<_>>>()
+            .filter(|points| points.len() >= 3)?;
         polygons.push(Polygon { color, points });
     }
-    assert!(!polygons.is_empty(), "bundled card back needs artwork");
-    polygons
+    Some(polygons)
 }
 
 /// The shapes of a back, made the first time it is shown.
@@ -57,8 +49,8 @@ fn artwork(theme: BackTheme) -> &'static [Polygon] {
     static ARTWORK: [OnceLock<Vec<Polygon>>; BackTheme::ALL.len()] =
         [const { OnceLock::new() }; BackTheme::ALL.len()];
     ARTWORK[theme.index()].get_or_init(|| match theme {
-        BackTheme::Lattice => read_art(LATTICE),
-        BackTheme::Beacon => read_art(BEACON),
+        BackTheme::Lattice => read_art(LATTICE).unwrap_or_default(),
+        BackTheme::Beacon => read_art(BEACON).unwrap_or_default(),
         _ => patterns::polygons(theme),
     })
 }

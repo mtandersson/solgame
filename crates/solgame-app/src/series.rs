@@ -165,17 +165,16 @@ impl Series {
     fn encode(&self) -> String {
         let mut line = self.name.replace('|', "/");
         for leg in &self.legs {
-            write!(line, "|{} {}", leg.game.id(), leg.seed).expect("String write");
+            let _ = write!(line, "|{} {}", leg.game.id(), leg.seed);
             if let Some(end) = leg.end {
-                write!(
+                let _ = write!(
                     line,
                     " {} {} {} {}",
                     end.how.key(),
                     end.elapsed_ms,
                     end.moves,
                     end.points
-                )
-                .expect("String write");
+                );
             }
         }
         line

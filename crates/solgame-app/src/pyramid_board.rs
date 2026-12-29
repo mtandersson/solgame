@@ -47,14 +47,12 @@ pub fn pyramid_rects() -> impl Iterator<Item = (Position, Rect)> {
     let pile_height = 6. * ROW_STEP + CARD_HEIGHT;
     let top = TOP + (extra - pile_height * (scale - 1.)).max(0.) * 0.35;
     (0..solgame_core::pyramid::ROWS).flat_map(move |row| {
-        (0..=row).map(move |col| {
-            let position = Position::new(row, col).expect("position from valid row and column");
+        (0..=row).filter_map(move |col| {
+            let position = Position::new(row, col)?;
             let x = CENTRE + ((col as f32 - row as f32 * 0.5) * COL_STEP - CARD_WIDTH / 2.) * scale;
             let y = top + row as f32 * ROW_STEP * scale;
-            (
-                position,
-                Rect::new(x, y, CARD_WIDTH * scale, CARD_HEIGHT * scale),
-            )
+            let slot = Rect::new(x, y, CARD_WIDTH * scale, CARD_HEIGHT * scale);
+            Some((position, slot))
         })
     })
 }
@@ -130,7 +128,7 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     };
     // Piles beside the tip must not reach into the pyramid.
     std::iter::successors(Some(card), |card| Some(card * 0.97))
-        .map(with_cards_of)
+        .map(&with_cards_of)
         .find(|slots| {
             !spec.zones.iter().zip(slots).any(|(pile, slot)| {
                 pile.role != ZoneRole::Pyramid
@@ -140,7 +138,7 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Vec<Rect> {
                     })
             })
         })
-        .expect("small enough cards fit")
+        .unwrap_or_else(|| with_cards_of(card))
 }
 
 /// Slot and draw order of every zone, for the games this geometry fits: a

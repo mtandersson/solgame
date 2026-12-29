@@ -119,7 +119,7 @@ fn mix(mut x: u64) -> u64 {
 /// The patience and deal number for a day.
 pub fn challenge(day: Day) -> (SpecGame, u64) {
     let key = POOL_V1[(mix(day as u64 ^ 0x5eed) % POOL_V1.len() as u64) as usize];
-    let variant = SpecGame::from_key(key).expect("the daily pool lists real patiences");
+    let variant = SpecGame::from_key(key).unwrap_or(SpecGame::DRAW_ONE);
     (variant, mix(day as u64) % 4_000_000_000)
 }
 

@@ -99,7 +99,7 @@ pub fn report(game: &RuleGame, save: Result<SaveGame, String>, context: &Context
         env!("SOLGAME_COMMIT")
     );
     let mut line = |text: std::fmt::Arguments| {
-        out.write_fmt(text).expect("writing to a string");
+        let _ = out.write_fmt(text);
         out.push('\n');
     };
     line(format_args!(

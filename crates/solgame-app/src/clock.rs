@@ -1,7 +1,7 @@
 //! Monotonic time for gameplay and animation. Only elapsed durations belong
 //! in saves; dates and attempt IDs still use the platform wall clock.
 use crate::platform::Instant;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, PoisonError};
 use std::time::Duration;
 
 /// An elapsed timestamp with an unspecified origin. Values from one clock
@@ -58,14 +58,14 @@ pub struct ManualClock(std::sync::Mutex<Duration>);
 
 impl ManualClock {
     pub fn advance(&self, by: Duration) {
-        let mut time = self.0.lock().expect("clock lock poisoned");
+        let mut time = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         *time = time.saturating_add(by);
     }
 }
 
 impl Clock for ManualClock {
     fn now(&self) -> Duration {
-        *self.0.lock().expect("clock lock poisoned")
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

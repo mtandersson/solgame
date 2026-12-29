@@ -188,8 +188,8 @@ pub fn raster(surface: Surface, theme: Theme, width: u32, height: u32) -> Option
                     Surface::Slot => (theme.slot, stroke, false),
                     Surface::Mark(Mark::Focus) => (theme.focus, stroke * 1.7, true),
                     Surface::Mark(Mark::Selection) => (theme.selection, stroke * 2.2, false),
-                    Surface::Mark(Mark::Hint) => (theme.hint, stroke * 2.2, false),
-                    _ => unreachable!(),
+                    // A hint.
+                    _ => (theme.hint, stroke * 2.2, false),
                 };
                 let thickness = thickness.min(unit * 0.2);
                 let inner = inset(bounds, thickness);

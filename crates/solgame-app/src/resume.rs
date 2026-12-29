@@ -53,7 +53,7 @@ impl Store {
         use std::fmt::Write as _;
         let mut label = String::with_capacity(save.attempt.len() * 2);
         for b in &save.attempt {
-            write!(&mut label, "{b:02x}").expect("writing to a String cannot fail");
+            let _ = write!(label, "{b:02x}");
         }
         self.write_atomic(&bytes, &label)
     }

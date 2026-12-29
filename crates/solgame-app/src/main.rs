@@ -1,4 +1,16 @@
 //! Shared session commands and startup for the terminal and window.
+// As in the library, an error must not end a game.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
 // The terminal reads the same preferences but only exposes some commands.
 #![cfg_attr(not(feature = "window"), allow(dead_code))]
 #[cfg(not(any(
@@ -6,6 +18,10 @@
     all(any(feature = "tui", feature = "web"), not(target_arch = "wasm32"))
 )))]
 compile_error!("enable window for WebAssembly, or at least one of window, tui and web on desktop");
+
+// Its `println` and `eprintln` do not panic when the terminal is gone.
+#[macro_use]
+extern crate solgame_app;
 
 #[cfg(feature = "window")]
 use solgame_app::generic_board::GenericBoard;
@@ -340,8 +356,11 @@ fn command_with(
             *confirm = Some(action);
         }
         _ if replacement_allowed(&active.game, action, *confirm) => {
-            replace_deal_with(numbers, active, action);
             *confirm = None;
+            if let Err(error) = replace_deal_with(numbers, active, action) {
+                eprintln!("{error}");
+                return false;
+            }
             return true;
         }
         _ => *confirm = Some(action),
@@ -364,7 +383,7 @@ fn replace_deal_with(
     numbers: &dyn deal_number::DealNumberSource,
     active: &mut GenericTable,
     action: Action,
-) {
+) -> Result<(), String> {
     let draw = draw_after(active, action);
     let mode = if action == Action::Restart {
         active.scoring_mode()
@@ -380,12 +399,21 @@ fn replace_deal_with(
     let auto = active.autoplay_enabled();
     *active = active
         .deal_again(seed, draw, mode)
-        .expect("registered shared game");
+        .map_err(|error| format!("Could not deal: {error}"))?;
     active.inherit_autoplay(auto, true);
+    Ok(())
+}
+
+/// What the program was started with. `std::env::args` panics on a name that is
+/// not Unicode, also that of the folder the program is in.
+fn arguments() -> impl Iterator<Item = String> {
+    std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
 }
 
 fn start_seed() -> u64 {
-    start_seed_from(&deal_number::SystemDealNumbers, std::env::args().skip(1))
+    start_seed_from(&deal_number::SystemDealNumbers, arguments())
 }
 
 fn start_seed_from(
@@ -413,17 +441,17 @@ fn apply_auto_policy(table: &mut GenericTable, session_auto: &mut bool) {
 }
 
 #[cfg(feature = "window")]
-fn replace_catalog_deal(table: &mut GenericTable, variant: SpecGame) {
-    replace_catalog_deal_with(&deal_number::SystemDealNumbers, table, variant);
+fn replace_catalog_deal(table: &mut GenericTable, variant: SpecGame) -> Result<(), String> {
+    replace_catalog_deal_with(&deal_number::SystemDealNumbers, table, variant)
 }
 
 fn replace_catalog_deal_with(
     numbers: &dyn deal_number::DealNumberSource,
     table: &mut GenericTable,
     variant: SpecGame,
-) {
+) -> Result<(), String> {
     let seed = deal_number::from_source(numbers, Some(table.game.seed()));
-    launch_deal(table, variant, seed);
+    launch_deal(table, variant, seed)
 }
 
 /// The active deal in the generic save format, whichever table holds it.
@@ -509,10 +537,15 @@ fn switch_game_with_autosave_using(
             outcome.resumed = true;
             return Ok(outcome);
         }
-    } else if let Err(e) = autosave::discard(&store, target) {
-        eprintln!("Unreadable save preserved: {e}");
     }
-    replace_catalog_deal_with(numbers, table, variant);
+    let seed = deal_number::from_source(numbers, Some(table.game.seed()));
+    let fresh = new_table(variant, seed, table.next_scoring())?;
+    if !resume {
+        if let Err(e) = autosave::discard(&store, target) {
+            eprintln!("Unreadable save preserved: {e}");
+        }
+    }
+    *table = fresh;
     Ok(outcome)
 }
 
@@ -520,11 +553,17 @@ fn catalog_for_table(active: &GenericTable) -> SpecGame {
     active.variant()
 }
 
-fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) {
-    *table = new_table(game, seed, table.next_scoring());
+/// The deal on the table stays if the new one cannot be made.
+fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) -> Result<(), String> {
+    *table = new_table(game, seed, table.next_scoring())?;
+    Ok(())
 }
 
-fn new_table(game: SpecGame, seed: u64, scoring: solgame_core::scoring::Mode) -> GenericTable {
+fn new_table(
+    game: SpecGame,
+    seed: u64,
+    scoring: solgame_core::scoring::Mode,
+) -> Result<GenericTable, String> {
     use solgame_core::engine::klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3};
     let id = game.id();
     let classic = |draw| GenericTable::classic(draw, seed, scoring);
@@ -533,9 +572,9 @@ fn new_table(game: SpecGame, seed: u64, scoring: solgame_core::scoring::Mode) ->
         KLONDIKE_DRAW3 => classic(DrawProfile::Three),
         _ => GenericTable::new(id, seed),
     }
-    .expect("the game is registered");
+    .map_err(|error| format!("Could not deal {}: {error}", game.title()))?;
     table.set_next_scoring(scoring);
-    table
+    Ok(table)
 }
 
 /// Store an unfinished deal in its game's slot, to be continued at the next
@@ -574,9 +613,7 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    let args = std::env::args_os().skip(1);
-    let args = args.map(|arg| arg.to_string_lossy().into_owned());
-    let result = match launch::mode(args, launch::Build::THIS, launch::graphical) {
+    let result = match launch::mode(arguments(), launch::Build::THIS, launch::graphical) {
         Ok(launch::Mode::Help) => {
             println!("{}", launch::HELP);
             Ok(())
@@ -591,13 +628,11 @@ fn main() {
         #[cfg(feature = "web")]
         Ok(launch::Mode::Web { at, open }) => server::run(at, open).map_err(|e| e.to_string()),
         #[cfg(not(all(feature = "window", feature = "tui", feature = "web")))]
-        Ok(_) => unreachable!("only ways to play in this build are chosen"),
+        Ok(_) => Err("This build has no such way to play.".into()),
         Err(error) => Err(error),
     };
     if let Err(error) = result {
-        use std::io::Write;
-        // The terminal may be gone, which `eprintln!` panics on.
-        let _ = writeln!(std::io::stderr(), "{error}");
+        eprintln!("{error}");
         std::process::exit(1);
     }
 }

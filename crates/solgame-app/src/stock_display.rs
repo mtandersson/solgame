@@ -179,12 +179,6 @@ impl StockAmount {
     }
 
     pub fn caption(self) -> String {
-        if let Self::Called(rank) = self {
-            return format!("Call: {}", rank_name(rank));
-        }
-        if let Self::Open(rank) = self {
-            return format!("Open: {}", rank_name(rank));
-        }
         let n = self.count();
         let (singular, end) = match self {
             Self::Cards(_) => ("card", " left"),
@@ -196,7 +190,8 @@ impl StockAmount {
             Self::Turns(_) => ("turn", " left"),
             Self::Recycles(_) => ("recycle", " left"),
             Self::ToPlace(_) => return format!("{n} to place"),
-            Self::Called(_) | Self::Open(_) => unreachable!("has its own text"),
+            Self::Called(rank) => return format!("Call: {}", rank_name(rank)),
+            Self::Open(rank) => return format!("Open: {}", rank_name(rank)),
         };
         let plural = if n == 1 { "" } else { "s" };
         format!("{n} {singular}{plural}{end}")

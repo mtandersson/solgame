@@ -604,7 +604,7 @@ fn settings() -> Conf {
         window_height,
         window_resizable: true,
         high_dpi: !offscreen,
-        icon: Some(app_icon::for_window()),
+        icon: app_icon::for_window(),
         platform: macroquad::miniquad::conf::Platform {
             // X11 WM_CLASS and Wayland app_id: what panels, docks and task switchers
             // show and group by. Miniquad's default is "miniquad-application".
@@ -781,8 +781,7 @@ fn open_chosen_deal(
         ))
     } else if again && on_table.variant == game && on_table.seed == seed {
         // From the start, not from where it is or was saved.
-        launch_deal(table, game, seed);
-        Ok(Some(SwitchOutcome::default()))
+        launch_deal(table, game, seed).map(|()| Some(SwitchOutcome::default()))
     } else {
         open_series_deal(table, play, history, unrecorded_win, store_for).map_err(|error| {
             eprintln!("Could not open the deal: {error}");
@@ -843,11 +842,14 @@ fn open_series_deal(
                 return Ok(Some(outcome));
             }
         }
+        let fresh = new_table(play.game, play.seed, table.next_scoring())?;
         if let Err(error) = autosave::discard(&store, target) {
             eprintln!("Unreadable save preserved: {error}");
         }
+        *table = fresh;
+        return Ok(Some(outcome));
     }
-    launch_deal(table, play.game, play.seed);
+    launch_deal(table, play.game, play.seed)?;
     Ok(Some(outcome))
 }
 
@@ -865,12 +867,15 @@ fn follow_terminal() {
     if stdin.read_exact(&mut [0]).is_err() {
         std::process::exit(1);
     }
-    std::thread::spawn(move || {
+    let follow = move || {
         let _ = std::io::copy(&mut stdin, &mut std::io::sink());
         RELEASED.store(true, std::sync::atomic::Ordering::Relaxed);
         std::thread::sleep(std::time::Duration::from_secs(10));
         std::process::exit(1);
-    });
+    };
+    if std::thread::Builder::new().spawn(follow).is_err() {
+        std::process::exit(1);
+    }
 }
 
 fn exit_requested() -> bool {
@@ -904,7 +909,7 @@ async fn window() {
     art::load_fonts();
     view_options::load();
     #[cfg(target_os = "linux")]
-    std::thread::spawn(|| app_icon::show(APP_ID));
+    let _ = std::thread::Builder::new().spawn(|| app_icon::show(APP_ID));
     let monitor = window_size::Monitor::watch(APP_ID);
     motion_speed::load();
     spacing_setting::load();
@@ -922,11 +927,13 @@ async fn window() {
         #[cfg(not(target_arch = "wasm32"))]
         pointer_edges: table_input::PointerEdges::default(),
     };
-    let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
-    let mut table = GenericTable::classic(look.draw, start_seed(), look.scoring)
-        .expect("Klondike is a registered game");
+    let explicit_seed = crate::arguments().any(|arg| arg == "--seed");
+    let mut table = match GenericTable::classic(look.draw, start_seed(), look.scoring) {
+        Ok(table) => table,
+        Err(error) => return eprintln!("Could not deal: {error}"),
+    };
     let mut audio = sound::Player::load(table.clock());
-    let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
+    let cli_reduced_motion = crate::arguments().any(|arg| arg == "--reduced-motion");
     let mut quiet_resume = false;
     if !explicit_seed {
         let last = session::restore(view_options::current().autosave, &history);
@@ -1837,8 +1844,7 @@ async fn window() {
                             picker.resume,
                         )
                     } else {
-                        replace_catalog_deal(&mut table, variant);
-                        Ok(SwitchOutcome::default())
+                        replace_catalog_deal(&mut table, variant).map(|()| SwitchOutcome::default())
                     };
                     let switched = match result {
                         Ok(switched) => switched,
@@ -1924,8 +1930,13 @@ async fn window() {
                         deal_picker::Outcome::Cancel => dialog = None,
                         deal_picker::Outcome::Waiting => {}
                         deal_picker::Outcome::Start(seed) => {
-                            launch_deal(&mut table, active_variant, seed);
-                            switched = Some(SwitchOutcome::default());
+                            match launch_deal(&mut table, active_variant, seed) {
+                                Ok(()) => switched = Some(SwitchOutcome::default()),
+                                Err(message) => {
+                                    dialog = None;
+                                    checkpoint_status = Some(message);
+                                }
+                            }
                         }
                     }
                 }
@@ -2026,13 +2037,16 @@ async fn window() {
             });
             let ask = asks_before_leaving(&table.game) || look.confirm_abandon && replaces_freecell;
             if switching || !ask {
-                let scoring = table.next_scoring();
-                table = GenericTable::new(
-                    solgame_core::engine::freecell::FREECELL,
-                    deal_number::random_deal(Some(table.game.seed())),
-                )
-                .expect("FreeCell is a registered game");
-                table.set_next_scoring(scoring);
+                let dealt = freecell.map(|freecell| {
+                    let seed = deal_number::random_deal(Some(table.game.seed()));
+                    launch_deal(&mut table, freecell, seed)
+                });
+                if !matches!(dealt, Some(Ok(()))) {
+                    switching = false;
+                    checkpoint_status = dealt.and_then(Result::err);
+                    present().await;
+                    continue;
+                }
                 table.inherit_autoplay(session_auto, true);
                 deal_ui.cascade = victory::PileCascade::default();
                 deal_ui.history_save_failed = false;

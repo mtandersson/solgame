@@ -58,7 +58,10 @@ fn play(cue: Cue, volume: u8) -> io::Result<()> {
         .stdin(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
-    let result = child.stdin.take().unwrap().write_all(&samples(cue, volume));
+    let result = match child.stdin.take() {
+        Some(mut stdin) => stdin.write_all(&samples(cue, volume)),
+        None => Ok(()),
+    };
     let status = child.wait()?;
     result?;
     if status.success() {

@@ -1,4 +1,39 @@
 //! Local Solgame application services.
+// An error must not end a game: handle it, or write the code so that there is none.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
+
+/// Shadows the one in `std`, which panics when the terminal was closed.
+#[macro_export]
+macro_rules! println {
+    ($($text:tt)*) => {{
+        let _ = std::io::Write::write_fmt(
+            &mut std::io::stdout(),
+            format_args!("{}\n", format_args!($($text)*)),
+        );
+    }};
+}
+
+/// Shadows the one in `std`, which panics when the terminal was closed.
+#[macro_export]
+macro_rules! eprintln {
+    ($($text:tt)*) => {{
+        let _ = std::io::Write::write_fmt(
+            &mut std::io::stderr(),
+            format_args!("{}\n", format_args!($($text)*)),
+        );
+    }};
+}
+
 pub mod announcer;
 pub mod audio;
 #[doc(hidden)]

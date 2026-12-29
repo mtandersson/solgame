@@ -2512,7 +2512,7 @@ dependencies = [
  "ratatui-image",
  "resvg",
  "roxmltree",
- "rustix 0.38.44",
+ "rustix 1.1.6",
  "serde_json",
  "signal-hook",
  "solgame-core",

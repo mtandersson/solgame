@@ -1,7 +1,6 @@
-//! Herdr reserves plain secondary clicks for its own pane menu. Its 0.9.5
-//! pane-info API does not expose the current routing preference, so Solgame
-//! never changes it silently or guesses at an old value to restore. The user
-//! may explicitly request persistent routing for the calling pane.
+//! Herdr keeps plain right-clicks for its own pane menu, but can send them to one
+//! pane. Solgame asks for that while it runs. Herdr 0.9.5 does not tell what the
+//! setting was, so afterwards it goes back to Herdr's default, the menu.
 use std::{
     io::Read,
     process::{Command, Stdio},
@@ -52,23 +51,43 @@ fn caller(output: &[u8], context: &Context) -> Result<String, &'static str> {
         .ok_or("could not verify the calling terminal")
 }
 
-/// No subprocess, let alone a setting write, unless the user supplied the
-/// explicit startup flag and the current process has real Herdr caller context.
-pub(super) fn configure(
-    context: Option<&Context>,
-    requested: bool,
-    mut run: impl FnMut(&[&str]) -> Result<Vec<u8>, &'static str>,
-) -> Result<bool, &'static str> {
-    if !requested {
-        return Ok(false);
+/// Right-clicks reach the game as long as this lives. Then they open Herdr's menu
+/// again, unless the player asked for a lasting change with `--herdr-right-click`.
+/// The menu stays on the frame of the pane meanwhile.
+pub(super) struct RightClicks {
+    context: Context,
+    lasting: bool,
+}
+
+impl RightClicks {
+    /// None outside Herdr.
+    pub(super) fn start() -> Option<Result<Self, &'static str>> {
+        let context = Context::detect()?;
+        let lasting = std::env::args_os().any(|arg| arg == "--herdr-right-click");
+        // Made first: a failure may come after Herdr has made the change.
+        let clicks = Self { context, lasting };
+        Some(forward(&clicks.context, cli).map(|()| clicks))
     }
-    let context = context.ok_or("not inside a verified Herdr pane")?;
-    let terminal = caller(&run(&["pane", "current", "--current"])?, context)?;
+}
+
+impl Drop for RightClicks {
+    fn drop(&mut self) {
+        if !self.lasting {
+            let _ = route(&self.context, "herdr", &mut cli);
+        }
+    }
+}
+
+fn route(
+    context: &Context,
+    to: &str,
+    run: &mut impl FnMut(&[&str]) -> Result<Vec<u8>, &'static str>,
+) -> Result<(), &'static str> {
     let acknowledgement = run(&[
         "pane",
         "input",
         "--right-click",
-        "pane",
+        to,
         "--pane",
         &context.pane,
     ])?;
@@ -77,13 +96,21 @@ pub(super) fn configure(
     if ack["result"]["type"] != "ok" {
         return Err("Herdr did not acknowledge routing");
     }
-    // The setter's acknowledgement confirms the routing change; confirm that
-    // the same terminal is still attached to that calling pane. No API read of
-    // the preference itself exists, and the explicit change is persistent.
+    Ok(())
+}
+
+fn forward(
+    context: &Context,
+    mut run: impl FnMut(&[&str]) -> Result<Vec<u8>, &'static str>,
+) -> Result<(), &'static str> {
+    let terminal = caller(&run(&["pane", "current", "--current"])?, context)?;
+    route(context, "pane", &mut run)?;
+    // The acknowledgement confirms the routing change; confirm that the same
+    // terminal is still attached to that calling pane.
     if caller(&run(&["pane", "current", "--current"])?, context)? != terminal {
         return Err("pane changed during routing; check its Herdr settings");
     }
-    Ok(true)
+    Ok(())
 }
 
 /// Direct argv (no shell), no input, limited captured output and deadline.
@@ -156,22 +183,17 @@ mod tests {
     }
 
     #[test]
-    fn no_opt_in_or_invalid_context_does_not_run_herdr() {
+    fn only_a_real_pane_is_a_context() {
         for managed in [None, Some("0")] {
             assert!(Context::from_env(managed, Some("w1:p2"), Some("/socket")).is_none());
         }
         assert!(Context::from_env(Some("1"), None, Some("/socket")).is_none());
         assert!(Context::from_env(Some("1"), Some(""), Some("/socket")).is_none());
         assert!(Context::from_env(Some("1"), Some("w1:p2"), None).is_none());
-        assert!(!configure(Some(&context()), false, |_| panic!(
-            "default must not invoke CLI"
-        ))
-        .unwrap());
-        assert!(configure(None, true, |_| panic!("not a verified pane")).is_err());
     }
 
     #[test]
-    fn explicit_opt_in_only_sets_the_verified_calling_pane() {
+    fn only_the_verified_calling_pane_is_set() {
         let context = context();
         let mut calls = Vec::new();
         let answers = [
@@ -180,11 +202,11 @@ mod tests {
             reply("w1:p2", "term-1"),
         ];
         let mut answers = answers.into_iter();
-        assert!(configure(Some(&context), true, |args| {
+        forward(&context, |args| {
             calls.push(args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>());
             Ok(answers.next().unwrap())
         })
-        .unwrap());
+        .unwrap();
         assert_eq!(
             calls,
             vec![
@@ -203,7 +225,7 @@ mod tests {
             b"not json".to_vec(),
         ] {
             let mut calls = 0;
-            assert!(configure(Some(&context()), true, |args| {
+            assert!(forward(&context(), |args| {
                 calls += 1;
                 assert_eq!(args, ["pane", "current", "--current"]);
                 Ok(answer.clone())
@@ -221,6 +243,6 @@ mod tests {
             reply("w1:p2", "term-2"),
         ]
         .into_iter();
-        assert!(configure(Some(&context()), true, |_| Ok(answers.next().unwrap())).is_err());
+        assert!(forward(&context(), |_| Ok(answers.next().unwrap())).is_err());
     }
 }

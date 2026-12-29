@@ -78,14 +78,11 @@ Both modes use the same game controller and keyboard shortcuts. A short right
 click uses the desktop's configured foundation/tableau quick-move settings
 (foundation first if both enabled). A long press does not move a card; the
 desktop's fit-cue overlay is not shown in the terminal.
-Herdr reserves right-click for its pane menu by default. Launch Solgame with
-`--herdr-right-click` alongside the terminal arguments to opt in to forwarding
-for the verified calling Herdr pane. This pane setting persists for later
-mouse-aware apps; Herdr does not expose its previous value for safe automatic
-restoration. Without the flag Solgame never changes that setting. You can also
-run `herdr pane input --right-click pane --current` manually from that pane,
-and restore Herdr's menu with `herdr pane input --right-click herdr --current`.
-The flag is optional and has no effect outside a verified Herdr pane. The graphical mode uses a fixed
+In [Herdr](https://herdr.dev), right-clicks go to the game while it runs, in every
+terminal mode, and open Herdr's pane menu again when it exits. Meanwhile the menu
+is on the frame of the pane. With `--herdr-right-click` the pane keeps sending them
+to the programs in it, as it also does if the game is killed; `herdr pane input --right-click herdr --current` undoes that.
+The graphical mode uses a fixed
 artwork set; it does not yet support the desktop theme chooser or animations.
 
 Experimental shared card-scene painter (#1202): use `SOLGAME_SHARED_CARD_SCENE=1` in front of either graphical launch.
@@ -129,7 +126,6 @@ Options, for this mode only:
 | --- | --- |
 | `--full-gui-gpu` | Draw on the graphics card. Falls back to drawing in software. |
 | `--full-gui-baseline` | Send whole pictures of a smaller window, in case the picture is wrong. This is chosen by itself in terminals that cannot change part of a picture, such as Kitty 0.32. |
-| `--herdr-right-click` | Let right-click reach the game in Herdr, as above. |
 
 Set `SOLGAME_FRAME_STATS=1` to see how much was drawn and sent. The graphics card
 mode uses a [patched copy of Miniquad](vendor/miniquad-0.4.11/SOLGAME-PATCHES.md).

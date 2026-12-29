@@ -188,7 +188,7 @@ fn buffered_move_requires_visible_ordered_cards_and_explicit_rules() {
 }
 
 #[test]
-fn refill_profiles_buffer_only_with_empty_supply_on_seeded_deals() {
+fn shortcuts_of_old_saves_replay_and_a_refill_supply_closes_the_buffers() {
     use super::super::{registry, save::SaveGame};
 
     let single = |from, to| Action::Move { from, to, count: 1 };
@@ -232,7 +232,7 @@ fn refill_profiles_buffer_only_with_empty_supply_on_seeded_deals() {
         assert!(!game.zone(unrelated).is_empty());
         let action = Action::CompoundMove { from, count: 2, to };
         assert!(!game.legal_actions().contains(&action));
-        assert!(!game.can_apply(Action::Move { from, count: 2, to }));
+        assert!(game.can_apply(Action::Move { from, count: 2, to }));
         let original = game.state.clone();
         let mut proof = game.clone();
         for step in [single(from, spare), single(from, to), single(spare, to)] {
@@ -251,16 +251,19 @@ fn refill_profiles_buffer_only_with_empty_supply_on_seeded_deals() {
         assert!(game.undo());
         assert_eq!(game.state, original);
 
-        game.apply(single(cells[0], to)).unwrap();
-        let no_spare = Action::CompoundMove {
-            from,
-            count: 2,
-            to: spare,
+        // Without the plain run move, a gap that refills itself cannot buffer.
+        let columns_only = |game: &mut RuleGame| {
+            let rules = &mut Arc::make_mut(&mut game.spec).rules;
+            for rule in rules
+                .iter_mut()
+                .filter(|rule| rule.max_run == MaxRun::FreeCells)
+            {
+                rule.max_run = MaxRun::OneWithEmptyBuffers;
+            }
         };
+        game.apply(single(cells[0], to)).unwrap();
+        columns_only(&mut game);
         assert!(game.can_lift_compound(from, 2));
-        let before_failed_move = game.clone();
-        assert_eq!(game.apply(no_spare), Err(IllegalMove::RunTooLong));
-        assert_eq!(game, before_failed_move);
         if refill == ZoneRole::Waste {
             game.apply(Action::Draw).unwrap();
             // One of the two drawn cards fills the spare; waste is active again.
@@ -269,6 +272,7 @@ fn refill_profiles_buffer_only_with_empty_supply_on_seeded_deals() {
         } else {
             let mut early = registry::lookup_str(id).unwrap().start(seed).unwrap();
             early.apply(build).unwrap();
+            columns_only(&mut early);
             assert!(!early.zone(supply).is_empty());
             assert!(early.buffered_chunks(from, 2).is_none());
         }
@@ -350,12 +354,6 @@ fn opted_in_single_card_profiles_equal_the_ordinary_buffered_moves() {
         "diplomat",
         "switchback",
         "high-meadow",
-        "pocket-parade",
-        "silver-spire",
-        "north-wind",
-        "river-junction",
-        "dawn-chorus",
-        "autumn-loop",
         "streets-and-alleys",
         "fortress",
         "flower-garden",

@@ -8,7 +8,7 @@ pub fn soother() -> Arc<GameSpec> {
         opening: equal(9, 5, 5),
         onto: ANY_SUIT,
         run: ANY_SUIT,
-        max_run: MaxRun::One,
+        max_run: MaxRun::OneWithEmptyBuffers,
         empty: KINGS_ONLY,
         ..Table::new(
             4,

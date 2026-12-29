@@ -14,7 +14,7 @@ pub fn glass_arcade() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 4,
-            runs: MaxRun::One,
+            runs: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::None,
             heights: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
             visible: 4,
@@ -31,11 +31,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gl
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build up or down by matching colour. Move single cards.",
+        summary: "Build up or down by matching colour. Runs move by way of the cells.",
         layout: "4 holding cells. Deal across ten columns (4, 2, 4, 2, 4, 2, 4, 2, 4, 2 cards). All face up.",
         tip: "Keep low cards accessible. A cleared column cannot replace a holding cell.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "by matching colour", "single card", "draw 2"],
+    tags: &["holding cells", "by matching colour", "draw 2"],
 });

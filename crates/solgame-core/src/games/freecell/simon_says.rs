@@ -21,7 +21,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     rules: RuleText {
         summary: "Simple Simon with two cells and no foundations.",
         layout: "All 52 cards lie open in eight columns: four of seven cards and four of six. The two cells start empty.",
-        tip: "Build in suit whenever you can. A run of mixed suits has to be taken apart one card at a time.",
+        tip: "Build in suit whenever you can. A run of mixed suits needs empty cells or columns to move.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,

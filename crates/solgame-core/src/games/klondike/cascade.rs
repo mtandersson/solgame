@@ -6,7 +6,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cascade", "Cascade", Non
 pub fn cascade() -> Arc<GameSpec> {
     let mut spec = Table {
         opening: equal(7, 5, 5),
-        max_run: MaxRun::One,
+        max_run: MaxRun::FreeCells,
         empty: EmptyAccepts::Any,
         ..Table::new(
             1,
@@ -42,5 +42,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
-    tags: &["single cards", "alternating foundations", "two cells"],
+    tags: &["alternating foundations", "two cells"],
 });

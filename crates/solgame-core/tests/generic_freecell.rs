@@ -154,7 +154,7 @@ fn a_pinned_bakers_seed_wins_and_rewinds() {
 }
 
 #[test]
-fn eight_off_pins_filled_cells_and_single_card_king_vacancies_through_replay_and_undo() {
+fn eight_off_pins_filled_cells_runs_and_king_vacancies_through_replay_and_undo() {
     use std::collections::HashSet;
     let seed = 810;
     let mut generic = RuleGame::new(eight_off(), seed).unwrap();
@@ -188,10 +188,10 @@ fn eight_off_pins_filled_cells_and_single_card_king_vacancies_through_replay_and
         .eq(fixture.next().unwrap()));
     assert!(fixture.next().is_none());
 
-    // Q♥–J♥ would fit onto K♥ if supermoves were allowed, despite four spare cells.
+    // Q♥–J♥ fits onto K♥ in one step, by way of the four spare cells.
     let pair = mv(&generic, Pile::Column(4), Pile::Column(2), 2);
-    assert!(!generic.can_apply(pair));
-    assert!(!generic.can_lift(zone(&generic, Pile::Column(4)), 2));
+    assert!(generic.can_apply(pair));
+    assert!(generic.can_lift(zone(&generic, Pile::Column(4)), 2));
     let moves = [
         (Pile::Column(7), Pile::Column(3)),                // 4♣ onto 5♣
         (Pile::Column(7), Pile::Foundation(Suit::Hearts)), // expose and take A♥

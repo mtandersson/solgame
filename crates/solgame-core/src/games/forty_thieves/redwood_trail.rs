@@ -14,7 +14,7 @@ pub fn redwood_trail() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 3,
-            runs: MaxRun::One,
+            runs: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::None,
             heights: [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
             visible: 1,
@@ -31,11 +31,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down by matching colour. Move single cards.",
+        summary: "Build down by matching colour. Runs move by way of the cells.",
         layout: "3 holding cells. Deal across ten columns (2, 2, 2, 4, 4, 4, 4, 2, 2, 2 cards). Expose up to 1 per column.",
         tip: "Empty cells matter most late in the deal when several columns have closed.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "by matching colour", "single card", "draw 2"],
+    tags: &["holding cells", "by matching colour", "draw 2"],
 });

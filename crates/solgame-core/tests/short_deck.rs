@@ -101,7 +101,7 @@ fn expected(game: &RuleGame) -> HashSet<(usize, usize)> {
     moves
 }
 
-/// A run moves only when every card but one finds an empty column on the way.
+/// Every empty column on the way doubles the cards that can move.
 fn run_is_possible(game: &RuleGame, from: ZoneId, to: ZoneId, count: usize) -> bool {
     let pile = game.zone(from);
     let run = &pile[pile.len() - count..];
@@ -112,7 +112,7 @@ fn run_is_possible(game: &RuleGame, from: ZoneId, to: ZoneId, count: usize) -> b
         .count();
     run.windows(2)
         .all(|pair| builds(pair[1].card, pair[0].card))
-        && count <= free + 1
+        && count <= 1 << free
         && game
             .zone(to)
             .last()

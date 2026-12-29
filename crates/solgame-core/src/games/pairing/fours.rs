@@ -50,8 +50,12 @@ pub(super) fn cells_for_fours(identity: BuiltinIdentity, columns: u8) -> GameSpe
         onto: near,
         empty: EmptyAccepts::Any,
     };
+    // Not `FreeCells`: four of a rank in the cells leave in the middle of a move.
     spec.rules = vec![
-        single(Tableau, Tableau),
+        MoveRule {
+            max_run: MaxRun::OneWithEmptyBuffers,
+            ..single(Tableau, Tableau)
+        },
         single(Tableau, Cell),
         single(Cell, Tableau),
     ];

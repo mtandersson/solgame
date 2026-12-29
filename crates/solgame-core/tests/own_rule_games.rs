@@ -169,7 +169,7 @@ const WRITTEN: [Written; 45] = [
     },
     Written {
         id: "cascade",
-        carries: Carries::Single,
+        carries: Carries::ByCells,
         builds: down_by_colour,
         starts_column: |_, _| true,
         home: |upper, lower| down_by_colour(lower, upper),
@@ -253,7 +253,7 @@ const WRITTEN: [Written; 45] = [
     },
     Written {
         id: "cicely",
-        carries: Carries::Single,
+        carries: Carries::ByCells,
         builds: |a, b| a.suit == b.suit && a.rank.value().abs_diff(b.rank.value()) == 1,
         starts_column: |_, _| false,
         home: up_in_suit,
@@ -368,6 +368,7 @@ const WRITTEN: [Written; 45] = [
     },
     Written {
         id: "siegecraft",
+        carries: Carries::ByCells,
         starts_column: |_, _| true,
         ..LUCKY
     },
@@ -496,6 +497,8 @@ fn compare(game: &RuleGame, written: &Written) {
                     {
                         let room = match written.carries {
                             _ if role != Tableau => 1,
+                            // Empty columns stay empty in Cicely.
+                            Carries::ByCells if written.id == "cicely" => empty(Cell, to) + 1,
                             Carries::ByCells => (empty(Cell, to) + 1) << empty(Tableau, to),
                             _ => 52,
                         };
@@ -1259,7 +1262,7 @@ fn every_game_can_be_won() {
         ("usk", 12, 10),
         ("swiss", 28, 10),
         ("bureau", 36, 10),
-        ("cicely", 30, 15),
+        ("cicely", 30, 10),
         ("tournament", 49, 15),
         ("kingsdown-eights", 9, 15),
         ("seven-by-seven", 9, 3),
@@ -1273,7 +1276,7 @@ fn every_game_can_be_won() {
         ("tvetes-grandfather", 17, 3),
         ("abacus", 1, 3),
         ("ace-of-hearts", 6, 3),
-        ("cascade", 7, 3),
+        ("cascade", 0, 3),
         ("six-by-six", 2, 10),
         ("following", 1, 3),
         ("doorway", 2, 3),
@@ -1288,7 +1291,7 @@ fn every_game_can_be_won() {
         ("petal", 2, 10),
         ("flipper", 2, 10),
         ("german-freecell", 57, 10),
-        ("siegecraft", 11, 10),
+        ("siegecraft", 2, 3),
         ("morphy", 1, 10),
         ("mancunian", 2, 10),
         ("vincent", 7, 10),

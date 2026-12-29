@@ -1016,7 +1016,7 @@ fn moves_once_open(spec: &GameSpec) -> Option<Vec<String>> {
         Some(rule) if rule.onto.rank == RankStep::Never => {
             "Cards in the columns can only go to a foundation or to an empty column.".into()
         }
-        Some(rule) => runs(rule)?,
+        Some(rule) => runs(spec, rule)?,
         None => "Cards never move between columns.".into(),
     });
     // A column that nothing can be built on needs no other limit.
@@ -1094,7 +1094,7 @@ pub(super) fn columns(spec: &GameSpec) -> Vec<String> {
     rule.map_or_else(Vec::new, |rule| {
         building(rule.onto, with_one_suit(spec).is_some())
             .into_iter()
-            .chain(runs(rule))
+            .chain(runs(spec, rule))
             .collect()
     })
 }
@@ -1182,7 +1182,22 @@ fn any_order(rule: &MoveRule) -> bool {
             == (RankStep::Any, ColourRule::Any, SuitRule::Any)
 }
 
-fn runs(rule: &MoveRule) -> Option<String> {
+/// What carries the cards of a run that moves card by card or part by part.
+fn spaces(spec: &GameSpec, rule: &MoveRule) -> String {
+    let cells = match spec.zones_of(ZoneRole::Cell).len() {
+        0 => return "empty columns".into(),
+        1 => "room in the cell",
+        _ => "room in the cells",
+    };
+    if rule.empty == EmptyAccepts::Any {
+        format!("{cells} and empty columns")
+    } else {
+        cells.into()
+    }
+}
+
+fn runs(spec: &GameSpec, rule: &MoveRule) -> Option<String> {
+    let spaces = spaces(spec, rule);
     // What may lie on each other in a run that moves as one.
     let ordered = if rule.run == rule.onto {
         "an ordered run"
@@ -1205,9 +1220,10 @@ fn runs(rule: &MoveRule) -> Option<String> {
                 .into()
         }
         MaxRun::OneWithEmptyBuffers => {
-            "Move one card at a time. A run moves in one step if empty columns would let you move \
-             it card by card."
-                .into()
+            format!(
+                "Move one card at a time. A run moves in one step if {spaces} would let you move \
+                 it card by card."
+            )
         }
         MaxRun::Unlimited if rule.run == rule.onto && rule.run.rank == RankStep::Equal => {
             "Cards of the same rank move together, all of them or only some.".into()
@@ -1236,7 +1252,7 @@ fn runs(rule: &MoveRule) -> Option<String> {
             format!("Several cards move together between columns only as {ordered}.")
         }
         MaxRun::UnlimitedWithEmptyBuffers => format!(
-            "Several cards move together as {ordered}. A mixed run also moves if empty columns \
+            "Several cards move together as {ordered}. A mixed run also moves if {spaces} \
              would let you move it part by part."
         ),
         MaxRun::FreeCells => format!(

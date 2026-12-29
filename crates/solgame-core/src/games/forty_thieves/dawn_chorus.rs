@@ -14,7 +14,7 @@ pub fn dawn_chorus() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 3,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
             visible: 1,
@@ -30,11 +30,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, da
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build up by matching colour. Move single cards.",
+        summary: "Build up by matching colour. Runs move by way of the cells.",
         layout: "3 holding cells. Deal across ten columns (2, 3, 2, 3, 2, 3, 2, 3, 2, 3 cards). Expose up to 1 per column.",
         tip: "Uncover the three-card piles first and save cells for the last seven cards.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "by matching colour", "single card", "deal rows"],
+    tags: &["holding cells", "by matching colour", "deal rows"],
 });

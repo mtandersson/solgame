@@ -14,7 +14,7 @@ pub fn echo_chamber() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 1,
-            runs: MaxRun::One,
+            runs: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [5, 4, 3, 2, 1, 1, 2, 3, 4, 5],
             visible: 5,
@@ -31,11 +31,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ec
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down (King on Ace allowed) by matching colour. Move single cards.",
+        summary: "Build down (King on Ace allowed) by matching colour. Runs move by way of the cells.",
         layout: "1 holding cell. Deal across ten columns (5, 4, 3, 2, 1, 1, 2, 3, 4, 5 cards). All face up.",
         tip: "Time the refill to put a King into a gap without spending your one cell.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "by matching colour", "single card", "draw 1"],
+    tags: &["holding cells", "by matching colour", "draw 1"],
 });

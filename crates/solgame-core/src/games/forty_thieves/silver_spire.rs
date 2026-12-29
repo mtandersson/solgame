@@ -12,7 +12,7 @@ pub fn silver_spire() -> Arc<GameSpec> {
                 .step(RankStep::DescendingWrap)
                 .suits(SuitRule::Same),
             cells: 2,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
             visible: 1,
@@ -29,11 +29,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down (King on Ace allowed) in suit. Move single cards.",
+        summary: "Build down (King on Ace allowed) in suit. Runs move by way of the cells.",
         layout: "2 holding cells. Deal across ten columns (1, 1, 2, 2, 3, 3, 4, 4, 5, 5 cards). Expose up to 1 per column.",
         tip: "A King can sit on an Ace of its suit. Use the cells to separate them later.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "in suit", "single card", "draw 1"],
+    tags: &["holding cells", "in suit", "draw 1"],
 });

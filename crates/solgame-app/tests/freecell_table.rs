@@ -402,3 +402,42 @@ fn every_free_cell_game_shows_a_run_card_by_card() {
         assert!(shown.contains(&id), "{id} is not among {shown:?}");
     }
 }
+
+/// Where not every cell takes every card, a run waits only where it may.
+#[test]
+fn runs_through_particular_cells_show_card_by_card() {
+    for id in ["german-freecell", "soother", "zerline", "quartets"] {
+        let (mut table, run) = (1..200_u64)
+            .find_map(|seed| {
+                let mut table = GenericTable::new(id, seed).unwrap();
+                let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+                for step in 0..40 {
+                    // Without an empty column, only the cells can carry a card.
+                    let full = columns
+                        .iter()
+                        .all(|&zone| !table.game.zone(zone).is_empty());
+                    let pairs = columns
+                        .iter()
+                        .flat_map(|&from| columns.iter().map(move |&to| (from, to)));
+                    let run = pairs
+                        .map(|(from, to)| Action::CompoundMove { from, count: 2, to })
+                        .find(|&run| full && table.game.can_apply(run));
+                    if let Some(run) = run {
+                        return Some((table, run));
+                    }
+                    let actions = table.game.legal_actions();
+                    let next = actions
+                        .get((seed as usize * 31 + step * step * 7) % actions.len().max(1))?;
+                    table.execute(*next).unwrap();
+                }
+                None
+            })
+            .unwrap_or_else(|| panic!("{id}: no run to move"));
+        table.set_supermove_speed(1.);
+        table.execute(run).unwrap();
+        assert!(
+            table.supermove_frame().is_some(),
+            "{id}: {run:?} moved as one"
+        );
+    }
+}

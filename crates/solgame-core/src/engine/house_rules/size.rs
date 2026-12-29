@@ -268,6 +268,8 @@ fn set_cells(spec: &mut GameSpec, count: usize) {
                 MaxRun::OneWithEmptyBuffers
             }
             (MaxRun::FreeCells | MaxRun::FreeCellsOnly, false) => MaxRun::One,
+            // With only Kings in the columns a run went through the cells alone.
+            (MaxRun::OneWithEmptyBuffers, false) if !any => MaxRun::One,
             (other, _) => other,
         };
         if matches!(rule.max_run, MaxRun::FreeCells | MaxRun::FreeCellsOnly) {

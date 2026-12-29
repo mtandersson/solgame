@@ -14,7 +14,7 @@ pub fn autumn_loop() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 2,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [3, 4, 5, 4, 3, 3, 4, 5, 4, 3],
             visible: 2,
@@ -30,11 +30,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down (King on Ace allowed) by alternating colour. Move single cards.",
+        summary: "Build down (King on Ace allowed) by alternating colour. Runs move by way of the cells.",
         layout: "2 holding cells. Deal across ten columns (3, 4, 5, 4, 3, 3, 4, 5, 4, 3 cards). Expose up to 2 per column.",
         tip: "Keep a cell available to fill a gap. The last row lands on four columns.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "by alternating colour", "single card", "deal rows"],
+    tags: &["holding cells", "by alternating colour", "deal rows"],
 });

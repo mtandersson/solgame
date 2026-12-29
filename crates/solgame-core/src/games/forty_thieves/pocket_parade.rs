@@ -10,7 +10,7 @@ pub fn pocket_parade() -> Arc<GameSpec> {
         TableRules {
             build: Link::DOWN_IN_SUIT,
             cells: 2,
-            runs: MaxRun::OneWithEmptyBuffers,
+            runs: MaxRun::FreeCells,
             empty: EmptyAccepts::Any,
             heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
             visible: 3,
@@ -27,11 +27,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, po
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down in suit. Move single cards.",
+        summary: "Build down in suit. Runs move by way of the cells.",
         layout: "2 holding cells. Deal across ten columns (3, 3, 3, 3, 3, 3, 3, 3, 3, 3 cards). All face up.",
         tip: "Leave a cell open to free the next foundation card.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "in suit", "single card", "draw 1"],
+    tags: &["holding cells", "in suit", "draw 1"],
 });

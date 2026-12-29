@@ -19,5 +19,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["free cells", "foundations", "same suit", "single card"],
+    tags: &["free cells", "foundations", "same suit"],
 });

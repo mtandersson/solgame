@@ -10,7 +10,7 @@ pub fn turning_mill() -> Arc<GameSpec> {
         TableRules {
             build: Link::ANY.step(RankStep::DescendingWrap),
             cells: 4,
-            runs: MaxRun::One,
+            runs: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::None,
             heights: [3, 2, 1, 2, 3, 4, 5, 4, 3, 2],
             visible: 1,
@@ -27,11 +27,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tu
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down (King on Ace allowed) regardless of suit. Move single cards.",
+        summary: "Build down (King on Ace allowed) regardless of suit. Runs move by way of the cells.",
         layout: "4 holding cells. Deal across ten columns (3, 2, 1, 2, 3, 4, 5, 4, 3, 2 cards). Expose up to 1 per column.",
         tip: "Keep cells empty near the end. Columns close once the stock runs dry.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "regardless of suit", "single card", "draw 1"],
+    tags: &["holding cells", "regardless of suit", "draw 1"],
 });

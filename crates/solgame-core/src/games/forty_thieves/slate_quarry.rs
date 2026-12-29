@@ -10,7 +10,7 @@ pub fn slate_quarry() -> Arc<GameSpec> {
         TableRules {
             build: Link::DOWN_IN_SUIT,
             cells: 4,
-            runs: MaxRun::One,
+            runs: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::None,
             heights: [4, 4, 4, 4, 2, 2, 4, 4, 4, 4],
             visible: 1,
@@ -26,11 +26,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sl
     desktop: DesktopProfile::DEFAULT,
     family: Family::CellsAndStock,
     rules: RuleText {
-        summary: "Build down in suit. Move single cards.",
+        summary: "Build down in suit. Runs move by way of the cells.",
         layout: "4 holding cells. Deal across ten columns (4, 4, 4, 4, 2, 2, 4, 4, 4, 4 cards). Expose up to 1 per column.",
         tip: "Dig into the deep columns while a new row can still refill the short ones.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
-    tags: &["holding cells", "in suit", "single card", "deal rows"],
+    tags: &["holding cells", "in suit", "deal rows"],
 });

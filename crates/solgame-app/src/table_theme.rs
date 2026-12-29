@@ -185,6 +185,22 @@ impl TableTheme {
         if self != Self::Picture {
             draw_rectangle(rect.x, rect.y, rect.w, rect.h, rgb(colors.board));
         }
+        self.pattern(rect, colors);
+    }
+
+    /// The table over the whole window, of which `rect` is what can be seen. Clearing
+    /// costs far less than a rectangle where the processor draws, as in a terminal.
+    pub fn fill_window(self, rect: Rect) {
+        if self == Self::Picture || crate::shared_card_paint::enabled() {
+            clear_background(self.margin());
+            return self.draw(rect);
+        }
+        let colors = self.colors(crate::palette::dark());
+        clear_background(rgb(colors.board));
+        self.pattern(rect, colors);
+    }
+
+    fn pattern(self, rect: Rect, colors: Colors) {
         match self {
             Self::Picture => {}
             Self::Midnight | Self::ClassicGreen => {} // Intentionally texture-free.

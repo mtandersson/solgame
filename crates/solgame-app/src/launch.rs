@@ -130,6 +130,9 @@ pub fn mode(
 /// count, so this asks the display itself.
 #[cfg(all(feature = "window", target_os = "linux"))]
 pub fn graphical() -> bool {
+    if solgame_app::platform::offscreen_child() {
+        return true;
+    }
     let set = |name| std::env::var_os(name).filter(|value| !value.is_empty());
     let wayland = || {
         let name = std::path::PathBuf::from(set("WAYLAND_DISPLAY")?);

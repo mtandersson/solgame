@@ -201,7 +201,7 @@ impl View {
 #[cfg(feature = "window")]
 pub fn load() {
     load_quietly();
-    if current().fullscreen && !solgame_app::platform::offscreen_child() {
+    if current().fullscreen && Tool::Fullscreen.available() {
         macroquad::window::set_fullscreen(true);
     }
 }
@@ -258,7 +258,7 @@ pub fn toggle(tool: Tool) {
         Tool::ZoomPerGame => view.zoom_per_game = !view.zoom_per_game,
         Tool::Toolbar => view.toolbar = !view.toolbar,
         Tool::Status => view.status = !view.status,
-        Tool::Fullscreen => {
+        Tool::Fullscreen if tool.available() => {
             view.fullscreen = !view.fullscreen;
             macroquad::window::set_fullscreen(view.fullscreen);
         }

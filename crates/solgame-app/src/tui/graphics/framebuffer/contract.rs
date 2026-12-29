@@ -185,6 +185,19 @@ pub(super) enum QueuedInput {
     Key(KeyStroke),
     Pointer(PointerInput),
 }
+impl QueuedInput {
+    /// Whether the same again soon is a held key or a wheel. Not letters and
+    /// digits, which may be typed or pasted twice in a row.
+    pub(super) fn repeats(&self) -> bool {
+        match self {
+            Self::Key(key) => !matches!(key.code, KeyCode::Char(_)),
+            Self::Pointer(pointer) => matches!(
+                pointer.kind,
+                MouseEventKind::ScrollUp | MouseEventKind::ScrollDown
+            ),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum VirtualInput {
@@ -221,7 +234,8 @@ impl VirtualInput {
 /// A full GUI session owns rendering and input state; the terminal only
 /// projects, forwards events and presents frames. No game/controller methods.
 pub(super) trait FrameSource {
-    fn capture(&self) -> Result<RawFrame>;
+    /// None when the window has not drawn a new frame yet.
+    fn capture(&self) -> Result<Option<RawFrame>>;
 }
 pub(super) trait InputSink {
     fn event(&mut self, input: VirtualInput) -> Result<()>;

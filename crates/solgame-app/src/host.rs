@@ -106,10 +106,14 @@ impl Command {
         self as usize
     }
 
-    /// Whether this build can carry the command out. Only the browser itself can
-    /// close its tabs.
-    pub const fn available(self) -> bool {
-        crate::platform::CAN_EXIT || !matches!(self, Self::Exit)
+    /// Whether the command can be carried out here. Only the browser itself can
+    /// close its tabs, and a window shown in a terminal has no screen to fill.
+    pub fn available(self) -> bool {
+        match self {
+            Self::Exit => crate::platform::CAN_EXIT,
+            Self::Fullscreen => !crate::platform::offscreen_child(),
+            _ => true,
+        }
     }
 
     pub const fn rect(self) -> Rect {

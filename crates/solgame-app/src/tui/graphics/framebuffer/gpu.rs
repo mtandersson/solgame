@@ -17,7 +17,7 @@ const TIMEOUT: Duration = Duration::from_secs(2);
 const FRAME_WAIT: Duration = Duration::from_millis(50);
 
 fn authenticate(socket: &UnixStream, expected_pid: u32) -> Result<()> {
-    let peer = rustix::net::sockopt::get_socket_peercred(socket)?;
+    let peer = rustix::net::sockopt::socket_peercred(socket)?;
     if peer.pid.as_raw_nonzero().get() as u32 != expected_pid {
         return Err("private GPU socket peer is not the owned child".into());
     }

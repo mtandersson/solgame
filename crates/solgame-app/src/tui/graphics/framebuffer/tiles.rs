@@ -362,7 +362,7 @@ pub(super) fn note_focus(received: &[u8]) {
 
 /// Read from the terminal until `found` has its answer, or for two seconds.
 fn read_until<T>(found: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
-    use rustix::event::{poll, PollFd, PollFlags};
+    use rustix::event::{poll, PollFd, PollFlags, Timespec};
     use std::{
         os::fd::AsFd,
         time::{Duration, Instant},
@@ -377,7 +377,8 @@ fn read_until<T>(found: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
             return Ok(None);
         }
         let mut fds = [PollFd::new(&fd, PollFlags::IN)];
-        if poll(&mut fds, remaining.as_millis().max(1) as i32)? == 0
+        let wait = Timespec::try_from(remaining).map_err(io::Error::other)?;
+        if poll(&mut fds, Some(&wait))? == 0
             || !fds[0].revents().contains(PollFlags::IN)
         {
             return Ok(None);

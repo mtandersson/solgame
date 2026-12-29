@@ -10,8 +10,11 @@ name = "solgame"
 path = "src/main.rs"
 
 [features]
-default = ["window", "system-text", "screen-reader"]
-# Without it, the program only plays in a terminal and needs `tui`.
+# Every way to play. `app`, `tui-graphics` and `web` each build only one.
+default = ["app", "tui-graphics", "web"]
+app = ["window", "system-text", "screen-reader"]
+# Serve the browser version with `solgame --server`. A release build carries it.
+web = ["dep:flate2"]
 window = [
     "dep:zbus", "dep:macroquad", "dep:image", "dep:flate2", "dep:roxmltree", "dep:image-webp",
     "dep:resvg", "dep:x11rb", "dep:objc2", "dep:objc2-app-kit", "dep:windows-sys",
@@ -21,9 +24,9 @@ window = [
 system-text = ["dep:piet-common", "dep:pangocairo"]
 screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit?/NSAccessibility", "objc2-app-kit?/NSAccessibilityConstants", "objc2-app-kit?/NSWindow", "objc2-app-kit?/NSWorkspace"]
 accesskit = ["screen-reader"]
-# Play in a terminal with `solgame --tui`.
+# Play in a terminal, by itself without a desktop or with `solgame --tui`.
 tui = ["dep:ratatui", "dep:serde_json"]
-# Optional pixel card artwork in a terminal; plain TUI remains independent.
+# Card pictures in terminals that can show them. `tui` alone is text only.
 tui-graphics = ["tui", "dep:ratatui-image", "dep:terminal-image", "dep:base64-simd", "dep:flate2", "dep:resvg", "dep:roxmltree"]
 
 [build-dependencies]

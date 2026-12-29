@@ -122,24 +122,30 @@ mod native {
         failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     ) {
         std::thread::spawn(move || {
-            let opener = if cfg!(windows) {
-                "rundll32.exe"
-            } else if cfg!(target_os = "macos") {
-                "open"
-            } else {
-                "xdg-open"
-            };
-            let mut command = std::process::Command::new(opener);
-            if cfg!(windows) {
-                command.arg("url.dll,FileProtocolHandler");
-            }
-            let result = command
-                .arg(format!("https://en.wikipedia.org/wiki/{page}"))
-                .status();
-            if !result.is_ok_and(|status| status.success()) {
+            if !open_page(&format!("https://en.wikipedia.org/wiki/{page}")) {
                 failed.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         });
+    }
+
+    /// Open `address` in the default browser. May wait until that is closed.
+    pub fn open_page(address: &str) -> bool {
+        let opener = if cfg!(windows) {
+            "rundll32.exe"
+        } else if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        let mut command = std::process::Command::new(opener);
+        if cfg!(windows) {
+            command.arg("url.dll,FileProtocolHandler");
+        }
+        // Ctrl+C in our terminal must not close the browser too.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let result = command.arg(address).status();
+        result.is_ok_and(|status| status.success())
     }
 
     /// Start Solgame again as it was started. Call last, once all is saved.

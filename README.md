@@ -37,31 +37,35 @@ With Rust and the [native dependencies](docs/development.md#run-locally)
 installed, you can run the Cargo command directly. The default build uses
 Pango and Cairo for text on Linux.
 
+This one program has every way to play. Without options it opens the window, or
+plays in the terminal when there is no graphical environment.
+
+| Option | What it does |
+| --- | --- |
+| `--tui` | Play in the terminal, with card pictures if it can show them |
+| `--tui-simple` | Play in the terminal with text only |
+| `--server` | Serve the browser version on this computer, at <http://localhost:8000/> |
+| `--web` | The same, and open it in the default browser |
+| `--port`, `--host` | Another port or address for `--server` and `--web` |
+
+For example `cargo run --locked -p solgame-app -- --tui`. `--help` lists the rest.
+You can also [build only one of them](docs/development.md#choose-what-to-build).
+
 ### In a terminal
 
-```sh
-cargo run --locked -p solgame-app --no-default-features --features tui
-```
-
-This build needs no graphical session and excludes Macroquad and Miniquad.
 Use a UTF-8 terminal with 256 colours and at least 80 × 24 cells. Press
 **?** for shortcuts. The terminal and desktop apps share saves and history.
 
-An optional graphical terminal board for all built-in patiences uses the window's bundled
-English-pattern card faces and Royal Blue back, without Macroquad:
-
-```sh
-cargo run --locked -p solgame-app --no-default-features --features tui-graphics -- --tui-graphics
-```
-
-This explicitly requests graphics and probes for Kitty or Sixel image
-protocols before starting input. For an iTerm2-compatible terminal use
-`--tui-graphics=iterm2`: iTerm2 has no equivalent graphics capability
+Terminals that show pictures get the window's English-pattern card faces and
+Royal Blue back. Solgame probes for Kitty or Sixel image
+protocols before starting input. iTerm2 itself is
+recognised by name. For another iTerm2-compatible terminal use
+`--tui-graphics=iterm2`: this protocol has no equivalent graphics capability
 reply and relies on terminal environment hints plus a valid cell-size reply. Terminal multiplexers (tmux, GNU Screen)
 use text without changing passthrough settings. Unavailable protocols, very
 small terminals and image-encoding failures keep the text board. Kitty also
 requires ANSI colour for its image placements: unset a nonempty `NO_COLOR`
-to use it. A title
+to use it. With `--tui-graphics` a title
 suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
 bounded image instead of disabling graphics (Sixel uses a conservative
 1000 × 1000 pixel maximum to avoid clipping in XTerm). Dense tables scroll to the
@@ -83,7 +87,6 @@ run `herdr pane input --right-click pane --current` manually from that pane,
 and restore Herdr's menu with `herdr pane input --right-click herdr --current`.
 The flag is optional and has no effect outside a verified Herdr pane. The graphical mode uses a fixed
 artwork set; it does not yet support the desktop theme chooser or animations.
-The ordinary `tui` build and launch above are unchanged.
 
 Experimental shared card-scene painter (#1202): on the experiment branch only,
 use `SOLGAME_SHARED_CARD_SCENE=1` in front of either graphical launch.
@@ -105,11 +108,12 @@ SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app --no-default-featu
 ### In a browser
 
 ```sh
-./scripts/build-web.sh --serve
+cargo run --locked -p solgame-app -- --web
 ```
 
-Open <http://localhost:8000/> in a desktop browser with WebGL. Saves and
-settings live in that browser. Clearing site data removes them. Phones and
+Use a desktop browser with WebGL. Saves and
+settings live in that browser. Clearing site data removes them,
+and another `--port` has its own. Phones and
 tablets are unsupported.
 
 ## Development checks

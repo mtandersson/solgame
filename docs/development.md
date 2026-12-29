@@ -35,38 +35,53 @@ Linux desktop and working graphics drivers; the rules tests need no display.
 
 ### Choose what to build
 
-A normal build has everything except [play in a terminal](#in-a-terminal). These
-Cargo features of `solgame-app` decide:
+A normal build has every way to play, and chooses one [when it starts](../README.md#run-locally).
+These Cargo features of `solgame-app` decide:
 
 | Feature | On by default | What it adds |
 | --- | --- | --- |
 | `window` | yes | The game in a window |
 | `system-text` | yes | Text drawn by the system, on Linux with Pango and Cairo. Without it, the bundled DejaVu Sans draws all text, and has no Chinese or Japanese, for example |
 | `screen-reader` | yes | [Screen reader support](accessibility-screen-reader.md) on Linux and macOS |
-| `tui` | no | Play in a terminal |
+| `app` | yes | The three above |
+| `tui` | yes | Play in a terminal, with text |
+| `tui-graphics` | yes | `tui`, and card pictures in terminals that can show them |
+| `web` | yes | Serve the browser version with `--server` and `--web` |
 
 To leave something out, turn off the defaults and name what to keep:
 
 ```sh
 # A window, without Pango and Cairo
 cargo build --locked --release -p solgame-app --no-default-features --features window,screen-reader
-# Only the terminal: a small program that needs no graphics, Pango or Cairo
+# Only the window
+cargo build --locked --release -p solgame-app --no-default-features --features app
+# Only a server of the browser version
+cargo build --locked --release -p solgame-app --no-default-features --features web
+# Only the terminal, without Macroquad, Pango and Cairo
+cargo build --locked --release -p solgame-app --no-default-features --features tui-graphics
+# The same with text only: the smallest program
 cargo build --locked --release -p solgame-app --no-default-features --features tui
 ```
+
+A release build with `web` also builds the browser version and carries it inside.
+That needs Bash, Python 3 and the Rust target `wasm32-unknown-unknown`
+(`rustup target add wasm32-unknown-unknown`). If something is missing, the
+build warns and leaves it out, unless `web` is the only way to play. A development build makes the browser version when
+`--server` or `--web` is used instead, from the source folder.
 
 The browser always draws text and supports screen readers in its own way.
 
 ### Browser version
 
 Solgame also runs in a current desktop browser with WebGL. Inside the development
-shell, build it and serve it on your own computer:
+shell, serve it on your own computer and open it:
 
 ```sh
-./scripts/build-web.sh --serve
+cargo run --locked -p solgame-app -- --web
 ```
 
-Then open <http://localhost:8000/>. Without `--serve` the page is only built, into
-`target/web`. When site storage is available, games, settings, statistics and notes are kept in that browser on
+`./scripts/build-web.sh` only builds the page, into `target/web`, for a web server
+of your own. When site storage is available, games, settings, statistics and notes are kept in that browser on
 that computer, and the deal on the table is saved after every move. Clearing the
 browser's site data removes them. Only one tab can play at a time. The browser
 closes its own tabs, so Exit is left out, and it keeps Ctrl+T and Ctrl+W to
@@ -86,19 +101,16 @@ excludes Macroquad, Miniquad and the card artwork build step.
 cargo run --locked -p solgame-app --no-default-features --features tui
 ```
 
-To include both interfaces, keep the default features and select the terminal
-at launch:
+A normal build plays in the terminal when there is no graphical environment. Choose
+it anyway with `--tui`, or `--tui-simple` for text only:
 
 ```sh
-cargo run --locked -p solgame-app --features tui -- --tui
+cargo run --locked -p solgame-app -- --tui
 ```
 
 It plays every game, with keyboard or mouse, and shares its saved deals, history
 and settings with the window. Press **?** for the keys. The terminal needs 256
-colours and UTF-8, and 80 by 24 characters or more. Large tables scroll. Without
-the feature, nothing of this is built. A program
-[built without the window](#choose-what-to-build) starts in the terminal by itself,
-without `--tui`.
+colours and UTF-8, and 80 by 24 characters or more. Large tables scroll.
 
 ### Window name in development builds
 
@@ -143,11 +155,10 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked -p solgame-app
 cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
-cargo clippy --locked -p solgame-app --features tui --all-targets -- -D warnings
-cargo test --locked -p solgame-app --features tui --bin solgame tui::
 cargo clippy --locked -p solgame-app --no-default-features --features tui --all-targets -- -D warnings
 ./scripts/check-terminal.sh
 cargo clippy --locked -p solgame-app --no-default-features --features window --all-targets -- -D warnings
+cargo clippy --locked -p solgame-app --no-default-features --features web --all-targets -- -D warnings
 ```
 
 While you work, leave out the slowest tests, which play every game or search for

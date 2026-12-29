@@ -19,6 +19,8 @@ fn main() {
 
     #[cfg(any(feature = "window", feature = "tui-graphics"))]
     pack_cards();
+    #[cfg(feature = "web")]
+    pack_site();
     println!("cargo:rerun-if-changed=build.rs");
     // The log of HEAD grows on every commit and checkout. Naming a missing file
     // would rebuild every time, so a source archive without git skips it.
@@ -30,6 +32,106 @@ fn main() {
     let commit =
         git(&["rev-parse", "--short=12", "HEAD"]).unwrap_or_else(|| String::from("unknown"));
     println!("cargo:rustc-env=SOLGAME_COMMIT={commit}");
+}
+
+/// Put the browser version inside a release build, so that `--server` works
+/// anywhere. Other builds make it when asked, as it takes a minute.
+#[cfg(feature = "web")]
+fn pack_site() {
+    use flate2::{write::GzEncoder, Compression};
+    use std::{fmt::Write as _, fs, io::Write as _};
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let list = out.join("site.rs");
+    fs::write(&list, "&[]").unwrap();
+    if std::env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32"
+        || std::env::var("PROFILE").unwrap() != "release"
+    {
+        return;
+    }
+    let root = Path::new("../..");
+    for source in [
+        "crates/solgame-core",
+        "crates/solgame-app",
+        "artwork",
+        "web",
+        "scripts",
+        "Cargo.lock",
+        "Cargo.toml",
+        "LICENSE",
+    ] {
+        println!("cargo:rerun-if-changed={}", root.join(source).display());
+    }
+    let site = out.join("site");
+    if let Err(reason) = build_site(root, &out, &site) {
+        // Only a program without another way to play is useless without it.
+        if cfg!(not(any(feature = "window", feature = "tui"))) {
+            panic!("could not build the browser version: {reason}");
+        }
+        println!("cargo:warning=The browser version is left out: {reason}");
+        // A missing file makes Cargo try again at the next build.
+        println!("cargo:rerun-if-changed={}", out.join("missing").display());
+        return;
+    }
+
+    let packed = out.join("site-packed");
+    let _ = fs::remove_dir_all(&packed);
+    fs::create_dir(&packed).unwrap();
+    let mut pages = String::from("&[\n");
+    let mut folders = vec![site.clone()];
+    let mut count = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let file = entry.unwrap().path();
+            if file.is_dir() {
+                folders.push(file);
+                continue;
+            }
+            let gz = packed.join(format!("{count}.gz"));
+            count += 1;
+            let mut writer = GzEncoder::new(fs::File::create(&gz).unwrap(), Compression::best());
+            writer.write_all(&fs::read(&file).unwrap()).unwrap();
+            writer.finish().unwrap();
+            let path = file.strip_prefix(&site).unwrap().to_str().unwrap();
+            let path = path.replace('\\', "/");
+            writeln!(pages, "({path:?}, include_bytes!({gz:?})),").unwrap();
+        }
+    }
+    pages.push(']');
+    fs::write(&list, pages).unwrap();
+}
+
+#[cfg(feature = "web")]
+fn build_site(root: &Path, out: &Path, site: &Path) -> Result<(), String> {
+    let library = Command::new(std::env::var_os("RUSTC").unwrap())
+        .args([
+            "--print",
+            "target-libdir",
+            "--target",
+            "wasm32-unknown-unknown",
+        ])
+        .output()
+        .ok()
+        .and_then(|out| String::from_utf8(out.stdout).ok());
+    if !library.is_some_and(|path| Path::new(path.trim()).is_dir()) {
+        return Err("the Rust target wasm32-unknown-unknown is not installed.".into());
+    }
+    let status = Command::new("bash")
+        .arg(root.join("scripts/build-web.sh"))
+        // Its own target folder, as this build holds the lock of the other.
+        .env("CARGO_TARGET_DIR", out.join("site-build"))
+        .env("SOLGAME_WEB_OUT", site)
+        // These are for the computer that runs the server.
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("CARGO_BUILD_TARGET")
+        // Cargo reads what this prints.
+        .stdout(std::io::stderr())
+        .status()
+        .map_err(|error| format!("bash: {error}."))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("run scripts/build-web.sh to see why.".into())
+    }
 }
 
 // Keep the original SVG paths. Splitting the sheet here lets a zoomed card

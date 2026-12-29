@@ -1,5 +1,5 @@
-//! Playing in a terminal: `solgame --tui`, with the Cargo feature `tui`. A build
-//! without the feature `window` always does.
+//! Playing in a terminal: `solgame --tui`, or without a graphical environment.
+//! Needs the Cargo feature `tui`.
 //!
 //! The table, the keys, the saved deals and the history are the window's own.
 //! This only turns terminal input into theirs and draws the result as text.
@@ -12,6 +12,7 @@ mod herdr;
 mod tests;
 
 use crate::frontend::{right_click_at, Frontend, Saved, RIGHT_CLICK_HOLD};
+use crate::launch::Terminal;
 use crate::{
     abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, deal_number,
     keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, saved_rules,
@@ -100,8 +101,9 @@ fn drag_position(event: &Event) -> Option<(u16, u16)> {
     }
 }
 
-pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
+pub fn run(kind: Terminal) -> io::Result<()> {
     let mut app = App::start();
+    let graphics_requested = matches!(kind, Terminal::Pictures { .. });
     app.graphics_requested = graphics_requested;
     let context = herdr::Context::detect();
     app.in_herdr = context.is_some();
@@ -118,10 +120,18 @@ pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
     let mut terminal = ratatui::try_init()
         .map_err(|error| io::Error::other(format!("could not use the terminal: {error}")))?;
     #[cfg(feature = "tui-graphics")]
-    if graphics_requested {
-        match graphics::Graphics::detect(_allow_iterm2) {
+    if kind != Terminal::Simple {
+        // Other terminals that name themselves the same way may not show them.
+        let iterm2 = kind == Terminal::Pictures { iterm2: true }
+            || std::env::var("TERM_PROGRAM").is_ok_and(|name| name == "iTerm.app");
+        match graphics::Graphics::detect(iterm2) {
             Ok(graphics) => app.graphics = Some(graphics),
-            Err(reason) => app.graphics_fallback = Some(reason),
+            Err(reason) => {
+                app.graphics_fallback = Some(reason);
+                if reason == graphics::NO_ANSWER {
+                    let _ = discard_late_answers();
+                }
+            }
         }
     }
     #[cfg(not(feature = "tui-graphics"))]
@@ -146,6 +156,18 @@ pub fn run(graphics_requested: bool, _allow_iterm2: bool) -> io::Result<()> {
         keep_for_next_start(&app.table);
     }
     result
+}
+
+/// A slow connection may deliver the terminal's answer after the wait for it,
+/// where it would be read as key presses.
+#[cfg(feature = "tui-graphics")]
+fn discard_late_answers() -> io::Result<()> {
+    let mut wait = Duration::from_secs(2);
+    while event::poll(wait)? {
+        event::read()?;
+        wait = Duration::from_millis(100);
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy)]

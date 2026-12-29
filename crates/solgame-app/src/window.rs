@@ -1071,7 +1071,11 @@ async fn window() {
         let client = vec2(screen_width(), screen_height());
         let viewport = Viewport::new(client, vec2(W, H));
         solgame_app::board::set_index_strip(
-            art::index_share(look.visual.face),
+            art::index_share(if shared_card_paint::enabled() {
+                art::FaceTheme::English
+            } else {
+                look.visual.face
+            }),
             client.x / viewport::projected().w,
         );
         set_camera(&viewport.camera());

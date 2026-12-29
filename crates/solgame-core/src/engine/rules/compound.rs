@@ -71,22 +71,24 @@ impl RuleGame {
             }
             return Some(vec![1; count]);
         }
-        let mut chunks = vec![1];
+        let mut chunks = Vec::new();
+        let mut size = 1;
         let mut packet = 0;
         for next in 1..count {
             // A packet follows its ordinary run link; restoring a distinct
             // packet follows the ordinary landing link. Both preserve rank
             // direction, including the wrap in an explicitly opted-in game.
             if self.is_run(&run[packet..=next], self.run_link(from, rule)) {
-                *chunks.last_mut().expect("one chunk") += 1;
+                size += 1;
             } else if self.is_run(&run[next - 1..=next], rule.onto) {
                 packet = next;
-                chunks.push(1);
+                chunks.push(std::mem::replace(&mut size, 1));
             } else {
                 // The restored packet must be able to land on the packet below it.
                 return None;
             }
         }
+        chunks.push(size);
         (chunks.len() > 1).then_some(chunks)
     }
 

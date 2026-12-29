@@ -60,12 +60,12 @@ impl RuleGame {
         let Some(&(first, _)) = open.iter().find(|&&(_, other)| self.is_pair(card, other)) else {
             return;
         };
-        let rule = self.spec.pair.as_ref().expect("checked");
-        let to = self.spec.first_of(rule.to).expect("validated");
+        let rule = self.spec.pair.as_ref();
+        let Some(to) = rule.and_then(|rule| self.spec.first_of(rule.to)) else {
+            return;
+        };
         for from in [first, zone] {
-            let card = self.state.zones[from.index()].pop().expect("open card");
-            self.state.zones[to.index()].push(card);
-            events.push(Event::CardsMoved { from, to, count: 1 });
+            self.move_top(from, to, events);
         }
     }
 

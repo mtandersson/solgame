@@ -79,7 +79,6 @@ pub(super) fn suited_staircase(
         rule.run = link;
         rule.onto = link;
     }
-    spec.validate().expect("valid suited staircase");
     game
 }
 

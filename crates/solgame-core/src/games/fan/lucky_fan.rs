@@ -18,7 +18,6 @@ pub fn lucky_fan() -> Arc<GameSpec> {
             zone.capacity = Some(3);
         }
     }
-    spec.validate().expect("valid Lucky Fan");
     game
 }
 

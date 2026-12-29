@@ -27,7 +27,6 @@ pub fn realm() -> Arc<GameSpec> {
         rule.onto.rank = RankStep::Adjacent;
         rule.onto.colour = ColourRule::Alternating;
     }
-    spec.validate().expect("valid Realm");
     game
 }
 

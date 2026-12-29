@@ -74,7 +74,9 @@ impl Pairs {
             return true;
         };
         let (cards, open) = (&self.cards, &self.open);
-        let rule = self.game.spec().pair.as_ref().expect("a game of pairs");
+        let Some(rule) = &self.game.spec().pair else {
+            return true;
+        };
         let pairs = |a: usize, b: usize| {
             let both = free.card(cards[a]).zip(free.card(cards[b]));
             a != b

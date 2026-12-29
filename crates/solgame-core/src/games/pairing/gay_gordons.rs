@@ -27,8 +27,6 @@ pub fn gay_gordons() -> Arc<GameSpec> {
     let pair = spec.pair.as_mut().expect("pairs of fourteen");
     pair.matching = PairMatch::ElevenOrCourt;
     pair.from.push(Reserve);
-    spec.validate()
-        .expect("built-in Gay Gordons rules are valid");
     game
 }
 

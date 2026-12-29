@@ -17,7 +17,6 @@ pub fn single_rail() -> Arc<GameSpec> {
         max_run: MaxRun::One,
         ..*takeback
     });
-    spec.validate().expect("valid Single Rail");
     game
 }
 

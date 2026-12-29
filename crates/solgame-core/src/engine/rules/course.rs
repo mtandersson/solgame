@@ -72,14 +72,9 @@ impl RuleGame {
         if !(self.follows_course(Course::Captures) && on_grid(from)) {
             return;
         }
-        let place = self.place_for_captured(to).expect("checked");
-        let card = self.state.zones[to.index()].pop().expect("checked");
-        self.state.zones[place.index()].push(card);
-        events.push(Event::CardsMoved {
-            from: to,
-            to: place,
-            count: 1,
-        });
+        if let Some(place) = self.place_for_captured(to) {
+            self.move_top(to, place, events);
+        }
     }
 
     /// What follows a move by the player.
@@ -122,11 +117,11 @@ impl RuleGame {
                 .piles_of(ZoneRole::Tableau)
                 .all(|pile| !pile.is_empty())
         {
-            let to = self.spec.first_of(ZoneRole::Discard).expect("validated");
+            let Some(to) = self.spec.first_of(ZoneRole::Discard) else {
+                return;
+            };
             for from in self.spec.zones_of(ZoneRole::Tableau) {
-                let card = self.state.zones[from.index()].pop().expect("not empty");
-                self.state.zones[to.index()].push(card);
-                events.push(Event::CardsMoved { from, to, count: 1 });
+                self.move_top(from, to, events);
             }
         }
     }
@@ -155,8 +150,10 @@ impl RuleGame {
         if from == to {
             return Err(IllegalMove::SameZone);
         }
-        let waste = self.spec.first_of(ZoneRole::Waste).expect("validated");
-        let called = self.zone(waste).last().filter(|top| top.face_up);
+        let waste = self.spec.first_of(ZoneRole::Waste);
+        let called = waste
+            .and_then(|waste| self.zone(waste).last())
+            .filter(|top| top.face_up);
         let grid = |zone: ZoneId| self.spec.zones[zone.index()].grid;
         let ((ax, ay), (bx, by)) = (grid(from), grid(to));
         if called.map(|top| top.card) != self.zone(from).last().map(|top| top.card) {
@@ -173,16 +170,18 @@ impl RuleGame {
     /// Turn the next card of the stock after an exchange, in a new round if need be. The
     /// last card of all is turned over, since it has had its exchange.
     fn turn_next(&mut self, events: &mut Events) {
-        let waste = self.spec.first_of(ZoneRole::Waste).expect("validated");
+        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
+            return;
+        };
         if self.check_draw().is_err() {
-            let pile = &mut self.state.zones[waste.index()];
-            let index = pile.len() - 1;
-            pile[index].face_up = false;
-            events.push(Event::CardFlipped {
-                zone: waste,
-                index: index as u16,
-                face_up: false,
-            });
+            if let Some((last, below)) = self.state.zones[waste.index()].split_last_mut() {
+                last.face_up = false;
+                events.push(Event::CardFlipped {
+                    zone: waste,
+                    index: below.len() as u16,
+                    face_up: false,
+                });
+            }
             return;
         }
         self.apply_checked_draw(events);
@@ -216,7 +215,9 @@ impl RuleGame {
             return;
         }
         for &to in &others {
-            let card = self.state.zones[column.index()].pop().expect("counted");
+            let Some(card) = self.state.zones[column.index()].pop() else {
+                return;
+            };
             self.state.zones[to.index()].push(CardState {
                 face_up: true,
                 ..card
@@ -256,14 +257,9 @@ impl RuleGame {
     }
 
     pub(super) fn put_aside(&mut self, cell: ZoneId, events: &mut Events) {
-        let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
-        let card = self.state.zones[cell.index()].pop().expect("checked");
-        self.state.zones[waste.index()].push(card);
-        events.push(Event::CardsMoved {
-            from: cell,
-            to: waste,
-            count: 1,
-        });
+        if let Some(waste) = self.spec.first_of(ZoneRole::Waste) {
+            self.move_top(cell, waste, events);
+        }
     }
 
     fn has_empty_cell(&self) -> bool {
@@ -348,16 +344,19 @@ impl RuleGame {
     }
 
     pub(super) fn draw_forced_card(&mut self, events: &mut Events) {
-        let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
-        if self.has_next_card(events) {
-            self.deal_open(waste, true, events);
+        if let Some(waste) = self.spec.first_of(ZoneRole::Waste) {
+            if self.has_next_card(events) {
+                self.deal_open(waste, true, events);
+            }
         }
     }
 
     /// Whether the stock holds a card, if need be after a shuffle of the discards.
     fn has_next_card(&mut self, events: &mut Events) -> bool {
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
-        let discard = self.spec.first_of(ZoneRole::Discard).expect("validated");
+        let supply = [ZoneRole::Stock, ZoneRole::Discard].map(|role| self.spec.first_of(role));
+        let [Some(stock), Some(discard)] = supply else {
+            return false;
+        };
         if self.zone(stock).is_empty() && !self.zone(discard).is_empty() {
             let mut cards = std::mem::take(&mut self.state.zones[discard.index()]);
             self.shuffle_redeal(&mut cards);
@@ -403,8 +402,10 @@ impl RuleGame {
     /// Put the columns under the rest of the stock without a shuffle. Then the card on
     /// the waste and the next ones start the columns, and one more goes to the waste.
     pub(super) fn redeal_under_stock(&mut self) {
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
-        let waste = self.spec.first_of(ZoneRole::Waste).expect("validated");
+        let supply = [ZoneRole::Stock, ZoneRole::Waste].map(|role| self.spec.first_of(role));
+        let [Some(stock), Some(waste)] = supply else {
+            return;
+        };
         let columns = self.spec.zones_of(ZoneRole::Tableau);
         let mut stream = std::mem::take(&mut self.state.zones[waste.index()]);
         stream.extend(self.state.zones[stock.index()].drain(..).rev());

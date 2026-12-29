@@ -15,7 +15,6 @@ pub fn portuguese_solitaire() -> Arc<GameSpec> {
     let mut return_to_tableau = spec.rules[0];
     return_to_tableau.from = Foundation;
     spec.rules.push(return_to_tableau);
-    spec.validate().expect("valid Portuguese Solitaire");
     game
 }
 

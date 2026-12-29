@@ -180,7 +180,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
             empty: EmptyAccepts::Rank(Rank::Ace),
         });
     }
-    let spec = GameSpec {
+    GameSpec {
         id: GameId::new(id),
         title: title.into(),
         rules_revision: 1,
@@ -223,10 +223,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
         loose_reserves: false,
         builds_last: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
-    };
-    spec.validate()
-        .expect("built-in Forty Thieves spec is valid");
-    spec
+    }
 }
 
 pub(crate) fn classic_stock_game(
@@ -330,7 +327,6 @@ pub(super) fn open_stock_runs(
     {
         home.fixed_suit = Some(Suit::ALL[i / usize::from(decks)]);
     }
-    spec.validate().expect("valid open stock run game");
     game
 }
 
@@ -400,7 +396,6 @@ pub(super) fn packed_stock_rows(
             single(Cell, Foundation, ascending, EmptyAccepts::Rank(Rank::Ace)),
         ]);
     }
-    spec.validate().expect("valid packed stock row game");
     game
 }
 
@@ -411,6 +406,5 @@ pub(super) fn refill_table(
 ) -> Arc<GameSpec> {
     let mut spec = build_table(identity.key, identity.title, table);
     Arc::make_mut(&mut spec).refill = Some(RefillRule::one(source, ZoneRole::Tableau));
-    spec.validate().expect("valid automatic refill");
     spec
 }

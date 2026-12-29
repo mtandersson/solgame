@@ -21,7 +21,6 @@ pub fn napoleons_square() -> Arc<GameSpec> {
     {
         zone.fixed_suit = Some(Suit::ALL[i / 2]);
     }
-    spec.validate().expect("valid Napoleon's Square rules");
     game
 }
 

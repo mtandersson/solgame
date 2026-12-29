@@ -11,7 +11,6 @@ pub fn suits_up() -> Arc<GameSpec> {
     let pair = spec.pair.as_mut().expect("Aces Up removes cards");
     pair.matching = PairMatch::SameSuit;
     pair.single = SingleRemoval::Never;
-    spec.validate().expect("built-in Suits Up rules are valid");
     game
 }
 

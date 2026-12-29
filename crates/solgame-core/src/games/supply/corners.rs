@@ -17,7 +17,6 @@ pub fn corners() -> Arc<GameSpec> {
         rule.onto.rank = RankStep::Never;
     }
     spec.stock.as_mut().expect("a stock").redeals = Redeals::Limited(2);
-    spec.validate().expect("built-in Corners rules are valid");
     game
 }
 

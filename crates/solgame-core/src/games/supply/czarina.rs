@@ -10,7 +10,6 @@ pub fn czarina() -> Arc<GameSpec> {
     spec.deal
         .retain(|step| !matches!(step, DealStep::OneEach { role: Waste, .. }));
     spec.refill = Some(RefillRule::one(Stock, Tableau));
-    spec.validate().expect("built-in Czarina rules are valid");
     game
 }
 

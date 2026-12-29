@@ -10,7 +10,6 @@ pub fn eight_sages() -> Arc<GameSpec> {
         .retain(|rule| rule.from != Tableau || rule.to != Tableau);
     spec.deal.insert(1, DealStep::one_each(Waste));
     spec.stock = Some(StockPolicy::new(1, Redeals::Limited(1)));
-    spec.validate().expect("valid Eight Sages rules");
     game
 }
 

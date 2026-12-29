@@ -31,7 +31,6 @@ pub fn box_fan() -> Arc<GameSpec> {
         },
         DealStep::open(Tableau, vec![3; 16]),
     ];
-    spec.validate().expect("valid Box Fan");
     game
 }
 

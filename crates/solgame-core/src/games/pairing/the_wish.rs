@@ -7,7 +7,6 @@ pub fn the_wish() -> Arc<GameSpec> {
     let mut game = top_pairs(IDENTITY, &[4; 8], 4, Supply::None);
     let spec = Arc::make_mut(&mut game);
     spec.left_out = SHORT_DECK.to_vec();
-    spec.validate().expect("built-in The Wish rules are valid");
     game
 }
 

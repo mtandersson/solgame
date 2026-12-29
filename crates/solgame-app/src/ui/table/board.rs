@@ -152,11 +152,10 @@ pub(crate) const TOOLBAR: [chrome::Tool; 12] = [
 
 /// The table without anything on it.
 pub(crate) fn background(look: Appearance) {
-    clear_background(look.visual.table.margin());
     if view_options::current().contrast {
         clear_background(BLACK);
     } else {
-        look.visual.table.draw(viewport::visible());
+        look.visual.table.fill_window(viewport::visible());
     }
 }
 

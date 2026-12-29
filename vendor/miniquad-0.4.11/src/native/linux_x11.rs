@@ -597,7 +597,7 @@ where
         let name = std::ffi::CString::new(proc).unwrap();
         (egl_lib.eglGetProcAddress)(name.as_ptr() as _)
     });
-    let capture = if offscreen {
+    let mut capture = if offscreen {
         Some(offscreen::FrameSocket::connect().expect("offscreen frame socket"))
     } else {
         None
@@ -670,12 +670,20 @@ where
             event_handler.update();
             event_handler.draw();
 
-            if let Some(capture) = &capture {
+            if offscreen {
                 // Macroquad has drawn the complete actual GUI. Send only a
                 // requested fresh frame directly from the hardware pbuffer.
-                capture
-                    .capture_if_requested(pbuffer_size.0, pbuffer_size.1)
-                    .expect("offscreen framebuffer capture");
+                if let Some(frames) = &capture {
+                    match frames.capture_if_requested(pbuffer_size.0, pbuffer_size.1) {
+                        Ok(()) => {}
+                        // Nobody watches any more. The application is told in
+                        // its own way, and may need to save before it exits.
+                        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
+                            capture = None;
+                        }
+                        Err(error) => panic!("offscreen framebuffer capture: {}", error),
+                    }
+                }
                 gl::glFlush();
             } else {
                 (egl_lib.eglSwapBuffers)(egl_display, egl_surface);

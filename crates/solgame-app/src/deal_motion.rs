@@ -10,7 +10,8 @@ use macroquad::prelude::Rect;
 pub struct DealMotion {
     time: Option<f32>,
     spider_stock_row: bool,
-    first_step: bool,
+    /// Steps left that may include loading work, not time spent dealing.
+    starting: u8,
 }
 
 /// Where one dealt card is in its journey this frame.
@@ -46,7 +47,7 @@ impl DealMotion {
         *self = Self {
             time: (!reduced_motion && crate::motion_speed::animated()).then_some(0.0),
             spider_stock_row: false,
-            first_step: true,
+            starting: 2,
         };
     }
 
@@ -64,9 +65,11 @@ impl DealMotion {
             self.time = None;
         } else if let Some(time) = self.time {
             let step = if dt.is_finite() && dt > 0.0 {
-                // Initial startup may include loading work before the deal.
-                // All subsequent frames honor elapsed time, not frame count.
-                if std::mem::take(&mut self.first_step) {
+                // The first step may be short, before the cards were first
+                // drawn, and the second then holds that slow frame. All
+                // later frames honor elapsed time, not frame count.
+                if self.starting > 0 {
+                    self.starting -= 1;
                     dt.min(Self::MAX_STEP)
                 } else {
                     dt
@@ -316,12 +319,13 @@ mod tests {
                 for dt in [0., f32::NAN, f32::INFINITY, -1.] {
                     motion.advance(dt, false);
                 }
+                motion.advance(1e-5, false);
                 clock.advance(Duration::from_secs(3));
                 motion.advance(frames.next_frame().delta.as_secs_f32(), false);
                 assert!(motion.active());
-                assert_eq!(motion.time, Some(DealMotion::MAX_STEP));
 
-                let mut elapsed = DealMotion::MAX_STEP;
+                let mut elapsed = DealMotion::MAX_STEP + 1e-5;
+                assert!((motion.time.unwrap() - elapsed).abs() < 1e-6);
                 for ms in steps.into_iter().cycle() {
                     let before = elapsed;
                     clock.advance(Duration::from_millis(ms));

@@ -186,11 +186,11 @@ pub(super) enum QueuedInput {
     Pointer(PointerInput),
 }
 impl QueuedInput {
-    /// Whether the same again soon is a held key or a wheel. Not letters and
-    /// digits, which may be typed or pasted twice in a row.
+    /// Whether the same again soon is a held key or a wheel. Not digits: a
+    /// pasted deal number may have three alike.
     pub(super) fn repeats(&self) -> bool {
         match self {
-            Self::Key(key) => !matches!(key.code, KeyCode::Char(_)),
+            Self::Key(key) => !matches!(key.code, KeyCode::Char('0'..='9')),
             Self::Pointer(pointer) => matches!(
                 pointer.kind,
                 MouseEventKind::ScrollUp | MouseEventKind::ScrollDown

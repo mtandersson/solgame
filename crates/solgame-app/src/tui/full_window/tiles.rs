@@ -4,11 +4,7 @@
 //! synchronized batch. There is no image-ID or placement swap during play.
 #[cfg(test)]
 use super::PixelLayout;
-use super::{Projection, RawFrame, Result};
-use crate::tui::graphics::{
-    drag::{put_with_quiet, upload, upload_with_quiet, Placement},
-    kitty_delete,
-};
+use super::{kitty, Projection, RawFrame, Result};
 use ratatui::layout::Rect;
 use std::io::{self, Write};
 use terminal_image::RgbaImage;
@@ -215,7 +211,7 @@ impl TiledOutput {
             if u32::from(rect.width) * u32::from(rect.height) > MAX_ROOT_PIXELS {
                 return Err("GUI root band exceeds the bounded native export size".into());
             }
-            let encoded = upload_with_quiet(&frame.rgba(rect), band.id, true, quiet)?;
+            let encoded = kitty::upload(&frame.rgba(rect), band.id, quiet)?;
             // Each band is bounded by the raw native file budget even if the
             // terminal's exporter decompresses it; never send a single huge root.
             band.live = true;
@@ -226,16 +222,11 @@ impl TiledOutput {
                 return Err("terminal rejected GUI root upload".into());
             }
             let mut batch = self.sync.0.to_vec();
-            put_with_quiet(
+            kitty::place(
                 &mut batch,
                 band.id,
-                1,
-                0,
-                Placement {
-                    area: band.bounds.cells,
-                    offset: (0, 0),
-                    pixels: (u32::from(rect.width), u32::from(rect.height)),
-                },
+                band.bounds.cells,
+                (rect.width, rect.height),
                 quiet,
             )?;
             batch.extend(self.sync.1);
@@ -318,7 +309,7 @@ impl TiledOutput {
         self.previous = None;
         for band in &mut self.roots {
             if band.live {
-                out.write_all(kitty_delete(band.id).as_bytes())?;
+                out.write_all(kitty::delete(band.id).as_bytes())?;
                 band.live = false;
             }
         }
@@ -409,7 +400,7 @@ pub(super) fn probe(base: u32) -> io::Result<bool> {
     impl Drop for Clear {
         fn drop(&mut self) {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(kitty_delete(self.0).as_bytes());
+            let _ = out.write_all(kitty::delete(self.0).as_bytes());
             let _ = out.flush();
         }
     }
@@ -417,7 +408,7 @@ pub(super) fn probe(base: u32) -> io::Result<bool> {
     let root = RgbaImage::from_pixel(48, 48, terminal_image::Rgba([1, 2, 3, 255]));
     {
         let mut out = io::stdout().lock();
-        out.write_all(&upload(&root, id, true)?)?;
+        out.write_all(&kitty::upload(&root, id, 2)?)?;
         // More than one chunk: Kitty 0.32 accepts only edits that fit in one,
         // and leaves the picture black. Noise does not compress.
         let mut noise = 1u32;
@@ -556,7 +547,7 @@ mod tests {
         output.clear(&mut wire).unwrap();
         assert_eq!(
             wire,
-            [kitty_delete(100).as_bytes(), kitty_delete(101).as_bytes()].concat()
+            [kitty::delete(100).as_bytes(), kitty::delete(101).as_bytes()].concat()
         );
     }
     #[test]
@@ -644,7 +635,7 @@ mod tests {
         wire.clear();
         output.clear(&mut wire).unwrap();
         assert!(!output.ready());
-        assert_eq!(wire, kitty_delete(42).into_bytes());
+        assert_eq!(wire, kitty::delete(42).into_bytes());
     }
     #[test]
     fn probe_reply_requires_complete_ack_for_the_owned_root_frame() {

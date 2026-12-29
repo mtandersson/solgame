@@ -613,14 +613,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 if selected {
                     art::selection_frame(rect);
                 } else {
-                    if !crate::shared_card_paint::surface(
-                        rect,
-                        solgame_app::card_scene::Surface::Mark(
-                            solgame_app::card_scene::Mark::Focus,
-                        ),
-                    ) {
-                        focus_frame(rect, rgb(FOCUS));
-                    }
+                    focus_frame(rect, rgb(FOCUS));
                 }
             });
         }

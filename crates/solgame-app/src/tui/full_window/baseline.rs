@@ -1,10 +1,13 @@
 //! Known-good original Unicode-placeholder full-frame transport. Keep this
 //! available for diagnosis and automatic fallback before the GUI event loop.
-use super::{Projection, RawFrame, Result};
-use crate::tui::graphics::{kitty_delete, Image, Kitty, Protocol};
+use super::{kitty, Projection, RawFrame, Result};
 use ratatui::{
     layout::{Rect, Size},
     DefaultTerminal,
+};
+use ratatui_image::{
+    protocol::{kitty::Kitty, Protocol},
+    Image,
 };
 use std::io::{self, Write};
 use terminal_image::DynamicImage;
@@ -90,7 +93,7 @@ impl BaselineOutput {
     fn delete(&mut self, i: usize) -> io::Result<()> {
         if self.live[i] {
             let mut out = io::stdout().lock();
-            out.write_all(kitty_delete(self.ids[i]).as_bytes())?;
+            out.write_all(kitty::delete(self.ids[i]).as_bytes())?;
             out.flush()?;
             self.live[i] = false;
         }

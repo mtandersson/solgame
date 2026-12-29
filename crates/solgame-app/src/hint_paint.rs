@@ -180,12 +180,6 @@ pub fn badge(at: Vec2, number: usize) {
 
 /// Mark a card that a hint is about.
 pub fn mark(card: Rect) {
-    if crate::shared_card_paint::surface(
-        card,
-        solgame_app::card_scene::Surface::Mark(solgame_app::card_scene::Mark::Hint),
-    ) {
-        return;
-    }
     if contrast() {
         crate::drop_targets::mark(card);
     } else {

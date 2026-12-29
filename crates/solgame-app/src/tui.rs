@@ -5,8 +5,8 @@
 //! This only turns terminal input into theirs and draws the result as text.
 mod board;
 mod chooser;
-#[cfg(feature = "tui-graphics")]
-mod graphics;
+#[cfg(all(feature = "tui-window", target_os = "linux"))]
+mod full_window;
 mod herdr;
 #[cfg(test)]
 mod tests;
@@ -101,19 +101,21 @@ fn drag_position(event: &Event) -> Option<(u16, u16)> {
     }
 }
 
-pub fn run(kind: Terminal) -> io::Result<()> {
+pub fn run(
+    #[cfg_attr(not(feature = "window"), expect(unused_variables))] kind: Terminal,
+) -> io::Result<()> {
     #[cfg_attr(not(feature = "window"), expect(unused_mut))]
     let mut unavailable: Option<String> = None;
     #[cfg(feature = "window")]
     if kind == Terminal::Full {
-        #[cfg(all(feature = "tui-graphics", target_os = "linux"))]
-        match graphics::framebuffer::run() {
+        #[cfg(all(feature = "tui-window", target_os = "linux"))]
+        match full_window::run() {
             Ok(result) => return result,
             Err(reason) => unavailable = Some(reason),
         }
-        #[cfg(not(all(feature = "tui-graphics", target_os = "linux")))]
+        #[cfg(not(all(feature = "tui-window", target_os = "linux")))]
         {
-            unavailable = Some("it needs Linux and a build with tui-graphics".into());
+            unavailable = Some("it needs Linux and a build with tui-window".into());
         }
     }
     let mut app = App::start()?;
@@ -123,8 +125,6 @@ pub fn run(kind: Terminal) -> io::Result<()> {
             format!("The whole window cannot be shown: {reason}. Playing with text.")
         });
     }
-    let graphics_requested = matches!(kind, Terminal::Pictures { .. });
-    app.graphics_requested = graphics_requested;
     let right_clicks = herdr::RightClicks::start();
     if let Some(Err(reason)) = &right_clicks {
         app.herdr_failed = Some(reason);
@@ -136,28 +136,9 @@ pub fn run(kind: Terminal) -> io::Result<()> {
     }));
     let mut terminal = ratatui::try_init()
         .map_err(|error| io::Error::other(format!("could not use the terminal: {error}")))?;
-    #[cfg(feature = "tui-graphics")]
-    {
-        let mut answered = unavailable.is_none_or(|reason| reason != graphics::NO_ANSWER);
-        if let Terminal::Pictures { iterm2 } = kind {
-            // Other terminals that name themselves the same way may not show them.
-            let iterm2 =
-                iterm2 || std::env::var("TERM_PROGRAM").is_ok_and(|name| name == "iTerm.app");
-            match graphics::Graphics::detect(iterm2) {
-                Ok(graphics) => app.graphics = Some(graphics),
-                Err(reason) => {
-                    app.graphics_fallback = Some(reason);
-                    answered = reason != graphics::NO_ANSWER;
-                }
-            }
-        }
-        if !answered {
-            let _ = discard_late_answers();
-        }
-    }
-    #[cfg(not(feature = "tui-graphics"))]
-    if graphics_requested {
-        app.graphics_fallback = Some("build with tui-graphics");
+    #[cfg(all(feature = "tui-window", target_os = "linux"))]
+    if unavailable.is_some_and(|reason| reason == full_window::NO_ANSWER) {
+        let _ = discard_late_answers();
     }
     let result = execute!(io::stdout(), EnableMouseCapture, EnableFocusChange)
         .and_then(|()| app.play(&mut terminal))
@@ -166,11 +147,6 @@ pub fn run(kind: Terminal) -> io::Result<()> {
             DisableMouseCapture,
             DisableFocusChange
         ));
-    #[cfg(feature = "tui-graphics")]
-    if let Some(graphics) = &mut app.graphics {
-        let _ = graphics.erase();
-        let _ = terminal.clear();
-    }
     ratatui::restore();
     // Also when the terminal has gone away.
     if app.chooser.is_none_or(|chooser| !chooser.opening) {
@@ -181,7 +157,7 @@ pub fn run(kind: Terminal) -> io::Result<()> {
 
 /// A slow connection may deliver the terminal's answer after the wait for it,
 /// where it would be read as key presses.
-#[cfg(feature = "tui-graphics")]
+#[cfg(all(feature = "tui-window", target_os = "linux"))]
 fn discard_late_answers() -> io::Result<()> {
     let mut wait = Duration::from_secs(2);
     while event::poll(wait)? {
@@ -210,15 +186,11 @@ struct RightPress {
 }
 
 struct App {
-    graphics_requested: bool,
-    graphics_fallback: Option<&'static str>,
     mouse_press: Option<MousePress>,
     right_press: Option<RightPress>,
     secondary_input: bool,
     appearance: Appearance,
     herdr_failed: Option<&'static str>,
-    #[cfg(feature = "tui-graphics")]
-    graphics: Option<graphics::Graphics>,
     numbers: Box<dyn deal_number::DealNumberSource>,
     table: GenericTable,
     history: io::Result<History>,
@@ -312,15 +284,11 @@ impl App {
 
     fn new(table: GenericTable, history: io::Result<History>, auto: bool) -> Self {
         Self {
-            graphics_requested: false,
-            graphics_fallback: None,
             mouse_press: None,
             right_press: None,
             secondary_input: false,
             appearance: Appearance::default(),
             herdr_failed: None,
-            #[cfg(feature = "tui-graphics")]
-            graphics: None,
             numbers: Box::new(deal_number::SystemDealNumbers),
             seen: (table.attempt_state().0, 0),
             forced_reveals: false,
@@ -346,32 +314,7 @@ impl App {
     fn play(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         let mut pending = None;
         while !self.quit {
-            #[cfg(feature = "tui-graphics")]
-            let drag = self.drag_visual();
-            #[cfg(feature = "tui-graphics")]
-            if let Some(graphics) = &mut self.graphics {
-                // Capture the same physical cell rectangle the frame and input use.
-                terminal.autoresize()?;
-                let size = terminal.size()?;
-                let [_, middle, _] = parts(Rect::new(0, 0, size.width, size.height));
-                let hint = self.hints.actions.get(self.hints.index).copied();
-                if graphics.prepare(
-                    &self.table,
-                    hint,
-                    middle,
-                    self.chooser.is_none() && self.help.is_none(),
-                    drag,
-                ) {
-                    graphics.erase()?;
-                    terminal.clear()?;
-                }
-                graphics.before_draw()?;
-            }
             terminal.draw(|frame| self.draw(frame))?;
-            #[cfg(feature = "tui-graphics")]
-            if let Some(graphics) = &mut self.graphics {
-                graphics.after_draw()?;
-            }
             if pending.is_some() || event::poll(self.patience())? {
                 let size = terminal.size()?;
                 let area = Rect::new(0, 0, size.width, size.height);
@@ -412,14 +355,8 @@ impl App {
         Ok(())
     }
 
-    // A graphics session draws each event's new snapshot before processing
-    // further input, including a queued resize. Text-only keeps its batching.
     fn redraw_between_events(&self) -> bool {
-        #[cfg(feature = "tui-graphics")]
-        let graphical = self.graphics.is_some();
-        #[cfg(not(feature = "tui-graphics"))]
-        let graphical = false;
-        self.mouse_press.is_some() || self.right_press.is_some() || graphical
+        self.mouse_press.is_some() || self.right_press.is_some()
     }
 
     /// How long nothing needs to be drawn when no key is pressed.
@@ -489,20 +426,6 @@ impl App {
         }
     }
 
-    fn matches_displayed(&self, _middle: Rect) -> bool {
-        #[cfg(feature = "tui-graphics")]
-        if let Some(graphics) = &self.graphics {
-            if graphics.has_picture() {
-                return graphics.matches_displayed(
-                    &self.table,
-                    self.hints.actions.get(self.hints.index).copied(),
-                    _middle,
-                );
-            }
-        }
-        true
-    }
-
     fn mouse_down(&mut self, area: Rect, column: u16, row: u16) {
         self.right_press = None;
         self.error = None;
@@ -511,11 +434,7 @@ impl App {
             return;
         }
         let [_, middle, _] = parts(area);
-        if !self.matches_displayed(middle) {
-            self.mouse_press = None;
-            return;
-        }
-        let board = self.board(middle);
+        let board = Board::new(&self.table, middle);
         let at = (column, row);
         let from = board.hit(column, row);
         let drag = from.and_then(|spot| {
@@ -547,7 +466,7 @@ impl App {
 
     fn mouse_drag(&mut self, area: Rect, column: u16, row: u16) {
         let [_, middle, _] = parts(area);
-        let projection = self.board(middle).projection();
+        let projection = Board::new(&self.table, middle).projection();
         let stamp = self.table.move_stamp();
         let Some(press) = &mut self.mouse_press else {
             return;
@@ -565,13 +484,11 @@ impl App {
 
     fn mouse_up(&mut self, area: Rect, column: u16, row: u16) {
         let [_, middle, _] = parts(area);
-        let shown = self.matches_displayed(middle);
         let Some(press) = self.mouse_press.take() else {
             return;
         };
-        let board = self.board(middle);
-        if !shown
-            || press.stamp != self.table.move_stamp()
+        let board = Board::new(&self.table, middle);
+        if press.stamp != self.table.move_stamp()
             || press.projection != board.projection()
             || self.chooser.is_some()
             || self.help.is_some()
@@ -611,10 +528,10 @@ impl App {
     fn right_down(&mut self, area: Rect, column: u16, row: u16, modifiers: KeyModifiers) {
         self.right_press = None;
         let [_, middle, _] = parts(area);
-        if self.right_blocked(modifiers) || !self.matches_displayed(middle) {
+        if self.right_blocked(modifiers) {
             return;
         }
-        let board = self.board(middle);
+        let board = Board::new(&self.table, middle);
         self.right_press = board.hit(column, row).map(|spot| RightPress {
             spot,
             projection: board.projection(),
@@ -629,13 +546,12 @@ impl App {
         };
         let [_, middle, _] = parts(area);
         if self.right_blocked(modifiers)
-            || !self.matches_displayed(middle)
             || press.stamp != self.table.move_stamp()
             || self.table.clock().now().saturating_sub(press.since) >= RIGHT_CLICK_HOLD
         {
             return;
         }
-        let board = self.board(middle);
+        let board = Board::new(&self.table, middle);
         // An unchanged press/release must still hit the exact visible source.
         if board.projection() != press.projection || board.hit(column, row) != Some(press.spot) {
             return;
@@ -861,37 +777,6 @@ impl App {
         }
     }
 
-    fn board(&self, area: Rect) -> Board {
-        #[cfg(feature = "tui-graphics")]
-        if let Some(viewport) = self.graphics.as_ref().and_then(|g| g.board_area(area)) {
-            return Board::graphical(&self.table, viewport);
-        }
-        Board::new(&self.table, area)
-    }
-
-    fn graphic_fallback(&self) -> &'static str {
-        #[cfg(feature = "tui-graphics")]
-        if let Some(reason) = self
-            .graphics
-            .as_ref()
-            .and_then(graphics::Graphics::fallback)
-        {
-            return reason;
-        }
-        self.graphics_fallback.unwrap_or("waiting for redraw")
-    }
-
-    fn graphic_active(&self, _area: Rect) -> bool {
-        #[cfg(feature = "tui-graphics")]
-        {
-            self.graphics.as_ref().is_some_and(|g| g.ready(_area))
-        }
-        #[cfg(not(feature = "tui-graphics"))]
-        {
-            false
-        }
-    }
-
     fn draw(&self, frame: &mut Frame) {
         let [top, middle, bottom] = parts(frame.area());
         if let Some(chooser) = self.chooser.as_ref().filter(|chooser| chooser.opening) {
@@ -922,31 +807,15 @@ impl App {
                 "off"
             },
         );
-        let mode = if self.graphics_requested {
-            if self.graphic_active(middle) {
-                " [graphics]".to_owned()
-            } else {
-                format!(" [text: {}]", self.graphic_fallback())
-            }
-        } else {
-            String::new()
-        };
         let title = Span::styled(
-            format!(" {}{mode}", self.table.variant().title()),
+            format!(" {}", self.table.variant().title()),
             BAR.fg(Color::Indexed(220)),
         );
         frame.render_widget(Line::from(vec![title, state.into()]).style(BAR), top);
 
-        let board = self.board(middle);
+        let board = Board::new(&self.table, middle);
         let hint = self.hints.actions.get(self.hints.index).copied();
-        if self.graphic_active(middle) {
-            #[cfg(feature = "tui-graphics")]
-            if let Some(graphics) = &self.graphics {
-                graphics.render(frame, middle);
-            }
-        } else {
-            board.draw(&self.table, hint, self.drag_visual(), frame.buffer_mut());
-        }
+        board.draw(&self.table, hint, self.drag_visual(), frame.buffer_mut());
 
         let keys = " Enter play  D stock  U undo  H hint  N new  G games  ? help  Ctrl+Q quit";
         let mut lines = vec![Line::from(format!(" {}", self.says()))];

@@ -4,7 +4,6 @@
 //! and translates terminal input. The opt-in GPU source uses a hardware EGL
 //! pbuffer and direct request/reply pixel transfer; Xvfb supplies only input
 //! events in that mode, while the known software path remains available.
-use super::{viewport, FontSize, Graphics, ProtocolType};
 mod baseline;
 mod contract;
 use baseline::BaselineOutput;
@@ -13,7 +12,9 @@ use contract::{
     QueuedInput, RawFrame, Result, VirtualInput, MAX_H, MAX_W,
 };
 mod gpu;
+mod kitty;
 use gpu::{GpuFrames, GpuListener};
+pub(super) use kitty::NO_ANSWER;
 mod tiles;
 use ratatui::{
     crossterm::{
@@ -28,6 +29,7 @@ use ratatui::{
     layout::Rect,
     DefaultTerminal,
 };
+use ratatui_image::FontSize;
 use std::{
     cell::Cell,
     collections::VecDeque,
@@ -1079,28 +1081,27 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
 }
 fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
     let mut terminal = TerminalGuard::new().map_err(|e| e.to_string())?;
-    let graphics = Graphics::detect(false).map_err(str::to_owned)?;
-    if graphics.kind != ProtocolType::Kitty || !graphics.compress {
-        return Err("this terminal does not show compressed Kitty pictures".into());
-    }
+    let font = kitty::detect()?;
+    // The first of our pictures. Leaves room for those after it.
+    let id = (solgame_app::platform::random() as u32 >> 1).max(2);
     // Explicit diagnostic option, or automatically keep the original
     // full-frame graphics path if the tiny root edit is not supported.
     let forced = std::env::args_os().any(|arg| arg == "--full-gui-baseline");
     let mut fallback = if forced {
         Some("diagnostic baseline requested".to_owned())
     } else {
-        match tiles::probe(graphics.id) {
+        match tiles::probe(id) {
             Ok(true) => None,
             Ok(false) => Some("terminal root edit probe failed".to_owned()),
             Err(error) => Some(format!("terminal root edit probe: {error}")),
         }
     };
     let images = if fallback.is_some() {
-        Images::Baseline(BaselineOutput::new(graphics.id))
+        Images::Baseline(BaselineOutput::new(id))
     } else {
-        Images::Dirty(TiledOutput::new(graphics.id, !crate::tui::herdr::inside()))
+        Images::Dirty(TiledOutput::new(id, !super::herdr::inside()))
     };
-    let mut font = latest_font(graphics.font);
+    let mut font = latest_font(font);
     let mut initial = images
         .projection(terminal.area().map_err(|e| e.to_string())?, font)
         .ok_or("terminal pane is too small")?;
@@ -1148,7 +1149,7 @@ fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
     };
     let _ = clear_screen(&mut terminal.terminal);
     let renderer = gui.gpu.as_ref().map(|frames| frames.renderer().to_owned());
-    let right_clicks = super::super::herdr::RightClicks::start();
+    let right_clicks = super::herdr::RightClicks::start();
     let mut output = KittyOutput {
         terminal: &mut terminal,
         images,
@@ -1166,8 +1167,7 @@ fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
             if let Err(error) = output.checked_first(frame, initial) {
                 fallback = Some(format!("initial dirty GUI presentation: {error}"));
                 output.forget()?;
-                output.images =
-                    Images::Baseline(BaselineOutput::new(graphics.id.wrapping_add(100).max(1)));
+                output.images = Images::Baseline(BaselineOutput::new(id.wrapping_add(100).max(1)));
                 initial = output
                     .images
                     .projection(output.terminal.area()?, font)

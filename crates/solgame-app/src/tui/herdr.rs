@@ -52,6 +52,7 @@ fn caller(output: &[u8], context: &Context) -> Result<String, &'static str> {
 }
 
 /// Whether the program runs in a pane of Herdr.
+#[cfg(all(feature = "tui-window", target_os = "linux"))]
 pub(super) fn inside() -> bool {
     Context::detect().is_some()
 }

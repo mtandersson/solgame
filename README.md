@@ -56,50 +56,16 @@ You can also [build only one of them](docs/development.md#choose-what-to-build).
 Use a UTF-8 terminal with 256 colours and at least 80 × 24 cells. Press
 **?** for shortcuts. The terminal and desktop apps share saves and history.
 
-`--tui-graphics` adds pictures of the cards to the text mode, with the window's English-pattern faces and
-Royal Blue back. Solgame probes for Kitty or Sixel image
-protocols before starting input. iTerm2 itself is
-recognised by name. For another iTerm2-compatible terminal use
-`--tui-graphics=iterm2`: this protocol has no equivalent graphics capability
-reply and relies on terminal environment hints plus a valid cell-size reply. Terminal multiplexers (tmux, GNU Screen)
-use text without changing passthrough settings. Unavailable protocols, very
-small terminals and image-encoding failures keep the text board. Kitty also
-requires ANSI colour for its image placements: unset a nonempty `NO_COLOR`
-to use it. A title
-suffix shows `[graphics]` or `[text: reason]`. Larger panes use a centered,
-bounded image instead of disabling graphics (Sixel uses a conservative
-1000 × 1000 pixel maximum to avoid clipping in XTerm). Dense tables scroll to the
-keyboard-focused pile. Click cards or drag a liftable card/stack to its
-destination; an invalid drop leaves the game unchanged. Kitty moves a small
-cached card/stack image over the existing board, including a target marker,
-instead of resending the full board on every mouse motion. Sixel and iTerm2
-limit drag preview updates to ten per second and apply releases immediately.
-Both modes use the same game controller and keyboard shortcuts. A short right
-click uses the desktop's configured foundation/tableau quick-move settings
-(foundation first if both enabled). A long press does not move a card; the
-desktop's fit-cue overlay is not shown in the terminal.
+The rest of this section is about text, as with `--tui-simple`. Tables that do not fit
+scroll to the focused pile. Click cards, or drag a card or run to its destination; an
+invalid drop leaves the game unchanged. A short right click uses the desktop's
+quick-move settings (foundation first if both are enabled). A long press does not
+move a card, and does not show where it fits.
+
 In [Herdr](https://herdr.dev), right-clicks go to the game while it runs, in every
 terminal mode, and open Herdr's pane menu again when it exits. Meanwhile the menu
 is on the frame of the pane. With `--herdr-right-click` the pane keeps sending them
 to the programs in it, as it also does if the game is killed; `herdr pane input --right-click herdr --current` undoes that.
-The graphical mode uses a fixed
-artwork set; it does not yet support the desktop theme chooser or animations.
-
-Experimental shared card-scene painter (#1202): use `SOLGAME_SHARED_CARD_SCENE=1` in front of either graphical launch.
-The same visible-card layer painter supplies rounded paper, shadows, backs,
-empty outlines and focus/selection/hint artwork to the GPU texture cache and
-the terminal pixel compositor. It intentionally uses one fixed English/blue
-deck and felt palette, without changing your saved look. Desktop high contrast
-continues using the normal renderer. Terminal cell projection, counts, text,
-Kitty overlay movement and input are unchanged; desktop motion poses,
-short exposed-card labels, hint arrows and chrome are still its own. This is
-a visual experiment, not yet full renderer or theme parity. Remove the variable
-to restore the regular rendering.
-
-```sh
-SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app -- --seed 42
-SOLGAME_SHARED_CARD_SCENE=1 cargo run --locked -p solgame-app --no-default-features --features tui-graphics -- --tui-graphics --seed 42
-```
 
 ### The whole window in a terminal
 

@@ -217,6 +217,15 @@ scheduled waiting. A fully event-driven loop needs a reliable wake path on
 all Miniquad backends, including X11 and Wayland. Browser rendering keeps its
 existing requestAnimationFrame cadence; no sleep is introduced on WebAssembly.
 
+### Speed of the window in a terminal
+
+The hidden window draws at most 30 times a second, and about four times a
+second when nothing goes on. The terminal side sends a byte on its stdin for
+each input, which ends that wait. It reads a picture only after X Damage has
+told of a new one, through shared memory (MIT-SHM); without these extensions it
+reads every frame through the socket. `SOLGAME_FRAME_STATS=1` prints numbers at
+the end.
+
 ### Experimental full-GUI terminal adapter contracts
 
 The full-GUI terminal runs the ordinary Solgame GUI in a private

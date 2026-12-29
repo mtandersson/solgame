@@ -29,12 +29,13 @@ use ratatui::{
     DefaultTerminal,
 };
 use std::{
+    cell::Cell,
     collections::VecDeque,
     fs::{self, File, OpenOptions},
     io::{self, BufRead, BufReader, Read, Write},
     os::unix::process::CommandExt,
     os::unix::{
-        fs::{DirBuilderExt, OpenOptionsExt},
+        fs::{DirBuilderExt, FileExt, OpenOptionsExt},
         net::UnixStream,
     },
     path::PathBuf,
@@ -50,11 +51,12 @@ use tiles::TiledOutput;
 use x11rb::{
     connection::Connection,
     protocol::{
+        damage, shm,
         xproto::{
             self, AtomEnum, ConfigureWindowAux, ConnectionExt as _, ImageFormat, ImageOrder,
             InputFocus, MapState, Window,
         },
-        xtest,
+        xtest, Event as XEvent,
     },
     rust_connection::{DefaultStream, RustConnection},
 };
@@ -194,6 +196,43 @@ impl KeyMap {
 /// Exactly one GUI child and one authenticated X server. No calls to the
 /// user's DISPLAY. Child stdin is a lifeline pipe: on parent death EOF makes
 /// the private GUI exit; Xvfb -terminate exits after the last client leaves.
+/// Memory the private display copies a frame into, and the file to read it from.
+/// A frame through the socket takes several times longer.
+struct SharedImage {
+    segment: shm::Seg,
+    file: File,
+}
+impl SharedImage {
+    fn new(conn: &RustConnection) -> Result<Self> {
+        shm::query_version(conn)?.reply()?;
+        let segment = conn.generate_id()?;
+        let size = u32::from(MAX_W) * u32::from(MAX_H) * 4;
+        let made = shm::create_segment(conn, segment, size, false)?.reply()?;
+        let file = File::from(made.shm_fd);
+        Ok(Self { segment, file })
+    }
+    fn read(&self, conn: &RustConnection, window: Window, (w, h): (u16, u16)) -> Result<Vec<u8>> {
+        let format = ImageFormat::Z_PIXMAP.into();
+        let size = shm::get_image(conn, window, 0, 0, w, h, u32::MAX, format, self.segment, 0)?
+            .reply()?
+            .size;
+        let expected = usize::from(w) * usize::from(h) * 4;
+        if size as usize != expected {
+            return Err("unexpected size of a shared frame".into());
+        }
+        let mut bytes = vec![0; expected];
+        self.file.read_exact_at(&mut bytes, 0)?;
+        Ok(bytes)
+    }
+}
+/// Tells of every frame the window has drawn, so that others are not read.
+fn watch_frames(conn: &RustConnection, window: Window) -> Result<damage::Damage> {
+    damage::query_version(conn, 1, 1)?.reply()?;
+    let watch = conn.generate_id()?;
+    damage::create(conn, watch, window, damage::ReportLevel::NON_EMPTY)?.check()?;
+    Ok(watch)
+}
+
 struct PrivateGui {
     conn: RustConnection,
     root: Window,
@@ -209,6 +248,11 @@ struct PrivateGui {
     mouse_modifiers: Vec<u8>,
     focused: bool,
     gpu: Option<GpuFrames>,
+    /// Without these two, frames come through the socket, and all of them are read.
+    shared: Option<SharedImage>,
+    watch: Option<damage::Damage>,
+    /// The window has drawn since the last frame that was read.
+    drawn: Cell<bool>,
     child: OwnedProcess,
     lifeline: Option<ChildStdin>,
     _server: OwnedProcess,
@@ -436,6 +480,8 @@ impl PrivateGui {
         // Nothing of the player's was read or changed until now, so the child
         // could be killed. From here it must be asked to stop.
         lifeline.write_all(b"g")?;
+        let shared = SharedImage::new(&conn).ok();
+        let watch = watch_frames(&conn, window).ok();
         let mut gui = Self {
             conn,
             root,
@@ -451,6 +497,9 @@ impl PrivateGui {
             mouse_modifiers: Vec::new(),
             focused: true,
             gpu,
+            shared,
+            watch,
+            drawn: Cell::new(true),
             child,
             lifeline: Some(lifeline),
             _server: server,
@@ -481,6 +530,8 @@ impl PrivateGui {
     // Resize the same actual GUI window within the bounded private Xvfb
     // display. Its controller, deal, dialogs and real layout all survive.
     fn resize_window(&mut self, pixels: (u16, u16)) -> Result<()> {
+        // The terminal starts over with an empty screen.
+        self.drawn.set(true);
         if self.pixels == pixels {
             return Ok(());
         }
@@ -499,6 +550,7 @@ impl PrivateGui {
             return Err("private GUI rejected resize".into());
         }
         self.pixels = pixels;
+        self.wake();
         Ok(())
     }
 
@@ -514,7 +566,15 @@ impl PrivateGui {
             0,
         )?
         .check()?;
+        self.wake();
         Ok(())
+    }
+    /// The window sleeps between frames when nothing goes on (`frame_pacing`). One
+    /// that has exited is found by its exit status.
+    fn wake(&self) {
+        if let Some(mut lifeline) = self.lifeline.as_ref() {
+            let _ = lifeline.write_all(b"w");
+        }
     }
     fn release_keys(&mut self) -> Result<()> {
         for id in std::mem::take(&mut self.held_keys).into_iter().rev() {
@@ -558,6 +618,7 @@ impl PrivateGui {
                 )?
                 .check()?;
             self.focused = focused;
+            self.wake();
         }
         Ok(())
     }
@@ -593,19 +654,34 @@ impl FrameSource for PrivateGui {
             // request/copy/conversion on this path.
             return gpu.capture(self.pixels);
         }
+        while let Some(event) = self.conn.poll_for_event()? {
+            if let (XEvent::DamageNotify(_), Some(watch)) = (event, self.watch) {
+                // Before reading, so that a frame drawn meanwhile counts as new.
+                damage::subtract(&self.conn, watch, x11rb::NONE, x11rb::NONE)?;
+                self.drawn.set(true);
+            }
+        }
+        if self.watch.is_some() && !self.drawn.replace(false) {
+            return Ok(None);
+        }
         // A fresh private X server contains this one verified window. Read its
         // drawable, never the host root or an arbitrary window.
         let (w, h) = self.pixels;
-        let reply = self
-            .conn
-            .get_image(ImageFormat::Z_PIXMAP, self.window, 0, 0, w, h, u32::MAX)?
-            .reply()?;
+        let bytes = match &self.shared {
+            Some(shared) => shared.read(&self.conn, self.window, self.pixels)?,
+            None => {
+                self.conn
+                    .get_image(ImageFormat::Z_PIXMAP, self.window, 0, 0, w, h, u32::MAX)?
+                    .reply()?
+                    .data
+            }
+        };
         let layout = if self.order == ImageOrder::LSB_FIRST {
             PixelLayout::BgrxTopDown
         } else {
             PixelLayout::XrgbTopDown
         };
-        RawFrame::new(self.pixels, layout, reply.data).map(Some)
+        RawFrame::new(self.pixels, layout, bytes).map(Some)
     }
 }
 fn button(b: MouseButton) -> u8 {
@@ -1218,7 +1294,6 @@ fn play(
         }
         gui.tick()?;
         if Instant::now() >= next {
-            next = Instant::now() + output.images.period();
             if let Some(p) = projection {
                 let now = Instant::now();
                 let image = match gui.capture() {
@@ -1238,8 +1313,10 @@ fn play(
                     }
                 };
                 let Some(image) = image else {
+                    thread::sleep(Duration::from_millis(3));
                     continue;
                 };
+                next = now + output.images.period();
                 output.stats.read += 1;
                 output.stats.read_time += now.elapsed();
                 output.present(image, p)?;

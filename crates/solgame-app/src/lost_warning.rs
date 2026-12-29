@@ -90,6 +90,11 @@ impl Watch {
         );
     }
 
+    /// Whether it still looks for a way to win. It does so a little in each frame.
+    pub fn searching(&self) -> bool {
+        self.search.is_some()
+    }
+
     /// Start again when the board is another one, unless the deal was lost before.
     fn follow(&mut self, attempt: AttemptId, game: &RuleGame) {
         let board = fingerprint(game);

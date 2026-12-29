@@ -4,8 +4,8 @@
 
 use super::{
     Action, ColourRule, Course, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec,
-    HomeOrder, Link, MaxRun, MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup,
-    SuitRule, WinRule, ZoneId, ZoneRole, ZoneSpec,
+    HomeOrder, Link, MaxRun, MoveRule, PairMatch, RankStep, RefillRule, RuleGame, SingleRemoval,
+    SpecialGroup, SuitRule, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -463,6 +463,15 @@ fn holds_later_card(game: &RuleGame, card: Card, to: ZoneId) -> bool {
     })
 }
 
+/// Whether the waste turns up the next card of the stock by itself, as in Fly. That
+/// card is the same wherever the last one goes, unless the stock also deals rows.
+fn waste_fills_itself(spec: &GameSpec) -> bool {
+    spec.deal_row.is_none()
+        && spec
+            .refill
+            .is_some_and(|refill| refill == RefillRule::one(ZoneRole::Stock, ZoneRole::Waste))
+}
+
 /// Whether taking the last card of `from` would change what the stock or a
 /// reserve does next, which can be worse than leaving the card.
 fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
@@ -477,7 +486,9 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
     let feeds =
         |role| holds_cards(role) || (role == ZoneRole::Waste && holds_cards(ZoneRole::Stock));
     let refills = spec.refill.as_ref().is_some_and(|refill| {
-        refill.to == role && (feeds(refill.from) || refill.fallback.is_some_and(feeds))
+        refill.to == role
+            && !(role == ZoneRole::Waste && waste_fills_itself(spec))
+            && (feeds(refill.from) || refill.fallback.is_some_and(feeds))
     }) || spec.zones[from.index()]
         .refilled_by
         .iter()
@@ -572,7 +583,8 @@ fn gap_wants_a_card(game: &RuleGame) -> bool {
 /// it to, and a search of 200 Cruel deals found none that this made unwinnable.
 ///
 /// It may turn up the card below, as the same move does by hand. Looks at waste,
-/// cell, reserve and tableau tops, in that order.
+/// cell, reserve and tableau tops, in that order, but at the waste last where it
+/// fills itself.
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     use ZoneRole::{Cell, Foundation, Reserve, Tableau, Waste};
     let spec = game.spec();
@@ -614,7 +626,14 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
                 .is_none_or(|limit| game.redeals_used() < limit)
     });
 
-    [Waste, Cell, Reserve, Tableau]
+    // Where equal cards fit the same home, one that lies on others goes first. A
+    // waste that turns up its next card by itself can wait for that.
+    let sources = if waste_fills_itself(spec) {
+        [Cell, Reserve, Tableau, Waste]
+    } else {
+        [Waste, Cell, Reserve, Tableau]
+    };
+    sources
         .into_iter()
         .flat_map(|role| {
             spec.zones_of(role)

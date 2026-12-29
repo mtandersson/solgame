@@ -16,8 +16,8 @@ use crate::launch::Terminal;
 use crate::{
     abandoned_on_replacement, apply_auto_policy, auto_policy, autosave, deal_number,
     keep_for_next_start, keep_open_deal, motion_speed, new_table, recent_games, said, saved_rules,
-    series, start_seed, switch_game_with_autosave_using, view_options, Action, Appearance, Hints,
-    SwitchOutcome,
+    series, start_seed, switch_game_with_autosave_using, view_options, Action, Appearance,
+    HintRequest, Hints, SwitchOutcome,
 };
 use board::{Board, DragPreview, Projection};
 use chooser::{Choice, Chooser};
@@ -705,7 +705,7 @@ impl App {
         match code {
             KeyCode::Char('h') => {
                 self.table.stop_finish();
-                self.hints.update(true, &self.table.game);
+                self.hints.update(Some(HintRequest::Next), &self.table.game);
                 return;
             }
             KeyCode::Char('?') | KeyCode::F(1) => {
@@ -810,7 +810,7 @@ impl App {
 
     /// Record what the last change on the table means for the history.
     fn settle(&mut self) {
-        self.hints.update(false, &self.table.game);
+        self.hints.update(None, &self.table.game);
         self.settle_win();
         let (id, record) = self.table.attempt_state();
         let state = Some((id, record.filter(|_| self.table.counts_as_played())));

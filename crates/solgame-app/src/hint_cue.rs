@@ -155,6 +155,42 @@ fn transfer(spots: &[Rect], indices: &[Rect]) -> Cue {
     Cue::Transfer(best.1)
 }
 
+/// The curve from the first of `spots` to the last.
+pub(crate) fn way(spots: &[Rect], indices: &[Rect]) -> Vec<Vec2> {
+    match transfer(spots, indices) {
+        Cue::Transfer(points) => points,
+        Cue::Pointer(tail, tip) => vec![tail, tip],
+        Cue::Pair(..) => unreachable!("a transfer is no pair"),
+    }
+}
+
+/// Where the number of an arrow goes: behind its head, by turns nearer and farther
+/// so that neighbours stay apart. A short arrow has its number at the start alone.
+pub(crate) fn before_tip(points: &[Vec2], place: usize) -> Option<Vec2> {
+    let tip = *points.last()?;
+    let back = if place.is_multiple_of(2) { 30. } else { 52. };
+    if points[0].distance(tip) < back + 2. * hint_paint::BADGE {
+        return Some(points[0]);
+    }
+    let before = |p: &&Vec2| p.distance(tip) >= back;
+    points.iter().rev().find(before).copied()
+}
+
+/// A free place for a number down the right edge of `card`, that no other badge
+/// covers. The rest of the face stays readable.
+pub(crate) fn badge_on(card: Rect, taken: &[(Vec2, usize)]) -> Option<Vec2> {
+    let step = 2. * hint_paint::BADGE + 3.;
+    let rows = (card.h / step).max(1.) as usize;
+    let half = hint_paint::BADGE + 1.;
+    (0..rows)
+        .map(|row| vec2(card.right() - half, card.y + half + row as f32 * step))
+        .find(|at| {
+            taken
+                .iter()
+                .all(|(other, _)| other.distance(*at) >= step - 2.)
+        })
+}
+
 fn pair(a: Rect, b: Rect) -> Cue {
     // Matching diamonds show two peers, not an ordered transfer.
     let marker = |r: Rect| vec2(r.x + r.w - 8.0, r.y + 8.0);
@@ -189,13 +225,6 @@ fn draw_cue(cue: Cue) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn way(spots: &[Rect], indices: &[Rect]) -> Vec<Vec2> {
-        match transfer(spots, indices) {
-            Cue::Transfer(points) => points,
-            other => panic!("{other:?}"),
-        }
-    }
 
     #[test]
     fn a_bow_runs_from_one_card_to_the_other_in_every_direction() {
@@ -311,5 +340,25 @@ mod tests {
         };
         assert_eq!(tip.y, center(a).y);
         assert!(tail.x > tip.x && tip.x > a.x + a.w);
+    }
+
+    #[test]
+    fn numbers_on_one_card_stay_apart_and_on_the_card() {
+        let card = Rect::new(100., 100., 80., 110.);
+        let mut taken = Vec::new();
+        while let Some(at) = badge_on(card, &taken) {
+            assert!(card.contains(at));
+            taken.push((at, taken.len() + 1));
+        }
+        assert!(taken.len() >= 4);
+    }
+
+    #[test]
+    fn a_short_arrow_has_its_number_at_the_start_only() {
+        let short = [vec2(0., 0.), vec2(20., 0.)];
+        assert_eq!(before_tip(&short, 0), Some(short[0]));
+        let long: Vec<_> = (0..=40).map(|i| vec2(i as f32 * 5., 0.)).collect();
+        assert_eq!(before_tip(&long, 0), Some(vec2(170., 0.)));
+        assert!(before_tip(&long, 1).unwrap().x < 170.);
     }
 }

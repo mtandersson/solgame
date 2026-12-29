@@ -169,21 +169,40 @@ fn ranked_hints_cycle_without_playing_and_reset_on_changes() {
     let ranked = assist::hints(&before);
     assert!(ranked.len() > 1);
     for &expected in ranked.iter().chain(ranked.first()) {
-        hints.update(true, &t.game);
+        hints.update(Some(HintRequest::Next), &t.game);
         assert_eq!(hints.actions[hints.index], expected);
         assert!(!hint_rects(&t.game, generic_layout(&t), None, expected).is_empty());
     }
     assert_eq!(before, t.game);
     hints.clear();
     assert!(hints.position.is_none());
-    hints.update(true, &t.game);
+    hints.update(Some(HintRequest::Next), &t.game);
     t.draw();
-    hints.update(false, &t.game);
+    hints.update(None, &t.game);
     assert!(hints.position.is_none());
-    hints.update(true, &t.game);
+    hints.update(Some(HintRequest::Next), &t.game);
     t.undo();
-    hints.update(false, &t.game);
+    hints.update(None, &t.game);
     assert!(hints.position.is_none());
+}
+
+#[test]
+fn super_hint_shows_every_hint_until_the_position_changes() {
+    let mut t = GenericTable::new("klondike-draw1", 5).unwrap();
+    let mut hints = Hints::default();
+    let ask = |hints: &mut Hints, t: &GenericTable, request| hints.update(request, &t.game);
+    ask(&mut hints, &t, Some(HintRequest::All));
+    assert!(hints.all && hints.actions.len() > 1);
+    // Again hides them, and Hint goes on with one at a time.
+    ask(&mut hints, &t, Some(HintRequest::All));
+    assert!(!hints.all && hints.position.is_none());
+    ask(&mut hints, &t, Some(HintRequest::All));
+    ask(&mut hints, &t, Some(HintRequest::Next));
+    assert!(!hints.all && hints.index == 0 && hints.position.is_some());
+    ask(&mut hints, &t, Some(HintRequest::All));
+    t.draw();
+    ask(&mut hints, &t, None);
+    assert!(!hints.all && hints.position.is_none());
 }
 
 #[test]

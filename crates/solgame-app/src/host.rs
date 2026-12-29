@@ -77,6 +77,8 @@ pub enum Command {
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
     Practice,
+    /// Menu only: every hint for the position at once (#1197).
+    AllHints,
     /// Menu only: the current game plays itself (#897).
     Demo,
     /// Menu only: the daily patience calendar.
@@ -159,6 +161,7 @@ impl Command {
             Self::Reveal => ("Show hidden cards", KeyCode::S, false),
             Self::WinStyle => ("Win animation", KeyCode::T, false),
             Self::Contrast => ("High contrast", KeyCode::K, true),
+            Self::AllHints => ("Super hint", KeyCode::M, false),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
             Self::Spacing => ("Card spacing", KeyCode::R, true),
@@ -229,6 +232,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Undo,
             Command::Redo,
             Command::Hint,
+            Command::AllHints,
             Command::Finish,
             Command::Auto,
             Command::Draw,

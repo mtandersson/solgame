@@ -48,7 +48,7 @@ pub(super) struct BoardInput {
     pub(super) right_allowed: bool,
     pub(super) right_down: bool,
     pub(super) right_released: bool,
-    pub(super) request_hint: bool,
+    pub(super) request_hint: Option<crate::HintRequest>,
     pub(super) menu_pauses_auto: bool,
     pub(super) key_count: usize,
     /// Actual pointer location, independent of the preserved Down anchor.
@@ -329,7 +329,7 @@ impl BoardFrame<'_> {
                 || self.generic_down.is_some()
                 || fit_cues::press().is_some()
                 || self.deal_motion.active()
-                || input.request_hint
+                || input.request_hint.is_some()
                 || self.confirm.is_some(),
         );
         let now = self.now;

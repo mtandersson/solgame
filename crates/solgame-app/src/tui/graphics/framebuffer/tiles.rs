@@ -378,9 +378,7 @@ fn read_until<T>(found: impl Fn(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
         }
         let mut fds = [PollFd::new(&fd, PollFlags::IN)];
         let wait = Timespec::try_from(remaining).map_err(io::Error::other)?;
-        if poll(&mut fds, Some(&wait))? == 0
-            || !fds[0].revents().contains(PollFlags::IN)
-        {
+        if poll(&mut fds, Some(&wait))? == 0 || !fds[0].revents().contains(PollFlags::IN) {
             return Ok(None);
         }
         let mut bytes = [0u8; 256];

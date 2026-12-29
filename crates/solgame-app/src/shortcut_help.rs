@@ -177,7 +177,10 @@ const PAIR_ROWS_FOCUS: &[Shortcut] = &[
     ("Enter / Space", "Select or remove cards, or use the stock"),
 ];
 const SHARED: &[Shortcut] = &[
-    ("H", "Show the next legal move hint"),
+    (
+        "H / M",
+        "Show the next hint / show or hide all hints at once",
+    ),
     PEEK,
     FITS,
     ("U / Ctrl+Z", "Undo the last move"),
@@ -251,7 +254,7 @@ mod tests {
             // Twenty rows at the renderer's 22 px spacing end at y559,
             // safely above the Help body bottom at y582.
             assert!(shown.len() + specific(variant).len() <= 20);
-            assert!(shown.iter().any(|(key, _)| *key == "H"));
+            assert!(shown.iter().any(|(key, _)| *key == "H / M"));
             assert_eq!(
                 specific(variant).contains(&FOUNDATION_SHORTCUT),
                 ["thoughtful", "whitehead", "easthaven", "yukon", "russian",]

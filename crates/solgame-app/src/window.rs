@@ -844,7 +844,33 @@ fn open_series_deal(
     Ok(Some(outcome))
 }
 
+/// Set when the program in the terminal has let go of this hidden window.
+#[cfg(not(target_arch = "wasm32"))]
+static RELEASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The program in the terminal holds this window's stdin open. It sends one byte
+/// when the window can be shown, before which no file of the player may change.
+/// When it closes the pipe, or is killed, the window saves and exits.
+#[cfg(not(target_arch = "wasm32"))]
+fn follow_terminal() {
+    use std::io::Read;
+    let mut stdin = std::io::stdin();
+    if stdin.read_exact(&mut [0]).is_err() {
+        std::process::exit(1);
+    }
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut stdin, &mut std::io::sink());
+        RELEASED.store(true, std::sync::atomic::Ordering::Relaxed);
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        std::process::exit(1);
+    });
+}
+
 fn exit_requested() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    if RELEASED.load(std::sync::atomic::Ordering::Relaxed) {
+        return true;
+    }
     if !chrome::Tool::Exit.available() {
         return false;
     }
@@ -854,17 +880,13 @@ fn exit_requested() -> bool {
 }
 
 pub(super) fn run() {
-    if solgame_app::platform::offscreen_child() {
-        // The bridge owns stdin's pipe. If the parent disappears (including
-        // SIGKILL), its descriptor closes and the hidden window exits.
-        std::thread::spawn(|| {
-            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
-            std::process::exit(1);
-        });
-    }
     macroquad::Window::from_config(settings(), window());
 }
 async fn window() {
+    #[cfg(not(target_arch = "wasm32"))]
+    if solgame_app::platform::offscreen_child() {
+        follow_terminal();
+    }
     let mut reader = screen_reader::Reader::new();
     session::load();
     // Before any setting, record or saved deal is read.

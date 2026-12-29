@@ -64,7 +64,7 @@ impl BaselineOutput {
             .is_none_or(|(p, _)| p.cells != projection.cells)
         {
             self.clear()?;
-            terminal.clear()?;
+            super::clear_screen(terminal)?;
         }
         let next = self.active.map_or(0, |i| 1 - i);
         let proto = Protocol::Kitty(Kitty::new(

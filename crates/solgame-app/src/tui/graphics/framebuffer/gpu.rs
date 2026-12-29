@@ -4,6 +4,7 @@
 use super::contract::FrameHeader;
 use super::{OwnedProcess, PixelLayout, RawFrame, Result};
 use std::{
+    cell::Cell,
     io::{self, Read, Write},
     os::unix::net::{UnixListener, UnixStream},
     path::Path,
@@ -12,6 +13,8 @@ use std::{
 };
 
 const TIMEOUT: Duration = Duration::from_secs(2);
+/// Keys and the mouse wait while a frame is waited for.
+const FRAME_WAIT: Duration = Duration::from_millis(50);
 
 fn authenticate(socket: &UnixStream, expected_pid: u32) -> Result<()> {
     let peer = rustix::net::sockopt::get_socket_peercred(socket)?;
@@ -76,6 +79,8 @@ impl GpuListener {
 
 pub(super) struct GpuFrames {
     stream: UnixStream,
+    /// A frame has been asked for and has not arrived.
+    asked: Cell<bool>,
     renderer: String,
 }
 fn hardware_renderer(renderer: &str) -> bool {
@@ -116,29 +121,54 @@ impl GpuFrames {
         if !hardware_renderer(&renderer) {
             return Err(format!("offscreen EGL selected a CPU renderer: {renderer}").into());
         }
-        Ok(Self { stream, renderer })
+        Ok(Self {
+            stream,
+            asked: Cell::new(false),
+            renderer,
+        })
     }
     pub fn renderer(&self) -> &str {
         &self.renderer
     }
-    pub fn capture(&self, expected: (u16, u16)) -> Result<RawFrame> {
+    /// None while the window is busy. A slow frame must not end the game.
+    pub fn capture(&self, expected: (u16, u16)) -> Result<Option<RawFrame>> {
         // A resize event may reach the renderer while a request is in
         // flight. Discard the bounded stale frame rather than displaying it
         // under a new input projection. The parent never queues requests.
         for _ in 0..3 {
             let mut socket = &self.stream;
-            let deadline = Instant::now() + TIMEOUT;
-            socket.write_all(b"F")?;
+            if !self.asked.replace(true) {
+                socket.write_all(b"F")?;
+            }
             let mut header = [0; 16];
-            read_until(socket, &mut header, deadline)?;
+            socket.set_read_timeout(Some(FRAME_WAIT))?;
+            match socket.read(&mut header[..1]) {
+                Ok(0) => return Err("private GPU disconnected".into()),
+                Ok(_) => {}
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock
+                            | io::ErrorKind::TimedOut
+                            | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    return Ok(None);
+                }
+                Err(error) => return Err(error.into()),
+            }
+            // A frame is written by its own thread, so the rest follows at once.
+            let deadline = Instant::now() + TIMEOUT;
+            read_until(socket, &mut header[1..], deadline)?;
             let header = FrameHeader::decode(header)?;
             let mut rgba = vec![0; header.length];
             read_until(socket, &mut rgba, deadline)?;
+            self.asked.set(false);
             if header.size == expected {
-                return RawFrame::new(header.size, PixelLayout::RgbaBottomUp, rgba);
+                return RawFrame::new(header.size, PixelLayout::RgbaBottomUp, rgba).map(Some);
             }
         }
-        Err("private GPU did not settle to the requested framebuffer dimensions".into())
+        Ok(None)
     }
 }
 #[cfg(test)]
@@ -173,6 +203,8 @@ mod tests {
                 .unwrap();
             child.write_all(renderer).unwrap();
             for w in [1u32, 2] {
+                // Longer than one wait: asking again must not ask twice.
+                thread::sleep(FRAME_WAIT * 2);
                 let mut request = [0];
                 child.read_exact(&mut request).unwrap();
                 assert_eq!(request, [b'F']);
@@ -184,7 +216,11 @@ mod tests {
             }
         });
         let gpu = GpuFrames::handshake(client).unwrap();
-        let frame = gpu.capture((2, 1)).unwrap();
+        let frame = loop {
+            if let Some(frame) = gpu.capture((2, 1)).unwrap() {
+                break frame;
+            }
+        };
         assert_eq!(
             frame.rgba(ratatui::layout::Rect::new(0, 0, 2, 1)).as_raw(),
             &[1, 2, 3, 255, 1, 2, 3, 255]

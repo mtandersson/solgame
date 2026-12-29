@@ -32,6 +32,7 @@ use std::{
     collections::VecDeque,
     fs::{self, File, OpenOptions},
     io::{self, BufRead, BufReader, Read, Write},
+    os::unix::process::CommandExt,
     os::unix::{
         fs::{DirBuilderExt, OpenOptionsExt},
         net::UnixStream,
@@ -60,6 +61,8 @@ use x11rb::{
 
 const FRAME_TIME: Duration = Duration::from_millis(33); // at most ~30 latest-frame reads/s
 const KEY_HOLD: Duration = Duration::from_millis(45); // GUI observes press and modifiers in a real frame
+/// For a busy window to draw its first frame, or to save and exit.
+const STOP_TIME: Duration = Duration::from_secs(10);
 const AUTH_NAME: &[u8] = b"MIT-MAGIC-COOKIE-1";
 
 // Holds only what the hidden window's display needs. Saves, history and settings
@@ -207,7 +210,7 @@ struct PrivateGui {
     focused: bool,
     gpu: Option<GpuFrames>,
     child: OwnedProcess,
-    _lifeline: ChildStdin,
+    lifeline: Option<ChildStdin>,
     _server: OwnedProcess,
     _files: PrivateDir,
 }
@@ -246,6 +249,9 @@ impl PrivateGui {
                     "-auth",
                 ])
                 .arg(files.0.join("authority"))
+                // A closed terminal signals its whole group. These two must live
+                // until the deal is saved.
+                .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(files.file("xvfb.log")?)
@@ -352,12 +358,13 @@ impl PrivateGui {
         command.env("XDG_RUNTIME_DIR", files.0.join("run"));
         let mut child = OwnedProcess(
             command
+                .process_group(0)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
                 .stderr(files.file("gui.log")?)
                 .spawn()?,
         );
-        let lifeline = child.0.stdin.take().ok_or("no private GUI lifeline")?;
+        let mut lifeline = child.0.stdin.take().ok_or("no private GUI lifeline")?;
         let deadline = Instant::now() + Duration::from_secs(12);
         let window = loop {
             if child.finished()? {
@@ -405,17 +412,13 @@ impl PrivateGui {
             return Err("private GUI could not receive focus".into());
         }
         let gpu = match listener {
-            Some(listener) => {
-                let frames = listener.accept(&mut child)?;
-                // Check real hardware readback at the requested dimensions
-                // BEFORE any terminal game is shown. Failure can safely fall
-                // back to a fresh software GUI at startup.
-                let _first = frames.capture(pixels)?;
-                Some(frames)
-            }
+            Some(listener) => Some(listener.accept(&mut child)?),
             None => None,
         };
-        Ok(Self {
+        // Nothing of the player's was read or changed until now, so the child
+        // could be killed. From here it must be asked to stop.
+        lifeline.write_all(b"g")?;
+        let mut gui = Self {
             conn,
             root,
             window,
@@ -431,10 +434,29 @@ impl PrivateGui {
             focused: true,
             gpu,
             child,
-            _lifeline: lifeline,
+            lifeline: Some(lifeline),
             _server: server,
             _files: files,
-        })
+        };
+        // Check real hardware readback before any game is shown.
+        if gui.gpu.is_some() {
+            if let Err(error) = gui.first_frame() {
+                gui.stop_child();
+                return Err(error);
+            }
+        }
+        Ok(gui)
+    }
+    fn first_frame(&mut self) -> Result<RawFrame> {
+        let deadline = Instant::now() + STOP_TIME;
+        loop {
+            if let Some(frame) = self.capture()? {
+                return Ok(frame);
+            }
+            if self.child.finished()? || Instant::now() >= deadline {
+                return Err("the window drew nothing".into());
+            }
+        }
     }
     // Resize the same actual GUI window within the bounded private Xvfb
     // display. Its controller, deal, dialogs and real layout all survive.
@@ -526,22 +548,9 @@ impl PrivateGui {
         if self.child.finished().unwrap_or(true) {
             return;
         }
-        let _ = self.cancel();
-        let _ = self.focus(true);
-        let event = KeyStroke {
-            code: KeyCode::Char('q'),
-            modifiers: KeyModifiers::CONTROL,
-        };
-        if let Some(keys) = self.keys.keys(event) {
-            for id in &keys {
-                let _ = self.send(xproto::KEY_PRESS_EVENT, *id, (0, 0));
-            }
-            thread::sleep(KEY_HOLD);
-            for id in keys.into_iter().rev() {
-                let _ = self.send(xproto::KEY_RELEASE_EVENT, id, (0, 0));
-            }
-        }
-        let end = Instant::now() + Duration::from_secs(2);
+        // The window saves the deal and exits when this closes.
+        self.lifeline = None;
+        let end = Instant::now() + STOP_TIME;
         while Instant::now() < end && !self.child.finished().unwrap_or(true) {
             thread::sleep(Duration::from_millis(30));
         }
@@ -549,7 +558,7 @@ impl PrivateGui {
     }
 }
 impl FrameSource for PrivateGui {
-    fn capture(&self) -> Result<RawFrame> {
+    fn capture(&self) -> Result<Option<RawFrame>> {
         if let Some(gpu) = &self.gpu {
             // The real GUI rendered into a hardware pbuffer. No X11 image
             // request/copy/conversion on this path.
@@ -567,7 +576,7 @@ impl FrameSource for PrivateGui {
         } else {
             PixelLayout::XrgbTopDown
         };
-        RawFrame::new(self.pixels, layout, reply.data)
+        RawFrame::new(self.pixels, layout, reply.data).map(Some)
     }
 }
 fn button(b: MouseButton) -> u8 {
@@ -681,9 +690,15 @@ impl InputSink for PrivateGui {
         if drag(&input) && waiting > 1 {
             self.queue.pop_back();
         }
+        // A held key and a wheel come faster than frames. Keep up with them
+        // instead of going on after the player has stopped.
+        let repeats = self.queue.iter().rev().take_while(|old| **old == input);
+        if input.repeats() && repeats.count() > 1 {
+            return self.tick();
+        }
         // Bounded FIFO. Preserve an excursion and return during a fast drag.
         // On overload cancel rather than perform a late unintended move.
-        if self.queue.len() >= 64 {
+        if self.queue.len() >= 256 {
             self.cancel()?;
             return Ok(());
         }
@@ -768,6 +783,16 @@ impl Drop for StopSignals {
     }
 }
 
+/// Ratatui's own `clear` asks where the cursor is, and fails when the answer is
+/// slow because pictures are still on their way.
+fn clear_screen(terminal: &mut DefaultTerminal) -> io::Result<()> {
+    use ratatui::backend::{Backend, ClearType};
+    terminal.backend_mut().clear_region(ClearType::All)?;
+    // Both buffers are empty now, so the next draw writes everything.
+    terminal.swap_buffers();
+    Ok(())
+}
+
 struct TerminalGuard {
     terminal: DefaultTerminal,
 }
@@ -796,13 +821,15 @@ fn restore_shell_screen(out: &mut impl Write) -> io::Result<()> {
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let _ = execute!(io::stdout(), DisableMouseCapture, DisableFocusChange);
-        let _ = self.terminal.clear();
+        let _ = clear_screen(&mut self.terminal);
         // Match Ratatui's raw-mode restoration order, then explicitly show the
         // cursor in the shell even when only direct Kitty placements were used.
         let raw = disable_raw_mode();
         let screen = restore_shell_screen(&mut io::stdout());
         if let Err(error) = raw.and(screen) {
-            eprintln!("Failed to restore terminal: {error}");
+            // `eprintln!` panics when the terminal was closed, and that would
+            // leave the hidden window's files behind.
+            let _ = writeln!(io::stderr(), "Failed to restore terminal: {error}");
         }
     }
 }
@@ -876,7 +903,7 @@ impl KittyOutput<'_> {
     }
     fn forget(&mut self) -> Result<()> {
         self.images.clear()?;
-        self.terminal.terminal.clear()?;
+        clear_screen(&mut self.terminal.terminal)?;
         Ok(())
     }
 }
@@ -981,7 +1008,7 @@ pub(crate) fn run() -> std::result::Result<io::Result<()>, String> {
         if matches!(output.images, Images::Dirty(_)) {
             thread::sleep(KEY_HOLD);
             let now = Instant::now();
-            let frame = gui.capture()?;
+            let frame = gui.first_frame()?;
             output.stats.read += 1;
             output.stats.read_time += now.elapsed();
             if let Err(error) = output.checked_first(frame, initial) {
@@ -1125,6 +1152,9 @@ fn play(
                         }
                         return Err(error);
                     }
+                };
+                let Some(image) = image else {
+                    continue;
                 };
                 output.stats.read += 1;
                 output.stats.read_time += now.elapsed();

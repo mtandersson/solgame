@@ -520,7 +520,9 @@ fn main() {
         Err(error) => Err(error),
     };
     if let Err(error) = result {
-        eprintln!("{error}");
+        use std::io::Write;
+        // The terminal may be gone, which `eprintln!` panics on.
+        let _ = writeln!(std::io::stderr(), "{error}");
         std::process::exit(1);
     }
 }

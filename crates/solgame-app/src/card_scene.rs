@@ -197,6 +197,12 @@ pub fn raster(surface: Surface, theme: Theme, width: u32, height: u32) -> Option
                     .clamp(0., 1.);
                 // The dashed focus edge is distinct from solid selection/hint edges.
                 let along = if x.min(w - x) < y.min(h - y) { y } else { x };
+                // Dark beneath, or the pale marks would vanish on a card's paper.
+                if thickness > stroke {
+                    let under = inset(bounds, (thickness * 1.6).min(unit * 0.3));
+                    let dark = cover(bounds, radius) - cover(under, 0.);
+                    over(dst, [4, 17, 15, 230], dark.clamp(0., 1.));
+                }
                 if !dashed || ((along / (thickness * 3.).max(1.)) as u32).is_multiple_of(2) {
                     over(dst, colour, edge);
                 }

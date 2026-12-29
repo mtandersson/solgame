@@ -900,7 +900,10 @@ fn narrow_face(r: Rect, card: Card, theme: FaceTheme) {
 }
 
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
-    if crate::shared_card_paint::surface(r, solgame_app::card_scene::Surface::Face(c)) {
+    // The shared painter has no large label for the narrow cards of a crowded table.
+    if !solgame_app::board::is_narrow_card(r.w)
+        && crate::shared_card_paint::surface(r, solgame_app::card_scene::Surface::Face(c))
+    {
         return;
     }
     if r.w <= 0. || r.h <= 0. {

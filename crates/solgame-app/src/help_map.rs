@@ -231,19 +231,45 @@ impl Map {
         };
         let mut badges: Vec<Vec2> = Vec::new();
         for (i, (role, name)) in key.iter().enumerate() {
-            let pile = self.piles.iter().find(|p| p.role == *role).unwrap();
-            let anchor = project(*pile.cards.last().unwrap()).center();
-            let mut p = anchor;
-            for delta in [0., 22., -22., 44., -44.] {
-                let candidate = anchor + vec2(0., delta);
-                if candidate.y >= area.y + 10.
-                    && candidate.y <= area.bottom() - 10.
-                    && badges.iter().all(|other| other.distance(candidate) > 20.)
-                {
-                    p = candidate;
-                    break;
+            let piles = self.piles.iter().filter(|p| p.role == *role);
+            let centres: Vec<Vec2> = piles
+                .map(|pile| project(*pile.cards.last().unwrap()).center())
+                .collect();
+            let free = |at: &Vec2| {
+                at.y >= area.y + 10.
+                    && at.y <= area.bottom() - 10.
+                    && badges.iter().all(|other| other.distance(*at) >= 19.)
+            };
+            let clear = |at: &Vec2| {
+                self.piles
+                    .iter()
+                    .all(|pile| !project(pile.bounds()).contains(*at))
+            };
+            // On any pile of its kind, or else above or below the first one, clear
+            // of the other piles if there is such a place.
+            let mut anchor = centres[0];
+            let out = if anchor.y < area.center().y {
+                -22.
+            } else {
+                22.
+            };
+            let beside: Vec<Vec2> = [out, -out, 2. * out, -2. * out]
+                .iter()
+                .flat_map(|&down| [0., 10., -10.].map(|along| centres[0] + vec2(along, down)))
+                .collect();
+            let p = match centres.iter().copied().find(free) {
+                Some(centre) => {
+                    anchor = centre;
+                    centre
                 }
-            }
+                None => {
+                    let open = || beside.iter().copied().filter(free);
+                    open()
+                        .find(clear)
+                        .or_else(|| open().next())
+                        .unwrap_or(anchor)
+                }
+            };
             if p != anchor && clip.contains(anchor) && clip.contains(p) {
                 draw_line(anchor.x, anchor.y, p.x, p.y, 1.5, rgb(0xffdb87));
             }

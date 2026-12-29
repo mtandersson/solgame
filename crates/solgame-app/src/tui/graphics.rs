@@ -1,5 +1,6 @@
 //! Optional native terminal graphics. One opaque, clipped picture of the board
 //! avoids protocol-dependent card overlap; input uses the exact same projection.
+//! Kitty receives it in tiles, so that a change sends only the tiles it touches.
 use super::board::{Board, DragPreview, Look, Picture};
 mod drag;
 #[cfg(all(feature = "window", target_os = "linux"))]
@@ -444,27 +445,60 @@ fn compose_on(
     Some(image)
 }
 
-/// Delete only this app's Kitty image ID (never images belonging to the shell
+/// Delete only one of this app's Kitty image IDs (never images belonging to the shell
 /// or other programs). No multiplexer passthrough is used in this pilot.
 fn kitty_delete(id: u32) -> String {
     format!("\x1b_Ga=d,d=I,i={id},q=2\x1b\\")
+}
+
+/// The size of a tile in cells. Smaller ones save little more: every tile has
+/// a header, and compresses on its own.
+const TILE: (u16, u16) = (8, 3);
+
+/// The parts of the board that are sent on their own, relative to its corner.
+/// Kitty keeps a picture's proportions, so a tile only fills its cells when their
+/// size is `exact`. Sixel and iTerm2 terminals round differently. Where a tile
+/// could leave seams, the board goes in one piece.
+fn tiles(kind: ProtocolType, exact: bool, area: Rect) -> impl Iterator<Item = Rect> {
+    let (w, h) = match kind {
+        ProtocolType::Kitty if exact => TILE,
+        _ => (area.width.max(1), area.height.max(1)),
+    };
+    let whole = Rect::new(0, 0, area.width, area.height);
+    (0..area.height).step_by(h.into()).flat_map(move |y| {
+        (0..area.width)
+            .step_by(w.into())
+            .map(move |x| Rect::new(x, y, w, h).intersection(whole))
+    })
+}
+
+/// The board as last encoded, and what each of its tiles sends.
+struct Shown {
+    picture: Picture,
+    image: RgbaImage,
+    tiles: Vec<(Rect, Protocol)>,
 }
 
 pub(super) struct Graphics {
     kind: ProtocolType,
     compress: bool,
     font: FontSize,
+    /// The cell size the terminal itself gave, if `font` is measured otherwise.
+    replied: FontSize,
+    /// Whether `font` is the size of a cell, not a window with margins divided.
+    exact: bool,
     art: Art,
-    current: Option<(Picture, Protocol)>,
+    current: Option<Shown>,
     base: Option<Picture>,
     last_preview: Option<Instant>,
     container: Option<Rect>,
     fallback: Option<&'static str>,
-    // Hold one ID through successive pictures; never allocate a new Kitty
-    // image on every status update, and free the one owned image on exit.
+    // Every tile keeps its ID through successive pictures, counted from this
+    // one; `drag` has the ID before it. All owned images are freed on exit.
     id: u32,
     drag: KittyDrag,
-    transmitted: std::cell::Cell<bool>,
+    /// How many tiles the terminal may hold.
+    transmitted: std::cell::Cell<u32>,
     displayed: std::cell::Cell<bool>,
     failed: bool,
 }
@@ -500,13 +534,16 @@ impl Graphics {
             return Err(reason);
         }
         let font = picker.font_size();
-        let id = (solgame_app::platform::random() as u32).max(1);
+        // Leaves room for an ID for each tile.
+        let id = (solgame_app::platform::random() as u32 >> 1).max(2);
         Ok(Self {
             kind: picker.protocol_type(),
             compress: picker
                 .capabilities()
                 .contains(&Capability::KittyCompression),
             font,
+            replied: font,
+            exact: true,
             art: Art {
                 shared: card_scene::enabled(),
                 ..Art::default()
@@ -517,8 +554,8 @@ impl Graphics {
             container: None,
             fallback: None,
             id,
-            drag: KittyDrag::new(id),
-            transmitted: std::cell::Cell::new(false),
+            drag: KittyDrag::new(id - 1),
+            transmitted: std::cell::Cell::new(0),
             displayed: std::cell::Cell::new(false),
             failed: false,
         })
@@ -539,9 +576,17 @@ impl Graphics {
             .and_then(|size| {
                 let width = size.width.checked_div(size.columns)?;
                 let height = size.height.checked_div(size.rows)?;
-                (width > 0 && height > 0).then_some(FontSize::new(width, height))
-            })
-            .unwrap_or(self.font);
+                let exact = size.width % size.columns == 0 && size.height % size.rows == 0;
+                (width > 0 && height > 0).then_some((FontSize::new(width, height), exact))
+            });
+        let (detected, divides) = detected.unwrap_or((self.font, self.exact));
+        let exact = divides
+            || (detected.width == self.replied.width && detected.height == self.replied.height);
+        let layout_changed = std::mem::replace(&mut self.exact, exact) != exact;
+        if layout_changed && self.current.take().is_some() {
+            self.prepare_with_font(table, hint, area, allowed, detected, drag);
+            return true;
+        }
         self.prepare_with_font(table, hint, area, allowed, detected, drag)
     }
 
@@ -583,10 +628,12 @@ impl Graphics {
             None
         };
         let base = board.as_ref().map(|board| board.picture(table, hint, None));
-        let clear = self.current.as_ref().is_some_and(|(previous, _)| {
+        let clear = self.current.as_ref().is_some_and(|shown| {
             font_changed
                 || self.container != Some(area)
-                || base.as_ref().is_none_or(|next| previous.area != next.area)
+                || base
+                    .as_ref()
+                    .is_none_or(|next| shown.picture.area != next.area)
         });
         self.container = Some(area);
         let (Some(board), Some(base)) = (board, base) else {
@@ -627,7 +674,7 @@ impl Graphics {
             && self
                 .current
                 .as_ref()
-                .is_some_and(|(previous, _)| previous == &next);
+                .is_some_and(|shown| shown.picture == next);
         if drag.is_none() {
             self.last_preview = None;
         }
@@ -636,42 +683,64 @@ impl Graphics {
         }
         self.last_preview = drag.map(|_| now);
         self.displayed.set(false);
-        let size = Size::new(next.area.width, next.area.height);
-        let Some(image) = compose(&next, self.font, &mut self.art) else {
+        let previous = self.current.take();
+        let had_picture = previous.is_some();
+        self.current = self.encode(next, previous.filter(|_| !clear));
+        if self.current.is_none() {
             self.failed = true;
             self.drag.reset();
             self.base = None;
             self.fallback = Some("image encoding failed; restart in text");
-            return self.current.take().is_some();
-        };
-        let image = DynamicImage::ImageRgba8(image);
-        let encoded = match self.kind {
-            ProtocolType::Kitty => {
-                Kitty::new(image, size, self.id, false, self.compress, false).map(Protocol::Kitty)
-            }
-            ProtocolType::Sixel => Sixel::new(image, size, false).map(Protocol::Sixel),
-            ProtocolType::Iterm2 => Iterm2::new(image, size, false).map(Protocol::ITerm2),
-            ProtocolType::Halfblocks => return self.current.take().is_some(),
-        };
-        match encoded {
-            Ok(protocol) if protocol.size() == size => {
-                self.current = Some((next, protocol));
-                clear
-            }
-            _ => {
-                self.failed = true;
-                self.drag.reset();
-                self.base = None;
-                self.fallback = Some("image encoding failed; restart in text");
-                self.current.take().is_some()
-            }
+            return had_picture;
         }
+        clear
+    }
+
+    /// Compose the board and encode the tiles that differ from `previous`.
+    fn encode(&mut self, picture: Picture, previous: Option<Shown>) -> Option<Shown> {
+        let image = compose(&picture, self.font, &mut self.art)?;
+        let (fw, fh) = (u32::from(self.font.width), u32::from(self.font.height));
+        let (old, mut kept) =
+            previous.map_or((None, Vec::new()), |shown| (Some(shown.image), shown.tiles));
+        let mut kept = kept.drain(..);
+        let mut encoded = Vec::new();
+        for (id, tile) in (self.id..).zip(tiles(self.kind, self.exact, picture.area)) {
+            let part = |image: &RgbaImage| {
+                let (x, y) = (u32::from(tile.x) * fw, u32::from(tile.y) * fh);
+                let (w, h) = (u32::from(tile.width) * fw, u32::from(tile.height) * fh);
+                imageops::crop_imm(image, x, y, w, h).to_image()
+            };
+            let pixels = part(&image);
+            let kept = kept.next();
+            if let Some(same) = kept.filter(|_| old.as_ref().is_some_and(|o| part(o) == pixels)) {
+                encoded.push(same);
+                continue;
+            }
+            let size = Size::new(tile.width, tile.height);
+            let pixels = DynamicImage::ImageRgba8(pixels);
+            let protocol = match self.kind {
+                ProtocolType::Kitty => {
+                    Kitty::new(pixels, size, id, false, self.compress, false).map(Protocol::Kitty)
+                }
+                ProtocolType::Sixel => Sixel::new(pixels, size, false).map(Protocol::Sixel),
+                ProtocolType::Iterm2 => Iterm2::new(pixels, size, false).map(Protocol::ITerm2),
+                ProtocolType::Halfblocks => return None,
+            };
+            encoded.push((tile, protocol.ok().filter(|p| p.size() == size)?));
+        }
+        Some(Shown {
+            picture,
+            image,
+            tiles: encoded,
+        })
     }
 
     #[cfg(test)]
     pub(super) fn for_test() -> Self {
         Self {
             font: FontSize::new(6, 12),
+            replied: FontSize::new(6, 12),
+            exact: true,
             kind: ProtocolType::Kitty,
             compress: false,
             art: Art::default(),
@@ -681,8 +750,8 @@ impl Graphics {
             container: None,
             fallback: None,
             id: 42,
-            drag: KittyDrag::new(42),
-            transmitted: std::cell::Cell::new(false),
+            drag: KittyDrag::new(41),
+            transmitted: std::cell::Cell::new(0),
             displayed: std::cell::Cell::new(false),
             failed: false,
         }
@@ -730,7 +799,7 @@ impl Graphics {
     }
 
     pub(super) fn board_area(&self, area: Rect) -> Option<Rect> {
-        (self.container == Some(area)).then_some(self.current.as_ref()?.0.area)
+        (self.container == Some(area)).then_some(self.current.as_ref()?.picture.area)
     }
 
     pub(super) fn ready(&self, area: Rect) -> bool {
@@ -742,14 +811,23 @@ impl Graphics {
     }
 
     pub(super) fn render(&self, frame: &mut Frame, area: Rect) {
-        if let Some((picture, protocol)) = &self.current {
+        if let Some(shown) = &self.current {
             if self.container == Some(area) {
                 frame.buffer_mut().set_style(
                     area,
                     ratatui::style::Style::new().bg(board_background(self.art.shared)),
                 );
-                frame.render_widget(Image::new(protocol), picture.area);
-                self.transmitted.set(true);
+                let corner = shown.picture.area;
+                for (tile, protocol) in &shown.tiles {
+                    let at = Rect::new(
+                        corner.x + tile.x,
+                        corner.y + tile.y,
+                        tile.width,
+                        tile.height,
+                    );
+                    frame.render_widget(Image::new(protocol), at);
+                }
+                self.transmitted.set(shown.tiles.len() as u32);
                 self.displayed.set(true);
             }
         }
@@ -759,12 +837,14 @@ impl Graphics {
         // Used before a terminal clear as well as on shutdown. The prepared
         // sprite may still be wanted after resize; mark both images unsent.
         self.drag.erase(&mut io::stdout().lock())?;
-        if self.transmitted.get() && self.kind == ProtocolType::Kitty {
+        let sent = self.transmitted.take();
+        if self.kind == ProtocolType::Kitty {
             let mut out = io::stdout().lock();
-            write!(out, "{}", kitty_delete(self.id))?;
+            for id in self.id..self.id + sent {
+                write!(out, "{}", kitty_delete(id))?;
+            }
             out.flush()?;
         }
-        self.transmitted.set(false);
         self.displayed.set(false);
         Ok(())
     }
@@ -1251,6 +1331,54 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_size_that_may_be_wrong_gets_one_piece() {
+        let area = Rect::new(0, 0, 50, 14);
+        let count = |kind, exact| tiles(kind, exact, area).count();
+        assert_eq!(count(ProtocolType::Kitty, true), 7 * 5);
+        assert_eq!(count(ProtocolType::Kitty, false), 1);
+        assert_eq!(count(ProtocolType::Sixel, true), 1);
+    }
+
+    #[test]
+    fn moving_the_focus_sends_only_tiles_of_the_two_piles() {
+        let mut table = GenericTable::new("freecell", 42).unwrap();
+        let area = Rect::new(0, 0, 110, 40);
+        let mut graphics = Graphics::for_test();
+        let mut sent = |table: &GenericTable| {
+            graphics.show_for_test(table, None, area, true, None);
+            let shown = graphics.current.as_ref().unwrap();
+            let fresh = compose(&shown.picture, graphics.font, &mut Art::default());
+            assert_eq!(Some(&shown.image), fresh.as_ref());
+            // The first cell of a tile carries its pixels, when it has new ones.
+            let mut buffer = ratatui::buffer::Buffer::empty(area);
+            let mut sent = Vec::new();
+            for (tile, protocol) in &shown.tiles {
+                ratatui::widgets::Widget::render(Image::new(protocol), *tile, &mut buffer);
+                if buffer[(tile.x, tile.y)].symbol().contains("a=T") {
+                    sent.push(*tile);
+                }
+            }
+            (sent, shown.tiles.len())
+        };
+        let (first, all) = sent(&table);
+        assert_eq!(first.len(), all);
+        assert!(sent(&table).0.is_empty());
+        let old = table.focus.zone;
+        table.change_pile(1);
+        let board = Board::graphical(&table, area);
+        let (changed, _) = sent(&table);
+        assert!(!changed.is_empty());
+        for tile in changed {
+            assert!(
+                tile.positions().any(|at| board
+                    .hit(at.x, at.y)
+                    .is_some_and(|spot| spot.zone == old || spot.zone == table.focus.zone)),
+                "{tile:?} was sent without a change"
+            );
+        }
+    }
+
+    #[test]
     fn one_owned_kitty_image_is_deleted_not_the_whole_terminal() {
         assert_eq!(kitty_delete(42), "\x1b_Ga=d,d=I,i=42,q=2\x1b\\");
     }
@@ -1267,6 +1395,8 @@ mod tests {
             let font = FontSize::new(6, 12);
             let mut graphics = Graphics {
                 font,
+                replied: font,
+                exact: true,
                 kind,
                 compress: false,
                 art: Art::default(),
@@ -1276,14 +1406,16 @@ mod tests {
                 container: None,
                 fallback: None,
                 id: 42,
-                drag: KittyDrag::new(42),
-                transmitted: std::cell::Cell::new(false),
+                drag: KittyDrag::new(41),
+                transmitted: std::cell::Cell::new(0),
                 displayed: std::cell::Cell::new(false),
                 failed: false,
             };
             assert!(!graphics.prepare_with_font(&table, None, area, true, font, None));
-            let (_, protocol) = graphics.current.as_ref().unwrap();
-            assert_eq!(protocol.size(), Size::new(area.width, area.height));
+            let shown = graphics.current.as_ref().unwrap();
+            let covered: u32 = shown.tiles.iter().map(|(tile, _)| tile.area()).sum();
+            assert_eq!(covered, area.area());
+            let protocol = &shown.tiles[0].1;
             match (kind, protocol) {
                 (ProtocolType::Kitty, Protocol::Kitty(_)) => (),
                 (ProtocolType::Sixel, Protocol::Sixel(sixel)) => {
@@ -1339,10 +1471,10 @@ mod tests {
             let mut graphics = Graphics::for_test();
             graphics.kind = kind;
             graphics.prepare_at(&table, None, area, true, (font, now), None);
-            let original = graphics.current.as_ref().unwrap().0.clone();
+            let original = graphics.current.as_ref().unwrap().picture.clone();
             graphics.displayed.set(true);
             graphics.prepare_at(&table, None, area, true, (font, now), Some(drag));
-            let first = graphics.current.as_ref().unwrap().0.clone();
+            let first = graphics.current.as_ref().unwrap().picture.clone();
             graphics.displayed.set(true);
             drag.pointer.0 += 1;
             graphics.prepare_at(
@@ -1354,7 +1486,7 @@ mod tests {
                 Some(drag),
             );
             assert_eq!(
-                graphics.current.as_ref().unwrap().0,
+                graphics.current.as_ref().unwrap().picture,
                 first,
                 "no expensive reencode in the interval"
             );
@@ -1368,9 +1500,9 @@ mod tests {
                 Some(drag),
             );
             if kind == ProtocolType::Kitty {
-                assert_eq!(graphics.current.as_ref().unwrap().0, original);
+                assert_eq!(graphics.current.as_ref().unwrap().picture, original);
             } else {
-                assert_ne!(graphics.current.as_ref().unwrap().0, first);
+                assert_ne!(graphics.current.as_ref().unwrap().picture, first);
             }
             graphics.prepare_at(
                 &table,
@@ -1381,7 +1513,7 @@ mod tests {
                 None,
             );
             assert_eq!(
-                graphics.current.as_ref().unwrap().0,
+                graphics.current.as_ref().unwrap().picture,
                 original,
                 "release is never throttled"
             );
@@ -1393,6 +1525,8 @@ mod tests {
         let font = FontSize::new(8, 16);
         let mut graphics = Graphics {
             font,
+            replied: font,
+            exact: true,
             kind: ProtocolType::Kitty,
             compress: false,
             art: Art::default(),
@@ -1402,8 +1536,8 @@ mod tests {
             container: None,
             fallback: None,
             id: 42,
-            drag: KittyDrag::new(42),
-            transmitted: std::cell::Cell::new(false),
+            drag: KittyDrag::new(41),
+            transmitted: std::cell::Cell::new(0),
             displayed: std::cell::Cell::new(false),
             failed: false,
         };
@@ -1429,6 +1563,8 @@ mod tests {
         let font = FontSize::new(8, 16);
         let mut graphics = Graphics {
             font,
+            replied: font,
+            exact: true,
             kind: ProtocolType::Kitty,
             compress: false,
             art: Art::default(),
@@ -1438,8 +1574,8 @@ mod tests {
             container: None,
             fallback: None,
             id: 42,
-            drag: KittyDrag::new(42),
-            transmitted: std::cell::Cell::new(false),
+            drag: KittyDrag::new(41),
+            transmitted: std::cell::Cell::new(0),
             displayed: std::cell::Cell::new(false),
             failed: false,
         };

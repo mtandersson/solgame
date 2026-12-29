@@ -43,7 +43,8 @@ long before the finish. `assist::safe_foundation_action` reads the rules:
   on it.
 - A later card stays while moving it would change what the stock or a refill
   brings out. A waste card stays while cards are turned several at a time and
-  the waste can still be turned over.
+  the waste can still be turned over. Where the next stock card
+  turns up by itself, as in Fly, a card goes home straight from the waste.
 - Where several homes take the card, it goes to the one with most cards still to
   come, such as a bare Ace before a home that only lacks a Two and an Ace. The quick move to a home chooses the same way.
 - After you undo a move or take a card back from a home, Auto waits for your

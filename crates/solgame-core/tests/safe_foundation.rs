@@ -687,6 +687,56 @@ fn reported_aces_and_twos_on_the_waste_go_home() {
     }
 }
 
+/// Where the next card of the stock turns up by itself, a card that fits a home
+/// does not have to be laid on a heap first.
+#[test]
+fn later_cards_go_home_straight_from_a_waste_that_fills_itself() {
+    for id in ["fly", "frog", "lady-betty", "numerica-two-decks"] {
+        let mut later = 0;
+        safe_positions(id, |game, action| {
+            let Action::Move { from, to, .. } = action else {
+                panic!("{action:?}")
+            };
+            let spec = game.spec();
+            let stock = spec.first_of(ZoneRole::Stock).unwrap();
+            if spec.zones[from.index()].role == ZoneRole::Waste
+                && game.zone(to).len() >= 2
+                && !game.zone(stock).is_empty()
+            {
+                let next = game.zone(stock).last().unwrap().card;
+                let mut taken = game.clone();
+                taken.apply(action).unwrap();
+                assert_eq!(taken.zone(from).last().unwrap().card, next, "{id}");
+                later += 1;
+            }
+        });
+        assert!(later > 0, "{id}");
+    }
+    // In Fly nothing that fits a home is left on the waste, but an equal card that
+    // blocks the reserve or a heap goes first.
+    for seed in 0..20 {
+        let mut game = registry::lookup_str("fly").unwrap().start(seed).unwrap();
+        let mut lines = Lines(seed + 1);
+        let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+        loop {
+            while let Some(action) = safe_foundation_action(&game) {
+                if matches!(action, Action::Move { from, .. } if from == waste) {
+                    let spec = game.spec();
+                    let mut others = spec.zones_of(ZoneRole::Reserve);
+                    others.extend(spec.zones_of(ZoneRole::Tableau));
+                    let fits = |zone| foundation_action(&game, zone).is_some();
+                    assert!(!others.into_iter().any(fits), "deal {seed}");
+                }
+                game.apply(action).unwrap();
+            }
+            assert_eq!(foundation_action(&game, waste), None, "deal {seed}");
+            if step(&mut game, &mut lines).is_none() {
+                break;
+            }
+        }
+    }
+}
+
 /// Where homes go up and down, a Two goes on the bare Ace and not on the Three.
 #[test]
 fn a_two_goes_on_a_bare_ace_before_a_three() {

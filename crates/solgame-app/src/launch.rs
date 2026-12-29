@@ -10,7 +10,6 @@ is no graphical environment.
   --tui             show the whole window in the terminal, or play with text if
                     that does not work here (Linux and Kitty-type terminals)
   --tui-simple      play in the terminal with text only
-  --tui-graphics    play in the terminal with text and card pictures
   --server          serve the browser version on this computer
   --web             the same, and open it in the default browser
   --port NUMBER     the port of --server and --web (8000)
@@ -25,11 +24,6 @@ pub enum Terminal {
     /// The whole window, or text and the reason if it cannot be shown.
     Full,
     Simple,
-    /// Card pictures, and the reason if there are none. iTerm2 cannot tell that
-    /// it shows pictures, so they can be asked for.
-    Pictures {
-        iterm2: bool,
-    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -73,10 +67,6 @@ pub fn mode(
         match name {
             "--help" | "-h" => return Ok(Mode::Help),
             "--tui-simple" => terminal = Some(Terminal::Simple),
-            "--tui-graphics" => {
-                let iterm2 = value.as_deref() == Some("iterm2");
-                terminal = Some(Terminal::Pictures { iterm2 });
-            }
             "--tui" | "--tui-full-gui" | "--herdr-right-click" => {
                 terminal.get_or_insert(Terminal::Full);
             }

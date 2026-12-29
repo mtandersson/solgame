@@ -2,9 +2,9 @@
 //! sockets, native keycodes and the game's own logic. This first slice keeps
 //! the existing Linux adapter and MQFP1 transport; direct event injection and
 //! further native backends are separate platform work.
-use super::{viewport, FontSize, ProtocolType};
 use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, MouseEventKind};
 use ratatui::layout::Rect;
+use ratatui_image::FontSize;
 use std::{io, process::ExitStatus};
 use terminal_image::RgbaImage;
 
@@ -50,18 +50,21 @@ impl Projection {
     /// Reproduce the original 1280×960 centered, Unicode-placeholder
     /// full frame; intentionally smaller but known working on large terminals.
     pub(super) fn baseline(area: Rect, font: FontSize) -> Option<Self> {
-        if font.width == 0 || font.height == 0 {
+        const MAX_CELLS: u16 = 200; // below Kitty's finite placeholder table
+        if !(4..=256).contains(&font.width) || !(6..=256).contains(&font.height) {
             return None;
         }
-        let w = area.width.min(1280 / font.width);
-        let h = area.height.min(960 / font.height);
-        let capped = Rect::new(
+        let w = area.width.min(1280 / font.width).min(MAX_CELLS);
+        let h = area.height.min(960 / font.height).min(MAX_CELLS);
+        if w < 48 || h < 12 {
+            return None;
+        }
+        let cells = Rect::new(
             area.x + (area.width - w) / 2,
             area.y + (area.height - h) / 2,
             w,
             h,
         );
-        let cells = viewport(ProtocolType::Kitty, font, capped)?;
         Some(Self {
             cells,
             pixels: (cells.width * font.width, cells.height * font.height),

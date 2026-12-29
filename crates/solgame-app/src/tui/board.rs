@@ -22,8 +22,8 @@ const PAPER: Color = Color::Indexed(255);
 /// Not the terminal's own black, which is grey in bold.
 pub const BLACK: Color = Color::Indexed(16);
 const FOCUS: Color = Color::Indexed(220);
-pub(super) const HELD: Color = Color::Indexed(117);
-pub(super) const HINT: Color = Color::Indexed(213);
+const HELD: Color = Color::Indexed(117);
+const HINT: Color = Color::Indexed(213);
 /// A card's width, and the distance to the one beside it.
 const WIDTH: i32 = 5;
 const PITCH: f32 = 6.;
@@ -57,7 +57,7 @@ const DENSITIES: [Density; 6] = {
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Look {
+enum Look {
     Empty,
     /// This many hidden cards.
     Back(usize),
@@ -81,7 +81,6 @@ pub struct Board {
     placed: Vec<Placed>,
     size: (i32, i32),
     height: i32,
-    width: i32,
     /// Where the table's corner lies on the screen; negative when scrolled.
     origin: (i32, i32),
     area: Rect,
@@ -93,7 +92,6 @@ pub(super) struct Projection {
     area: Rect,
     origin: (i32, i32),
     size: (i32, i32),
-    width: i32,
     height: i32,
 }
 
@@ -340,72 +338,17 @@ fn hinted(game: &RuleGame, hint: Option<Action>) -> Vec<Spot> {
 impl Board {
     /// The table as large as `area` allows, scrolled to the focus if it must be.
     pub fn new(table: &GenericTable, area: Rect) -> Self {
-        Self::scaled(table, area, 1)
-    }
-
-    /// The shared layout chooses the largest complete board when possible.
-    /// Unlike text, pixels must keep a recognisable face even when scrolling.
-    #[cfg(feature = "tui-graphics")]
-    pub(super) fn graphical(table: &GenericTable, area: Rect) -> Self {
-        let game = &table.game;
-        let geometry = GenericBoard::for_game(game);
-        let room = (i32::from(area.width), i32::from(area.height));
-        let mut best = None;
-        for &density in DENSITIES.iter().filter(|d| d.height >= 3) {
-            let (placed, size) = lay_out(game, &geometry, density);
-            if let Some(scale) = (1..=4)
-                .rev()
-                .find(|&scale| size.0 * scale <= room.0 && size.1 * scale <= room.1)
-            {
-                if best
-                    .as_ref()
-                    .is_none_or(|(old_scale, _, _, _)| scale > *old_scale)
-                {
-                    best = Some((scale, density.height, placed, size));
-                }
-                if scale == 4 {
-                    break;
-                }
-            }
-        }
-        let (scale, height, placed, size) = best.unwrap_or_else(|| {
-            // Never squash a graphical card into an unreadable strip just to fit.
-            // Scroll to the focused pile, exactly as the text board already does.
-            let density = DENSITIES[3];
-            let (placed, size) = lay_out(game, &geometry, density);
-            (1, density.height, placed, size)
-        });
-        Self::placed(table, area, scale, height, placed, size)
-    }
-
-    fn scaled(table: &GenericTable, area: Rect, scale: i32) -> Self {
         let game = &table.game;
         let geometry = GenericBoard::for_game(game);
         let mut layouts = DENSITIES
             .iter()
             .map(|&density| (density.height, lay_out(game, &geometry, density)));
-        let fitting = layouts.find(|(_, (_, size))| size.1 * scale <= i32::from(area.height));
+        let fitting = layouts.find(|(_, (_, size))| size.1 <= i32::from(area.height));
         let (height, (placed, size)) = fitting.unwrap_or_else(|| {
             let last = DENSITIES[DENSITIES.len() - 1];
             (last.height, lay_out(game, &geometry, last))
         });
-        Self::placed(table, area, scale, height, placed, size)
-    }
-
-    fn placed(
-        table: &GenericTable,
-        area: Rect,
-        scale: i32,
-        height: i32,
-        mut placed: Vec<Placed>,
-        size: (i32, i32),
-    ) -> Self {
         let room = (i32::from(area.width), i32::from(area.height));
-        let size = (size.0 * scale, size.1 * scale);
-        for card in &mut placed {
-            card.x *= scale;
-            card.y *= scale;
-        }
         let focus = placed.iter().rev().find(|card| card.covers(table.focus));
         let focus = focus.map_or((0, 0), |card| (card.x, card.y));
         let scroll = |room: i32, size: i32, at: i32| {
@@ -425,8 +368,7 @@ impl Board {
             ),
             placed,
             size,
-            height: height * scale,
-            width: WIDTH * scale,
+            height,
             area,
         }
     }
@@ -436,7 +378,6 @@ impl Board {
             area: self.area,
             origin: self.origin,
             size: self.size,
-            width: self.width,
             height: self.height,
         }
     }
@@ -458,8 +399,7 @@ impl Board {
         let mut cards = self.placed.iter().rev();
         cards
             .find(|card| {
-                (card.x..card.x + self.width).contains(&x)
-                    && (card.y..card.y + self.height).contains(&y)
+                (card.x..card.x + WIDTH).contains(&x) && (card.y..card.y + self.height).contains(&y)
             })
             .filter(|card| !card.beneath)
             .map(|card| card.spot)
@@ -507,66 +447,6 @@ impl Board {
             };
             (card, mark)
         })
-    }
-
-    /// A snapshot of exactly what the terminal may show, in draw order.
-    /// Hidden cards never include the concealed rank or suit.
-    #[cfg(feature = "tui-graphics")]
-    pub(super) fn picture(
-        &self,
-        table: &GenericTable,
-        hint: Option<Action>,
-        drag: Option<DragPreview>,
-    ) -> Picture {
-        let mut picture = Picture {
-            area: self.area,
-            width: self.width,
-            height: self.height,
-            cards: self
-                .marked(table, hint, drag)
-                .map(|(card, mark)| Visual {
-                    spot: card.spot,
-                    x: self.origin.0 + card.x - i32::from(self.area.x),
-                    y: self.origin.1 + card.y - i32::from(self.area.y),
-                    look: card.look,
-                    empty_card: if card.look == Look::Empty {
-                        table.game.awaited(card.spot.zone).and_then(|vacancy| {
-                            Some(Card {
-                                suit: vacancy.suit?,
-                                rank: vacancy.rank?,
-                            })
-                        })
-                    } else {
-                        None
-                    },
-                    label: match card.look {
-                        Look::Back(count) if count > 1 => count.to_string(),
-                        Look::Empty => empty_label(&table.game, card.spot.zone),
-                        _ => String::new(),
-                    },
-                    mark,
-                })
-                .collect(),
-        };
-        if let Some(drag) = drag {
-            let dx = i32::from(drag.pointer.0) - i32::from(drag.origin.0);
-            let dy = i32::from(drag.pointer.1) - i32::from(drag.origin.1);
-            // The moving picture is not a target. Hit testing deliberately
-            // uses the unchanged board beneath it. Never synthesize faces.
-            let mut lifted: Vec<_> = picture
-                .cards
-                .iter()
-                .filter(|card| drag.carries(card.spot))
-                .cloned()
-                .collect();
-            for card in &mut lifted {
-                card.x += dx;
-                card.y += dy;
-                card.mark = Some(HELD);
-            }
-            picture.cards.extend(lifted);
-        }
-        picture
     }
 
     fn draw_card(
@@ -622,17 +502,17 @@ impl Board {
                 _ => ('│', body, '│'),
             };
             put(0, y, left, style);
-            for x in 1..self.width - 1 {
+            for x in 1..WIDTH - 1 {
                 put(x, y, middle, style);
             }
-            put(self.width - 1, y, right, style);
+            put(WIDTH - 1, y, right, style);
         }
-        for (x, symbol) in label.chars().take(self.width as usize - 2).enumerate() {
+        for (x, symbol) in label.chars().take(WIDTH as usize - 2).enumerate() {
             put(x as i32 + 1, 0, symbol, ink);
         }
         if let (Look::Face(face), true) = (card.look, self.height > 2) {
             if !face.is_joker() {
-                put(self.width / 2, 1, suit_symbol(face.suit), ink);
+                put(WIDTH / 2, 1, suit_symbol(face.suit), ink);
             }
         }
     }
@@ -673,25 +553,4 @@ fn empty_label(game: &RuleGame, zone: ZoneId) -> String {
     let rank = vacancy.rank.map_or("", |rank| rank_label(rank.value()));
     let suit = vacancy.suit.map(suit_symbol);
     format!("{rank}{}", suit.map(String::from).unwrap_or_default())
-}
-
-#[cfg(feature = "tui-graphics")]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Visual {
-    pub spot: Spot,
-    pub x: i32,
-    pub y: i32,
-    pub look: Look,
-    pub empty_card: Option<Card>,
-    pub label: String,
-    pub mark: Option<Color>,
-}
-
-#[cfg(feature = "tui-graphics")]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Picture {
-    pub area: Rect,
-    pub width: i32,
-    pub height: i32,
-    pub cards: Vec<Visual>,
 }

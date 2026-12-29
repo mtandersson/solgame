@@ -45,7 +45,7 @@ These Cargo features of `solgame-app` decide:
 | `screen-reader` | yes | [Screen reader support](accessibility-screen-reader.md) on Linux and macOS |
 | `app` | yes | The three above |
 | `tui` | yes | Play in a terminal, with text |
-| `tui-graphics` | yes | `tui`, and `--tui-graphics` for card pictures. With `window`, on Linux, the whole window in the terminal |
+| `tui-window` | yes | On Linux, [the whole window in a terminal](../README.md#the-whole-window-in-a-terminal). Includes `tui` and `window` |
 | `web` | yes | Serve the browser version with `--server` and `--web` |
 
 To leave something out, turn off the defaults and name what to keep:

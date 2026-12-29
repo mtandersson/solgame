@@ -471,7 +471,7 @@ mod tests {
             include_bytes!("../../assets/backs/commons.png").as_slice(),
         ]
         .map(|data| Image::from_file_with_format(data, None).unwrap());
-        for i in 0..solgame_app::card_art::ATLAS_DESIGNS {
+        for i in 0..solgame_app::card_art::DESIGNS {
             let (page, column, row, w, h) = if i < 52 {
                 (i / 26, i % 13, i / 13 % 2, 120, 167)
             } else {

@@ -17,7 +17,7 @@ fn main() {
         println!("cargo:rustc-cfg=screen_reader");
     }
 
-    #[cfg(any(feature = "window", feature = "tui-graphics"))]
+    #[cfg(feature = "window")]
     pack_cards();
     #[cfg(feature = "web")]
     pack_site();
@@ -136,7 +136,7 @@ fn build_site(root: &Path, out: &Path, site: &Path) -> Result<(), String> {
 
 // Keep the original SVG paths. Splitting the sheet here lets a zoomed card
 // load independently of the jokers, background and other 57 designs.
-#[cfg(any(feature = "window", feature = "tui-graphics"))]
+#[cfg(feature = "window")]
 fn pack_cards() {
     use flate2::{write::GzEncoder, Compression};
     use std::{fmt::Write as _, fs, io::Write as _};
@@ -181,21 +181,6 @@ fn pack_cards() {
         &fs::read_to_string(dir.join("Back09.svg")).unwrap(),
         "Back09",
     );
-    // Two ancillary Joker faces from the same authorized original. Existing
-    // window atlas indices 0..58 stay unchanged.
-    for id in ["g42416", "g42242"] {
-        let node = doc
-            .descendants()
-            .find(|n| n.attribute("id") == Some(id))
-            .unwrap();
-        pack(
-            &format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="5110" height="2883">{}</svg>"#,
-                &sheet[node.range()]
-            ),
-            id,
-        );
-    }
     list.push(']');
     fs::write(out.join("cards.rs"), list).unwrap();
 }

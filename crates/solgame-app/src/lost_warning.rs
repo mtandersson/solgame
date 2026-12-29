@@ -91,6 +91,7 @@ impl Watch {
     }
 
     /// Whether it still looks for a way to win. It does so a little in each frame.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn searching(&self) -> bool {
         self.search.is_some()
     }

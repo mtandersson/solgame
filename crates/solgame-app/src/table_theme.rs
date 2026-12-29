@@ -28,9 +28,6 @@ fn now() -> Colors {
 }
 /// Draw an empty place on the table.
 pub fn slot(r: Rect) {
-    if crate::shared_card_paint::surface(r, solgame_app::card_scene::Surface::Slot) {
-        return;
-    }
     if CHOSEN.get() == TableTheme::Picture {
         let edge = Color::new(1., 1., 1., 0.4);
         return glass(r, 5., Color::new(0., 0., 0., 0.35), edge);
@@ -163,16 +160,6 @@ impl TableTheme {
     }
 
     pub fn draw(self, rect: Rect) {
-        if crate::shared_card_paint::enabled() {
-            draw_rectangle(
-                rect.x,
-                rect.y,
-                rect.w,
-                rect.h,
-                crate::shared_card_paint::color(solgame_app::card_scene::PILOT.background),
-            );
-            return;
-        }
         let missing = self == Self::Picture && {
             let color = self.margin();
             draw_rectangle(rect.x, rect.y, rect.w, rect.h, color);
@@ -191,7 +178,7 @@ impl TableTheme {
     /// The table over the whole window, of which `rect` is what can be seen. Clearing
     /// costs far less than a rectangle where the processor draws, as in a terminal.
     pub fn fill_window(self, rect: Rect) {
-        if self == Self::Picture || crate::shared_card_paint::enabled() {
+        if self == Self::Picture {
             clear_background(self.margin());
             return self.draw(rect);
         }

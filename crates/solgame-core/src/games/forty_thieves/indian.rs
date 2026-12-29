@@ -39,7 +39,6 @@ pub fn indian() -> Arc<GameSpec> {
         }
     });
     spec.rules.extend(takebacks);
-    spec.validate().expect("valid Indian");
     game
 }
 

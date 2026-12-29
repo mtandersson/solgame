@@ -12,7 +12,6 @@ pub fn simple_carlo() -> Arc<GameSpec> {
         .as_mut()
         .expect("Monte Carlo compacts")
         .trigger = CompactionTrigger::AfterRemoval;
-    spec.validate().expect("valid Simple Carlo");
     game
 }
 

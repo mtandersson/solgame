@@ -36,7 +36,6 @@ pub fn free_fan() -> Arc<GameSpec> {
         }
     });
     spec.rules.extend(departures.into_iter().chain(arrivals));
-    spec.validate().expect("valid Free Fan");
     game
 }
 

@@ -3,8 +3,23 @@
 //! A seed and the accepted actions rebuild a deal exactly, so a shuffle or a
 //! rule must not change without its revision changing.
 
+// An error must not end a game: handle it, or write the code so that there is none.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unreachable,
+        clippy::unwrap_used
+    )
+)]
+
 pub mod engine;
 pub mod freecell;
+// The recipes are fixed, and the tests start every game. A mistake in one stops there.
+#[allow(clippy::expect_used, clippy::unreachable, clippy::unwrap_used)]
 mod games;
 pub mod golf;
 pub mod pyramid;

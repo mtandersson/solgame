@@ -17,7 +17,7 @@ use std::sync::Arc;
 pub use fits::Fit;
 pub use hands::Hand;
 pub(super) use knowledge::Seen;
-use opening::deal;
+use opening::{deal, needed};
 
 #[cfg(test)]
 use super::model::CardInstanceId;
@@ -112,11 +112,11 @@ impl RuleGame {
                 zones[index].first().is_some_and(|c| c.card.rank == rank)
             };
             if let Some(rank) = grid.aside {
-                let aside = spec.first_of(ZoneRole::Discard).expect("validated");
+                let aside = needed(&spec, ZoneRole::Discard)?;
                 for index in 0..grid.slots() {
                     if of_rank(&zones, index, rank) {
-                        let card = zones[index].pop().expect("holds a card");
-                        zones[aside.index()].push(card);
+                        let card = zones[index].pop();
+                        zones[aside.index()].extend(card);
                     }
                 }
             }
@@ -497,8 +497,16 @@ impl RuleGame {
 
     fn fill(&mut self, plan: Vec<(ZoneId, ZoneId)>, events: &mut Events) {
         for (from, to) in plan {
-            let mut card = self.state.zones[from.index()].pop().expect("planned");
-            card.face_up = true;
+            if let Some(card) = self.state.zones[from.index()].last_mut() {
+                card.face_up = true;
+            }
+            self.move_top(from, to, events);
+        }
+    }
+
+    /// Put the top card of one pile on another, if there is one.
+    fn move_top(&mut self, from: ZoneId, to: ZoneId, events: &mut Events) {
+        if let Some(card) = self.state.zones[from.index()].pop() {
             self.state.zones[to.index()].push(card);
             events.push(Event::CardsMoved { from, to, count: 1 });
         }
@@ -594,9 +602,7 @@ impl RuleGame {
             return;
         };
         for from in piles {
-            let card = self.state.zones[from.index()].pop().expect("has a top");
-            self.state.zones[to.index()].push(card);
-            events.push(Event::CardsMoved { from, to, count: 1 });
+            self.move_top(from, to, events);
         }
     }
 
@@ -1201,19 +1207,19 @@ impl RuleGame {
     }
 
     /// Where these cards go when they are removed.
-    fn home_of_removed(&self, rule: &PairRule, zones: &[ZoneId]) -> ZoneId {
-        let first = self.spec.first_of(rule.to).expect("validated");
+    fn home_of_removed(&self, rule: &PairRule, zones: &[ZoneId]) -> Option<ZoneId> {
+        let first = self.spec.first_of(rule.to)?;
         if rule.matching != PairMatch::CourtInSuit {
-            return first;
+            return Some(first);
         }
-        let card = self.zone(zones[0]).last().expect("checked").card;
+        let card = self.zone(*zones.first()?).last()?.card;
         let royal = matches!(card.rank, Rank::King | Rank::Queen);
         let takes = |home: &ZoneId| {
             let home = &self.spec.zones[home.index()];
             home.fixed_suit == Some(card.suit) && royal == (home.capacity == Some(2))
         };
         let mut homes = self.spec.zones_of(rule.to).into_iter();
-        homes.find(takes).unwrap_or(first)
+        Some(homes.find(takes).unwrap_or(first))
     }
 
     /// How many open cards at the end of the pile follow each other like this.
@@ -1513,7 +1519,7 @@ impl RuleGame {
             return Err(IllegalMove::NoRule);
         }
         let rule = self
-            .rule_for(self.role(from).expect("checked"), role)
+            .rule_for(self.role(from).ok_or(IllegalMove::UnknownZone)?, role)
             .filter(|rule| rule.max_run == MaxRun::One)
             .ok_or(IllegalMove::NoRule)?;
         let card = self.zone(from)[usize::from(index)].card;
@@ -1691,7 +1697,9 @@ impl RuleGame {
     }
     /// Whether the card may go into this place of a gap grid.
     fn fits_gap(&self, card: Card, to: ZoneId) -> bool {
-        let grid = self.spec.gap_grid().expect("a gap grid");
+        let Some(grid) = self.spec.gap_grid() else {
+            return false;
+        };
         let (first, last) = grid.ranks;
         if !self.zone(to).is_empty() {
             return false;
@@ -2128,27 +2136,29 @@ impl Game for RuleGame {
                 events.push(Event::StockRecycled);
             }
             Action::Fill => {
-                let plan = self.compaction_plan().expect("checked");
+                let plan = self.compaction_plan()?;
                 self.fill(plan, &mut events);
             }
             Action::TurnLastReserve(zone) => {
                 let pile = &mut self.state.zones[zone.index()];
-                pile.last_mut().expect("checked").face_up = true;
-                let index = pile.len() as u16 - 1;
-                events.push(Event::CardFlipped {
-                    zone,
-                    index,
-                    face_up: true,
-                });
+                if let Some((card, below)) = pile.split_last_mut() {
+                    card.face_up = true;
+                    events.push(Event::CardFlipped {
+                        zone,
+                        index: below.len() as u16,
+                        face_up: true,
+                    });
+                }
             }
             Action::TurnUp(zone) => self.turn_up(zone, &mut events),
             Action::Draw => self.apply_checked_draw(&mut events),
             Action::Move { from, count, to } if self.spec.clock.is_some() => {
-                let mut card = self.state.zones[from.index()].pop().expect("checked");
-                card.face_up = true;
-                self.state.zones[to.index()].insert(0, card);
-                self.state.active = Some(to);
-                events.push(Event::CardsMoved { from, to, count });
+                if let Some(mut card) = self.state.zones[from.index()].pop() {
+                    card.face_up = true;
+                    self.state.zones[to.index()].insert(0, card);
+                    self.state.active = Some(to);
+                    events.push(Event::CardsMoved { from, to, count });
+                }
             }
             Action::Move { from, count, to } => {
                 let lower = self.zone(to).len();
@@ -2169,19 +2179,20 @@ impl Game for RuleGame {
                 self.state.buried_draw_used |= self.role(from) == Some(ZoneRole::Tableau);
                 events.push(Event::CardsMoved { from, to, count: 1 });
             }
-            Action::CompoundMove { .. } => unreachable!("compound moves handled above"),
+            // Handled above.
+            Action::CompoundMove { .. } => {}
             Action::Remove(_) | Action::Pair(..) | Action::RemoveGroup(_) => {
-                let rule = self.spec.pair.as_ref().expect("checked");
+                let rule = self.spec.pair.as_ref().ok_or(IllegalMove::NoRule)?;
                 let mut zones = self.removed_by(action);
-                let to = self.home_of_removed(rule, &zones);
+                let to = self
+                    .home_of_removed(rule, &zones)
+                    .ok_or(IllegalMove::NoRule)?;
                 if rule.matching == PairMatch::CourtInSuit {
                     // The Ace goes first, so that the Jack takes the next cards.
                     zones.sort_by_key(|&zone| self.zone(zone).last().map(|top| top.card.rank));
                 }
                 for &from in &zones {
-                    let c = self.state.zones[from.index()].pop().expect("checked");
-                    self.state.zones[to.index()].push(c);
-                    events.push(Event::CardsMoved { from, to, count: 1 });
+                    self.move_top(from, to, &mut events);
                 }
                 for from in zones {
                     self.flip_top(from, &mut events);

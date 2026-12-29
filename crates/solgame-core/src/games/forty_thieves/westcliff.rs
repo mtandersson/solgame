@@ -18,7 +18,6 @@ pub fn westcliff() -> Arc<GameSpec> {
     {
         zone.fixed_suit = Some(suit);
     }
-    spec.validate().expect("built-in Westcliff rules are valid");
     game
 }
 

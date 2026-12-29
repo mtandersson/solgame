@@ -215,7 +215,5 @@ pub(super) fn playable_fan(identity: BuiltinIdentity, cells: bool) -> Arc<GameSp
         ..*route
     };
     spec.rules.push(takeback);
-    spec.validate()
-        .expect("valid fan tableau and takeback rules");
     game
 }

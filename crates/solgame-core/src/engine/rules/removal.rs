@@ -237,9 +237,7 @@ impl RuleGame {
             out: &mut Vec<Action>,
         ) {
             if rule.accepts(cards) {
-                out.push(Action::RemoveGroup(
-                    GroupSlots::new(zones).expect("ordered legal group"),
-                ));
+                out.extend(GroupSlots::new(zones).map(Action::RemoveGroup));
             }
             if rule.can_extend(cards) {
                 for (i, &(zone, card)) in visible.iter().enumerate() {

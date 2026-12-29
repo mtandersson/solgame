@@ -31,7 +31,10 @@ impl RuleGame {
             };
         }
         if let Some(rule) = &self.spec.gather {
-            let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+            let stock = self
+                .spec
+                .first_of(ZoneRole::Stock)
+                .ok_or(IllegalMove::NoRule)?;
             if rule.order == GatherOrder::UnderStock {
                 let waste = self.cards_in(ZoneRole::Waste);
                 return if waste == 0 && !self.zone(stock).is_empty() {
@@ -65,7 +68,9 @@ impl RuleGame {
     /// Mix the cards that are not in order yet. Each row gets one gap, right after the
     /// cards that stay.
     pub(super) fn redeal_gap_rows(&mut self) {
-        let grid = self.spec.gap_grid().expect("a gap grid");
+        let Some(grid) = self.spec.gap_grid() else {
+            return;
+        };
         let columns = usize::from(grid.columns);
         let mut loose = Vec::new();
         let mut targets = Vec::new();
@@ -121,6 +126,9 @@ impl RuleGame {
             return self.redeal_one_column(rule.order == GatherOrder::OneColumnFromLeft);
         }
         self.state.draws_used = 0;
+        let Some(stock) = self.spec.first_of(ZoneRole::Stock) else {
+            return;
+        };
         let columns = self.spec.zones_of(ZoneRole::Tableau);
         let cells = if rule.cells {
             self.spec.zones_of(ZoneRole::Cell)
@@ -146,7 +154,6 @@ impl RuleGame {
             }
             gathered.append(&mut self.state.zones[pile.index()]);
         }
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
         if rule.with_stock {
             gathered.append(&mut self.state.zones[stock.index()]);
         }
@@ -172,9 +179,8 @@ impl RuleGame {
                     rows(&rule.heights);
                 }
             }
-            GatherOrder::UnderStock | GatherOrder::OneColumn | GatherOrder::OneColumnFromLeft => {
-                unreachable!("redealt above")
-            }
+            // Redealt above.
+            GatherOrder::UnderStock | GatherOrder::OneColumn | GatherOrder::OneColumnFromLeft => {}
             GatherOrder::Columns => {
                 for (&column, &height) in columns.iter().zip(&rule.heights) {
                     targets.extend(std::iter::repeat_n(column, height.into()));

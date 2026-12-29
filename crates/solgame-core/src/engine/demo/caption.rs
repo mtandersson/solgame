@@ -45,8 +45,8 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             }
         }
         Action::Draw => {
-            if let Some(cell) = game.open_card() {
-                let next = game.zone(cell).last().expect("open").card;
+            let open = game.open_card().and_then(|cell| game.zone(cell).last());
+            if let Some(next) = open.map(|open| open.card) {
                 return format!(
                     "{} goes on the waste, and the next card turns up.",
                     the(next)

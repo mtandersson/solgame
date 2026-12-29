@@ -1456,10 +1456,8 @@ impl GameSpec {
         self.title = identity.title.into();
     }
 
-    /// The finished recipe of a built-in game, which must be valid.
+    /// The finished recipe of a built-in game. The registry checks that it is valid.
     pub(crate) fn finish(self) -> std::sync::Arc<Self> {
-        self.validate()
-            .unwrap_or_else(|error| panic!("{}: {error}", self.title));
         std::sync::Arc::new(self)
     }
 
@@ -2134,8 +2132,7 @@ impl GameSpec {
                 return err("a memory game only turns single, free cards");
             }
         }
-        if let Some(group) = self.group_rule() {
-            let pair = self.pair.as_ref().expect("group is a removal rule");
+        if let Some((group, pair)) = self.group_rule().zip(self.pair.as_ref()) {
             let tableau = self.zones_of(ZoneRole::Tableau);
             if pair.from.as_slice() != [ZoneRole::Tableau]
                 || pair.to != ZoneRole::Discard

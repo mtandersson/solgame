@@ -33,7 +33,6 @@ pub fn king_cell() -> Arc<GameSpec> {
     };
     spec.rules.extend(takebacks);
     spec.rules.push(cell_to_cell);
-    spec.validate().expect("valid KingCell");
     game
 }
 

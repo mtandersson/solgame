@@ -25,8 +25,6 @@ pub fn criss_cross() -> Arc<GameSpec> {
         .expect("equal ranks")
         .from
         .extend([Waste, Stock]);
-    spec.validate()
-        .expect("built-in Criss Cross rules are valid");
     game
 }
 

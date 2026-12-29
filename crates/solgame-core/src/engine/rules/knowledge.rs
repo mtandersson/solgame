@@ -2,7 +2,6 @@
 
 use super::super::spec::Layout;
 use super::{RuleGame, Snapshot, ZoneId, ZoneRole};
-use crate::Card;
 
 /// For every card of the deal, by instance, whether the player has seen it.
 pub(in crate::engine) type Seen = Vec<bool>;
@@ -53,14 +52,14 @@ impl RuleGame {
     /// Let two cards trade places, leaving the piles as they are. For a search that
     /// tries what an unseen card may turn out to be.
     pub(in crate::engine) fn trade_places(&mut self, one: usize, other: usize) {
-        let card_of = |game: &Self, instance: usize| -> Card {
+        let card_of = |game: &Self, instance: usize| {
             let mut cards = game.state.zones.iter().flatten();
-            cards
-                .find(|card| card.instance.0 == instance)
-                .expect("a card of this deal")
-                .card
+            let card = cards.find(|card| card.instance.0 == instance);
+            card.map(|card| card.card)
         };
-        let (first, second) = (card_of(self, one), card_of(self, other));
+        let (Some(first), Some(second)) = (card_of(self, one), card_of(self, other)) else {
+            return;
+        };
         for card in self.state.zones.iter_mut().flatten() {
             if card.instance.0 == one {
                 card.card = second;

@@ -19,7 +19,6 @@ pub fn napoleons_shoulder() -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::None;
         }
     }
-    spec.validate().expect("valid Napoleon's Shoulder rules");
     game
 }
 

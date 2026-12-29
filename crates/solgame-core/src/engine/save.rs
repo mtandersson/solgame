@@ -310,7 +310,9 @@ impl SaveGame {
                     if selected.windows(2).any(|p| p[0].0 >= p[1].0) {
                         return Err(SaveError::Malformed("noncanonical group slots"));
                     }
-                    Action::RemoveGroup(GroupSlots::new(selected).expect("validated slots"))
+                    GroupSlots::new(selected)
+                        .map(Action::RemoveGroup)
+                        .ok_or(SaveError::Malformed("group slots"))?
                 }
                 12 => Action::TurnUp(ZoneId(r.u16()?)),
                 _ => return Err(SaveError::Malformed("unknown action")),
@@ -400,24 +402,24 @@ impl SaveGame {
 struct Reader<'a>(&'a [u8]);
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], SaveError> {
-        if self.0.len() < n {
-            return Err(SaveError::Truncated);
-        }
-        let (head, rest) = self.0.split_at(n);
+        self.0.split_off(..n).ok_or(SaveError::Truncated)
+    }
+    fn bytes<const N: usize>(&mut self) -> Result<[u8; N], SaveError> {
+        let (head, rest) = self.0.split_first_chunk().ok_or(SaveError::Truncated)?;
         self.0 = rest;
-        Ok(head)
+        Ok(*head)
     }
     fn u8(&mut self) -> Result<u8, SaveError> {
-        Ok(self.take(1)?[0])
+        self.bytes().map(u8::from_le_bytes)
     }
     fn u16(&mut self) -> Result<u16, SaveError> {
-        Ok(u16::from_le_bytes(self.take(2)?.try_into().expect("2")))
+        self.bytes().map(u16::from_le_bytes)
     }
     fn u32(&mut self) -> Result<u32, SaveError> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("4")))
+        self.bytes().map(u32::from_le_bytes)
     }
     fn u64(&mut self) -> Result<u64, SaveError> {
-        Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+        self.bytes().map(u64::from_le_bytes)
     }
 }
 

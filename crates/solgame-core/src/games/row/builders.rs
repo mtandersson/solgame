@@ -75,6 +75,5 @@ pub(super) fn folded(
     let spec = Arc::make_mut(&mut game);
     spec.rename(identity);
     change(spec);
-    spec.validate().expect("a valid row");
     game
 }

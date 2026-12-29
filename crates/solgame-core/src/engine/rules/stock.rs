@@ -198,9 +198,11 @@ impl RuleGame {
         }
         self.count_open_draw();
         let draw = usize::from(self.cards_per_draw());
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
+        let supply = [ZoneRole::Stock, ZoneRole::Waste].map(|role| self.spec.first_of(role));
+        let [Some(stock), Some(waste)] = supply else {
+            return;
+        };
         self.call_next(self.zone(stock).is_empty());
-        let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
         let short = self.columns_to_top_up();
         if !short.is_empty() {
             for to in short {
@@ -230,9 +232,8 @@ impl RuleGame {
         } else {
             let n = zones[stock.index()].len().min(draw);
             for _ in 0..n {
-                let mut c = zones[stock.index()].pop().expect("bounded by stock size");
-                c.face_up = true;
-                zones[waste.index()].push(c);
+                let card = zones[stock.index()].pop();
+                zones[waste.index()].extend(card.map(|c| CardState { face_up: true, ..c }));
             }
             events.push(Event::CardsMoved {
                 from: stock,
@@ -321,7 +322,9 @@ impl RuleGame {
 
     /// Turn every waste over and put them on each other, the first one on top.
     fn turn_wastes(&mut self, events: &mut Events) {
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
+        let Some(stock) = self.spec.first_of(ZoneRole::Stock) else {
+            return;
+        };
         self.set_aside(events);
         let piles = if self.follows_course(Course::SetsAside) {
             ZoneRole::Discard
@@ -345,7 +348,9 @@ impl RuleGame {
         if !self.follows_course(Course::SetsAside) || self.state.redeals_used > 0 {
             return;
         }
-        let to = self.spec.first_of(ZoneRole::Discard).expect("validated");
+        let Some(to) = self.spec.first_of(ZoneRole::Discard) else {
+            return;
+        };
         for from in self.spec.zones_of(ZoneRole::Waste) {
             self.empty_onto(from, to, events);
         }
@@ -421,7 +426,7 @@ impl RuleGame {
             targets = targets.get(at).copied().into_iter().collect();
         }
         if rule.width == DealRowWidth::UnderItsRank {
-            let next = self.zone(stock).last().expect("not empty").card.rank;
+            let next = self.zone(stock).last().ok_or(IllegalMove::Empty)?.card.rank;
             targets = vec![targets[usize::from(next.value()) - 1]];
         }
         if let DealRowWidth::GapsThenRow(length) = rule.width {
@@ -482,7 +487,9 @@ impl RuleGame {
         if self.turns_wastes_next() {
             return self.turn_wastes(events);
         }
-        let (stock, targets) = self.deal_row_plan().expect("checked");
+        let Ok((stock, targets)) = self.deal_row_plan() else {
+            return;
+        };
         if self.spec.most_draws.is_some() {
             self.state.draws_used += 1;
         }
@@ -533,16 +540,7 @@ impl RuleGame {
             let Some(to) = homes.into_iter().find(|&home| self.zone(home).is_empty()) else {
                 return;
             };
-            let card = self.state.zones[stock.index()].pop().expect("seen above");
-            self.state.zones[to.index()].push(CardState {
-                face_up: true,
-                ..card
-            });
-            events.push(Event::CardsMoved {
-                from: stock,
-                to,
-                count: 1,
-            });
+            self.deal_open(to, true, events);
         }
     }
 

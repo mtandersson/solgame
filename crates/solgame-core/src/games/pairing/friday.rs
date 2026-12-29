@@ -25,7 +25,6 @@ pub fn friday() -> Arc<GameSpec> {
     pair.single = SingleRemoval::Rank(Rank::King);
     pair.from.push(Reserve);
     spec.refill = Some(RefillRule::one(Stock, Reserve));
-    spec.validate().expect("built-in Friday rules are valid");
     game
 }
 

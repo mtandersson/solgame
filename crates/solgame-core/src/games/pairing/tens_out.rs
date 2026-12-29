@@ -11,7 +11,6 @@ pub fn tens_out() -> Arc<GameSpec> {
         sum: 10,
         from: Rank::Ten,
     };
-    spec.validate().expect("built-in Tens Out rules are valid");
     game
 }
 

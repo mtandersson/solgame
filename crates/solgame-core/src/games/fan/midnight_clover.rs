@@ -27,7 +27,6 @@ pub fn midnight_clover() -> Arc<GameSpec> {
     }
     spec.rules.retain(|rule| rule.from != Foundation);
     spec.raise_buried = true;
-    spec.validate().expect("valid Midnight Clover");
     game
 }
 

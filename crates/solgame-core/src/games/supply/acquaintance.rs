@@ -19,8 +19,6 @@ pub fn acquaintance() -> Arc<GameSpec> {
         faces: GatherFaces::Open,
         first: None,
     });
-    spec.validate()
-        .expect("built-in Acquaintance rules are valid");
     game
 }
 

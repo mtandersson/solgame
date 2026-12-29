@@ -3,7 +3,7 @@
 use super::super::hands::{cribbage_points, HandPoints, PokerHand};
 use super::super::spec::Course;
 use super::super::spec::HandRule;
-use super::{Action, CardState, Event, Events, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole};
+use super::{Action, Event, Events, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole};
 use crate::{Card, Rank};
 
 /// Cards of a finished round: the crib, the hand and the starter.
@@ -150,14 +150,13 @@ impl RuleGame {
     }
 
     pub(super) fn deal_open(&mut self, to: ZoneId, face_up: bool, events: &mut Events) {
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
-        let card = self.state.zones[stock.index()].pop().expect("enough cards");
-        self.state.zones[to.index()].push(CardState { face_up, ..card });
-        events.push(Event::CardsMoved {
-            from: stock,
-            to,
-            count: 1,
-        });
+        let Some(stock) = self.spec.first_of(ZoneRole::Stock) else {
+            return;
+        };
+        if let Some(card) = self.state.zones[stock.index()].last_mut() {
+            card.face_up = face_up;
+        }
+        self.move_top(stock, to, events);
     }
 
     /// Once the crib is full it is turned up and the starter is dealt.
@@ -180,8 +179,9 @@ impl RuleGame {
                 });
             }
         }
-        let starter = self.spec.first_of(ZoneRole::Waste).expect("validated");
-        self.deal_open(starter, true, events);
+        if let Some(starter) = self.spec.first_of(ZoneRole::Waste) {
+            self.deal_open(starter, true, events);
+        }
     }
 
     pub(super) fn check_round(&self) -> Result<(), IllegalMove> {
@@ -278,8 +278,7 @@ impl RuleGame {
                     }
                     Action::Move { .. } => {
                         let mut next = self.clone();
-                        next.apply(action).expect("a legal move");
-                        next.prospect(rule)
+                        next.apply(action).map_or(0, |_| next.prospect(rule))
                     }
                     _ => 0,
                 };

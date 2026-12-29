@@ -30,7 +30,6 @@ pub fn floradora() -> Arc<GameSpec> {
             .empty_override(EmptyAccepts::Rank(Rank::King))
             .onto_override(Link::ANY.step(RankStep::Equal)),
     );
-    spec.validate().expect("valid Floradora rules");
     game
 }
 

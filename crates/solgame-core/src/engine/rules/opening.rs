@@ -98,6 +98,20 @@ fn extract_opening_card(
     Ok(state)
 }
 
+pub(super) fn missing(spec: &GameSpec, what: &str) -> SpecError {
+    SpecError(format!("{}: the deal needs {what}", spec.id))
+}
+
+/// The first pile with this role, which the deal cannot do without.
+pub(super) fn needed(spec: &GameSpec, role: ZoneRole) -> Result<ZoneId, SpecError> {
+    spec.first_of(role)
+        .ok_or_else(|| missing(spec, &format!("a pile of the kind {role:?}")))
+}
+
+fn next_card(spec: &GameSpec, deck: &mut Vec<CardState>) -> Result<CardState, SpecError> {
+    deck.pop().ok_or_else(|| missing(spec, "more cards"))
+}
+
 fn deal_open_tails(
     spec: &GameSpec,
     role: ZoneRole,
@@ -119,7 +133,7 @@ fn deal_open_tails(
             if row < height {
                 zones[id.index()].push(CardState {
                     face_up: height - row <= open,
-                    ..deck.pop().expect("deck covers the deal")
+                    ..next_card(spec, deck)?
                 });
             }
         }
@@ -166,7 +180,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     for (col, id) in ids.iter().enumerate().skip(row) {
                         zones[id.index()].push(CardState {
                             face_up: open || row == col,
-                            ..deck.pop().expect("deck covers the staircase")
+                            ..next_card(spec, &mut deck)?
                         });
                     }
                 }
@@ -175,7 +189,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 for id in spec.zones_of(*role) {
                     zones[id.index()].push(CardState {
                         face_up: *face_up,
-                        ..deck.pop().expect("deck covers the deal")
+                        ..next_card(spec, &mut deck)?
                     });
                 }
             }
@@ -206,7 +220,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     for _ in 0..*count {
                         zones[id.index()].push(CardState {
                             face_up: *face_up,
-                            ..deck.pop().expect("deck covers the deal batch")
+                            ..next_card(spec, &mut deck)?
                         });
                     }
                 }
@@ -225,7 +239,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     deck.swap(next, top);
                 }
                 for id in ids {
-                    let card = deck.pop().expect("counted");
+                    let card = next_card(spec, &mut deck)?;
                     zones[id.index()].push(CardState {
                         face_up: true,
                         ..card
@@ -238,7 +252,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 rank,
                 home,
             } => {
-                let pile = spec.first_of(*role).expect("validated").index();
+                let pile = needed(spec, *role)?.index();
                 let mut homes = spec
                     .zones_of(*home)
                     .into_iter()
@@ -320,8 +334,8 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                         if *sent == SentHome::WhileDealt {
                             break;
                         }
-                        let card = zones[column.index()].pop().expect("found above");
-                        zones[home.index()].push(card);
+                        let card = zones[column.index()].pop();
+                        zones[home.index()].extend(card);
                         if *sent == SentHome::AfterRow {
                             continue;
                         }
@@ -358,7 +372,8 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                         pile.push(deck.remove(index));
                     }
                 }
-                let zone = spec.zones_of(*role).pop().expect("validated");
+                let zone = spec.zones_of(*role).pop();
+                let zone = zone.ok_or_else(|| missing(spec, "a pile"))?;
                 zones[zone.index()] = pile;
             }
             DealStep::RowsWithoutRank { role, rows, rank } => {
@@ -463,8 +478,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     .zones_of(*role)
                     .into_iter()
                     .find(|id| zones[id.index()].is_empty())
-                    .or_else(|| spec.first_of(*role))
-                    .expect("validated");
+                    .map_or_else(|| needed(spec, *role), Ok)?;
                 let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
                 zones[id.index()].push(state);
             }
@@ -508,7 +522,9 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
             }
             DealStep::RankToSuitPiles { role, rank } => {
                 for zone in spec.zones_of(*role) {
-                    let suit = spec.zones[zone.index()].fixed_suit.expect("validated");
+                    let suit = spec.zones[zone.index()]
+                        .fixed_suit
+                        .ok_or_else(|| missing(spec, "a suit for every pile"))?;
                     let state =
                         extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
                     zones[zone.index()].push(state);
@@ -531,7 +547,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     .zones_of(*role)
                     .into_iter()
                     .find(|id| spec.zones[id.index()].fixed_suit == Some(card.card.suit))
-                    .expect("validated suit targets");
+                    .ok_or_else(|| missing(spec, "a pile for the suit"))?;
                 card.face_up = true;
                 zones[target.index()].push(card);
             }
@@ -540,7 +556,9 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     SpecError(format!("{}: no next card to match in rank", spec.id))
                 })?;
                 for zone in spec.zones_of(*role) {
-                    let suit = spec.zones[zone.index()].fixed_suit.expect("validated");
+                    let suit = spec.zones[zone.index()]
+                        .fixed_suit
+                        .ok_or_else(|| missing(spec, "a suit for every pile"))?;
                     if suit != next.suit {
                         let state =
                             extract_opening_card(spec, &mut deck, Card { suit, ..next }, true)?;
@@ -568,12 +586,12 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     )));
                 }
                 while let Some(mut card) = deck.pop() {
-                    let suit = Suit::ALL
-                        .iter()
-                        .position(|&suit| suit == card.card.suit)
-                        .expect("standard suit");
+                    let mut suits = Suit::ALL.iter().zip(&targets);
+                    let (_, target) = suits
+                        .find(|(&suit, _)| suit == card.card.suit)
+                        .ok_or_else(|| missing(spec, "a pile for every suit"))?;
                     card.face_up = true;
-                    zones[targets[suit].index()].push(card);
+                    zones[target.index()].push(card);
                 }
             }
             DealStep::RankToColourPiles { role, rank } => {
@@ -593,7 +611,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 }
             }
             DealStep::SwapMiddleOfRank { role, rank, with } => {
-                let supply = spec.first_of(*with).expect("validated").index();
+                let supply = needed(spec, *with)?.index();
                 for id in spec.zones_of(*role) {
                     let at: Vec<_> = (0..zones[id.index()].len())
                         .filter(|&at| zones[id.index()][at].card.rank == *rank)
@@ -660,10 +678,11 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     let card = deck.remove(index);
                     deck.push(card);
                 }
+                let no_pile = || missing(spec, "a pile for every card of the rank");
                 let mut piles = spec.zones_of(*role).into_iter().peekable();
                 let to_homes = spec.zones_of(ZoneRole::Foundation);
                 while let Some(card) = deck.pop() {
-                    let pile = *piles.peek().expect("a pile for every card of the rank");
+                    let pile = *piles.peek().ok_or_else(no_pile)?;
                     let to = if *home == Some(card.card.rank) {
                         let suit = card.card.suit;
                         let takes = |&&home: &&ZoneId| {
@@ -671,10 +690,10 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                             zones[home.index()].is_empty() && fixed.is_none_or(|own| own == suit)
                         };
                         let free = to_homes.iter().find(takes);
-                        *free.expect("a foundation for every such card")
+                        *free.ok_or_else(|| missing(spec, "a foundation for every such card"))?
                     } else if card.card.rank == *rank && !zones[pile.index()].is_empty() {
                         piles.next();
-                        *piles.peek().expect("a pile for every card of the rank")
+                        *piles.peek().ok_or_else(no_pile)?
                     } else {
                         pile
                     };
@@ -686,7 +705,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
             }
             DealStep::PacksByRank { role } => {
                 let packs = spec.zones_of(*role);
-                let stock = spec.first_of(ZoneRole::Stock).expect("validated").index();
+                let stock = needed(spec, ZoneRole::Stock)?.index();
                 for at in (0..packs.len()).cycle() {
                     let Some(card) = deck.pop() else { break };
                     zones[packs[at].index()].push(CardState {
@@ -703,7 +722,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 }
             }
             DealStep::Rest { role, face_up } => {
-                let id = spec.first_of(*role).expect("validated");
+                let id = needed(spec, *role)?;
                 zones[id.index()].extend(deck.drain(..).map(|card| CardState {
                     face_up: *face_up,
                     ..card

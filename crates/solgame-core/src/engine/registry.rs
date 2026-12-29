@@ -1362,6 +1362,10 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::shapes::zodiac::DEFINITION,
 ];
 
+#[expect(
+    clippy::expect_used,
+    reason = "fixed recipes, all started by the tests"
+)]
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
     let definitions = DEFINITIONS.iter().copied();
     #[cfg(feature = "contract-fixture")]

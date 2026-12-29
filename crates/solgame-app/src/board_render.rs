@@ -419,7 +419,10 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let stock = game.spec().first_of(ZoneRole::Stock);
     let stock_display = StockDisplay::for_game(game);
     let piles = if paint.track {
-        card_flight::with(|f| lay_out(game, board, paint.shown, paint.spread, Some(f)))
+        card_flight::with(|f| {
+            f.set_whole_faces(board.whole_faces());
+            lay_out(game, board, paint.shown, paint.spread, Some(f))
+        })
     } else {
         lay_out(game, board, paint.shown, paint.spread, None)
     };

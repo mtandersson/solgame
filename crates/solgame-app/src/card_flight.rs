@@ -137,6 +137,7 @@ pub struct Flights {
     lifting: Option<ZoneId>,
     enabled: bool,
     back: BackTheme,
+    whole_faces: bool,
 }
 
 fn ease(t: f64) -> f32 {
@@ -186,6 +187,16 @@ impl Flights {
 
     pub fn back(&self) -> BackTheme {
         self.back
+    }
+
+    /// Whether covered cards on this board show their own face, never a label:
+    /// those in flight must look the same as those at rest.
+    pub fn set_whole_faces(&mut self, whole: bool) {
+        self.whole_faces = whole;
+    }
+
+    pub fn whole_faces(&self) -> bool {
+        self.whole_faces
     }
 
     pub fn active(&self) -> bool {

@@ -80,26 +80,12 @@ pub fn show_generic(game: &RuleGame, mut hover: Option<ZoneId>, focus: Option<Zo
 fn draw(guidance: impl FnOnce(&PileHelp) -> Option<Guidance>) {
     SESSION.with(|help| {
         let help = help.borrow();
-        if !help.enabled() || !crate::view_options::current().status {
+        // The menu shows that help is on; without a pile the bar keeps its labels.
+        let Some(strip) = crate::chrome::status_middle() else {
             return;
-        }
-        let visible = crate::viewport::visible();
-        let strip = Rect::new(
-            visible.x + 420.,
-            crate::chrome::status_top() + 1.,
-            visible.w - 557.,
-            18.,
-        );
+        };
         if let Some(guidance) = guidance(&help) {
             guidance.draw(strip);
-        } else {
-            words(
-                "Pile help: On",
-                strip.x + 8.,
-                strip.y + 13.,
-                14.,
-                rgb(0x1b2430),
-            );
         }
     });
 }

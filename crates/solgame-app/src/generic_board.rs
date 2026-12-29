@@ -97,35 +97,64 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     spec.zones.iter().map(slot).collect()
 }
 
-/// Move narrower rows of cells, foundations and reserves to the middle of the
-/// first row with columns (#1149). Where a stock or a waste stands among them, or
-/// a row is wider than the columns, every pile keeps its place.
-fn centre_top_rows(spec: &GameSpec, slots: &mut [Rect]) {
+/// Move narrower rows to the middle of the table (#1149, #1224): each row of cells,
+/// foundations and reserves above the columns by itself, and the columns together
+/// with everything below their first row, so that they stay in line. Rows with a
+/// stock, a waste or a discard keep their places, and so do reserves in several
+/// rows, and columns that stand to the right, under the foundations beside a stock.
+fn centre_rows(spec: &GameSpec, slots: &mut [Rect]) {
     let columns = spec.zones.iter().filter(|z| z.role == ZoneRole::Tableau);
     let Some(first) = columns.map(|zone| zone.grid.1).min() else {
         return;
     };
-    let mut rows: Vec<Option<Rect>> = vec![None; usize::from(first) + 1];
-    for (slot, zone) in slots.iter().zip(&spec.zones) {
-        let Some(row) = rows.get_mut(usize::from(zone.grid.1)) else {
-            continue;
-        };
-        if matches!(
-            zone.role,
-            ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Discard
-        ) {
-            return;
-        }
-        *row = Some(row.map_or(*slot, |all| all.combine_with(*slot)));
-    }
-    let below = rows[usize::from(first)].expect("the first column is in this row");
-    if rows.iter().flatten().any(|row| row.w > below.w + 0.1) {
+    // The columns and everything below their first row count as one row.
+    let row_of = |zone: &ZoneSpec| zone.grid.1.min(first);
+    let middle = |wanted: &dyn Fn(&ZoneSpec) -> bool| {
+        let piles = slots.iter().zip(&spec.zones);
+        let piles = piles.filter(|(_, zone)| wanted(zone));
+        let all = piles
+            .map(|(slot, _)| *slot)
+            .reduce(|a, b| a.combine_with(b));
+        all.map(|all| all.center().x)
+    };
+    let holds = |row, roles: &[ZoneRole]| {
+        let mut zones = spec.zones.iter();
+        zones.any(|zone| row_of(zone) == row && roles.contains(&zone.role))
+    };
+    let supply = [ZoneRole::Stock, ZoneRole::Waste, ZoneRole::Discard];
+    let Some(table) = middle(&|_| true) else {
+        return;
+    };
+    // Each column has a pile of its own above it (Flipper).
+    let tied = spec.zones.iter().any(|zone| {
+        let mut covers = zone.blocked_by.iter();
+        zone.role == ZoneRole::Tableau
+            && covers.any(|cover| spec.zones[cover.index()].role != ZoneRole::Tableau)
+    });
+    // The rows above stay in line with columns that do not move.
+    if tied || holds(first, &supply) {
         return;
     }
+    let reserve = |row| holds(row, &[ZoneRole::Reserve]);
+    let reserve_rows = (0..first).filter(|&row| reserve(row)).count();
+    let shifts: Vec<f32> = (0..=first)
+        .map(|row| {
+            let shift = middle(&|zone| row_of(zone) == row).map_or(0., |at| table - at);
+            let stays = if row == first {
+                let columns = middle(&|zone| zone.role == ZoneRole::Tableau);
+                shift < 0. || columns.is_some_and(|at| at >= table)
+            } else {
+                holds(row, &supply) || (reserve_rows > 1 && reserve(row))
+            };
+            if stays {
+                0.
+            } else {
+                shift
+            }
+        })
+        .collect();
     for (slot, zone) in slots.iter_mut().zip(&spec.zones) {
-        if let Some(Some(row)) = rows.get(usize::from(zone.grid.1)) {
-            slot.x += below.center().x - row.center().x;
-        }
+        slot.x += shifts[usize::from(row_of(zone))];
     }
 }
 
@@ -224,7 +253,10 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         Grid::Fans(width) => (
             place(&|zone, role, (column, row)| {
                 let x = f32::from(column);
+                let left = 507. - f32::from(width) * 50.;
                 match role {
+                    // Over the first of six fans, so that the fans lie in the middle.
+                    ZoneRole::Stock if width == 6 => (left, 96.),
                     ZoneRole::Stock => (107., 96.),
                     ZoneRole::Foundation | ZoneRole::Cell | ZoneRole::Discard => {
                         (307. + x * 100., 96.)
@@ -233,10 +265,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
                     ZoneRole::Tableau if spec.zones[zone].capacity == Some(1) => {
                         (307. + x * 100., 96.)
                     }
-                    _ => {
-                        let left = 507. - f32::from(width) * 50.;
-                        (left + x * 100., 222. + f32::from(row) * 204.)
-                    }
+                    _ => (left + x * 100., 222. + f32::from(row) * 204.),
                 }
             }),
             (0., 22.),
@@ -343,7 +372,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
                     84. + f32::from(row) * 132.,
                 )
             });
-            centre_top_rows(spec, &mut slots);
+            centre_rows(spec, &mut slots);
             (slots, (0., 22.))
         }
         Grid::LayeredCells => (
@@ -385,10 +414,25 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        Grid::ReserveColumns => (
-            place(&|_, _, (c, r)| (130. + f32::from(c) * 105., 108. + f32::from(r) * 190.)),
-            (12., 28.),
-        ),
+        Grid::ReserveColumns => {
+            // The columns stand in the middle, clear of the reserve at the left.
+            let last = |tableau: bool| {
+                let zones = spec.zones.iter();
+                let zones = zones.filter(|zone| !tableau || zone.role == ZoneRole::Tableau);
+                f32::from(zones.map(|zone| zone.grid.0).max().unwrap_or(0))
+            };
+            let aside = ((last(false) - last(true) - 1.) / 2.).max(0.);
+            (
+                place(&|_, role, (column, row)| {
+                    let mut x = f32::from(column);
+                    if role == ZoneRole::Tableau {
+                        x += aside;
+                    }
+                    (130. + x * 105., 108. + f32::from(row) * 190.)
+                }),
+                (12., 28.),
+            )
+        }
         Grid::PackedRows => (
             place(&|i, _, _| (20. + (i % 13) as f32 * 72., 108. + (i / 13) as f32 * 125.)),
             (0., 0.),
@@ -1480,6 +1524,48 @@ mod tests {
         }
         set(0., 1000., 0.);
         assert!(games >= 70);
+    }
+
+    #[test]
+    fn columns_under_a_wider_row_stand_in_the_middle_of_the_table() {
+        for id in ["steps", "gypsy", "penguin", "canfield", "kansas", "cruel"] {
+            let game = generic(id, 9);
+            crate::board::at_nominal_size(|| {
+                for width in [1000., 1800.] {
+                    crate::board::set_visible_span((1000. - width) / 2., width);
+                    let board = GenericBoard::for_game(&game);
+                    let columns = game.spec().zones_of(ZoneRole::Tableau).into_iter();
+                    let columns = columns.map(|zone| board.slot(zone).unwrap());
+                    let all = columns.reduce(|a, b| a.combine_with(b)).unwrap();
+                    assert!((all.center().x - 500.).abs() < 0.1, "{id}: {all:?}");
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn piles_that_belong_together_stay_in_line_when_rows_are_centred() {
+        let places = |id: &str, role| -> Vec<Rect> {
+            let game = generic(id, 9);
+            let board = GenericBoard::for_game(&game);
+            let zones = game.spec().zones_of(role).into_iter();
+            zones.map(|zone| board.slot(zone).unwrap()).collect()
+        };
+        // Homes over the columns they are built from, beside a stock.
+        let homes = places("interregnum", ZoneRole::Foundation);
+        let columns = places("interregnum", ZoneRole::Tableau);
+        for (home, column) in homes.iter().zip(&columns) {
+            assert!((home.x - column.x).abs() < 0.1);
+        }
+        // A cell locks the column under it.
+        let cells = places("flipper", ZoneRole::Cell);
+        let columns = places("flipper", ZoneRole::Tableau);
+        for (cell, column) in cells.iter().zip(&columns) {
+            assert!((cell.x - column.x).abs() < 0.1);
+        }
+        // Two rows of reserves form one block.
+        let reserves = places("beleaguered-fortress", ZoneRole::Reserve);
+        assert!((reserves[0].x - reserves[7].x).abs() < 0.1);
     }
 
     #[test]

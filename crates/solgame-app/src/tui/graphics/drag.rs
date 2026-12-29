@@ -158,8 +158,8 @@ struct Sprite {
     target_offset: Option<u32>,
 }
 
-/// Two independently owned image IDs, one for the unchanged base image and
-/// one for this ephemeral drag image. Deletes never address other images.
+/// Owns the image ID of the ephemeral drag image; the tiles of the unchanged
+/// board have others. Deletes never address other images.
 pub(super) struct KittyDrag {
     id: u32,
     sprite: Option<Sprite>,
@@ -172,9 +172,9 @@ pub(super) struct KittyDrag {
 }
 
 impl KittyDrag {
-    pub(super) fn new(base_id: u32) -> Self {
+    pub(super) fn new(id: u32) -> Self {
         Self {
-            id: base_id.wrapping_add(1).max(1),
+            id,
             sprite: None,
             desired: None,
             placed: None,
@@ -515,7 +515,7 @@ mod tests {
             shared,
             ..Art::default()
         };
-        let mut layer = KittyDrag::new(42);
+        let mut layer = KittyDrag::new(43);
         let mut wire = Vec::new();
         layer.prepare(&board, font, &mut art, Some(drag), Some(target), true);
         layer.before_draw(&mut wire).unwrap();

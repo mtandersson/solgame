@@ -454,7 +454,7 @@ where
 
         let clipboard = Box::new(AndroidClipboard::new());
         let tx_fn = Box::new(move |req| tx.send(Message::Request(req)).unwrap());
-        crate::set_or_replace_display(NativeDisplayData {
+        crate::set_display(NativeDisplayData {
             high_dpi: conf.high_dpi,
             blocking_event_loop: conf.platform.blocking_event_loop,
             ..NativeDisplayData::new(screen_width as _, screen_height as _, tx_fn, clipboard)

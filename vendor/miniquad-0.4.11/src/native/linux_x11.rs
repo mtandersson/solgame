@@ -24,12 +24,16 @@ use std::collections::HashMap;
 pub enum X11Error {
     LibraryNotFound(module::Error),
     GLXError(String),
+    NoDisplay,
+    NoGraphics,
 }
 impl std::fmt::Display for X11Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::LibraryNotFound(e) => write!(f, "Library not found error: {e}"),
             Self::GLXError(msg) => write!(f, "GLX error:\n{msg}"),
+            Self::NoDisplay => write!(f, "Cannot reach the X11 display"),
+            Self::NoGraphics => write!(f, "Neither GLX nor EGL could be started"),
         }
     }
 }
@@ -248,15 +252,7 @@ impl X11Display {
             _ => {}
         };
 
-        let d = crate::native_display().try_lock().unwrap();
-        if d.quit_requested && !d.quit_ordered {
-            drop(d);
-            event_handler.quit_requested_event();
-            let mut d = crate::native_display().try_lock().unwrap();
-            if d.quit_requested {
-                d.quit_ordered = true
-            }
-        }
+        pass_on_quit(event_handler);
     }
 
     // TODO: right now it just exits early if fullscreen is false.
@@ -440,6 +436,28 @@ impl X11Display {
     }
 }
 
+/// Tell the application that it is asked to quit, and quit if it does not object
+fn pass_on_quit(event_handler: &mut dyn EventHandler) {
+    let d = crate::native_display().try_lock().unwrap();
+    if d.quit_requested && !d.quit_ordered {
+        drop(d);
+        event_handler.quit_requested_event();
+        let mut d = crate::native_display().try_lock().unwrap();
+        if d.quit_requested {
+            d.quit_ordered = true
+        }
+    }
+}
+
+impl X11Display {
+    /// Take away a window that no graphics could be started for
+    unsafe fn without_window(mut self) -> Self {
+        (self.libx11.XDestroyWindow)(self.display, self.window);
+        self.window = 0;
+        self
+    }
+}
+
 unsafe fn glx_main_loop<F>(
     mut display: X11Display,
     conf: &crate::conf::Conf,
@@ -451,7 +469,10 @@ where
 {
     let mut glx = match glx::Glx::init(&mut display.libx11, display.display, screen, conf) {
         Ok(glx) => glx,
-        _ => return Err(display),
+        Err(error) => {
+            eprintln!("{}", error);
+            return Err(display);
+        }
     };
     let visual = glx.visual;
     let depth = glx.depth;
@@ -460,7 +481,13 @@ where
             .libx11
             .create_window(display.root, display.display, visual, depth, conf);
 
-    let (glx_context, glx_window) = glx.create_context(display.display, display.window);
+    let (glx_context, glx_window) = match glx.create_context(display.display, display.window) {
+        Ok(created) => created,
+        Err(error) => {
+            eprintln!("{}", error);
+            return Err(display.without_window());
+        }
+    };
     glx.swap_interval(
         display.display,
         glx_window,
@@ -556,11 +583,12 @@ where
 
     let offscreen = conf.platform.linux_x11_gl == crate::conf::LinuxX11Gl::EGLPbuffer;
     if offscreen && conf.sample_count > 1 {
-        panic!("offscreen pbuffer prototype requires no multisampling");
+        eprintln!("offscreen pbuffer prototype requires no multisampling");
+        return Err(display.without_window());
     }
-    let (context, config, egl_display) = if offscreen {
+    let created = if offscreen {
         // The parent sets EGL_PLATFORM=surfaceless for this private child.
-        egl::create_pbuffer_context(&mut egl_lib).expect("offscreen EGL context")
+        egl::create_pbuffer_context(&mut egl_lib)
     } else {
         egl::create_egl_context(
             &mut egl_lib,
@@ -568,7 +596,13 @@ where
             conf.platform.framebuffer_alpha,
             conf.sample_count,
         )
-        .unwrap()
+    };
+    let (context, config, egl_display) = match created {
+        Ok(created) => created,
+        Err(error) => {
+            eprintln!("EGL on X11: {}", error);
+            return Err(display.without_window());
+        }
     };
     let mut pbuffer_size = (conf.window_width, conf.window_height);
     let mut egl_surface = if offscreen {
@@ -583,10 +617,12 @@ where
         (egl_lib.eglCreateWindowSurface)(egl_display, config, display.window, std::ptr::null_mut())
     };
     if egl_surface.is_null() {
-        panic!("surface creation failed");
+        eprintln!("EGL on X11: surface creation failed");
+        return Err(display.without_window());
     }
     if (egl_lib.eglMakeCurrent)(egl_display, egl_surface, egl_surface, context) == 0 {
-        panic!("eglMakeCurrent failed");
+        eprintln!("EGL on X11: eglMakeCurrent failed");
+        return Err(display.without_window());
     }
     if !offscreen
         && (egl_lib.eglSwapInterval)(egl_display, conf.platform.swap_interval.unwrap_or(1)) == 0
@@ -598,7 +634,13 @@ where
         (egl_lib.eglGetProcAddress)(name.as_ptr() as _)
     });
     let mut capture = if offscreen {
-        Some(offscreen::FrameSocket::connect().expect("offscreen frame socket"))
+        match offscreen::FrameSocket::connect() {
+            Ok(frames) => Some(frames),
+            Err(error) => {
+                eprintln!("offscreen frame socket: {}", error);
+                return Err(display.without_window());
+            }
+        }
     } else {
         None
     };
@@ -658,10 +700,18 @@ where
                 if resized.is_null()
                     || (egl_lib.eglMakeCurrent)(egl_display, resized, resized, context) == 0
                 {
-                    panic!("offscreen pbuffer resize failed");
+                    // Keep the old size, and let the application save and quit
+                    eprintln!("offscreen pbuffer resize failed");
+                    if !resized.is_null() {
+                        (egl_lib.eglDestroySurface)(egl_display, resized);
+                    }
+                    crate::native_display().try_lock().unwrap().quit_requested = true;
+                    // No X11 event may follow that would do this
+                    pass_on_quit(&mut *event_handler);
+                } else {
+                    (egl_lib.eglDestroySurface)(egl_display, egl_surface);
+                    egl_surface = resized;
                 }
-                (egl_lib.eglDestroySurface)(egl_display, egl_surface);
-                egl_surface = resized;
                 pbuffer_size = size;
             }
         }
@@ -681,7 +731,10 @@ where
                         Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
                             capture = None;
                         }
-                        Err(error) => panic!("offscreen framebuffer capture: {}", error),
+                        Err(error) => {
+                            eprintln!("offscreen framebuffer capture: {}", error);
+                            capture = None;
+                        }
                     }
                 }
                 gl::glFlush();
@@ -732,7 +785,7 @@ where
 
         let x11_display = (libx11.XOpenDisplay)(std::ptr::null());
         if x11_display.is_null() {
-            panic!("XOpenDisplay() failed!");
+            return Err(X11Error::NoDisplay);
         }
 
         // screen selection process. The place to do something about
@@ -773,24 +826,18 @@ where
             .libxi
             .query_xi_extension(&mut display.libx11, display.display);
 
-        match conf.platform.linux_x11_gl {
-            crate::conf::LinuxX11Gl::GLXOnly => {
-                glx_main_loop(display, conf, f, x11_screen).ok().unwrap();
-            }
+        let ran = match conf.platform.linux_x11_gl {
+            crate::conf::LinuxX11Gl::GLXOnly => glx_main_loop(display, conf, f, x11_screen),
             crate::conf::LinuxX11Gl::EGLOnly | crate::conf::LinuxX11Gl::EGLPbuffer => {
-                egl_main_loop(display, conf, f).ok().unwrap();
+                egl_main_loop(display, conf, f)
             }
             crate::conf::LinuxX11Gl::GLXWithEGLFallback => {
-                if let Err(display) = glx_main_loop(display, conf, f, x11_screen) {
-                    egl_main_loop(display, conf, f).ok().unwrap();
-                }
+                glx_main_loop(display, conf, f, x11_screen)
+                    .or_else(|display| egl_main_loop(display, conf, f))
             }
-            crate::conf::LinuxX11Gl::EGLWithGLXFallback => {
-                if let Err(display) = egl_main_loop(display, conf, f) {
-                    glx_main_loop(display, conf, f, x11_screen).ok().unwrap();
-                }
-            }
-        }
+            crate::conf::LinuxX11Gl::EGLWithGLXFallback => egl_main_loop(display, conf, f)
+                .or_else(|display| glx_main_loop(display, conf, f, x11_screen)),
+        };
+        ran.map_err(|_| X11Error::NoGraphics)
     }
-    Ok(())
 }

@@ -45,6 +45,9 @@ impl ClipboardContext {
         self.content.push_str(data);
         let display: &mut WaylandPayload = &mut *self.display;
         // Wayland requires that only the window with focus can set the clipboard
+        if display.data_device.is_null() {
+            return;
+        }
         if let Some(serial) = display.keyboard_context.enter_serial {
             let data_source = self.new_data_source();
             // only support copying utf8 strings
@@ -65,10 +68,10 @@ impl ClipboardContext {
         }
     }
 
-    unsafe fn respond_to_clipboard_request(&mut self, mime_type: &str, fd: c_int) {
+    unsafe fn respond_to_clipboard_request(&mut self, mime_type: &[u8], fd: c_int) {
         #![allow(clippy::single_match)]
         match mime_type {
-            "UTF8_STRING" => {
+            b"UTF8_STRING" => {
                 libc::write(fd, self.content.as_ptr() as _, self.content.len());
             }
             _ => {}
@@ -117,10 +120,13 @@ unsafe extern "C" fn data_source_handle_send(
     mime_type: *const c_char,
     fd: c_int,
 ) {
-    let mime_type = core::ffi::CStr::from_ptr(mime_type).to_str().unwrap();
+    let mime_type = core::ffi::CStr::from_ptr(mime_type).to_bytes();
     let ctx = CLIPBOARD.get_mut().unwrap();
-    assert!(ctx.data_source == Some(data_source));
-    ctx.respond_to_clipboard_request(mime_type, fd);
+    if ctx.data_source == Some(data_source) {
+        ctx.respond_to_clipboard_request(mime_type, fd);
+    } else {
+        libc::close(fd);
+    }
 }
 
 // the owned clipboard has been replaced by some other app
@@ -129,8 +135,9 @@ unsafe extern "C" fn data_source_handle_cancelled(
     data_source: *mut wl_data_source,
 ) {
     let ctx = CLIPBOARD.get_mut().unwrap();
-    assert!(ctx.data_source == Some(data_source));
-    ctx.destroy_data_source();
+    if ctx.data_source == Some(data_source) {
+        ctx.destroy_data_source();
+    }
 }
 
 pub struct WaylandClipboard {}

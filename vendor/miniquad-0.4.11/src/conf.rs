@@ -44,9 +44,9 @@
 /// Specifies how to load an OpenGL context on X11 in Linux.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LinuxX11Gl {
-    /// Use `libGLX.so` (or `libGLX.so.0`) exclusively. Panics if unavailable.
+    /// Use `libGLX.so` (or `libGLX.so.0`) exclusively. Exits with a message if unavailable.
     GLXOnly,
-    /// Use `libEGL.so` (or `libEGL.so.0`) exclusively. Panics if unavailable.
+    /// Use `libEGL.so` (or `libEGL.so.0`) exclusively. Exits with a message if unavailable.
     EGLOnly,
     /// Experimental Linux-only surfaceless EGL pbuffer. The X11 window
     /// provides events/resize, never presentation. A private frame-request
@@ -65,10 +65,10 @@ pub enum LinuxX11Gl {
 /// Defaults to `X11Only`. The Wayland implementation is currently unstable
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LinuxBackend {
-    /// Use only the X11 backend. Panics if unavailable. This is the default choice.
+    /// Use only the X11 backend. Exits with a message if unavailable. This is the default choice.
     #[default]
     X11Only,
-    /// Use only the Wayland backend. Panics if unavailable.
+    /// Use only the Wayland backend. Exits with a message if unavailable.
     WaylandOnly,
     /// Prefer X11, fall back to Wayland if X11 is unavailable.
     X11WithWaylandFallback,

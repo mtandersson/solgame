@@ -206,8 +206,9 @@ pub unsafe fn create_egl_context(
         32,
         &mut cfg_count as *mut _ as *mut _,
     );
-    assert!(cfg_count > 0);
-    assert!(cfg_count <= 32);
+    if cfg_count == 0 || cfg_count > 32 {
+        return Err(EglError::CreateContextFailed);
+    }
 
     // find config with 8-bit rgb buffer if available, ndk sample does not trust egl spec
     let mut config: EGLConfig = null_mut();

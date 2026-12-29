@@ -534,7 +534,7 @@ unsafe extern "system" fn win32_wndproc(
                 std::mem::size_of::<RAWINPUTHEADER>() as _,
             );
             if get_succeed as i32 == -1 {
-                panic!("failed to retrieve raw input data");
+                return DefWindowProcW(hwnd, umsg, wparam, lparam);
             }
 
             let mouse_scale = payload.mouse_scale;
@@ -755,8 +755,11 @@ unsafe extern "system" fn win32_wndproc(
                         let path = path.assume_init();
                         PathBuf::from(OsString::from_wide(&path[0..path_len]))
                     };
-                    d.dropped_files.bytes.push(std::fs::read(&path).unwrap());
-                    d.dropped_files.paths.push(path);
+                    // A folder cannot be read, for example
+                    if let Ok(bytes) = std::fs::read(&path) {
+                        d.dropped_files.bytes.push(bytes);
+                        d.dropped_files.paths.push(path);
+                    }
                 }
             }
         }

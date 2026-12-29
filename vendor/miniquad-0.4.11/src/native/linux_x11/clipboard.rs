@@ -98,9 +98,12 @@ pub(crate) unsafe fn get_property_bytes(
         } else {
             let n_bits = match actual_format {
                 8 => std::mem::size_of::<libc::c_char>(),
-                16 => std::mem::size_of::<libc::c_int>(),
+                16 => std::mem::size_of::<libc::c_short>(),
                 32 => std::mem::size_of::<libc::c_long>(),
-                _ => unreachable!(),
+                _ => {
+                    (libx11.XFree)(buf as *mut libc::c_void);
+                    return bytes;
+                }
             };
             bytes.extend(std::slice::from_raw_parts(
                 buf as *const _,

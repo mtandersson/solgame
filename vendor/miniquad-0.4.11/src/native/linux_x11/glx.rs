@@ -241,7 +241,10 @@ impl Glx {
         }
 
         let exts = (libgl.glxQueryExtensionsString.unwrap())(display, screen);
-        let extensions = std::ffi::CStr::from_ptr(exts).to_str().unwrap().to_owned();
+        if exts.is_null() {
+            return Err(X11Error::GLXError("No list of extensions".to_string()));
+        }
+        let extensions = std::ffi::CStr::from_ptr(exts).to_string_lossy().into_owned();
 
         let multisample = extensions.contains("GLX_ARB_multisample");
         // let glx_ARB_framebuffer_sRGB =
@@ -264,16 +267,18 @@ impl Glx {
             multisample,
             conf.sample_count,
         );
-        assert!(
-            !fbconfig.is_null(),
-            "GLX: Failed to find a suitable GLXFBConfig"
-        );
+        if fbconfig.is_null() {
+            return Err(X11Error::GLXError(
+                "Failed to find a suitable GLXFBConfig".to_string(),
+            ));
+        }
 
         let result = libgl.glxGetVisualFromFBConfig.unwrap()(display, fbconfig);
-        assert!(
-            !result.is_null(),
-            "GLX: Failed to retrieve Visual for GLXFBConfig"
-        );
+        if result.is_null() {
+            return Err(X11Error::GLXError(
+                "Failed to retrieve Visual for GLXFBConfig".to_string(),
+            ));
+        }
 
         let visual = (*result).visual;
         let depth = (*result).depth;
@@ -317,10 +322,12 @@ impl Glx {
         &mut self,
         display: *mut Display,
         window: Window,
-    ) -> (GLXContext, GLXWindow) {
-        if self.extensions.glxCreateContextAttribsARB.is_none() {
-            panic!("GLX: ARB_create_context and ARB_create_context_profile required");
-        }
+    ) -> Result<(GLXContext, GLXWindow), X11Error> {
+        let Some(create_context_attribs) = self.extensions.glxCreateContextAttribsARB else {
+            return Err(X11Error::GLXError(
+                "ARB_create_context and ARB_create_context_profile required".to_string(),
+            ));
+        };
 
         // _sapp_x11_grab_error_handler(libx11);
         let attribs: [libc::c_int; 8] = [
@@ -333,21 +340,25 @@ impl Glx {
             0,
             0,
         ];
-        let glx_ctx = self.extensions.glxCreateContextAttribsARB.unwrap()(
+        let glx_ctx = create_context_attribs(
             display,
             self.fbconfig,
             std::ptr::null_mut(),
             true as _,
             attribs.as_ptr(),
         );
-        assert!(!glx_ctx.is_null(), "GLX: failed to create GL context");
+        if glx_ctx.is_null() {
+            return Err(X11Error::GLXError("Failed to create GL context".to_string()));
+        }
         // _sapp_x11_release_error_handler(libx11);
 
         let glx_window =
             self.libgl.glxCreateWindow.unwrap()(display, self.fbconfig, window, std::ptr::null());
-        assert!(glx_window != 0, "GLX: failed to create window");
+        if glx_window == 0 {
+            return Err(X11Error::GLXError("Failed to create window".to_string()));
+        }
 
-        (glx_ctx, glx_window)
+        Ok((glx_ctx, glx_window))
     }
 
     pub unsafe fn destroy_context(
@@ -417,7 +428,7 @@ unsafe fn choose_fbconfig(
         (libgl.glxGetFBConfigs.unwrap())(display, screen, &mut native_count);
 
     if native_configs.is_null() || native_count == 0 {
-        panic!("GLX: No GLXFBConfigs returned");
+        return std::ptr::null_mut();
     }
 
     let mut usable_configs: Vec<GLFBConfig> = Vec::new();

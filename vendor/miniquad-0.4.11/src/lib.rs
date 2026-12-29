@@ -74,7 +74,8 @@ pub mod date {
 
         let time = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_else(|e| panic!("{}", e));
+            // A clock that is set to before 1970
+            .unwrap_or_default();
         time.as_secs_f64()
     }
 
@@ -92,21 +93,13 @@ use std::sync::{Mutex, OnceLock};
 
 static NATIVE_DISPLAY: OnceLock<Mutex<native::NativeDisplayData>> = OnceLock::new();
 
+/// On Android the process can continue running while the display is restarted, and on Linux
+/// the second backend is tried when the first one fails. We support reinitializing the display.
 fn set_display(display: native::NativeDisplayData) {
-    NATIVE_DISPLAY
-        .set(Mutex::new(display))
-        .unwrap_or_else(|_| panic!("NATIVE_DISPLAY already set"));
-}
-/// This for now is Android specific since the process can continue running but the display
-/// is restarted. We support reinitializing the display.
-#[cfg(target_os = "android")]
-fn set_or_replace_display(display: native::NativeDisplayData) {
-    if let Some(m) = NATIVE_DISPLAY.get() {
-        // Replace existing display
-        *m.lock().unwrap() = display;
-    } else {
-        // First time initialization
-        set_display(display);
+    let mut display = Some(display);
+    let current = NATIVE_DISPLAY.get_or_init(|| Mutex::new(display.take().unwrap()));
+    if let Some(display) = display {
+        *current.lock().unwrap() = display;
     }
 }
 fn native_display() -> &'static Mutex<native::NativeDisplayData> {
@@ -467,26 +460,27 @@ where
     {
         let mut f = Some(f);
         let f = &mut f;
-        match conf.platform.linux_backend {
-            conf::LinuxBackend::X11Only => {
-                native::linux_x11::run(&conf, f).expect("X11 backend failed")
-            }
-            conf::LinuxBackend::WaylandOnly => {
-                native::linux_wayland::run(&conf, f).expect("Wayland backend failed")
-            }
-            conf::LinuxBackend::X11WithWaylandFallback => {
-                if let Err(err) = native::linux_x11::run(&conf, f) {
-                    eprintln!("{err:?}");
-                    eprintln!("Failed to initialize through X11! Trying wayland instead");
-                    native::linux_wayland::run(&conf, f);
-                }
-            }
-            conf::LinuxBackend::WaylandWithX11Fallback => {
-                if native::linux_wayland::run(&conf, f).is_none() {
-                    eprintln!("Failed to initialize through wayland! Trying X11 instead");
-                    native::linux_x11::run(&conf, f).unwrap()
-                }
-            }
+        let x11 = |f: &mut Option<F>| {
+            native::linux_x11::run(&conf, f)
+                .map_err(|error| eprintln!("Failed to initialize through X11: {}", error))
+        };
+        // Wayland says itself what went wrong
+        let wayland = |f: &mut Option<F>| native::linux_wayland::run(&conf, f).ok_or(());
+        let ran = match conf.platform.linux_backend {
+            conf::LinuxBackend::X11Only => x11(f),
+            conf::LinuxBackend::WaylandOnly => wayland(f),
+            conf::LinuxBackend::X11WithWaylandFallback => x11(f).or_else(|()| {
+                eprintln!("Trying wayland instead");
+                wayland(f)
+            }),
+            conf::LinuxBackend::WaylandWithX11Fallback => wayland(f).or_else(|()| {
+                eprintln!("Failed to initialize through wayland! Trying X11 instead");
+                x11(f)
+            }),
+        };
+        if ran.is_err() {
+            eprintln!("Cannot open a window.");
+            std::process::exit(1);
         }
     }
 

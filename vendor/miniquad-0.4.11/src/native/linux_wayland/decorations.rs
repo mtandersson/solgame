@@ -83,7 +83,7 @@ impl Decorations {
         xdg_toplevel: *mut xdg_toplevel,
         title: &str,
     ) {
-        let title = std::ffi::CString::new(title).unwrap();
+        let title = std::ffi::CString::new(title).unwrap_or_default();
         match self {
             Decorations::None | Decorations::Server | Decorations::Fallback(..) => {
                 wl_request!(
@@ -166,6 +166,16 @@ impl Decorations {
         }
     }
 
+    /// The window that libdecor has created, if it has
+    pub(super) unsafe fn toplevel(&self) -> *mut xdg_toplevel {
+        match self {
+            Decorations::LibDecor {
+                libdecor, frame, ..
+            } => (libdecor.libdecor_frame_get_xdg_toplevel)(*frame),
+            _ => std::ptr::null_mut(),
+        }
+    }
+
     fn libdecor(&mut self) -> Option<&mut LibDecor> {
         if let Decorations::LibDecor { libdecor, .. } = self {
             Some(libdecor)
@@ -182,6 +192,7 @@ unsafe extern "C" fn xdg_surface_handle_configure(
 ) {
     assert!(!data.is_null());
     let payload: &mut WaylandPayload = &mut *(data as *mut _);
+    payload.configured = true;
 
     wl_request!(
         payload.client,
@@ -257,7 +268,10 @@ unsafe extern "C" fn libdecor_frame_handle_configure(
     data: *mut c_void,
 ) {
     let display: &mut WaylandPayload = &mut *(data as *mut _);
-    let libdecor = display.decorations.libdecor().unwrap();
+    let Some(libdecor) = display.decorations.libdecor() else {
+        return;
+    };
+    display.configured = true;
 
     let mut width: c_int = 0;
     let mut height: c_int = 0;
@@ -299,7 +313,7 @@ unsafe extern "C" fn libdecor_handle_error(
     _error: *mut libdecor_error,
     message: *const c_char,
 ) {
-    let message = core::ffi::CStr::from_ptr(message).to_str().unwrap();
+    let message = core::ffi::CStr::from_ptr(message).to_string_lossy();
     eprintln!("{}", message);
 }
 static mut LIBDECOR_INTERFACE: libdecor_interface = libdecor_interface {

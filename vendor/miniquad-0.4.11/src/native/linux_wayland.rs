@@ -22,7 +22,7 @@ use crate::{
 };
 
 use core::time::Duration;
-use std::collections::HashMap;
+use std::{collections::HashMap, io::Write};
 
 fn wl_fixed_to_double(f: i32) -> f32 {
     (f as f32) / 256.0
@@ -64,14 +64,67 @@ struct WaylandPayload {
     keyboard_context: KeyboardContext,
     drag_n_drop: drag_n_drop::WaylandDnD,
     update_requested: bool,
+    /// When the compositor went away, or refused us
+    lost_since: Option<std::time::Instant>,
+    /// Whether the compositor has said how large the window is. Nothing may be drawn before.
+    configured: bool,
 }
 
 impl WaylandPayload {
+    /// The connection to the compositor is broken and cannot be repaired. Ask the application to
+    /// quit, so that it can save first. An application that does not quit is stopped a little
+    /// later, since nobody can see it any more.
+    unsafe fn display_lost(&mut self) {
+        const TIME_TO_SAVE: Duration = Duration::from_secs(5);
+        self.update_requested = true;
+        let mut d = crate::native_display().lock().unwrap();
+        match self.lost_since {
+            Some(since) if since.elapsed() > TIME_TO_SAVE => d.quit_ordered = true,
+            // Nothing slows the frames down any more
+            Some(_) => {
+                drop(d);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            None => {
+                self.lost_since = Some(std::time::Instant::now());
+                d.quit_requested = true;
+                drop(d);
+                self.report_display_error();
+            }
+        }
+    }
+    // If we want the detailed error message, we need to run with `WAYLAND_DEBUG=client`, since
+    // the message string is not accessible to us.
+    unsafe fn report_display_error(&mut self) {
+        let errno = (self.client.wl_display_get_error)(self.display);
+        let mut interface: *const wl_interface = std::ptr::null();
+        let mut id = 0;
+        let message = if errno == libc::EPROTO {
+            let code = (self.client.wl_display_get_protocol_error)(
+                self.display,
+                &mut interface,
+                &mut id,
+            );
+            let name = if interface.is_null() {
+                "unknown".into()
+            } else {
+                core::ffi::CStr::from_ptr((*interface).name).to_string_lossy()
+            };
+            format!("Wayland protocol error at {}#{} with code {}", name, id, code)
+        } else {
+            format!("Wayland display error with code {}", errno)
+        };
+        // Unlike `eprintln`, this does not panic when the terminal is gone too
+        let _ = writeln!(std::io::stderr(), "{}", message);
+    }
     /// Poll new events, `blocking` specifies whether it should block until a new event is
     /// available
     // needs to combine both the Wayland events and the key repeat events
     // the implementation is translated from glfw
     unsafe fn poll_new_event(&mut self, blocking: bool) {
+        if (self.client.wl_display_get_error)(self.display) != 0 {
+            return self.display_lost();
+        }
         let mut fds = [
             libc::pollfd {
                 fd: (self.client.wl_display_get_fd)(self.display),
@@ -86,7 +139,10 @@ impl WaylandPayload {
         ];
         (self.client.wl_display_flush)(self.display);
         while (self.client.wl_display_prepare_read)(self.display) != 0 {
-            (self.client.wl_display_dispatch_pending)(self.display);
+            // After an error the queue is never emptied
+            if (self.client.wl_display_dispatch_pending)(self.display) < 0 {
+                return self.display_lost();
+            }
         }
         if libc::poll(fds.as_mut_ptr(), 2, if blocking { i32::MAX } else { 0 }) > 0 {
             // if the Wayland display has events available
@@ -100,13 +156,12 @@ impl WaylandPayload {
             if fds[1].revents & libc::POLLIN == 1 {
                 let mut count: [libc::size_t; 1] = [0];
                 let n_bits = core::mem::size_of::<libc::size_t>();
-                assert_eq!(
-                    libc::read(
-                        self.keyboard_context.timerfd,
-                        count.as_mut_ptr() as _,
-                        n_bits
-                    ),
-                    n_bits as _
+                // Nothing is read if the events above stopped or restarted the timer. The count
+                // is 0 then.
+                libc::read(
+                    self.keyboard_context.timerfd,
+                    count.as_mut_ptr() as _,
+                    n_bits,
                 );
                 for _ in 0..count[0] {
                     self.keyboard_context.generate_key_repeat_events(
@@ -120,35 +175,19 @@ impl WaylandPayload {
         } else {
             (self.client.wl_display_cancel_read)(self.display);
         }
-        let errno = (self.client.wl_display_get_error)(self.display);
-        // A non-zero errno means the compositor decided that we need to die.
-        // Nothing more we can do at this point :(
-        // If we want the detailed error message, we need to run with `WAYLAND_DEBUG=client`, since
-        // the message string is not accessible to us.
-        match errno {
-            0 => (),
-            libc::EPROTO => {
-                let mut interface: *const wl_interface = std::ptr::null();
-                let mut id = 0;
-                let code = (self.client.wl_display_get_protocol_error)(
-                    self.display,
-                    &mut interface,
-                    &mut id,
-                );
-                let name = core::ffi::CStr::from_ptr((*interface).name)
-                    .to_str()
-                    .unwrap();
-                panic!(
-                    "Wayland protocol error at {}#{} with code {}",
-                    name, id, code
-                )
-            }
-            _ => {
-                panic!("Wayland display error with code {}", errno)
-            }
+        // A non-zero error means the compositor decided that we need to die.
+        if (self.client.wl_display_get_error)(self.display) != 0 {
+            self.display_lost();
         }
     }
     unsafe fn init_data_device(&mut self) {
+        // Without a seat (no mouse and no keyboard) there is no clipboard. Both may come later.
+        if self.seat.is_null()
+            || self.data_device_manager.is_null()
+            || !self.data_device.is_null()
+        {
+            return;
+        }
         self.data_device = wl_request_constructor!(
             self.client,
             self.data_device_manager,
@@ -169,6 +208,14 @@ impl WaylandPayload {
         );
     }
     unsafe fn init_pointer_context(&mut self) {
+        if self.pointer_context.pointer.is_null() {
+            return;
+        }
+        // It belongs to an earlier mouse
+        if !self.pointer_context.cursor_shape_device.is_null() {
+            (self.client.wl_proxy_destroy)(self.pointer_context.cursor_shape_device as _);
+            self.pointer_context.cursor_shape_device = std::ptr::null_mut();
+        }
         if !self.pointer_context.cursor_shape_manager.is_null() {
             self.pointer_context.cursor_shape_device = wl_request_constructor!(
                 self.client,
@@ -181,6 +228,31 @@ impl WaylandPayload {
         } else {
             eprintln!("Wayland compositor does not support cursor shape");
         }
+    }
+    /// Without a decoration plugin, libdecor creates the window only after it has heard from the
+    /// compositor
+    unsafe fn wait_for_toplevel(&mut self) {
+        for _ in 0..5 {
+            if !self.xdg_toplevel.is_null() {
+                break;
+            }
+            (self.client.wl_display_roundtrip)(self.display);
+            self.xdg_toplevel = self.decorations.toplevel();
+        }
+    }
+    /// Some compositors send the first size only after they have answered other requests
+    unsafe fn wait_for_configure(&mut self) -> bool {
+        const TIME_TO_ANSWER: Duration = Duration::from_secs(5);
+        let start = std::time::Instant::now();
+        (self.client.wl_display_roundtrip)(self.display);
+        while !self.configured && start.elapsed() < TIME_TO_ANSWER {
+            std::thread::sleep(Duration::from_millis(2));
+            if (self.client.wl_display_roundtrip)(self.display) < 0 {
+                break;
+            }
+        }
+        // For what the answer to the first size brings, such as the scale
+        self.configured && (self.client.wl_display_roundtrip)(self.display) >= 0
     }
     unsafe fn set_fullscreen(&mut self, full: bool) {
         if full {
@@ -246,7 +318,12 @@ impl KeyboardContext {
             enter_serial: None,
             repeat_info: Default::default(),
             repeated_key: None,
-            timerfd: unsafe { libc::timerfd_create(libc::CLOCK_MONOTONIC, libc::TFD_CLOEXEC) },
+            timerfd: unsafe { 
+                libc::timerfd_create(
+                    libc::CLOCK_MONOTONIC,
+                    libc::TFD_CLOEXEC | libc::TFD_NONBLOCK,
+                )
+            },
         }
     }
     fn track_key_down(&mut self, key: core::ffi::c_uint) {
@@ -394,6 +471,9 @@ impl PointerContext {
     }
     unsafe fn set_grab(&mut self, data: *mut std::ffi::c_void, grab: bool) {
         let display: &mut WaylandPayload = &mut *(data as *mut _);
+        if self.pointer.is_null() {
+            return;
+        }
         if grab {
             if self.locked_pointer.is_null() {
                 if !self.pointer_constraints.is_null() {
@@ -486,6 +566,9 @@ unsafe extern "C" fn seat_handle_capabilities(
             &POINTER_LISTENER as *const _ as _,
             data,
         );
+        if display.configured {
+            display.init_pointer_context();
+        }
     }
 
     if caps & wl_seat_capability_WL_SEAT_CAPABILITY_KEYBOARD != 0 {
@@ -560,9 +643,12 @@ unsafe extern "C" fn keyboard_handle_keymap(
         fd,
         0,
     );
-    assert!(map_shm != libc::MAP_FAILED);
-    (display.xkb.xkb_keymap_unref)(display.keymap.xkb_keymap);
-    display.keymap.xkb_keymap = (display.xkb.xkb_keymap_new_from_string)(
+    if map_shm == libc::MAP_FAILED {
+        // A virtual keyboard may have no keymap at all
+        libc::close(fd);
+        return;
+    }
+    let xkb_keymap = (display.xkb.xkb_keymap_new_from_string)(
         display.xkb_context,
         map_shm as *mut libc::FILE,
         1,
@@ -570,6 +656,11 @@ unsafe extern "C" fn keyboard_handle_keymap(
     );
     libc::munmap(map_shm, size as usize);
     libc::close(fd);
+    if xkb_keymap.is_null() {
+        return;
+    }
+    (display.xkb.xkb_keymap_unref)(display.keymap.xkb_keymap);
+    display.keymap.xkb_keymap = xkb_keymap;
     display.keymap.cache_mod_indices(&mut display.xkb);
     (display.xkb.xkb_state_unref)(display.xkb_state);
     display.xkb_state = (display.xkb.xkb_state_new)(display.keymap.xkb_keymap);
@@ -594,7 +685,9 @@ unsafe extern "C" fn keyboard_handle_leave(
 ) {
     // Clear modifiers
     let display: &mut WaylandPayload = &mut *(data as *mut _);
-    (display.xkb.xkb_state_update_mask)(display.xkb_state, 0, 0, 0, 0, 0, 0);
+    if !display.xkb_state.is_null() {
+        (display.xkb.xkb_state_update_mask)(display.xkb_state, 0, 0, 0, 0, 0, 0);
+    }
     display.keyboard_context.repeated_key = None;
     display.keyboard_context.enter_serial = None;
     display.events.push(WaylandEvent::WindowMinimized);
@@ -608,6 +701,9 @@ unsafe extern "C" fn keyboard_handle_key(
     state: wl_keyboard_key_state,
 ) {
     let display: &mut WaylandPayload = &mut *(data as *mut _);
+    if display.xkb_state.is_null() {
+        return;
+    }
     let libxkb = &mut display.xkb;
     let xkb_keymap = display.keymap.xkb_keymap;
     let xkb_state = display.xkb_state;
@@ -651,6 +747,9 @@ unsafe extern "C" fn keyboard_handle_modifiers(
     group: u32,
 ) {
     let display: &mut WaylandPayload = &mut *(data as *mut _);
+    if display.xkb_state.is_null() {
+        return;
+    }
     (display.xkb.xkb_state_update_mask)(
         display.xkb_state,
         mods_depressed,
@@ -1001,6 +1100,9 @@ unsafe extern "C" fn registry_add_object(
                 &SEAT_LISTENER as *const _ as _,
                 data,
             );
+            if display.configured {
+                display.init_data_device();
+            }
         }
         "wl_data_device_manager" => {
             display.data_device_manager = display.client.wl_registry_bind(
@@ -1010,6 +1112,9 @@ unsafe extern "C" fn registry_add_object(
                 3,
             ) as _;
             assert!(!display.data_device_manager.is_null());
+            if display.configured {
+                display.init_data_device();
+            }
         }
 
         _ => {}
@@ -1103,6 +1208,8 @@ where
             keyboard_context: KeyboardContext::new(),
             drag_n_drop: Default::default(),
             update_requested: true,
+            lost_since: None,
+            configured: false,
         };
 
         let mut registry_listener = wl_registry_listener::dummy();
@@ -1122,9 +1229,16 @@ where
             ..NativeDisplayData::new(conf.window_width, conf.window_height, tx, clipboard)
         });
 
-        (display.client.wl_display_dispatch)(display.display);
-        (display.client.wl_display_dispatch)(display.display);
+        // Unlike `wl_display_dispatch`, this never waits for an event that may not come
+        (display.client.wl_display_roundtrip)(display.display);
+        (display.client.wl_display_roundtrip)(display.display);
 
+        if display.surface.is_null() || display.xdg_wm_base.is_null() {
+            eprintln!("The Wayland compositor cannot show windows.");
+            return None;
+        }
+
+        // Later ones are set up when they arrive
         display.init_data_device();
         display.init_pointer_context();
 
@@ -1135,7 +1249,8 @@ where
             conf.platform.framebuffer_alpha,
             conf.sample_count,
         )
-        .unwrap();
+        .map_err(|error| eprintln!("EGL on Wayland: {}", error))
+        .ok()?;
 
         {
             // At this point we have been told the dpi_scale
@@ -1162,10 +1277,12 @@ where
 
         if egl_surface.is_null() {
             // == EGL_NO_SURFACE
-            panic!("surface creation failed");
+            eprintln!("EGL on Wayland: surface creation failed");
+            return None;
         }
         if (libegl.eglMakeCurrent)(egl_display, egl_surface, egl_surface, context) == 0 {
-            panic!("eglMakeCurrent failed");
+            eprintln!("EGL on Wayland: eglMakeCurrent failed");
+            return None;
         }
 
         if (libegl.eglSwapInterval)(egl_display, conf.platform.swap_interval.unwrap_or(1)) == 0 {
@@ -1178,7 +1295,19 @@ where
         });
 
         display.decorations = decorations::Decorations::new(&mut display, conf);
-        assert!(!display.xdg_toplevel.is_null());
+        // GLX on X11 may be tried next, and refuses to start while EGL is in use
+        let release_graphics = || {
+            let none = std::ptr::null_mut();
+            (libegl.eglMakeCurrent)(egl_display, none, none, none);
+            (libegl.eglDestroySurface)(egl_display, egl_surface);
+            (libegl.eglDestroyContext)(egl_display, context);
+        };
+        display.wait_for_toplevel();
+        if display.xdg_toplevel.is_null() {
+            eprintln!("The Wayland compositor gave no window.");
+            release_graphics();
+            return None;
+        }
 
         display.decorations.set_title(
             &mut display.client,
@@ -1214,8 +1343,11 @@ where
         }
 
         wl_request!(display.client, display.surface, WL_SURFACE_COMMIT);
-        (display.client.wl_display_dispatch)(display.display);
-        (display.client.wl_display_dispatch)(display.display);
+        if !display.wait_for_configure() {
+            eprintln!("The Wayland compositor did not show the window.");
+            release_graphics();
+            return None;
+        }
 
         let mut event_handler = (f.take().unwrap())();
 

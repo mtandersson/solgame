@@ -9,33 +9,21 @@ unsafe fn wl_shm_pool_destroy(libwayland: &mut LibWaylandClient, wl_shm_pool: *m
     (libwayland.wl_proxy_destroy)(wl_shm_pool as _);
 }
 
-unsafe extern "C" fn create_tmpfile_cloexec(tmpname: *mut libc::c_char) -> libc::c_int {
-    let fd = libc::mkostemp(tmpname, libc::O_CLOEXEC);
-    if fd >= 0 {
-        libc::unlink(tmpname);
-    }
-    fd
-}
-
-unsafe extern "C" fn create_anonymous_file(size: usize) -> libc::c_int {
-    let xdg_folder_path = std::env::var("XDG_RUNTIME_DIR").expect("XDG_RUNTIME_DIR not set");
-    let filepath = format!("{}/miniquad-shared-XXXXXX", xdg_folder_path);
-    let c_filepath = std::ffi::CString::new(filepath).unwrap();
-    let fd = create_tmpfile_cloexec(c_filepath.as_ptr() as _);
-
+/// Memory to share with the compositor, or `None` when the system has no more to give
+unsafe fn create_anonymous_file(size: usize) -> Option<libc::c_int> {
+    let name = b"miniquad-shared\0";
+    let fd = libc::memfd_create(name.as_ptr() as _, libc::MFD_CLOEXEC);
     if fd < 0 {
-        panic!("Cant create temp file");
+        return None;
     }
-
-    let ret = libc::posix_fallocate(fd, 0, size as _);
-
-    if ret != 0 {
+    if libc::posix_fallocate(fd, 0, size as _) != 0 {
         libc::close(fd);
-        panic!("Cant create temp file")
+        return None;
     }
-    fd
+    Some(fd)
 }
 
+/// The buffer is null on failure, which Wayland takes as "show nothing"
 pub unsafe fn create_shm_buffer(
     libwayland: &mut LibWaylandClient,
     shm: *mut wl_shm,
@@ -46,10 +34,9 @@ pub unsafe fn create_shm_buffer(
     let stride = width * 4;
     let length = width * height * 4;
 
-    let fd = create_anonymous_file(length as _);
-    if fd < 0 {
-        panic!("Failed to create temporary file");
-    }
+    let Some(fd) = create_anonymous_file(length as _) else {
+        return std::ptr::null_mut();
+    };
     let data = libc::mmap(
         std::ptr::null_mut(),
         length as _,
@@ -61,7 +48,7 @@ pub unsafe fn create_shm_buffer(
 
     if data == -1 as _ {
         libc::close(fd);
-        panic!("Failed to mmap temporary file");
+        return std::ptr::null_mut();
     }
 
     let pool = wl_request_constructor!(

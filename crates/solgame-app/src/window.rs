@@ -858,7 +858,8 @@ fn open_series_deal(
 static RELEASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The program in the terminal holds this window's stdin open. It sends one byte
-/// when the window can be shown, before which no file of the player may change.
+/// when the window can be shown, before which no file of the player may change, and
+/// later one for each input.
 /// When it closes the pipe, or is killed, the window saves and exits.
 #[cfg(not(target_arch = "wasm32"))]
 fn follow_terminal() {
@@ -868,7 +869,14 @@ fn follow_terminal() {
         std::process::exit(1);
     }
     let follow = move || {
-        let _ = std::io::copy(&mut stdin, &mut std::io::sink());
+        // Each byte tells of input, so that a quiet window draws at once.
+        loop {
+            match stdin.read(&mut [0; 64]) {
+                Ok(count) if count > 0 => frame_pacing::wake(),
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                _ => break,
+            }
+        }
         RELEASED.store(true, std::sync::atomic::Ordering::Relaxed);
         std::thread::sleep(std::time::Duration::from_secs(10));
         std::process::exit(1);
@@ -1019,7 +1027,7 @@ async fn window() {
     let clock = table.clock();
     let mut frames = FrameTicks::new(clock.as_ref());
     #[cfg(not(target_arch = "wasm32"))]
-    let mut pacing = frame_pacing::QuietBoard::default();
+    let mut pacing = frame_pacing::QuietBoard::new(solgame_app::platform::offscreen_child());
     #[cfg(not(target_arch = "wasm32"))]
     let mut last_geometry = None;
     loop {
@@ -2155,7 +2163,9 @@ async fn window() {
                     || foundation_motion.active(now).next().is_some()
                     || table.supermove_frame().is_some()
                     || deal_ui.cascade.active(),
-                automatic: table.autoplay_pending() || table.is_finishing(),
+                automatic: table.autoplay_pending()
+                    || table.is_finishing()
+                    || lost_warning.searching(),
                 modal: pause || overlay || win_dialog::pending(),
                 resources: resources_changed,
             };

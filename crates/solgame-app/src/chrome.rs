@@ -15,6 +15,9 @@ const MENU_H: f32 = 24.;
 pub const STATUS_TOP: f32 = 665.;
 pub const MESSAGE_TOP: f32 = 641.;
 
+/// How much of the status bar "F1 Help" takes, at its right end.
+const HELP_SHARE: f32 = 0.10;
+
 pub fn status_top() -> f32 {
     let v = crate::viewport::visible();
     v.bottom()
@@ -816,6 +819,16 @@ pub fn identity_hit(mouse: Vec2) -> bool {
     IDENTITY.get().is_some_and(|rect| rect.contains(mouse))
 }
 
+/// The part of the status bar between the game and deal and "F1 Help", where an
+/// explanation may cover whole labels. `None` while the bar is hidden.
+pub fn status_middle() -> Option<Rect> {
+    let identity = IDENTITY.get()?;
+    let v = crate::viewport::visible();
+    let help = v.right() - 14. - (v.w - 28.) * HELP_SHARE;
+    let left = identity.right() - 8.;
+    Some(Rect::new(left, identity.y + 1., help - 8. - left, 18.))
+}
+
 /// The empty bar at the bottom.
 pub fn status_bar() {
     if !crate::view_options::current().status {
@@ -880,7 +893,7 @@ pub fn status(
             },
             score.unwrap_or_default(),
         ),
-        (0.10, String::from("F1 Help")),
+        (HELP_SHARE, String::from("F1 Help")),
     ];
     let identity = Rect::new(v.x, top, 14. + (v.w - 28.) * cells[0].0, v.bottom() - top);
     IDENTITY.set(Some(identity));

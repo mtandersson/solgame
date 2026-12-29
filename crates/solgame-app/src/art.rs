@@ -1223,13 +1223,13 @@ pub fn card_turning(
 
 /// Draw the cards on their way between piles, above the board.
 pub fn draw_flights(theme: FaceTheme) {
-    let back = crate::card_flight::with(|f| f.back());
-    let flying = crate::card_flight::with(|f| f.finish());
+    let (back, whole, flying) =
+        crate::card_flight::with(|f| (f.back(), f.whole_faces(), f.finish()));
     for (i, flown) in flying.iter().enumerate() {
         let r = flown.rect;
         let above = flying
             .get(i + 1)
-            .filter(|next| flown.angle == 0. && next.angle == 0. && next.turn.is_none())
+            .filter(|next| !whole && flown.angle == 0. && next.angle == 0. && next.turn.is_none())
             .and_then(|next| strip_above(r, next.rect));
         turned(r, flown.angle, || match flown.turn {
             Some(phase) => card_turning(r, phase, flown.card, flown.face_up, theme, back),

@@ -7,3 +7,7 @@ This temporary experimental vendor directory is copied from the exact published 
 - MIT OR Apache-2.0; original licenses and attribution retained.
 
 Only build-required source, manifests, build script, platform support files, licenses, and upstream README/commit information are included. The separate vendoring commit is deliberately unmodified upstream code. Subsequent commits contain the narrow experimental Linux-only pbuffer backend (#1214). Other Miniquad backends retain upstream behavior. This is not a permanent fork proposal.
+
+## Compiler-warning cleanup
+
+The temporary vendor also contains two narrowly scoped upstream-compatibility changes: the Android-only display replacement helper is compiled only on Android; the X11 clipboard's process-global text is protected by a mutex instead of an unsynchronized mutable static. The clipboard owner and contents are updated together, and the reply retains the guard until Xlib has copied the UTF-8 bytes. No lint is suppressed.

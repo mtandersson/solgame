@@ -7,6 +7,7 @@
 //! so use this with caution.
 
 use super::libx11::*;
+use std::sync::Mutex;
 
 unsafe fn get_clipboard(
     libx11: &mut LibX11,
@@ -127,8 +128,11 @@ pub(crate) unsafe fn get_property_bytes(
     }
 }
 
-// Next message for clipboard request
-static mut MESSAGE: Option<String> = None;
+// Clipboard ownership can be set via the native-display mutex, while the X11
+// event loop responds to SelectionRequest independently. Protect the text with
+// its own mutex; an unset clipboard is represented by the same empty string
+// previously used when MESSAGE was None.
+static MESSAGE: Mutex<String> = Mutex::new(String::new());
 
 /// Claim that our app is X11 clipboard owner
 /// Now when some other linux app will ask X11 for clipboard content - it will be redirected to our app
@@ -138,6 +142,8 @@ unsafe fn claim_clipboard_ownership(
     window: Window,
     message: String,
 ) {
+    // Serialize ownership and the new contents with concurrent selection replies.
+    let mut contents = MESSAGE.lock().unwrap();
     (libx11.XSetSelectionOwner)(
         display,
         libx11.extensions.clipboard,
@@ -145,7 +151,7 @@ unsafe fn claim_clipboard_ownership(
         CurrentTime as Time,
     );
 
-    MESSAGE = Some(message);
+    *contents = message;
 }
 
 /// this function is supposed to be called from sapp's event loop
@@ -157,9 +163,6 @@ pub(crate) unsafe fn respond_to_clipboard_request(
     event: *const XEvent,
 ) {
     assert!((*event).type_0 == SelectionRequest); // is it really SelectionRequest
-
-    let empty_message = String::new();
-    let message = MESSAGE.as_ref().unwrap_or(&empty_message);
 
     let utf8_string = libx11.extensions.utf8_string;
     let xselectionrequest = (*event).xselectionrequest;
@@ -177,6 +180,9 @@ pub(crate) unsafe fn respond_to_clipboard_request(
 
     // only UTF8 requests are supported
     if xselectionrequest.target == utf8_string {
+        // XChangeProperty copies the bytes before it returns. Keep the guard
+        // alive for that call and release it before sending the notification.
+        let message = MESSAGE.lock().unwrap();
         (libx11.XChangeProperty)(
             xselectionrequest.display,
             xselectionrequest.requestor,
@@ -187,6 +193,7 @@ pub(crate) unsafe fn respond_to_clipboard_request(
             message.as_bytes().as_ptr(),
             message.len() as _,
         );
+        drop(message);
 
         (libx11.XSendEvent)(
             display,

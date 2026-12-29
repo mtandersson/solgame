@@ -51,6 +51,11 @@ fn caller(output: &[u8], context: &Context) -> Result<String, &'static str> {
         .ok_or("could not verify the calling terminal")
 }
 
+/// Whether the program runs in a pane of Herdr.
+pub(super) fn inside() -> bool {
+    Context::detect().is_some()
+}
+
 /// Right-clicks reach the game as long as this lives. Then they open Herdr's menu
 /// again, unless the player asked for a lasting change with `--herdr-right-click`.
 /// The menu stays on the frame of the pane meanwhile.

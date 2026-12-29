@@ -1022,7 +1022,7 @@ fn show(stop: &StopSignals) -> std::result::Result<io::Result<()>, String> {
     let images = if fallback.is_some() {
         Images::Baseline(BaselineOutput::new(graphics.id))
     } else {
-        Images::Dirty(TiledOutput::new(graphics.id))
+        Images::Dirty(TiledOutput::new(graphics.id, !crate::tui::herdr::inside()))
     };
     let mut font = latest_font(graphics.font);
     let mut initial = images

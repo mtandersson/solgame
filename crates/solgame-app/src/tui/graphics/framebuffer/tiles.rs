@@ -163,10 +163,19 @@ pub(super) struct TiledOutput {
     base: u32,
     roots: Vec<RootBand>,
     previous: Option<(Projection, RawFrame)>,
+    /// Marks around a frame, so that the terminal shows all of it at once.
+    sync: (&'static [u8], &'static [u8]),
 }
 impl TiledOutput {
-    pub fn new(id: u32) -> Self {
+    /// Herdr 0.9.5 may stop showing new pictures after marked frames, until the
+    /// next key or mouse event (#1248), so there `sync` is false.
+    pub fn new(id: u32, sync: bool) -> Self {
         Self {
+            sync: if sync {
+                (BEGIN_SYNC, END_SYNC)
+            } else {
+                (b"", b"")
+            },
             base: id.max(1),
             roots: Vec::new(),
             previous: None,
@@ -216,7 +225,7 @@ impl TiledOutput {
             if checked && !wait_reply(band.id, ReplyKind::Upload)? {
                 return Err("terminal rejected GUI root upload".into());
             }
-            let mut batch = BEGIN_SYNC.to_vec();
+            let mut batch = self.sync.0.to_vec();
             put_with_quiet(
                 &mut batch,
                 band.id,
@@ -229,8 +238,8 @@ impl TiledOutput {
                 },
                 quiet,
             )?;
-            batch.extend(END_SYNC);
-            Self::send_batch(out, &batch)?;
+            batch.extend(self.sync.1);
+            Self::send_batch(out, &batch, self.sync.1)?;
             bytes += batch.len();
             if checked && !wait_reply(band.id, ReplyKind::Placement)? {
                 return Err("terminal rejected GUI root placement".into());
@@ -257,7 +266,7 @@ impl TiledOutput {
             return self.initial(out, frame, projection, false);
         }
         let total = self.roots.iter().map(|b| b.tiles.len()).sum();
-        let mut batch = BEGIN_SYNC.to_vec();
+        let mut batch = self.sync.0.to_vec();
         let mut changed = 0;
         for band in &self.roots {
             for tile in &band.tiles {
@@ -288,8 +297,8 @@ impl TiledOutput {
                 bytes: 0,
             });
         }
-        batch.extend(END_SYNC);
-        Self::send_batch(out, &batch)?;
+        batch.extend(self.sync.1);
+        Self::send_batch(out, &batch, self.sync.1)?;
         self.previous = Some((projection, frame));
         Ok(Update {
             tiles: changed,
@@ -297,9 +306,9 @@ impl TiledOutput {
             bytes: batch.len(),
         })
     }
-    fn send_batch(out: &mut impl Write, batch: &[u8]) -> io::Result<()> {
+    fn send_batch(out: &mut impl Write, batch: &[u8], end: &[u8]) -> io::Result<()> {
         if let Err(error) = out.write_all(batch).and_then(|()| out.flush()) {
-            let _ = out.write_all(END_SYNC);
+            let _ = out.write_all(end);
             let _ = out.flush();
             return Err(error);
         }
@@ -530,7 +539,7 @@ mod tests {
         };
         let bands = root_bands(p);
         assert_eq!(bands.len(), 2);
-        let mut output = TiledOutput::new(100);
+        let mut output = TiledOutput::new(100, true);
         let mut wire = Vec::new();
         let initial = frame(1900, 1100, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
         output.present(&mut wire, initial, p).unwrap();
@@ -605,7 +614,7 @@ mod tests {
             cells: Rect::new(0, 0, 80, 20),
             pixels: (800, 400),
         };
-        let mut output = TiledOutput::new(42);
+        let mut output = TiledOutput::new(42, true);
         let mut wire = Vec::new();
         let first = frame(800, 400, PixelLayout::BgrxTopDown, [0, 0, 1, 0]);
         let initial = output.present(&mut wire, first, p).unwrap();

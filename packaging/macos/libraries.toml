@@ -1,0 +1,188 @@
+# The system libraries the macOS app links to, with the names it imports. Paths
+# and versions come from an app that was built on a Mac.
+# stubs.py turns them into link stubs. A build that needs another name fails.
+sdk = "15.5"
+
+["/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"]
+compatibility = "45.0.0"
+current = "2575.60.5"
+symbols = [
+    "_NSAccessibilityAnnouncementKey",
+    "_NSAccessibilityAnnouncementRequestedNotification",
+    "_NSAccessibilityPostNotificationWithUserInfo",
+    "_NSAccessibilityPriorityKey",
+    "_NSEventTrackingRunLoopMode",
+    "_NSPasteboardTypeFileURL",
+]
+
+["/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"]
+compatibility = "300.0.0"
+current = "3502.1.255"
+symbols = []
+
+["/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"]
+compatibility = "150.0.0"
+current = "3502.1.255"
+symbols = [
+    "_CFArrayGetCount",
+    "_CFArrayGetValueAtIndex",
+    "_CFAttributedStringCreateMutable",
+    "_CFAttributedStringGetLength",
+    "_CFAttributedStringReplaceString",
+    "_CFAttributedStringSetAttribute",
+    "_CFDictionaryCreate",
+    "_CFDictionaryCreateMutable",
+    "_CFDictionaryGetValueIfPresent",
+    "_CFDictionarySetValue",
+    "_CFGetTypeID",
+    "_CFNumberCreate",
+    "_CFNumberGetTypeID",
+    "_CFNumberGetValue",
+    "_CFRelease",
+    "_CFRetain",
+    "_CFStringCreateWithBytes",
+    "_NSDefaultRunLoopMode",
+    "_kCFAllocatorDefault",
+    "_kCFTypeDictionaryKeyCallBacks",
+    "_kCFTypeDictionaryValueCallBacks",
+]
+
+["/usr/lib/libobjc.A.dylib"]
+compatibility = "1.0.0"
+current = "228.0.0"
+symbols = [
+    "_class_addIvar",
+    "_class_addMethod",
+    "_class_getInstanceMethod",
+    "_class_getInstanceVariable",
+    "_class_getName",
+    "_class_isMetaClass",
+    "_ivar_getOffset",
+    "_ivar_getTypeEncoding",
+    "_method_getName",
+    "_method_getTypeEncoding",
+    "_objc_alloc",
+    "_objc_allocateClassPair",
+    "_objc_autoreleasePoolPop",
+    "_objc_autoreleasePoolPush",
+    "_objc_disposeClassPair",
+    "_objc_getClass",
+    "_objc_msgSend",
+    "_objc_registerClassPair",
+    "_objc_release",
+    "_objc_retainAutoreleasedReturnValue",
+    "_object_getClass",
+    "_sel_getName",
+    "_sel_registerName",
+]
+
+["/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"]
+compatibility = "1.0.0"
+current = "1.0.0"
+symbols = []
+
+["/System/Library/Frameworks/Vision.framework/Versions/A/Vision"]
+compatibility = "1.0.0"
+current = "8.0.78"
+symbols = []
+
+["/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"]
+compatibility = "64.0.0"
+current = "1889.5.3"
+symbols = [
+    "_CGAssociateMouseAndMouseCursorPosition",
+    "_CGBitmapContextCreate",
+    "_CGBitmapContextGetBytesPerRow",
+    "_CGBitmapContextGetData",
+    "_CGBitmapContextGetHeight",
+    "_CGBitmapContextGetWidth",
+    "_CGColorCreateGenericRGB",
+    "_CGColorSpaceCreateDeviceRGB",
+    "_CGColorSpaceRelease",
+    "_CGContextConcatCTM",
+    "_CGContextFillRect",
+    "_CGContextGetClipBoundingBox",
+    "_CGContextRelease",
+    "_CGContextResetClip",
+    "_CGContextRestoreGState",
+    "_CGContextSaveGState",
+    "_CGContextScaleCTM",
+    "_CGContextSetBlendMode",
+    "_CGContextSetRGBFillColor",
+    "_CGContextSetTextPosition",
+    "_CGContextTranslateCTM",
+    "_CGDataProviderCreateWithData",
+    "_CGDataProviderRelease",
+    "_CGImageCreate",
+    "_CGImageRelease",
+    "_CGPathCreateWithRect",
+    "_CGWarpMouseCursorPosition",
+]
+
+["/System/Library/Frameworks/Metal.framework/Versions/A/Metal"]
+compatibility = "1.0.0"
+current = "368.12.0"
+symbols = [
+    "_MTLCreateSystemDefaultDevice",
+]
+
+["/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo"]
+compatibility = "1.2.0"
+current = "1.5.0"
+symbols = [
+    "_CVDisplayLinkCreateWithActiveCGDisplays",
+    "_CVDisplayLinkRelease",
+    "_CVDisplayLinkSetOutputCallback",
+    "_CVDisplayLinkStart",
+    "_CVDisplayLinkStop",
+]
+
+["/System/Library/Frameworks/MetalKit.framework/Versions/A/MetalKit"]
+compatibility = "1.0.0"
+current = "168.6.0"
+symbols = []
+
+["/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText"]
+compatibility = "1.0.0"
+current = "844.5.2"
+symbols = [
+    "_CTFontCollectionCreateFromAvailableFonts",
+    "_CTFontCopyName",
+    "_CTFontCopyVariationAxes",
+    "_CTFontCreateUIFontForLanguage",
+    "_CTFontCreateWithFontDescriptor",
+    "_CTFontCreateWithName",
+    "_CTFontDescriptorCreateCopyWithVariation",
+    "_CTFontDescriptorCreateWithAttributes",
+    "_CTFontGetAscent",
+    "_CTFontGetDescent",
+    "_CTFontGetLeading",
+    "_CTFontGetSymbolicTraits",
+    "_CTFrameGetLineOrigins",
+    "_CTFrameGetLines",
+    "_CTFramesetterCreateFrame",
+    "_CTFramesetterCreateWithAttributedString",
+    "_CTLineDraw",
+    "_CTLineGetImageBounds",
+    "_CTLineGetOffsetForStringIndex",
+    "_CTLineGetStringRange",
+    "_CTLineGetTrailingWhitespaceWidth",
+    "_CTLineGetTypographicBounds",
+    "_CTParagraphStyleCreate",
+    "_kCTFontAttributeName",
+    "_kCTFontCollectionRemoveDuplicatesOption",
+    "_kCTFontFamilyNameAttribute",
+    "_kCTFontFamilyNameKey",
+    "_kCTFontSymbolicTrait",
+    "_kCTFontTraitsAttribute",
+    "_kCTFontVariationAxisIdentifierKey",
+    "_kCTFontWeightTrait",
+    "_kCTForegroundColorAttributeName",
+    "_kCTParagraphStyleAttributeName",
+    "_kCTUnderlineStyleAttributeName",
+]
+
+["/usr/lib/libiconv.2.dylib"]
+compatibility = "7.0.0"
+current = "7.0.0"
+symbols = []

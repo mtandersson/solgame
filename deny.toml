@@ -22,10 +22,10 @@ allow = ["GPL-3.0-only"]
 # The Windows text backend uses dwrote. Revisit its source and notice
 # requirements when updating the package or distributing Windows builds.
 [[licenses.exceptions]]
-crate = "dwrote@=0.11.5"
+crate = "dwrote@0.11.5"
 allow = ["MPL-2.0"]
 
 # This release of target-lexicon declares Apache with the LLVM exception.
 [[licenses.exceptions]]
-crate = "target-lexicon@=0.13.5"
+crate = "target-lexicon@0.13.5"
 allow = ["Apache-2.0 WITH LLVM-exception"]

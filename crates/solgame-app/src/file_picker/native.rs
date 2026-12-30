@@ -94,7 +94,8 @@ fn user_folder(key: &str, usual: &str) -> Option<PathBuf> {
         .into_iter()
         .chain([home.join(usual)])
         .find(|dir| dir.is_dir())
-        .or(Some(home))
+        // Flatpak forgets what is saved in the home folder it shows.
+        .or_else(|| std::env::var_os("FLATPAK_ID").is_none().then_some(home))
 }
 
 /// The folder in `user-dirs.dirs`, where desktops name it in the player's language.

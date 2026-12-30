@@ -1,0 +1,6 @@
+# The Rust version for rustup, on GitHub too. Keep the one in flake.nix the same.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

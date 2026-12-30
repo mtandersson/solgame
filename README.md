@@ -25,6 +25,28 @@ See the [player’s guide](docs/playing.md) for controls, scoring, backups and
 sharing deals. The [screen reader guide](docs/accessibility-screen-reader.md)
 covers Orca on Linux, VoiceOver on macOS and browser support.
 
+## Install
+
+Download Solgame from [GitHub Releases](https://github.com/mtandersson/solgame/releases).
+
+| File | For |
+| --- | --- |
+| `Solgame-x86_64.AppImage` | Linux. Make it executable (`chmod +x`) and start it |
+| `Solgame-x86_64.flatpak` | Linux with Flatpak: `flatpak install --user ./Solgame-x86_64.flatpak` |
+| `solgame-Linux-X64.tar.gz` | Linux. Unpack it and start `bin/solgame` |
+| `Solgame-macOS-ARM64.dmg` | macOS 12 or later on Apple silicon. Open it and drag Solgame to Applications |
+| `solgame-Windows-X64.zip` | Windows. Unpack it and start `solgame.exe` |
+
+The AppImage and the archive need glibc 2.39 (Ubuntu 24.04 or as new), Pango and
+Cairo, which most desktops have. If the AppImage asks for FUSE, start it with
+`--appimage-extract-and-run`. The Flatpak reads your Pictures folder and saves
+backups in Downloads. It cannot serve the browser version or show the whole
+window in a terminal. The programs are not signed by
+Microsoft or Apple, so Windows and macOS may warn or refuse at the first start. On
+macOS, Solgame then updates itself. Elsewhere, download the new file.
+
+With Nix, run `nix run github:mtandersson/solgame`.
+
 ## Run locally
 
 From the repository root on Linux (x86-64 or AArch64), use Nix with flakes

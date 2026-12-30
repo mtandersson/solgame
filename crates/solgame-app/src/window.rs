@@ -902,6 +902,9 @@ pub(super) fn run() {
     macroquad::Window::from_config(settings(), window());
 }
 async fn window() {
+    // Miniquad has made the application menu before the first frame.
+    #[cfg(solgame_sparkle)]
+    crate::updater::start();
     #[cfg(not(target_arch = "wasm32"))]
     if solgame_app::platform::offscreen_child() {
         follow_terminal();

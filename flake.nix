@@ -15,7 +15,7 @@
       {
         default = pkgs.rustPackages_1_100.rustPlatform.buildRustPackage {
           pname = "solgame";
-          version = "0.1.0";
+          version = (nixpkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
           src = self;
           cargoLock.lockFile = ./Cargo.lock;
           cargoBuildFlags = [ "-p" "solgame-app" ];

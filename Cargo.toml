@@ -4,6 +4,10 @@ exclude = ["vendor/miniquad-0.4.11"]
 default-members = ["crates/solgame-app"]
 resolver = "2"
 
+# Release Please raises this; both crates follow it.
+[workspace.package]
+version = "0.1.0"
+
 # The tests play thousands of deals. `cargo run` keeps the plain dev profile.
 [profile.test]
 opt-level = 1

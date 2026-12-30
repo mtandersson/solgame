@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 target=wasm32-unknown-unknown
 revision=""
-if [[ "$(git rev-parse --show-toplevel 2>/dev/null || true)" == "$PWD" ]] &&
+# Not when this folder lies inside the repository of something else.
+if prefix=$(git rev-parse --show-prefix 2>/dev/null) && [[ -z "$prefix" ]] &&
     changes=$(git status --porcelain) && [[ -z "$changes" ]]; then
     revision=$(git rev-parse HEAD)
 fi

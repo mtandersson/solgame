@@ -5,6 +5,8 @@ includes **1,000 built-in games and variants**, from Klondike, FreeCell and
 Spider to Pyramid, Golf, Yukon and Memory. Play in a desktop window, in a
 terminal or in a desktop browser.
 
+**[Try it in your browser](https://sol.andersson.im/)**
+
 ## Find a game
 
 Press **F10** to open the game library. Type a name to search and press

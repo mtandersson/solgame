@@ -1,5 +1,5 @@
-# Publishes the browser version at https://mtandersson.github.io/solgame/ after
-# each change on main. Needs Settings > Pages > Source: GitHub Actions.
+# Publishes the browser version at https://sol.andersson.im/ after each change on
+# main. The custom domain is set in Settings > Pages. Needs Settings > Pages > Source: GitHub Actions.
 # To roll back, revert the change on main, or run this again from an older run.
 name: Browser version
 on:

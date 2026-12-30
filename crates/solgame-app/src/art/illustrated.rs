@@ -529,8 +529,9 @@ mod tests {
 
     #[test]
     fn padded_atlases_decode_and_cover_each_card_once() {
-        for theme in FaceTheme::ALL.into_iter().skip(3) {
-            let deck = deck(theme).unwrap();
+        let decks = FaceTheme::ALL.into_iter().filter_map(deck);
+        assert_eq!(decks.clone().count(), 6);
+        for deck in decks {
             let images = deck.pages.map(|bytes| decode(bytes).unwrap());
             for (page, suit, row) in [
                 (0, Suit::Spades, 0),

@@ -116,12 +116,12 @@ impl Default for Appearance {
             auto_move: false,
             forced_reveals: false,
             drop_hints: false,
-            right_foundation: None,
-            right_tableau: false,
-            double_foundation: None,
-            double_tableau: false,
+            right_foundation: Some(true),
+            right_tableau: true,
+            double_foundation: Some(true),
+            double_tableau: true,
             input: InputStyle::Both,
-            single: false,
+            single: true,
             confirm_abandon: true,
             show_timer: true,
             scoring: ScoringMode::None,
@@ -159,14 +159,16 @@ impl Appearance {
                 "auto-move=on" => result.auto_move = true,
                 "forced-reveals=on" => result.forced_reveals = true,
                 "right-foundation=on" => result.right_foundation = Some(true),
+                "right-foundation=native" => result.right_foundation = None,
                 "right-foundation=off" => result.right_foundation = Some(false),
                 "double-foundation=on" => result.double_foundation = Some(true),
+                "double-foundation=native" => result.double_foundation = None,
                 "double-foundation=off" => result.double_foundation = Some(false),
                 "input=click" => result.input = InputStyle::Click,
                 "input=drag" => result.input = InputStyle::Drag,
-                "single=on" => result.single = true,
-                "double-tableau=on" => result.double_tableau = true,
-                "right-tableau=on" => result.right_tableau = true,
+                "single=off" => result.single = false,
+                "double-tableau=off" => result.double_tableau = false,
+                "right-tableau=off" => result.right_tableau = false,
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
                 "warn-lost=on" => result.warn_lost = true,
@@ -298,6 +300,20 @@ mod tests {
     }
 
     #[test]
+    fn choices_saved_before_the_defaults_changed_are_kept() {
+        let look = Appearance::parse(
+            "face=classic\nright-foundation=native\ndouble-foundation=native\ndouble-tableau=off\nright-tableau=off\nsingle=off",
+        );
+        assert_eq!(look.visual.face, FaceTheme::Classic);
+        assert_eq!(
+            (look.right_foundation, look.double_foundation),
+            (None, None)
+        );
+        assert!(!look.right_tableau && !look.double_tableau && !look.single);
+        assert_eq!(Appearance::parse(&look.encode()), look);
+    }
+
+    #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
             visual: crate::appearance::Visual {
@@ -383,7 +399,7 @@ mod tests {
         own.forget_faces(1);
         assert_eq!(own.visual.face, FaceTheme::Own(2));
         own.forget_faces(2);
-        assert!([own.visual.face, own.visual.own[1].unwrap().face] == [FaceTheme::Classic; 2]);
+        assert!([own.visual.face, own.visual.own[1].unwrap().face] == [FaceTheme::English; 2]);
         for back in BackTheme::ALL {
             let themed = Appearance {
                 visual: Visual { back, ..all.visual },
@@ -406,6 +422,7 @@ mod tests {
         assert_eq!(
             FaceTheme::ALL.map(FaceTheme::key),
             [
+                "english-pattern",
                 "classic",
                 "large-index",
                 "traditional",
@@ -413,8 +430,7 @@ mod tests {
                 "woodcut",
                 "ornamental",
                 "retro-pixel",
-                "cartoon",
-                "english-pattern"
+                "cartoon"
             ]
         );
         // Files from before these settings existed keep the old behaviour.

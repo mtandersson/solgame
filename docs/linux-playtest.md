@@ -118,12 +118,12 @@ directory in place if its contents are needed to reproduce a fault.
 ## Right-click destinations
 
 Open Options with A and go to the Mouse page. **Klondike and FreeCell** under
-"Right-click a card to send it" is the original shortcut. **All games** adds the
+"Right-click a card to send it" is the original shortcut. **All games** (default) adds the
 other games and **Never** turns it off.
-Tableau moves are independently opt-in. Q still uses keyboard focus or selection.
+Tableau moves have their own setting and start on. Q still uses keyboard focus or selection.
 
 Run `solgame --seed 36` and right-click the exposed heart ace in column six.
-With default settings or both destinations enabled, it goes to the foundation.
+With default settings it goes to the foundation.
 Undo, enable only the tableau option, and repeat. The ace goes to column two
 on the spade two. This priority preserves the existing foundation shortcut.
 For a run, click its first exposed band. The first legal tableau column wins.
@@ -136,11 +136,11 @@ lights up the places where that card can go.
 ## Double-click destinations
 
 Repeat the seed 36 test with two left clicks and the separate Double-click
-settings. The first choice again means foundation moves in games like Klondike and FreeCell.
-Tableau moves start off. With both enabled the foundation wins, then the first
+settings. Turn off “Move with one click” first. The first choice again means foundation moves in games like Klondike and FreeCell.
+With both destinations enabled, as from the start, the foundation wins, then the first
 legal column if the card cannot go home. Click the same exposed card twice
 within 350 ms. Moving to a neighboring card or starting a drag must never
-launch a shortcut. Ordinary single clicks still select cards and operate stock.
+launch a shortcut. Single clicks then only select cards and operate stock.
 
 ## Compare real windows with headless replays
 
@@ -220,7 +220,7 @@ Click only also accepts taps. Stock actions and games with mandatory clicks
 (such as Pyramid) stay available. Check keyboard selection and Undo in each
 mode. Save and reopen to verify that the settings persist.
 
-On the Mouse page of Options, turn on “Move with one click” with “Drag or click” or “Only click”.
+On the Mouse page of Options, keep “Move with one click” on (default) with “Drag or click” or “Only click”.
 In Klondike Draw One seed 5, tap the ace of hearts in column 3 once.
 It should move home. Double-clicking it on a fresh deal should also make
 just one move. In FreeCell seed 5, tap column 4. With multiple cells

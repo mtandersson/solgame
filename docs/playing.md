@@ -28,8 +28,8 @@ independently of reduced motion. Linux playback uses `aplay` from
 
 **Options → Appearance → Theme** changes table, card fronts, card backs and window
 style in one go. Eighteen themes are ready made, four of them for the seasons and
-six with English Pattern faces, and you can keep four looks of your own. Every theme
-has a light and a dark version.
+seven with English Pattern faces, the default among them. You can also keep four looks
+of your own. Every theme has a light and a dark version.
 
 The lists of tables and card backs also take a picture of your own: choose
 **Your picture…**, pick an SVG, PNG, JPEG, WebP or BMP file, or drop one on the window (not on
@@ -284,7 +284,8 @@ you accept it.
 
 On the **Mouse** page you choose what a right-click and a double-click on a card do.
 Each can send the card to its foundation and to another column. If both are on, the
-foundation comes first.
+foundation comes first. All of them start on, in every game, and so does **Move with
+one click**, which moves a card at once if it fits in only one place.
 
 **Light or dark** chooses the version of the window style and the table.
 *System* follows the setting of the desktop or the browser, also while Solgame

@@ -38,10 +38,7 @@ fn right_click_both_destinations() {
     expected
         .apply(foundation_action(&t.game, spot.zone).unwrap())
         .unwrap();
-    let mut look = Appearance {
-        right_tableau: true,
-        ..Appearance::default()
-    };
+    let mut look = Appearance::default();
     assert!(shared_right_click(&mut t, point, look));
     assert_eq!(t.game, expected);
     t.undo();
@@ -145,6 +142,7 @@ fn freecell_right_click_foundation_from_cell_does_not_use_selected_column() {
     let empty = board.slot(cells[1]).unwrap().center();
     let off = Appearance {
         right_foundation: Some(false),
+        right_tableau: false,
         ..Appearance::default()
     };
     assert!(!shared_right_click(&mut free, clicked, off));

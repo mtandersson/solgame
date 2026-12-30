@@ -38,7 +38,7 @@ pub const READY: [(&str, Theme); 18] = {
     [
         (
             "Solgame",
-            theme(Table::Felt, Face::Classic, Back::Lattice, Modern),
+            theme(Table::Felt, Face::English, Back::Lattice, Modern),
         ),
         (
             "Card room",

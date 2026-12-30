@@ -317,7 +317,6 @@ pub fn focus_frame(r: Rect, color: Color) {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FaceTheme {
-    #[default]
     Classic,
     LargeIndex,
     /// White card, grey edge, black and red ink.
@@ -327,6 +326,7 @@ pub enum FaceTheme {
     Ornamental,
     RetroPixel,
     Cartoon,
+    #[default]
     English,
     /// A set that the player added, by its place; not in `ALL`, since there may
     /// be none.
@@ -334,6 +334,7 @@ pub enum FaceTheme {
 }
 impl FaceTheme {
     pub const ALL: [Self; 9] = [
+        Self::English,
         Self::Classic,
         Self::LargeIndex,
         Self::Traditional,
@@ -342,7 +343,6 @@ impl FaceTheme {
         Self::Ornamental,
         Self::RetroPixel,
         Self::Cartoon,
-        Self::English,
     ];
 
     const fn metadata(self) -> (&'static str, &'static str) {

@@ -24,7 +24,7 @@ fullscreen (**Ctrl+F**) settings. **Ctrl+I** opens About. **Ctrl+Q** exits.
 Sound is off by default. In Options, **Ctrl+M** toggles sound and **Ctrl+L**
 cycles the volume through 25%, 50%, 75% and 100%. Both settings persist
 independently of reduced motion. Linux playback uses `aplay` from
-`alsa-utils`. See [sound sources](../crates/solgame-app/assets/sounds/README.md).
+`alsa-utils`, or `paplay` where that is missing. See [sound sources](../crates/solgame-app/assets/sounds/README.md).
 
 **Options → Appearance → Theme** changes table, card fronts, card backs and window
 style in one go. Eighteen themes are ready made, four of them for the seasons and

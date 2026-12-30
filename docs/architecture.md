@@ -135,7 +135,7 @@ frame measure their work with a live monotonic `platform::Instant` instead.
   supplies rectangle operations for layout and hit testing without Macroquad.
 - `sound::Player` selects effects and uses the table clock to pace them.
   [Audio](../crates/solgame-app/src/audio.rs) accepts cues without blocking
-  the game. The native worker uses `aplay` and the browser uses Web Audio.
+  the game. The native worker uses `aplay` or `paplay` and the browser uses Web Audio.
   Tests can record cues in memory without starting either backend.
 - `art` draws cards and text. Text goes through `art::words` and its siblings.
 

@@ -64,19 +64,15 @@ type depends on who notices the change:
 
 ## Releases
 
-A maintainer starts each release by hand; changes on `main` never do.
+[Release Please](https://github.com/googleapis/release-please-action) keeps a
+pull request open with the next version and its release notes in `CHANGELOG.md`,
+and updates it when `main` changes. Nothing is published until a maintainer
+merges it, so leave it open until it is time for a release.
 
-1. Choose **Actions → Release → Run workflow**.
-   [Release Please](https://github.com/googleapis/release-please-action) opens a
-   pull request with the next version and its release notes in `CHANGELOG.md`.
-   Run it again to take in later changes.
-2. Read the version and the notes, and edit them there if needed.
-3. Merge the pull request. That tags the version, publishes it on GitHub and then
-   builds and attaches the packages for Linux, Windows and macOS. Check that they
-   are there before telling anyone.
-
-If step 3 stops halfway, start the failed jobs again. The browser version does
-not wait for releases: it follows `main`.
+Read the version and the notes first. Merging tags the version, publishes it on
+GitHub and then builds and attaches the packages for Linux, Windows and macOS.
+Check that they are there before telling anyone. If this stops halfway, start the
+failed jobs again. The browser version does not wait for releases: it follows `main`.
 
 Release Please acts as a GitHub App, so that the checks run on its pull request.
 The app needs read and write access to Contents, Issues and Pull requests in

@@ -1,0 +1,289 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A release builds its packages here. Its pull request has passed the tests.
+  workflow_call:
+    inputs:
+      # Its tag, as main may have moved on.
+      ref:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous one.
+concurrency:
+  group: ci-${{ inputs.ref || github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Faster to build and link. A failed test still says on which line.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.diff.outputs.docs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        if: ${{ !inputs.ref }}
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+        run: bash scripts/ci-docs-only.sh "$RANGE" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: changes
+    if: ${{ !inputs.ref && needs.changes.outputs.docs != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Installs what rust-toolchain.toml says.
+      - run: rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango1.0-dev libcairo2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: lint
+          cache-bin: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Each way to play by itself
+        run: |
+          for feature in tui window web; do
+            cargo clippy --locked -p solgame-app --no-default-features --features "$feature" --all-targets -- -D warnings
+          done
+      - name: The browser version
+        run: |
+          cargo clippy --locked -p solgame-app --target wasm32-unknown-unknown --lib --bin solgame -- -D warnings
+          node scripts/test-web-buffers.mjs
+      - run: python3 scripts/test-library-licenses.py
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Licences and sources of the libraries
+        run: cargo deny --all-features check licenses sources
+
+  # Playing a thousand games takes about 25 minutes of computing, so several
+  # computers share the tests.
+  test:
+    needs: changes
+    if: ${{ !inputs.ref && needs.changes.outputs.docs != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        part: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango1.0-dev libcairo2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test
+          cache-bin: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-nextest@0.9.155
+      - run: cargo nextest run --locked --workspace --no-fail-fast --partition slice:${{ matrix.part }}/3
+
+  play:
+    name: play in a window and a terminal
+    needs: changes
+    if: ${{ !inputs.ref && needs.changes.outputs.docs != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango1.0-dev libcairo2-dev xvfb xdotool libgl1-mesa-dri
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: play
+          cache-bin: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --locked -p solgame-app --test gui_e2e_families -- --ignored --test-threads=2
+      - name: The terminal by itself
+        run: ./scripts/check-terminal.sh
+
+  package:
+    needs: changes
+    if: needs.changes.outputs.docs != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Ubuntu we support: its C library decides where the program starts.
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: 1
+      # Windows players may lack the Visual C++ runtime.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpango1.0-dev libcairo2-dev \
+            flatpak librsvg2-bin librsvg2-common squashfs-tools xvfb xauth xdotool libgl1-mesa-dri
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.ref }}
+        with:
+          key: package
+          cache-bin: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --locked --release -p solgame-app
+      - name: Check that the browser version is inside
+        run: |
+          target/release/solgame --server --port 8123 &
+          trap 'kill $!' EXIT
+          curl --compressed --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8123/licenses/ | grep "$(git rev-parse HEAD)" > /dev/null
+      - run: mkdir dist
+      - name: Pack for Windows
+        if: runner.os == 'Windows'
+        run: |
+          mkdir solgame
+          cp target/release/solgame.exe solgame/
+          cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc |
+            bash scripts/install-licenses.sh solgame/licenses "$(git rev-parse HEAD)"
+          7z a dist/solgame-Windows-X64.zip ./solgame
+      - name: Pack for Linux
+        if: runner.os == 'Linux'
+        run: |
+          bash packaging/install.sh target/release/solgame solgame
+          tar -czf dist/solgame-Linux-X64.tar.gz solgame
+          bash packaging/appimage.sh target/release/solgame dist/Solgame-x86_64.AppImage
+          bash packaging/flatpak.sh target/release/solgame dist/Solgame-x86_64.flatpak
+      - name: Open the window of each Linux package
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a bash packaging/test-window.sh solgame/bin/solgame
+          xvfb-run -a bash packaging/test-window.sh dist/Solgame-x86_64.AppImage --appimage-extract-and-run
+          flatpak remote-add --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive dist/Solgame-x86_64.flatpak
+          xvfb-run -a dbus-run-session bash packaging/test-window.sh flatpak run io.github.mtandersson.Solgame
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: solgame-${{ runner.os }}-${{ runner.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  package-macos:
+    needs: changes
+    if: needs.changes.outputs.docs != 'true'
+    # Built on Linux, as GitHub is often short of Macs.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.ref }}
+        with:
+          key: package-macos
+          cache-bin: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xorriso
+      - name: Build Solgame.app
+        env:
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: bash packaging/macos/build.sh
+      - name: Check the signing of updates with a temporary key
+        run: python3 packaging/macos/test-signing.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: solgame-macOS-ARM64
+          path: dist/
+          if-no-files-found: error
+
+  # For information: nothing waits for a Mac. Look at it before a release.
+  macos:
+    name: on a Mac (optional)
+    needs: [changes, package-macos]
+    if: ${{ !inputs.ref && needs.changes.outputs.docs != 'true' }}
+    continue-on-error: true
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: solgame-macOS-ARM64
+          path: dist
+      - name: Open the packages and start the updater
+        run: bash packaging/macos/check.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.ref }}
+        with:
+          key: test
+          cache-bin: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-nextest@0.9.155
+      - run: cargo nextest run --locked --workspace --no-fail-fast
+
+  # The one check that main requires in the settings of GitHub. Add new jobs to
+  # its needs, not there. Documentation alone skips the others.
+  done:
+    name: CI passed
+    needs: [changes, lint, test, play, package, package-macos]
+    if: ${{ always() && !inputs.ref }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.changes.outputs.docs }}
+        run: |
+          echo "$RESULTS"
+          [[ $CHANGES == success ]]
+          if [[ $DOCS == true ]]; then
+            ! grep -qE 'failure|cancelled' <<< "$RESULTS"
+          else
+            ! grep -qE 'failure|cancelled|skipped' <<< "$RESULTS"
+          fi

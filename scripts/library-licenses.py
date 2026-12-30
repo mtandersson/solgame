@@ -41,11 +41,25 @@ NOTICES = {
     ("unic-common", "0.9.0"): "accesskit-unic.txt",
     ("unic-ucd-bidi", "0.9.0"): "accesskit-unic.txt",
     ("unic-ucd-version", "0.9.0"): "accesskit-unic.txt",
+    ("associative-cache", "2.0.0"): "associative-cache.txt",
     ("base64-simd", "0.8.0"): "simd.txt",
+    ("dwrote", "0.11.5"): "mpl-2.0.txt",
     ("icy_sixel", "0.5.1"): "icy-sixel.txt",
+    ("malloc_buf", "0.0.6"): "malloc-buf.txt",
     ("piet", "0.8.0"): "piet.txt",
     ("vsimd", "0.8.0"): "simd.txt",
     ("xi-unicode", "0.3.0"): "xi-editor.txt",
+}
+
+# These have no licence file upstream either, only the name of the licence.
+NO_FILE = {
+    ("dispatch2", "0.3.1"),
+    ("objc2", "0.6.5"),
+    ("objc2-app-kit", "0.3.2"),
+    ("objc2-core-foundation", "0.3.2"),
+    ("objc2-encode", "4.1.0"),
+    ("objc2-foundation", "0.3.2"),
+    ("quad-rand", "0.2.3"),
 }
 
 
@@ -59,8 +73,9 @@ def text(package):
     if not files and key in NOTICES:
         files.append(Path(__file__).parent / "licenses" / NOTICES[key])
     parts = [p.read_text(encoding="utf-8").strip() for p in files]
-    if not parts and key == ("quad-rand", "0.2.3") and package["license"] == "MIT":
-        parts.append(f"MIT License\n\nCopyright (c) {', '.join(package['authors'])}\n\n{MIT}")
+    if not parts and key in NO_FILE and "MIT" in package["license"]:
+        authors = ", ".join(package["authors"]) or f"the authors of {package['repository']}"
+        parts.append(f"MIT License\n\nCopyright (c) {authors}\n\n{MIT}")
     if not parts or not all(parts):
         sys.exit(f"No licence text for {package['name']} {package['version']}")
     notices = [p for p in folder.iterdir() if p.name.upper().startswith("NOTICE")]

@@ -54,6 +54,8 @@ mod series;
 mod server;
 #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
 mod tui;
+#[cfg(solgame_sparkle)]
+mod updater;
 mod view_options;
 use appearance::Appearance;
 #[cfg(feature = "window")]
@@ -613,6 +615,10 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
+    #[cfg(solgame_sparkle)]
+    if updater::testing() {
+        updater::test();
+    }
     let result = match launch::mode(arguments(), launch::Build::THIS, launch::graphical) {
         Ok(launch::Mode::Help) => {
             println!("{}", launch::HELP);

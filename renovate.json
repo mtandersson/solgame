@@ -3,7 +3,17 @@
   "extends": [
     "config:recommended"
   ],
+  "timezone": "Europe/Stockholm",
+  "semanticCommits": "enabled",
+  "automerge": true,
+  "minimumReleaseAge": "7 days",
+  "automergeStrategy": "rebase",
   "packageRules": [
+    {
+      "description": "Not fix, which is for changes that players notice; see CONTRIBUTING.md.",
+      "matchPackageNames": ["*"],
+      "semanticCommitType": "build"
+    },
     {
       "description": "Board layout and Macroquad exchange Vec2 values directly. Keep glam on Macroquad's compatible line until both can move together.",
       "matchManagers": ["cargo"],
@@ -27,6 +37,16 @@
       "matchManagers": ["cargo"],
       "matchPackageNames": ["zbus"],
       "allowedVersions": "<6"
+    },
+    {
+      "description": "New main versions can need changes in the code. A person or Claude looks at them.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "The Linux packages are built on an older Ubuntu on purpose, so that they start on more systems.",
+      "matchDatasources": ["github-runners"],
+      "enabled": false
     }
   ]
 }

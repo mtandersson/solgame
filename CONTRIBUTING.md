@@ -44,3 +44,51 @@ Keep the pull request focused. Use a Conventional Commit title such as
 `fix(core): preserve the deal when undoing a draw`. Link the related issue,
 explain the change and include steps to verify it. Mention which checks you
 ran and any you could not run.
+
+GitHub runs the checks on every pull request, and `main` needs **CI passed**.
+That one waits for the
+others, so a new job is added to its `needs` in `ci.yml` and no setting changes.
+The job on a Mac is for information only. Changes to documentation alone skip
+the builds.
+
+## Commit messages
+
+The [release notes](https://github.com/mtandersson/solgame/releases) are made from the commit subjects, so the
+type depends on who notices the change:
+
+- `feat`, `fix` and `perf` change something for players. Write the subject for them.
+- `build` is for packages, dependencies and installation, `ci` for workflows.
+- Use `docs`, `test`, `refactor` or `chore` for other work inside the project.
+- Mark a breaking change with `!` before the colon and explain it in a
+  `BREAKING CHANGE:` footer.
+
+## Releases
+
+A maintainer starts each release by hand; changes on `main` never do.
+
+1. Choose **Actions → Release → Run workflow**.
+   [Release Please](https://github.com/googleapis/release-please-action) opens a
+   pull request with the next version and its release notes in `CHANGELOG.md`.
+   Run it again to take in later changes.
+2. Read the version and the notes, and edit them there if needed.
+3. Merge the pull request. That tags the version, publishes it on GitHub and then
+   builds and attaches the packages for Linux, Windows and macOS. Check that they
+   are there before telling anyone.
+
+If step 3 stops halfway, start the failed jobs again. The browser version does
+not wait for releases: it follows `main`.
+
+Release Please acts as a GitHub App, so that the checks run on its pull request.
+The app needs read and write access to Contents, Issues and Pull requests in
+this repository. Its ID is the Actions variable `RELEASE_APP_ID` and its private
+key the Actions secret `RELEASE_APP_PRIVATE_KEY`.
+
+The app for macOS takes updates that are signed with the Actions secret
+`SPARKLE_PRIVATE_KEY`. Its public half is the variable `SPARKLE_PUBLIC_KEY`. With
+another pair, installed copies stop updating. Nothing is released until both
+variables are set. Look at the optional job on a Mac
+before a release, as it is the only one that opens the app there.
+
+To try the packages on Linux, build with `cargo build --locked --release -p solgame-app`
+and run `packaging/appimage.sh` or `packaging/flatpak.sh` with the program and
+the name of the new file.

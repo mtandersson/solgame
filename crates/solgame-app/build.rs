@@ -10,6 +10,8 @@ fn git(args: &[&str]) -> Option<String> {
 fn main() {
     // The browser ships its live region with the page. Desktops use the feature.
     println!("cargo:rustc-check-cfg=cfg(screen_reader)");
+    // Set by packaging/macos/build.sh, for the app that updates itself.
+    println!("cargo:rustc-check-cfg=cfg(solgame_sparkle)");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
     if std::env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32"
         || (cfg!(feature = "screen-reader") && matches!(os.as_str(), "linux" | "macos"))

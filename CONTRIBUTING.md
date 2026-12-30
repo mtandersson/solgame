@@ -53,14 +53,22 @@ the builds.
 
 ## Commit messages
 
-The [release notes](https://github.com/mtandersson/solgame/releases) are made from the commit subjects, so the
-type depends on who notices the change:
+The [release notes](https://github.com/mtandersson/solgame/releases) are made from the commit subjects and hold
+only what has changed in the app itself. The type decides what gets in:
 
-- `feat`, `fix` and `perf` change something for players. Write the subject for them.
-- `build` is for packages, dependencies and installation, `ci` for workflows.
+- `feat`, `fix` and `perf` change something that players notice in the app. Write
+  the subject for them, and keep other work in a commit of its own.
+- `build` is for packages, downloads, dependencies and installation, `ci` for
+  workflows and releases, also when players benefit from them.
 - Use `docs`, `test`, `refactor` or `chore` for other work inside the project.
 - Mark a breaking change with `!` before the colon and explain it in a
   `BREAKING CHANGE:` footer.
+
+Commits that only touch `.github`, `docs`, `packaging` or `scripts` never reach the
+notes, whatever their type. To correct a note after the merge, add the right commit
+message to the description of the merged pull request, between
+`BEGIN_COMMIT_OVERRIDE` and `END_COMMIT_OVERRIDE`. It replaces the message of every
+commit there, so with several commits the note is repeated.
 
 ## Releases
 

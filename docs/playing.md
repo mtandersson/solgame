@@ -520,7 +520,7 @@ cards and controls together. Zoom and contrast persist between launches.
 **Zoom per game** (**0**) lets every game remember its own zoom; reset then
 affects only the game on the table.
 
-**Options > Win animation** (**T**) chooses what the cards do after a win and shows
+**Options > Win animation** (**I**) chooses what the cards do after a win and shows
 it: falling, fountain, wheel, wave, or a random one. A click or a key skips it.
 
 **Options > Show hidden cards** lets you hold **S** to see every face-down card on

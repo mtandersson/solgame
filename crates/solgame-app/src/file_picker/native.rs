@@ -127,6 +127,7 @@ fn backups_get_a_free_name_and_are_listed_newest_first() -> std::io::Result<()> 
     std::fs::remove_dir_all(dir)
 }
 
+#[cfg(unix)]
 #[test]
 fn the_downloads_folder_may_have_another_name() {
     let home = Path::new("/home/x");

@@ -49,7 +49,7 @@ fn round_trip(table: &mut GenericTable) -> io::Result<()> {
     let board = active.game.clone();
     let save = active.save()?;
     assert_eq!(save.deal.game.as_str(), id);
-    let dir = std::env::temp_dir().join(format!("solgame-{id}-route-{:?}", save.attempt));
+    let dir = std::env::temp_dir().join(format!("solgame-{id}-route-{}", std::process::id()));
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
     store.save_generic(&save)?;
@@ -71,7 +71,7 @@ fn replays_from_history(table: &mut GenericTable, id: &str, seed: u64) -> io::Re
         shuffle_version: active.game.spec().shuffle_revision,
         seed,
     });
-    let dir = std::env::temp_dir().join(format!("solgame-{id}-replay-{:?}", attempt.id()));
+    let dir = std::env::temp_dir().join(format!("solgame-{id}-replay-{}", std::process::id()));
     let history = History::new(dir.clone());
     assert!(history.record(attempt.won(82))?);
     assert_eq!(history.summary()?.for_variant(history_variant(id)).wins, 1);

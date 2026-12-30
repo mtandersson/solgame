@@ -583,6 +583,29 @@ fn shared_auto_key(
 /// use the same value as `StartupWMClass`.
 pub(super) const APP_ID: &str = "Solgame";
 
+/// Started from its icon, Solgame gets a console window of its own, and closing
+/// that would end the game. In a terminal the console has other users and stays.
+#[cfg(target_os = "windows")]
+#[expect(unsafe_code)]
+fn close_own_console() {
+    use windows_sys::Win32::System::Console::{
+        FreeConsole, GetConsoleProcessList, SetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE,
+        STD_OUTPUT_HANDLE,
+    };
+    let mut users = [0_u32; 2];
+    // SAFETY: the list has room for the two entries that the call is told of.
+    let count = unsafe { GetConsoleProcessList(users.as_mut_ptr(), 2) };
+    if count == 1 {
+        // SAFETY: takes no arguments. Later prints go nowhere, which ours allow.
+        unsafe { FreeConsole() };
+        // Programs that Solgame starts would inherit the closed handles and fail.
+        for handle in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+            // SAFETY: a null handle stands for a program without a console.
+            unsafe { SetStdHandle(handle, std::ptr::null_mut()) };
+        }
+    }
+}
+
 fn settings() -> Conf {
     let offscreen = solgame_app::platform::offscreen_child();
     let gpu_offscreen = offscreen && std::env::var_os("MINIQUAD_OFFSCREEN_FRAME_SOCKET").is_some();
@@ -899,6 +922,8 @@ fn exit_requested() -> bool {
 }
 
 pub(super) fn run() {
+    #[cfg(target_os = "windows")]
+    close_own_console();
     macroquad::Window::from_config(settings(), window());
 }
 async fn window() {

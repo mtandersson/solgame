@@ -159,7 +159,7 @@ impl Command {
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
             Self::ZoomPerGame => ("Zoom per game", KeyCode::Key0, false),
             Self::Reveal => ("Show hidden cards", KeyCode::S, false),
-            Self::WinStyle => ("Win animation", KeyCode::T, false),
+            Self::WinStyle => ("Win animation", KeyCode::I, false),
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::AllHints => ("Super hint", KeyCode::M, false),
             Self::Pause => ("Pause", KeyCode::P, false),

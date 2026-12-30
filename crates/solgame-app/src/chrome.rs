@@ -324,7 +324,7 @@ impl MenuState {
             }
             return true;
         }
-        if ctrl || matches!(key, Key0 | L | T) {
+        if ctrl || matches!(key, Key0 | L | I) {
             let commands = Commands {
                 enabled: &self.shown,
                 toggles: &[],

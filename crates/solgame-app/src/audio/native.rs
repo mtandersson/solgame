@@ -1,7 +1,7 @@
 use super::{samples, Audio, Cue, RATE};
 use std::{
     io::{self, Write},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     sync::mpsc::{sync_channel, Receiver, SyncSender},
 };
 
@@ -42,22 +42,34 @@ fn playback_loop(rx: Receiver<(Cue, u8)>, mut output: impl FnMut(Cue, u8) -> io:
 }
 
 fn play(cue: Cue, volume: u8) -> io::Result<()> {
-    let mut child = Command::new("aplay")
-        .args([
+    // PulseAudio's own player where ALSA's is missing, as inside Flatpak.
+    let mut child = start(
+        "aplay",
+        &[
             "-q",
             "-t",
             "raw",
             "-f",
             "S16_LE",
-            "-r",
-            &RATE.to_string(),
             "-c",
             "1",
             "--buffer-time=40000",
-        ])
-        .stdin(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
+            "-r",
+        ],
+    )
+    .or_else(|error| match error.kind() {
+        io::ErrorKind::NotFound => start(
+            "paplay",
+            &[
+                "--raw",
+                "--format=s16le",
+                "--channels=1",
+                "--latency-msec=40",
+                "--rate",
+            ],
+        ),
+        _ => Err(error),
+    })?;
     let result = match child.stdin.take() {
         Some(mut stdin) => stdin.write_all(&samples(cue, volume)),
         None => Ok(()),
@@ -67,8 +79,18 @@ fn play(cue: Cue, volume: u8) -> io::Result<()> {
     if status.success() {
         Ok(())
     } else {
-        Err(io::Error::other("ALSA playback unavailable"))
+        Err(io::Error::other("playback unavailable"))
     }
+}
+
+/// Start a player that reads samples from its input. The rate goes last.
+fn start(player: &str, args: &[&str]) -> io::Result<Child> {
+    Command::new(player)
+        .args(args)
+        .arg(RATE.to_string())
+        .stdin(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
 }
 
 #[test]

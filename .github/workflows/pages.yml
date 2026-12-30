@@ -1,0 +1,56 @@
+# Publishes the browser version at https://mtandersson.github.io/solgame/ after
+# each change on main. Needs Settings > Pages > Source: GitHub Actions.
+# To roll back, revert the change on main, or run this again from an older run.
+name: Browser version
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Let a running deployment finish; of the waiting ones only the newest counts.
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Pages needs a public repository on GitHub's free plan.
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version in rust-toolchain.toml.
+      - run: rustup toolchain install
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: web
+      - run: ./scripts/build-web.sh
+      - name: Check that a deal starts and survives a reload under the Pages path
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/check-web.cjs
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: target/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -187,7 +187,7 @@ On a fresh deal or replay, cards glide individually into place, including the
 initial waste card in Golf. A click during the brief animation
 settles the board without selecting or dragging a card; click again to play.
 Keyboard shortcuts work immediately. Resuming a checkpoint shows the saved
-board directly. Moves and undo glide cards to their new places in Klondike and FreeCell (one shared queue; the board is always already final, so input never waits). Turn on **Reduced motion** in the Appearance panel (**A**, then **M**) or pass `--reduced-motion` to skip glides, deal and win animations. The panel choice is saved.
+board directly. Moves and undo glide cards to their new places in Klondike and FreeCell (one shared queue; the board is always already final, so input never waits). Turn on **Reduced motion** in the Appearance panel (**A**, then **J**) or pass `--reduced-motion` to skip glides, deal and win animations. The panel choice is saved.
 
 In Spider, a legal stock row deals its ten cards individually. If dealing
 the row completes a run, the board settles immediately instead of showing

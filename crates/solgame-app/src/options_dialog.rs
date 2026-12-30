@@ -140,7 +140,9 @@ impl Options {
         let control = keys::modifiers(Tab).ctrl;
         let back = pressed(Left) || pressed(Up) || (pressed(Tab) && keys::shift());
         let sideways = pressed(Left) || pressed(Right);
-        if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
+        // Not M, which is Super hint on the table. Ctrl+J is the animation speed.
+        let direct = |key| pressed(key) && !(key == J && keys::modifiers(J).ctrl);
+        if let Some(index) = [F2, F3, F4, J].into_iter().position(direct) {
             self.page = Page::of(index);
             self.focus = index;
             preview_choice(look, index, false);

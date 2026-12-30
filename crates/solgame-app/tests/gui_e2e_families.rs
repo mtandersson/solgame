@@ -55,6 +55,10 @@ impl Window {
                     "1280x900x24",
                     "-nolisten",
                     "tcp",
+                    // Solgame asks for the display before it opens its window. When
+                    // that was the only client, Xvfb would start over and then die,
+                    // as nobody reads the display number a second time.
+                    "-noreset",
                 ])
                 .stdout(Stdio::piped())
                 .spawn()

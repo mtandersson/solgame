@@ -44,6 +44,8 @@ fn build_site() -> io::Result<Vec<Page>> {
     eprintln!("Building the browser version...");
     let status = std::process::Command::new("bash")
         .arg(root.join("scripts/build-web.sh"))
+        // Windows then looks in PATH before its own folder, where bash is WSL.
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .status()?;
     if !status.success() {
         return Err(io::Error::other("Could not build the browser version."));

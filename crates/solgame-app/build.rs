@@ -119,6 +119,8 @@ fn build_site(root: &Path, out: &Path, site: &Path) -> Result<(), String> {
     }
     let status = Command::new("bash")
         .arg(root.join("scripts/build-web.sh"))
+        // Windows then looks in PATH before its own folder, where bash is WSL.
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         // Its own target folder, as this build holds the lock of the other.
         .env("CARGO_TARGET_DIR", out.join("site-build"))
         .env("SOLGAME_WEB_OUT", site)

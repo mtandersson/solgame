@@ -195,7 +195,7 @@ const SHARED: &[Shortcut] = &[
     ),
     (
         "A / F2 / F3 / F4",
-        "Appearance panel / change table, faces, or backs (M: reduced motion)",
+        "Appearance panel / change table, faces, or backs (J: reduced motion)",
     ),
     (
         "F5 / L",

@@ -317,7 +317,7 @@ fn usual_settings(page: Page, look: &Appearance) -> Vec<Setting> {
         Page::Access => vec![
             switch(
                 MOTION,
-                "Reduced motion · M",
+                "Reduced motion · J",
                 "For those who are disturbed by movement.",
                 &[
                     "Cards glide to their place, and a win is celebrated.",
@@ -614,7 +614,7 @@ fn paint_shown(
     crate::options_demo::draw(PICTURE, id, shown, look, still);
     let (title, says) = match find(id) {
         Some(setting) => {
-            let name = setting.title.trim_end_matches(" · M");
+            let name = setting.title.trim_end_matches(" · J");
             let title = match id {
                 RIGHT_HOME | RIGHT_COLUMN => format!("Right-click, {name}"),
                 DOUBLE_HOME | DOUBLE_COLUMN => format!("Double-click, {name}"),

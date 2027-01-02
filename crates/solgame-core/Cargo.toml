@@ -13,4 +13,4 @@ contract-fixture = []
 unsafe_code = "forbid"
 
 [dependencies]
-cardkit = { git = "https://github.com/mtandersson/cardkit", rev = "479264e2e54c23854b92bc83a921234cebbcd8c6" }
+cardkit = { git = "https://github.com/mtandersson/cardkit", rev = "b23b3f0f784e5ff6ce51238230219570b225c1d3" }

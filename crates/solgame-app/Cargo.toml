@@ -35,7 +35,7 @@ flate2 = { optional = true, version = "1" }
 roxmltree = { optional = true, version = "0.21" }
 
 [dependencies]
-cardkit = { git = "https://github.com/mtandersson/cardkit", rev = "479264e2e54c23854b92bc83a921234cebbcd8c6" }
+cardkit = { git = "https://github.com/mtandersson/cardkit", rev = "b23b3f0f784e5ff6ce51238230219570b225c1d3" }
 # Layout passes Vec2 across the Macroquad boundary; these must be the same type.
 glam = "0.27"
 macroquad = { optional = true, version = "0.4", default-features = false }

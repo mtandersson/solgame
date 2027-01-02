@@ -89,7 +89,9 @@ impl Window {
             _server: server,
         };
         w.input("search --sync --onlyvisible --name Solgame windowfocus windowsize 1000 685");
-        wait(600);
+        // Xvfb can show the window before software rendering finishes its first frame.
+        // Both F12 presses must reach separate frames to open and confirm Continue.
+        wait(2000);
         w.input("key F12");
         w.input("key F12");
         wait(400);

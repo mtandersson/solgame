@@ -1192,16 +1192,6 @@ pub fn turned(r: Rect, angle: f32, draw: impl FnOnce()) {
     crate::render_gl::transformed(matrix, draw);
 }
 
-/// Horizontal scale of a card turning over: 1 -> 0 -> 1 as `phase` runs 0..1,
-/// and whether the face (second half) is the side showing.
-pub fn flip_shape(phase: f32) -> (f32, bool) {
-    let phase = phase.clamp(0., 1.);
-    (
-        (phase * std::f32::consts::PI).cos().abs().max(0.02),
-        phase >= 0.5,
-    )
-}
-
 /// A card part way (0..1) through turning to `face_up`: its other side for the
 /// first half, squeezed through an edge-on moment in the middle.
 pub fn card_turning(
@@ -1212,9 +1202,14 @@ pub fn card_turning(
     theme: FaceTheme,
     back: BackTheme,
 ) {
-    let (scale, over) = flip_shape(phase);
-    squeezed(r, scale, || {
-        if over == face_up {
+    use cardkit::animation::{Animation, Flip, Projection};
+    let frame = Flip {
+        duration: 1.,
+        projection: Projection::Cosine,
+    }
+    .sample(phase.into());
+    squeezed(r, frame.width_scale, || {
+        if frame.destination == face_up {
             face_themed(r, card, theme);
         } else {
             card_back_themed(r, back);
@@ -1274,16 +1269,6 @@ mod tests {
             }
         }
         assert_eq!(rank_label(10), "10");
-    }
-
-    #[test]
-    fn a_turn_narrows_to_an_edge_and_swaps_sides_at_the_midpoint() {
-        assert_eq!(flip_shape(0.0), (1.0, false));
-        let (edge, _) = flip_shape(0.5);
-        assert!(edge <= 0.03);
-        assert!(!flip_shape(0.49).1 && flip_shape(0.5).1);
-        let (end, face) = flip_shape(1.0);
-        assert!((end - 1.0).abs() < 1e-5 && face);
     }
 
     #[test]

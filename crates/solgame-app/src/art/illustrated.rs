@@ -26,10 +26,15 @@ macro_rules! deck {
 
 fn deck(theme: FaceTheme) -> Option<Deck> {
     Some(match theme {
-        FaceTheme::Illustrated => deck!(
-            "illustrated-spades-hearts.png",
-            "illustrated-diamonds-clubs.png"
-        ),
+        FaceTheme::Illustrated => {
+            static PAGES: std::sync::LazyLock<&[&[u8]]> =
+                std::sync::LazyLock::new(|| cardkit::assets::illustrated_faces().small.pngs);
+            Deck {
+                pages: [PAGES[0], PAGES[1]],
+                area: Rect::new(2., 2., 120., 167.),
+                filter: FilterMode::Linear,
+            }
+        }
         FaceTheme::Woodcut => deck!("woodcut-spades-hearts.png", "woodcut-diamonds-clubs.png"),
         FaceTheme::Ornamental => deck!(
             "ornamental-spades-hearts.png",
@@ -370,17 +375,8 @@ pub(super) fn draw(r: Rect, card: Card, theme: FaceTheme) -> bool {
     };
     with_textures(theme, |textures| {
         let (page, crop) = source(card, deck.area);
-        draw_texture_ex(
-            &textures[page],
-            r.x,
-            r.y,
-            WHITE,
-            DrawTextureParams {
-                dest_size: Some(r.size()),
-                source: Some(crop),
-                ..Default::default()
-            },
-        );
+        let bounds = |r: Rect| cardkit::Rect::new(r.x, r.y, r.w, r.h);
+        cardkit::render::draw_art(&textures[page], bounds(r), bounds(crop));
     })
 }
 

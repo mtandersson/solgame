@@ -36,7 +36,7 @@ impl Sweep {
     /// Where card `index` is drawn `age` seconds after the sweep began.
     fn place(&self, index: usize, age: f64) -> Option<Rect> {
         let (_, from) = self.cards[index];
-        let t = ((age - STAGGER * index as f64) / FLIGHT).clamp(0.0, 1.0);
+        let t = cardkit::animation_progress(age - STAGGER * index as f64, FLIGHT);
         if t >= 1.0 {
             return None;
         }

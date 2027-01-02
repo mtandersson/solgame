@@ -1209,7 +1209,7 @@ pub fn card_turning(
     }
     .sample(phase.into());
     squeezed(r, frame.width_scale, || {
-        if frame.destination == face_up {
+        if frame.shows_face(face_up) {
             face_themed(r, card, theme);
         } else {
             card_back_themed(r, back);

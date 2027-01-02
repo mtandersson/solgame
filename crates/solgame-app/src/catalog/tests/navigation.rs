@@ -90,6 +90,16 @@ fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales(
             assert!(picker.open_requested(false, true, mouse));
             assert!(!picker.open_requested(false, false, mouse));
             let back_pointer = frame.pointer(project(back.center()));
+            let labels = if picker.opening {
+                ("Game library", "Back")
+            } else {
+                ("Choose game", "Cancel (Esc)")
+            };
+            assert_eq!(picker.dialog_labels(), labels);
+            assert!(picker.close_requested(false, true, back_pointer));
+            assert!(picker.close_requested(true, false, mouse));
+            assert!(!picker.close_requested(false, false, back_pointer));
+            assert!(!picker.close_requested(false, true, mouse));
             assert!(!picker.open_requested(false, true, back_pointer));
             assert!(picker.open_requested(true, false, back_pointer));
             if picker.opening {

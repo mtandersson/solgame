@@ -768,10 +768,7 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
 
-        if is_key_pressed(Escape) || is_key_pressed(F10) {
-            return CatalogAction::Close;
-        }
-        if click && self.layout.control(BACK).contains(mouse) {
+        if self.close_requested(is_key_pressed(Escape) || is_key_pressed(F10), click, mouse) {
             return CatalogAction::Close;
         }
         if is_key_pressed(F6) || (click && self.layout.control(SURPRISE).contains(mouse)) {
@@ -939,6 +936,18 @@ impl Catalog {
             }
         }
         CatalogAction::KeepOpen
+    }
+
+    fn close_requested(&self, shortcut: bool, click: bool, mouse: Vec2) -> bool {
+        shortcut || (click && self.layout.control(BACK).contains(mouse))
+    }
+
+    fn dialog_labels(&self) -> (&'static str, &'static str) {
+        if self.opening || self.picking {
+            ("Game library", "Back")
+        } else {
+            ("Choose game", "Cancel (Esc)")
+        }
     }
 
     fn open_requested(&self, enter: bool, click: bool, mouse: Vec2) -> bool {

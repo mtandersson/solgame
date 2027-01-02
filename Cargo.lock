@@ -2509,7 +2509,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "solgame-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2542,7 +2542,7 @@ dependencies = [
 
 [[package]]
 name = "solgame-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cardkit",
 ]

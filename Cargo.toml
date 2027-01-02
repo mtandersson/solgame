@@ -6,7 +6,7 @@ resolver = "2"
 
 # Release Please raises this; both crates follow it.
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 
 # The tests play thousands of deals. `cargo run` keeps the plain dev profile.
 [profile.test]

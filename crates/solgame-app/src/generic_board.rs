@@ -732,8 +732,14 @@ impl WasteFan {
     /// Lay the newest draw's cards out from the stacked rectangles.
     fn lay_out(&self, game: &RuleGame, rects: &mut [Rect]) {
         let first = rects.len().saturating_sub(game.waste_fan());
-        for (i, rect) in rects[first..].iter_mut().enumerate() {
-            rect.move_to(self.first + self.step * i as f32);
+        use cardkit::layout::{CardLayout, Pile};
+        let draw = &mut rects[first..];
+        let Some(card) = draw.first() else { return };
+        let base = cardkit::Rect::new(self.first.x, self.first.y, card.w, card.h);
+        if let Some(fan) = Pile::fan(base, (self.step.x, self.step.y), draw.len()) {
+            for (rect, (_, at)) in draw.iter_mut().zip(fan.placements()) {
+                rect.move_to(Vec2::new(at.x, at.y));
+            }
         }
     }
 }

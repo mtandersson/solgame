@@ -566,6 +566,14 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     paint.look.visual.face,
                     paint.look.visual.back,
                 ),
+                (_, false, _)
+                    if Some(zone) == stock
+                        && !fanned
+                        && spread.is_none()
+                        && !paint.motion.active() =>
+                {
+                    draw_stock_stack(rect, index + 1, paint.look.visual.back)
+                }
                 (_, false, _) => card_back_themed(rect, paint.look.visual.back),
                 (_, true, Some(strip)) => {
                     // A gap may open for a moment while the pile moves.
@@ -671,15 +679,17 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     // The logical stock still holds its own settled cards. These offset
     // backs represent only the part of the opening deal yet to depart.
     let origin = paint.deal_from;
-    let layer_step = (origin.w * 0.02).min(2.5);
-    for depth in (0..paint.motion.source_layers(total)).rev() {
-        let delta = depth as f32 * layer_step;
-        card_back_themed(
-            Rect::new(origin.x + delta, origin.y + delta, origin.w, origin.h),
-            paint.look.visual.back,
-        );
-    }
+    draw_stock_stack(
+        origin,
+        paint.motion.source_layers(total),
+        paint.look.visual.back,
+    );
     draw_dealing(paint.look);
+}
+
+fn draw_stock_stack(rect: Rect, count: usize, back: crate::art::BackTheme) {
+    let anchor = cardkit::Rect::new(rect.x, rect.y, rect.w, rect.h);
+    cardkit::render::draw_stack(anchor, count, || card_back_themed(rect, back));
 }
 
 #[cfg(test)]

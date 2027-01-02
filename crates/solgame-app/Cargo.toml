@@ -16,7 +16,7 @@ app = ["window", "system-text", "screen-reader"]
 # Serve the browser version with `solgame --server`. A release build carries it.
 web = ["dep:flate2"]
 window = [
-    "dep:cardkit", "cardkit/macroquad", "cardkit/illustrated-faces",
+    "cardkit/macroquad", "cardkit/illustrated-faces",
     "dep:zbus", "dep:macroquad", "dep:image", "dep:flate2", "dep:roxmltree", "dep:image-webp",
     "dep:resvg", "dep:x11rb", "dep:objc2", "dep:objc2-app-kit", "dep:windows-sys",
 ]
@@ -35,7 +35,7 @@ flate2 = { optional = true, version = "1" }
 roxmltree = { optional = true, version = "0.21" }
 
 [dependencies]
-cardkit = { git = "https://github.com/mtandersson/cardkit", rev = "2ecde2ea6921c6a521f556c6672d55bb378e5a98", optional = true }
+cardkit = { git = "https://github.com/mtandersson/cardkit", rev = "33edcb6351f06a7c868a8acb1c7ba8b48e6f1a70" }
 # Layout passes Vec2 across the Macroquad boundary; these must be the same type.
 glam = "0.27"
 macroquad = { optional = true, version = "0.4", default-features = false }

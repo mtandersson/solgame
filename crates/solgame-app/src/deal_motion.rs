@@ -135,20 +135,19 @@ impl DealMotion {
             return Dealt::Landed;
         };
         let delay = Self::delay(rank, total);
-        let phase = cardkit::animation_progress((time - delay).into(), Self::flight().into());
-        if phase <= 0.0 {
-            return Dealt::Waiting;
+        use cardkit::animation::{Animation, Flight};
+        // Dealt cards keep the destination size from the moment they leave.
+        let from = Rect::new(origin.x, origin.y, rect.w, rect.h);
+        let frame = Flight::new(from.into(), rect.into(), Self::flight().into())
+            .with_easing(cardkit::ease_out_cubic)
+            .sample((time - delay).into());
+        if frame.linear == 0. {
+            Dealt::Waiting
+        } else if frame.linear == 1. {
+            Dealt::Landed
+        } else {
+            Dealt::Flying(frame.bounds.into())
         }
-        if phase >= 1.0 {
-            return Dealt::Landed;
-        }
-        let t = cardkit::ease_out_cubic(phase) as f32;
-        Dealt::Flying(Rect::new(
-            origin.x + (rect.x - origin.x) * t,
-            origin.y + (rect.y - origin.y) * t,
-            rect.w,
-            rect.h,
-        ))
     }
 }
 

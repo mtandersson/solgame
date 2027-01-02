@@ -112,18 +112,21 @@ impl Flight {
 
     /// Where it is drawn now, and at which angle.
     fn at(&self, now: f64) -> (Rect, f32) {
-        let t = cardkit::animation_progress(now - self.start, self.span());
-        // A turning card shows its new side half way, so it must not have
-        // arrived (and slipped under its pile) by then.
-        let t = if self.turn.is_some() {
-            cardkit::smoothstep(t) as f32
+        use cardkit::animation::Animation;
+        // A turning card must still be moving when its new side appears.
+        let curve: fn(f64) -> f64 = if self.turn.is_some() {
+            cardkit::smoothstep
         } else {
-            cardkit::ease_out_cubic(t) as f32
+            cardkit::ease_out_cubic
         };
+        let frame = cardkit::animation::Flight::new(self.from.into(), self.to.into(), self.span())
+            .with_easing(curve)
+            .sample(now - self.start);
         let (from, to) = self.angles;
-        let coords = |r: Rect| [r.x, r.y, r.w, r.h];
-        let [x, y, w, h] = cardkit::interpolate_rect(coords(self.from), coords(self.to), t);
-        (Rect::new(x, y, w, h), from + half_turn(to - from) * t)
+        (
+            frame.bounds.into(),
+            from + half_turn(to - from) * frame.eased,
+        )
     }
 }
 

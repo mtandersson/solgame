@@ -112,7 +112,7 @@ impl Flight {
 
     /// Where it is drawn now, and at which angle.
     fn at(&self, now: f64) -> (Rect, f32) {
-        let t = ((now - self.start) / self.span()).clamp(0.0, 1.0);
+        let t = cardkit::animation_progress(now - self.start, self.span());
         // A turning card shows its new side half way, so it must not have
         // arrived (and slipped under its pile) by then.
         let t = if self.turn.is_some() {

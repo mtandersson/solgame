@@ -572,7 +572,8 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                         && spread.is_none()
                         && !paint.motion.active() =>
                 {
-                    draw_stock_stack(rect, index + 1, paint.look.visual.back)
+                    // Leave the stock caption and adjacent waste slot clear.
+                    draw_stock_stack(rect, (index + 1).min(4), paint.look.visual.back)
                 }
                 (_, false, _) => card_back_themed(rect, paint.look.visual.back),
                 (_, true, Some(strip)) => {

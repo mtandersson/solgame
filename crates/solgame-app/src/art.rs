@@ -1171,15 +1171,6 @@ fn court(r: Rect, rank: u8, suit: Suit, ink: Color, large: bool) {
     draw_line(panel.x, cy, panel.x + panel.w, cy, 1. * u, ink);
 }
 
-/// Draw `draw` squeezed horizontally about the vertical centre line of `r`.
-fn squeezed(r: Rect, scale: f32, draw: impl FnOnce()) {
-    let cx = r.x + r.w / 2.;
-    let matrix = Mat4::from_translation(vec3(cx, 0., 0.))
-        * Mat4::from_scale(vec3(scale, 1., 1.))
-        * Mat4::from_translation(vec3(-cx, 0., 0.));
-    crate::render_gl::transformed(matrix, draw);
-}
-
 /// Draw `draw` turned by `angle` radians around the centre of `r`.
 pub fn turned(r: Rect, angle: f32, draw: impl FnOnce()) {
     if angle == 0. {
@@ -1208,12 +1199,18 @@ pub fn card_turning(
         projection: Projection::Cosine,
     }
     .sample(phase.into());
-    squeezed(r, frame.width_scale, || {
-        if frame.shows_face(face_up) {
-            face_themed(r, card, theme);
-        } else {
-            card_back_themed(r, back);
-        }
+    let bounds = cardkit::Rect::new(r.x, r.y, r.w, r.h);
+    cardkit::render::draw_flip(bounds, frame, |surface| {
+        let matrix = Mat4::from_translation(vec3(surface.x, 0., 0.))
+            * Mat4::from_scale(vec3(surface.w / r.w, 1., 1.))
+            * Mat4::from_translation(vec3(-r.x, 0., 0.));
+        crate::render_gl::transformed(matrix, || {
+            if frame.shows_face(face_up) {
+                face_themed(r, card, theme);
+            } else {
+                card_back_themed(r, back);
+            }
+        });
     });
 }
 

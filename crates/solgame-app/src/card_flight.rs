@@ -116,12 +116,14 @@ impl Flight {
         // A turning card shows its new side half way, so it must not have
         // arrived (and slipped under its pile) by then.
         let t = if self.turn.is_some() {
-            (t * t * (3.0 - 2.0 * t)) as f32
+            cardkit::smoothstep(t) as f32
         } else {
-            ease(t)
+            cardkit::ease_out_cubic(t) as f32
         };
         let (from, to) = self.angles;
-        (lerp(self.from, self.to, t), from + half_turn(to - from) * t)
+        let coords = |r: Rect| [r.x, r.y, r.w, r.h];
+        let [x, y, w, h] = cardkit::interpolate_rect(coords(self.from), coords(self.to), t);
+        (Rect::new(x, y, w, h), from + half_turn(to - from) * t)
     }
 }
 
@@ -146,19 +148,6 @@ pub struct Flights {
     lifting: Option<ZoneId>,
     enabled: bool,
     back: BackTheme,
-}
-
-fn ease(t: f64) -> f32 {
-    (1.0 - (1.0 - t).powi(3)) as f32
-}
-
-fn lerp(a: Rect, b: Rect, t: f32) -> Rect {
-    Rect::new(
-        a.x + (b.x - a.x) * t,
-        a.y + (b.y - a.y) * t,
-        a.w + (b.w - a.w) * t,
-        a.h + (b.h - a.h) * t,
-    )
 }
 
 /// The label of a card while cards of its pile move, `gap` of it showing now. It

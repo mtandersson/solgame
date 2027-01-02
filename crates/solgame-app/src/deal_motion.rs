@@ -135,14 +135,14 @@ impl DealMotion {
             return Dealt::Landed;
         };
         let delay = Self::delay(rank, total);
-        let phase = (time - delay) / Self::flight();
+        let phase = cardkit::animation_progress((time - delay).into(), Self::flight().into());
         if phase <= 0.0 {
             return Dealt::Waiting;
         }
         if phase >= 1.0 {
             return Dealt::Landed;
         }
-        let t = 1.0 - (1.0 - phase).powi(3);
+        let t = cardkit::ease_out_cubic(phase) as f32;
         Dealt::Flying(Rect::new(
             origin.x + (rect.x - origin.x) * t,
             origin.y + (rect.y - origin.y) * t,

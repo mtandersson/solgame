@@ -25,74 +25,7 @@ pub mod golf;
 pub mod pyramid;
 pub mod scoring;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Suit {
-    Clubs,
-    Diamonds,
-    Hearts,
-    Spades,
-}
-
-impl Suit {
-    pub const ALL: [Self; 4] = [Self::Clubs, Self::Diamonds, Self::Hearts, Self::Spades];
-    pub fn is_red(self) -> bool {
-        matches!(self, Self::Diamonds | Self::Hearts)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[repr(u8)]
-pub enum Rank {
-    Ace = 1,
-    Two,
-    Three,
-    Four,
-    Five,
-    Six,
-    Seven,
-    Eight,
-    Nine,
-    Ten,
-    Jack,
-    Queen,
-    King,
-    /// Not in [`Rank::ALL`], and far enough from the other ranks to be no
-    /// neighbour of theirs. Its suit only tells the red one from the black one.
-    Joker = 100,
-}
-
-impl Rank {
-    pub const ALL: [Self; 13] = [
-        Self::Ace,
-        Self::Two,
-        Self::Three,
-        Self::Four,
-        Self::Five,
-        Self::Six,
-        Self::Seven,
-        Self::Eight,
-        Self::Nine,
-        Self::Ten,
-        Self::Jack,
-        Self::Queen,
-        Self::King,
-    ];
-    pub const fn value(self) -> u8 {
-        self as u8
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Card {
-    pub suit: Suit,
-    pub rank: Rank,
-}
-
-impl Card {
-    pub fn is_joker(self) -> bool {
-        self.rank == Rank::Joker
-    }
-}
+pub use cardkit::low::{Card, Rank, Suit};
 
 /// Stock rules for Klondike. Both profiles allow unlimited waste recycling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

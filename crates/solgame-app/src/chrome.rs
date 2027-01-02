@@ -235,7 +235,7 @@ fn item_label(tool: Tool) -> &'static str {
             }
         }
         Tool::Volume => crate::sound::label(true),
-        Tool::Speed => crate::motion_speed::current().label(),
+        Tool::Speed => crate::motion_speed::label(crate::motion_speed::current()),
         Tool::Spacing => solgame_app::card_spacing::current().label(),
         Tool::AutoStart => crate::auto_policy::current().label(),
         Tool::History => "Statistics",

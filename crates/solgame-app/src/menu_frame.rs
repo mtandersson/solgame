@@ -62,7 +62,7 @@ pub(super) fn change_setting(
     say: impl FnOnce(&'static str),
 ) -> bool {
     match tool {
-        Tool::Speed => say(motion_speed::cycle().label()),
+        Tool::Speed => say(motion_speed::label(motion_speed::cycle())),
         Tool::Spacing => say(spacing_setting::cycle().label()),
         Tool::AutoStart => say(auto_policy::cycle().label()),
         Tool::Sound | Tool::Volume => audio.change(tool == Tool::Volume),
@@ -315,7 +315,7 @@ impl MenuFrame<'_> {
                     format!("Auto may turn hidden cards: {}", on(look.forced_reveals)),
                     format!("Input: {:?}", look.input),
                     format!("Reduced motion: {}", on(self.reduced_motion)),
-                    motion_speed::current().label().into(),
+                    motion_speed::label(motion_speed::current()).into(),
                     solgame_app::card_spacing::current().label().into(),
                     format!(
                         "Window: {}x{}, zoom {}%, toolbar {}, status bar {}, high contrast {}",

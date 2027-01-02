@@ -4,6 +4,7 @@
 //! (row by row across the columns). Cards that have not left yet stay hidden in
 //! the deck, flying cards are drawn above the board, and landed cards are drawn
 //! as usual, so any input can finish the deal at once.
+use cardkit::animation::{Deal, DealPhase};
 use macroquad::prelude::Rect;
 
 #[derive(Clone, Copy, Default)]
@@ -45,7 +46,9 @@ impl DealMotion {
 
     pub fn begin(&mut self, reduced_motion: bool) {
         *self = Self {
-            time: (!reduced_motion && crate::motion_speed::animated()).then_some(0.0),
+            time: crate::motion_speed::settings(reduced_motion)
+                .animated()
+                .then_some(0.0),
             spider_stock_row: false,
             starting: 2,
         };
@@ -104,17 +107,18 @@ impl DealMotion {
         )
     }
 
-    fn delay(rank: usize, total: usize) -> f32 {
-        Self::span() * rank as f32 / total.max(1) as f32
+    fn schedule(total: usize) -> Deal {
+        Deal::new(
+            total,
+            f64::from(Self::span()) / total.max(1) as f64,
+            Self::flight().into(),
+        )
     }
 
     /// Cards that haven't left the source, excluding cards already in flight.
     pub fn waiting(self, total: usize) -> usize {
-        self.time.map_or(0, |time| {
-            (0..total)
-                .filter(|&rank| time <= Self::delay(rank, total))
-                .count()
-        })
+        self.time
+            .map_or(0, |time| Self::schedule(total).waiting(time.into()))
     }
 
     /// The rendered depth represents the fraction left, not the physical
@@ -134,19 +138,17 @@ impl DealMotion {
         let Some(time) = self.time else {
             return Dealt::Landed;
         };
-        let delay = Self::delay(rank, total);
-        use cardkit::animation::{Animation, Flight};
-        // Dealt cards keep the destination size from the moment they leave.
         let from = Rect::new(origin.x, origin.y, rect.w, rect.h);
-        let frame = Flight::new(from.into(), rect.into(), Self::flight().into())
-            .with_easing(cardkit::ease_out_cubic)
-            .sample((time - delay).into());
-        if frame.linear == 0. {
-            Dealt::Waiting
-        } else if frame.linear == 1. {
-            Dealt::Landed
-        } else {
-            Dealt::Flying(frame.bounds.into())
+        match Self::schedule(total).sample(
+            rank,
+            time.into(),
+            from.into(),
+            rect.into(),
+            cardkit::ease_out_cubic,
+        ) {
+            Some(DealPhase::Waiting) => Dealt::Waiting,
+            Some(DealPhase::Flying(frame)) => Dealt::Flying(frame.bounds.into()),
+            Some(DealPhase::Landed) | None => Dealt::Landed,
         }
     }
 }

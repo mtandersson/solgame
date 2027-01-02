@@ -605,7 +605,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
         676. + l.extra.y,
     ));
     strong(
-        "Game library",
+        c.dialog_labels().0,
         25. + top.x,
         41. + top.y,
         29.,
@@ -749,7 +749,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
         945.,
         palette().ink,
     );
-    button(control(BACK), "Back", false, false);
+    button(control(BACK), c.dialog_labels().1, false, false);
     button(
         control(START),
         if c.picking {
@@ -779,7 +779,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         587. + l.extra.y,
     ));
     strong(
-        "Game library",
+        c.dialog_labels().0,
         50. + top.x,
         91. + top.y,
         29.,
@@ -904,12 +904,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         682.,
         palette().ink,
     );
-    button(
-        BACK,
-        if c.opening { "Back" } else { "Keep playing" },
-        false,
-        false,
-    );
+    button(BACK, c.dialog_labels().1, false, false);
     button(
         START,
         if c.picking {

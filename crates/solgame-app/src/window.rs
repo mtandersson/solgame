@@ -1579,7 +1579,9 @@ async fn window() {
             None
         };
         let (mouse, left_pressed) = match menu.tool.or(exit).or(win_tool) {
-            Some(chrome::Tool::SelectDeal | chrome::Tool::CopyDeal) => (mouse, false),
+            Some(chrome::Tool::Games | chrome::Tool::SelectDeal | chrome::Tool::CopyDeal) => {
+                (mouse, false)
+            }
             Some(chrome::Tool::PileHelp) => {
                 if dialog.is_none()
                     && pending_checkpoint.is_none()
@@ -1847,6 +1849,7 @@ async fn window() {
                 && !menu.pauses_auto
                 && practice::shortcut(chrome::Tool::OwnGame.code()));
         let catalog_key = own_game
+            || menu.tool == Some(chrome::Tool::Games)
             || shortcut(
                 is_key_pressed(chrome::Tool::Games.code())
                     || (!klondike_family(&table.game)

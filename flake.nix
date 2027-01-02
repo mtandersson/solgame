@@ -18,7 +18,7 @@
           version = (nixpkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
           src = self;
           cargoLock.lockFile = ./Cargo.lock;
-          cargoLock.outputHashes."cardkit-0.1.0" = "sha256-pB1gC2q2hp+EXgniPywea+k+ChHL/8+wHf8UmixKyvA=";
+          cargoLock.outputHashes."cardkit-0.1.0" = "sha256-eWNl6M4e36i7O3TYACI/nBwWh35CTP8CLRiKXoLnvpc=";
           cargoBuildFlags = [ "-p" "solgame-app" ];
           # The tests take minutes; see Development checks in the README.
           doCheck = false;

@@ -401,7 +401,7 @@ dependencies = [
 [[package]]
 name = "cardkit"
 version = "0.1.0"
-source = "git+https://github.com/mtandersson/cardkit?rev=b23b3f0f784e5ff6ce51238230219570b225c1d3#b23b3f0f784e5ff6ce51238230219570b225c1d3"
+source = "git+https://github.com/mtandersson/cardkit?rev=92549141c6c4e879879ed4b33aca009c99d59fa5#92549141c6c4e879879ed4b33aca009c99d59fa5"
 dependencies = [
  "macroquad",
 ]
